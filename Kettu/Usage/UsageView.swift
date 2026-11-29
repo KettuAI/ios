@@ -864,8 +864,8 @@ private struct UsageImporting: View {
     guard let earliest = found.map(\.1).min() else {
       return String(localized: "The page fills in as the logs are read.")
     }
-    let names = found.map(\.0).formatted(.list(type: .and))
-    return String(localized: "\(names), since \(UsageFormat.day(earliest)). The page fills in as the logs are read.")
+    let agentNames = found.map(\.0).formatted(.list(type: .and))
+    return String(localized: "\(agentNames), since \(UsageFormat.day(earliest)). The page fills in as the logs are read.")
   }
 }
 
