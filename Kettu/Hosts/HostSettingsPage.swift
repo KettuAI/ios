@@ -139,10 +139,10 @@ struct HostSettingsPage: View {
   }
 
   private func shellPage(_ settings: HostSettings) -> some View {
-    let reset: (label: String, run: () async throws -> Void)? =
+    let reset: HostPathPage.ResetAction? =
       settings.terminal.shellPath == nil
       ? nil
-      : (
+      : HostPathPage.ResetAction(
         label: String(localized: "Use the default shell"),
         run: { try await admin.update(HostSettingsPatch().defaultShell()) }
       )
@@ -307,10 +307,10 @@ private struct GitPage: View {
 extension HostPathPage {
   /// Where the host puts sessions' worktrees, one setting for every project.
   static func worktreeLocation(host: HostModel, root: String?) -> HostPathPage {
-    let reset: (label: String, run: () async throws -> Void)? =
+    let reset: HostPathPage.ResetAction? =
       root == nil
       ? nil
-      : (
+      : HostPathPage.ResetAction(
         label: String(localized: "Next to each project"),
         run: { try await host.admin.update(HostSettingsPatch().worktreeRoot(nil)) }
       )
