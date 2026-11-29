@@ -78,7 +78,11 @@ struct MainView: View {
   var body: some View {
     @Bindable var app = app
     Group {
-      if sizeClass == .regular { SplitMain() } else { TabsMain() }
+      if sizeClass == .regular {
+        SplitMain().environment(\.inSplitLayout, true)
+      } else {
+        TabsMain()
+      }
     }
     .overlay(alignment: .bottom) {
       if CrashReports.shared.notice && app.toast == nil
@@ -428,13 +432,20 @@ private struct SplitMain: View {
   }
 }
 
-/// The account, top-left on each of the iPad sidebar's pages, which opens Settings. On iPhone the
-/// tabs' own top bar draws it.
+extension EnvironmentValues {
+  /// True inside `SplitMain` (`NavigationSplitView`), even in columns whose local
+  /// `horizontalSizeClass` is overridden to `.compact` (such as the sidebar column or narrow
+  /// split detail panes on iPhone Duo's inner screen).
+  @Entry var inSplitLayout = false
+}
+
+/// The account avatar shown in regular-width split layout (`SplitMain`), opening You/Settings.
+/// On compact screens the tabs' own top bar draws it instead.
 struct AccountToolbarItem: ToolbarContent {
-  @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.inSplitLayout) private var inSplitLayout
 
   var body: some ToolbarContent {
-    if sizeClass == .regular {
+    if inSplitLayout {
       ToolbarItem(placement: .topBarLeading) { SettingsButton() }
         .kettuSharedBackgroundHidden()
     }
