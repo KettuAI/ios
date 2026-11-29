@@ -270,12 +270,15 @@ private struct TabsMain: View {
   /// iOS 27+ 用 `.prominent`、iOS 26 用 `.search` 将新建会话拆成独立悬浮圆钮；
   /// iOS 18 底栏不支持分离角色，返回 `nil` 作为常规第 5 个标签触发新建会话。
   private static var separate: TabRole? {
-    if #available(iOS 27.0, *) {
-      .prominent
-    } else if #available(iOS 26.0, *) {
-      .search
+    #if compiler(>=6.4)
+      if #available(iOS 27.0, *) {
+        return .prominent
+      }
+    #endif
+    if #available(iOS 26.0, *) {
+      return .search
     } else {
-      nil
+      return nil
     }
   }
 
