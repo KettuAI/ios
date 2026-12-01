@@ -490,7 +490,7 @@ struct SessionScreen: View {
       app.open(.session(SessionRef(hostId: model.host.id, sessionId: forkedId)))
     }
     .background {
-      WindowPresence(model: model) { inWindow in
+      WindowPresence(app: app, screen: screen, model: model) { inWindow in
         if inWindow {
           app.sessionFocused(screen, ref: ref)
           Task { await model.appear(screen) }
@@ -1629,47 +1629,85 @@ private struct DeleteFromTitle: ViewModifier {
 /// front or under a screen pushed over it, it holds the session's thread, so going back finds the
 /// thread where it was left.
 private struct WindowPresence: UIViewRepresentable {
+  let app: AppModel
+  let screen: UUID
   let model: SessionModel
   let changed: (Bool) -> Void
 
   func makeUIView(context: Context) -> PresenceView {
     let view = PresenceView()
     view.isUserInteractionEnabled = false
+    view.app = app
+    view.screen = screen
     view.changed = changed
     view.hold(model)
     return view
   }
 
   func updateUIView(_ view: PresenceView, context: Context) {
+    view.app = app
+    view.screen = screen
     view.changed = changed
     view.hold(model)
   }
 
   final class PresenceView: UIView {
+    weak var app: AppModel?
+    var screen: UUID?
     var changed: ((Bool) -> Void)?
     private var inWindow = false
+    private var reportedInWindow = false
+    private var pendingVisibility: Task<Void, Never>?
     private var held: SessionModel?
 
     func hold(_ model: SessionModel) {
       guard held !== model else { return }
-      held?.screenGone()
+      let previous = held
       held = model
       model.screenMade()
+      if let previous {
+        Task { @MainActor in previous.screenGone() }
+      }
     }
 
     isolated deinit {
-      if inWindow {
-        inWindow = false
-        changed?(false)
+      pendingVisibility?.cancel()
+      pendingVisibility = nil
+      // Perform teardown asynchronously with Sendable references so deallocation never touches
+      // SwiftUI `@State` or triggers re-entrant AttributeGraph updates.
+      if reportedInWindow {
+        reportedInWindow = false
+        let app = app
+        let screen = screen
+        let model = held
+        Task { @MainActor in
+          if let screen {
+            app?.sessionUnfocused(screen)
+            model?.disappear(screen)
+          }
+          AudioPlayback.shared.stop()
+        }
       }
-      held?.screenGone()
+      if let previous = held {
+        held = nil
+        Task { @MainActor in previous.screenGone() }
+      }
     }
 
     override func didMoveToWindow() {
       super.didMoveToWindow()
-      guard (window != nil) != inWindow else { return }
-      inWindow = window != nil
-      changed?(inWindow)
+      let next = window != nil
+      guard next != inWindow else { return }
+      inWindow = next
+      pendingVisibility?.cancel()
+      // Defer state mutations out of UIKit's window-transition and SwiftUI's UpdateCycle pass
+      // to avoid re-entrant AttributeGraph updates during rapid session switches.
+      pendingVisibility = Task { @MainActor [weak self] in
+        guard let self, !Task.isCancelled else { return }
+        guard self.inWindow == next, self.reportedInWindow != next else { return }
+        self.reportedInWindow = next
+        self.changed?(next)
+      }
     }
   }
 }
