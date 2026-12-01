@@ -40,7 +40,7 @@ final class FleetUpdateModel {
         return FleetHostInput(
           id: host.id,
           name: host.displayName,
-          currentVersion: host.admin.details?.version ?? host.info.version,
+          currentVersion: host.admin.details?.version ?? host.info.version ?? "—",
           isConnected: host.state.isConnected,
           supportsUpdates: host.admin.details?.updates,
           tracker: host.admin.updateTracker,
