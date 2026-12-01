@@ -116,6 +116,12 @@ final class HostModel: Identifiable {
   /// no session's thread for them.
   private(set) var reportsRunState = false
   @ObservationIgnored private var task: Task<Void, Never>?
+  /// Active full reload triggered by a non-resumed connection; cancelled when a newer connect or disconnect occurs.
+  @ObservationIgnored private var reloadTask: Task<Void, Never>?
+  /// Monotonic counter invalidating stale reload tasks across rapid relay hops and reconnects.
+  @ObservationIgnored private var reloadGeneration = 0
+  /// Coalesces deferred off-screen thread release onto the next main-actor turn.
+  @ObservationIgnored private var pendingReleaseThreads = false
   /// 存量未登录 daemon 后台静默补登任务与退避状态。
   @ObservationIgnored private var daemonBackfillTask: Task<Void, Never>?
   @ObservationIgnored private var daemonBackfillLimitHit = false
@@ -363,7 +369,7 @@ final class HostModel: Identifiable {
     publish()
     screens.onUnwatch = { [weak self] sessionId in
       self?.sessionModels[sessionId]?.unwatched()
-      self?.releaseThreads()
+      self?.scheduleReleaseThreads()
     }
   }
 
@@ -555,6 +561,10 @@ final class HostModel: Identifiable {
   func stop() {
     task?.cancel()
     task = nil
+    reloadGeneration += 1
+    reloadTask?.cancel()
+    reloadTask = nil
+    sessionModels.values.forEach { $0.cancelOpening() }
     daemonBackfillTask?.cancel()
     daemonBackfillTask = nil
     terminalFeed?.finish()
@@ -631,12 +641,24 @@ final class HostModel: Identifiable {
   }
 
   /// A screen showed the session or left it, which makes it the latest; the threads of sessions
-  /// left before the last few go.
+  /// left before the last few go on the next main-actor turn.
   func screenChanged(_ sessionId: String) {
     recentSessions.removeAll { $0 == sessionId }
     recentSessions.append(sessionId)
     if recentSessions.count > Self.keptThreads { recentSessions.removeFirst(recentSessions.count - Self.keptThreads) }
-    releaseThreads()
+    scheduleReleaseThreads()
+  }
+
+  /// Coalesces off-screen thread releases onto the next main-actor turn so UI transitions never
+  /// synchronously mutate unrelated `@Observable` session models inside SwiftUI/UIKit layout passes.
+  func scheduleReleaseThreads() {
+    guard !pendingReleaseThreads else { return }
+    pendingReleaseThreads = true
+    Task { [weak self] in
+      guard let self else { return }
+      self.pendingReleaseThreads = false
+      self.releaseThreads()
+    }
   }
 
   /// Lets go of the threads of the sessions no screen holds and the host does not send, but those
@@ -993,6 +1015,9 @@ final class HostModel: Identifiable {
         app?.pairingRequests.dropped(id)
       }
       if state != .connected {
+        reloadGeneration += 1
+        reloadTask?.cancel()
+        reloadTask = nil
         viewers = [:]
         daemonBackfillTask?.cancel()
         daemonBackfillTask = nil
@@ -1012,7 +1037,7 @@ final class HostModel: Identifiable {
         app?.pairingRequests.connected(self)
         if !resuming {
           client.invalidateArtifactLists()
-          Task { await reload() }
+          startReload()
         }
         maybeBackfillDaemonAccount()
         resuming = false
@@ -1123,11 +1148,24 @@ final class HostModel: Identifiable {
     return stream
   }
 
-  private func reload() async {
+  /// Starts a full reload for the latest connection, cancelling any superseded reload first.
+  private func startReload() {
+    reloadGeneration += 1
+    let generation = reloadGeneration
+    reloadTask?.cancel()
+    reloadTask = Task { [weak self] in
+      guard let self else { return }
+      await self.reload(generation: generation)
+      if self.reloadGeneration == generation { self.reloadTask = nil }
+    }
+  }
+
+  private func reload(generation: Int) async {
     // The sessions on screen are read beside the lists, not after them.
-    async let screensBack: Void = reopenScreens()
+    async let screensBack: Void = reopenScreens(generation: generation)
     do {
-      // 主机支持 `session-list-delta` 时：已有有效基线修订号则按 since=rev 拉增量，否则传 since=0 一次性获取初始全量与修订号。
+      // When the host supports `session-list-delta`, send the last revision when we already have a
+      // live baseline; otherwise pass since=0 to obtain the initial full list and revision.
       let supportsDelta = features.contains(sessionListDeltaFeature)
       let since: Int? =
         supportsDelta ? (hasLiveSessionSync && cache.loaded ? (cache.sessionsRevision ?? 0) : 0) : nil
@@ -1136,6 +1174,10 @@ final class HostModel: Identifiable {
       async let agents = client.agents()
       async let options = client.agentOptions()
       let lists = try await (sessions, projects, agents, options)
+      guard !Task.isCancelled, reloadGeneration == generation, state == .connected else {
+        await screensBack
+        return
+      }
       if let delta = lists.0.delta {
         cache.load(sessions: delta, projects: lists.1, agents: lists.2, agentOptions: lists.3)
       } else {
@@ -1152,13 +1194,22 @@ final class HostModel: Identifiable {
       async let tasksList = try? client.tasks()
       async let botsList = try? client.bots()
       async let targetsList = try? client.botTargets()
-      if let tasks = await tasksList { cache.load(tasks: tasks) }
-      if let bots = await botsList { cache.load(bots: bots) }
-      if let targets = await targetsList { botTargets = targets }
+      let (tasks, bots, targets) = await (tasksList, botsList, targetsList)
+      guard !Task.isCancelled, reloadGeneration == generation, state == .connected else {
+        await screensBack
+        return
+      }
+      if let tasks { cache.load(tasks: tasks) }
+      if let bots { cache.load(bots: bots) }
+      if let targets { botTargets = targets }
       cachedAt = nil
       listsDropped = false
       saveLists()
     } catch {
+      guard !Task.isCancelled, reloadGeneration == generation, state == .connected else {
+        await screensBack
+        return
+      }
       state = .unreachable
     }
     await screensBack
@@ -1166,7 +1217,8 @@ final class HostModel: Identifiable {
 
   /// Each session on screen is watched and read again, all in one round trip, the host hears which
   /// are in front, and each catches up on what it missed meanwhile.
-  private func reopenScreens() async {
+  private func reopenScreens(generation: Int) async {
+    guard !Task.isCancelled, reloadGeneration == generation, state == .connected else { return }
     let visible = screens.sessionIds
     for (id, model) in sessionModels where !visible.contains(id) {
       model.unwatched()
@@ -1174,12 +1226,12 @@ final class HostModel: Identifiable {
     let reopening = visible.compactMap { sessionModels[$0] }
     for model in reopening { model.reconnecting() }
     let snapshots = await screens.reconnected()
-    await withTaskGroup(of: Void.self) { group in
-      for model in reopening {
-        let snapshot = snapshots[model.id]
-        group.addTask { await model.reopened(snapshot) }
-      }
+    guard !Task.isCancelled, reloadGeneration == generation, state == .connected else { return }
+    let tasks = reopening.map { model in
+      let snapshot = snapshots[model.id]
+      return Task { await model.reopened(snapshot) }
     }
+    for task in tasks { await task.value }
   }
 }
 
