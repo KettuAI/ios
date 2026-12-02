@@ -9,6 +9,7 @@ struct ContextSheet: View {
   let session: SessionModel
   @Environment(\.dismiss) private var dismiss
   @Environment(AppModel.self) private var app
+  @AppStorage(PlanLimitDisplayMode.storageKey) private var planLimitDisplayMode = PlanLimitDisplayMode.used
   @State private var breakdown: ContextBreakdown?
   @State private var failure: String?
   @State private var reading = false
@@ -261,8 +262,12 @@ struct ContextSheet: View {
     let now = Date.now.timeIntervalSince1970 * 1000
     let windows = agent.map(session.host.planLimits)?.cardWindows(now: now) ?? []
     if !windows.isEmpty {
+      let tightest = windows.max { a, b in a.reached != b.reached ? !a.reached : a.percent < b.percent }
+      let headerRing =
+        tightest.map { LimitRing(window: $0, size: 15, showRemaining: planLimitDisplayMode.showsRemaining) }
+        ?? LimitRing(percent: 0, size: 15, showRemaining: planLimitDisplayMode.showsRemaining)
       ContextSection(
-        icon: AnyView(LimitRing(percent: windows.map(\.percent).max() ?? 0, size: 15)), title: Text("Plan limits"),
+        icon: AnyView(headerRing), title: Text("Plan limits"),
         detail: Text(verbatim: account?.label ?? agent?.name ?? "")
       ) {
         Button {
@@ -273,7 +278,7 @@ struct ContextSheet: View {
             ForEach(Array(windows.enumerated()), id: \.element.limit.window) { index, window in
               if index > 0 { Rectangle().fill(Palette.lineSubtle).frame(height: 0.5).padding(.leading, 30) }
               HStack(spacing: 10) {
-                LimitRing(percent: window.percent, level: window.level, size: 20)
+                LimitRing(window: window, size: 20, showRemaining: planLimitDisplayMode.showsRemaining)
                 VStack(alignment: .leading, spacing: 1) {
                   Text(
                     verbatim: window.limit.title.model.map { "\(window.limit.title.name) · \($0)" }
@@ -285,9 +290,11 @@ struct ContextSheet: View {
                   }
                 }
                 Spacer(minLength: 6)
-                Text(verbatim: "\(window.percent)%")
+                Text(verbatim: window.formattedPercent(in: planLimitDisplayMode))
                   .monospacedDigit()
                   .foregroundStyle(window.level == .bad ? Palette.limitBad : Palette.ink)
+                  .accessibilityLabel(
+                    Text(verbatim: planLimitDisplayMode.spokenPercent(window.shownPercent(in: planLimitDisplayMode))))
               }
               .font(.system(size: rowSize))
               .padding(.vertical, 6)
@@ -333,8 +340,9 @@ struct ContextSheet: View {
 
   /// "99% · resets Fri".
   private func windowValue(_ window: CardWindow, now: Double) -> String {
-    guard let resetsAt = window.limit.resetsAt, !window.limit.isStale(now: now) else { return "\(window.percent)%" }
-    return String(localized: "\(window.percent)% · resets \(UsageFormat.reset(resetsAt))")
+    let percent = window.shownPercent(in: planLimitDisplayMode)
+    guard let resetsAt = window.limit.resetsAt, !window.limit.isStale(now: now) else { return "\(percent)%" }
+    return String(localized: "\(percent)% · resets \(UsageFormat.reset(resetsAt))")
   }
 
   /// The report's sources in the desktop's fixed order; others after them as reported.
