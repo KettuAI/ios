@@ -21,6 +21,9 @@ final class HostModel: Identifiable {
   private(set) var features: Set<String> = []
   /// Whether the host lets this device use its terminal, as its owner set it.
   private(set) var terminalAllowed = false
+  /// Whether Kettu's cloud services are turned on for this host, read from `settings.get` and kept
+  /// current by `settings.changed`; defaults to `true` until a host reports otherwise.
+  private(set) var cloudEnabled = true
   /// Why the host last ended the connection, until it connects again.
   private(set) var closing: ClosingReason?
   /// What the host calls this device.
@@ -1106,7 +1109,10 @@ final class HostModel: Identifiable {
           case .activity, .comments: break
           }
         }
-        if let event = HostAdminEvent(json: json) { app?.pairingRequests.receive(event, from: self) }
+        if let event = HostAdminEvent(json: json) {
+          if case .settingsChanged(let settings) = event { setCloudEnabled(settings.cloudEnabled) }
+          app?.pairingRequests.receive(event, from: self)
+        }
         if let (sessionId, list) = SessionViewer.event(json) { viewers[sessionId] = list.isEmpty ? nil : list }
         if let state = GitHubStarState(event: json) { star = state }
         references.receive(json)
@@ -1146,6 +1152,17 @@ final class HostModel: Identifiable {
       Task { @MainActor in self?.followers[id] = nil }
     }
     return stream
+  }
+
+  /// Updates cached host cloud availability from a settings read or live `settings.changed` event.
+  func setCloudEnabled(_ enabled: Bool) {
+    if cloudEnabled != enabled { cloudEnabled = enabled }
+  }
+
+  /// Refreshes the host's read-only `cloud.enabled` flag when connected.
+  func refreshCloudEnabled() async {
+    guard state.isConnected, let enabled = try? await client.cloudEnabled() else { return }
+    setCloudEnabled(enabled)
   }
 
   /// Starts a full reload for the latest connection, cancelling any superseded reload first.
@@ -1190,11 +1207,12 @@ final class HostModel: Identifiable {
       } else if lists.0.delta?.full != false {
         reportsRunState = false
       }
-      // Apart, since older hosts have no tasks or Bots RPCs.
+      // Apart, since older hosts have no tasks, Bots, or cloud setting fields.
       async let tasksList = try? client.tasks()
       async let botsList = try? client.bots()
       async let targetsList = try? client.botTargets()
-      let (tasks, bots, targets) = await (tasksList, botsList, targetsList)
+      async let hostCloud = try? client.cloudEnabled()
+      let (tasks, bots, targets, cloud) = await (tasksList, botsList, targetsList, hostCloud)
       guard !Task.isCancelled, reloadGeneration == generation, state == .connected else {
         await screensBack
         return
@@ -1202,6 +1220,7 @@ final class HostModel: Identifiable {
       if let tasks { cache.load(tasks: tasks) }
       if let bots { cache.load(bots: bots) }
       if let targets { botTargets = targets }
+      if let cloud { setCloudEnabled(cloud) }
       cachedAt = nil
       listsDropped = false
       saveLists()
