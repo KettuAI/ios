@@ -45,6 +45,7 @@ struct BotChatView: View {
   @State private var firstComposerArea: CGRect = .zero
   @State private var firstControlTop: CGFloat = 0
   @State private var firstSafeTop: CGFloat?
+  @State private var firstKeyboard = KeyboardInsetObserver()
   @State private var pendingModel: PendingBotModel?
   @State private var modelSaveGeneration = 0
   @State private var modelSaveTask: Task<Void, Never>?
@@ -325,6 +326,9 @@ struct BotChatView: View {
       .frame(maxWidth: .infinity)
     }
     .scrollDismissesKeyboard(.interactively)
+    .onScrollPhaseChange { _, phase in
+      if phase == .idle { firstKeyboard.reconcileIfNeeded() }
+    }
     .background(Palette.app)
     .navigationBarTitleDisplayMode(.inline)
     .measureMenuSafeTop($firstSafeTop)
@@ -350,26 +354,31 @@ struct BotChatView: View {
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      Group {
-        if shouldShowApprovalDock {
-          approvalDock
-            .transition(.move(edge: .bottom).combined(with: .opacity))
-        } else {
-          firstComposerStack(bot)
+      VStack(spacing: 0) {
+        Group {
+          if shouldShowApprovalDock {
+            approvalDock
+              .transition(.move(edge: .bottom).combined(with: .opacity))
+          } else {
+            firstComposerStack(bot)
+          }
         }
-      }
-      .background {
-        LinearGradient(
-          stops: [
-            .init(color: Palette.app.opacity(0), location: 0),
-            .init(color: Palette.app, location: 0.3),
-          ], startPoint: .top, endPoint: .bottom
-        )
-        .padding(.top, -24)
-        .ignoresSafeArea(edges: .bottom)
-        .allowsHitTesting(false)
+        .background {
+          LinearGradient(
+            stops: [
+              .init(color: Palette.app.opacity(0), location: 0),
+              .init(color: Palette.app, location: 0.3),
+            ], startPoint: .top, endPoint: .bottom
+          )
+          .padding(.top, -24)
+          .ignoresSafeArea(edges: .bottom)
+          .allowsHitTesting(false)
+        }
+        KeyboardInsetSpacer(observer: firstKeyboard)
       }
     }
+    .ignoresSafeArea(.keyboard, edges: .bottom)
+    .background { KeyboardInsetAnchor(observer: firstKeyboard).ignoresSafeArea() }
   }
 
   /// First-message empty-state composer stack aligned with `ComposerArea` so sending the first
@@ -397,8 +406,14 @@ struct BotChatView: View {
     .coordinateSpace(.named(ComposerCard.space))
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
-    } action: {
-      firstComposerArea = $0
+    } action: { frame in
+      if abs(firstComposerArea.origin.x - frame.origin.x) > 0.5
+        || abs(firstComposerArea.origin.y - frame.origin.y) > 0.5
+        || abs(firstComposerArea.width - frame.width) > 0.5
+        || abs(firstComposerArea.height - frame.height) > 0.5
+      {
+        firstComposerArea = frame
+      }
     }
     .overlay(alignment: .bottom) { firstCardLayer(bot) }
     .keyboardAway(while: firstModelMenuOpen, focused: $firstFocused)
