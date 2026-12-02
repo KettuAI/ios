@@ -349,8 +349,14 @@ struct ComposerArea: View {
     .coordinateSpace(.named(ComposerCard.space))
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
-    } action: {
-      area = $0
+    } action: { frame in
+      if abs(area.origin.x - frame.origin.x) > 0.5
+        || abs(area.origin.y - frame.origin.y) > 0.5
+        || abs(area.width - frame.width) > 0.5
+        || abs(area.height - frame.height) > 0.5
+      {
+        area = frame
+      }
     }
     .overlay(alignment: .bottom) { cardLayer }
     .keyboardAway(while: card == .model, focused: $focused)
