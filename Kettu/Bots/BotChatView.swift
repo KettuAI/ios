@@ -557,9 +557,12 @@ struct BotChatView: View {
       HostIcon(host.info, size: 14, relativeTo: .footnote)
         .overlay(alignment: .topTrailing) { ConnectionMark(signal: host.signal, size: 5).offset(x: 5, y: -3) }
         .padding(.trailing, 3)
-      Text(host.displayName)
+        .fixedSize()
+        .layoutPriority(ComposerTrayPlaceLayout.iconPriority)
+      Text(verbatim: host.displayName)
         .lineLimit(1)
         .truncationMode(.tail)
+        .layoutPriority(ComposerTrayPlaceLayout.hostNamePriority)
       let projectsLabel = BotDisplay.projectsChipText(for: bot)
       Button {
         projectsOpen = true
@@ -573,12 +576,13 @@ struct BotChatView: View {
       .buttonStyle(.plain)
       .disabled(!connected)
       .padding(.leading, 8)
+      .layoutPriority(ComposerTrayPlaceLayout.botProjectsPriority)
       .accessibilityLabel(Text("Managed projects, \(projectsLabel)"))
       Spacer(minLength: 6)
-        .layoutPriority(-1)
+        .layoutPriority(ComposerTrayPlaceLayout.spacerPriority)
       if !connected {
         TrayConnectionBadge(signal: host.signal)
-          .layoutPriority(2)
+          .layoutPriority(ComposerTrayPlaceLayout.connectionBadgePriority)
       }
     }
   }

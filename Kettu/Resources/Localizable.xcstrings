@@ -32347,6 +32347,16 @@
         }
       }
     },
+    "Opens session info": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开会话信息"
+          }
+        }
+      }
+    },
     "Opens sharing": {
       "localizations": {
         "zh-Hans": {
