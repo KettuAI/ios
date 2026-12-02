@@ -117,7 +117,7 @@ final class SessionModel {
   var replyingInstead = false
   /// Asks the composer to take the keyboard, with the caret at the end; it clears it once done.
   var focusComposer = false
-  /// Session info's sheet, opened from the tray's context ring or the title menu.
+  /// Session info's sheet, opened from the tray's place/status items or the title menu.
   var infoOpen = false
   /// The side chat's sheet.
   var sideChatOpen = false

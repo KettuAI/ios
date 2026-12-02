@@ -27,6 +27,17 @@ struct ContextSheet: View {
   private var cacheSnapshot: PromptCacheSnapshot {
     PromptCacheSnapshot.resolve(session: view, summary: session.summary, account: account)
   }
+  private var location: SessionLocationInfo {
+    let rawProjectPath = view?.projectPath ?? session.summary?.projectPath ?? session.projectPath
+    let resolvedName = rawProjectPath.map { session.host.projectName($0) }
+    return SessionLocationInfo.resolve(
+      hostName: session.host.displayName,
+      projectName: resolvedName,
+      projectPath: rawProjectPath,
+      folderPath: session.folder,
+      branch: session.summary?.branch
+    )
+  }
 
   var body: some View {
     NavigationStack {
@@ -42,6 +53,7 @@ struct ContextSheet: View {
             SheetCloseButton()
           }
           .padding(.bottom, 4)
+          locationSection
           if let view, let usage = view.usage {
             let pending = usage.pending == true
             ContextSection(
@@ -84,6 +96,93 @@ struct ContextSheet: View {
     .presentationBackground(Palette.card)
     .task(id: readKey) { await read() }
     .task { await readExtras() }
+  }
+
+  /// Full computer name, project name, full project path, and optional worktree/branch details so
+  /// tapping a truncated composer tray item always reveals the complete workspace context.
+  @ViewBuilder private var locationSection: some View {
+    if location.hasAnyDetail {
+      VStack(alignment: .leading, spacing: 2) {
+        Rectangle().fill(Palette.lineSubtle).frame(height: 0.5).padding(.horizontal, -20)
+          .padding(.bottom, 10)
+        if !location.hostName.isEmpty {
+          ContextValue(label: Text("Computer")) {
+            HStack(spacing: 5) {
+              HostIcon(session.host.info, size: 13, relativeTo: .footnote)
+                .overlay(alignment: .topTrailing) {
+                  ConnectionMark(signal: session.host.signal, size: 5).offset(x: 4, y: -2)
+                }
+                .padding(.trailing, 2)
+                .fixedSize()
+              Text(verbatim: location.hostName)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            }
+          }
+        }
+        if location.showsProjectDetail {
+          if let projectName = location.projectName {
+            ContextValue(label: Text("Project")) {
+              HStack(spacing: 5) {
+                ProjectFolderMark(size: 13)
+                  .fixedSize()
+                Text(verbatim: projectName)
+                  .fixedSize(horizontal: false, vertical: true)
+                  .textSelection(.enabled)
+              }
+            }
+          }
+          if let projectPath = location.projectPath, location.showsSeparatePath {
+            Text(verbatim: projectPath)
+              .font(Typography.mono(12.5, relativeTo: .footnote))
+              .foregroundStyle(.secondary)
+              .fixedSize(horizontal: false, vertical: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .textSelection(.enabled)
+              .padding(.top, 1)
+              .padding(.bottom, 2)
+              .accessibilityLabel(Text("Folder"))
+              .accessibilityValue(Text(verbatim: projectPath))
+          } else if let projectPath = location.projectPath, location.projectName == nil {
+            ContextValue(label: Text("Project")) {
+              Text(verbatim: projectPath)
+                .font(Typography.mono(12.5, relativeTo: .footnote))
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            }
+          }
+        }
+        if let worktreePath = location.worktreePath {
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Worktree")
+              .font(.system(size: rowSize))
+              .foregroundStyle(.secondary)
+            Text(verbatim: worktreePath)
+              .font(Typography.mono(12.5, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink)
+              .fixedSize(horizontal: false, vertical: true)
+              .textSelection(.enabled)
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .padding(.vertical, 3)
+          .accessibilityElement(children: .combine)
+        }
+        if let branch = location.branch {
+          ContextValue(label: Text("Branch")) {
+            HStack(spacing: 5) {
+              Image(icon: .branch)
+                .font(Typography.icon(13))
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+              Text(verbatim: branch)
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+            }
+          }
+        }
+      }
+      .padding(.bottom, 12)
+    }
   }
 
   /// The context the breakdown was read for; a new one reads it again once the turn is over.
@@ -404,7 +503,7 @@ private struct ContextValue<Value: View>: View {
 
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
-      label.foregroundStyle(.secondary)
+      label.foregroundStyle(.secondary).layoutPriority(1)
       Spacer(minLength: 8)
       value.fontWeight(.medium).foregroundStyle(Palette.ink).multilineTextAlignment(.trailing).monospacedDigit()
     }
