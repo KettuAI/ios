@@ -127,6 +127,46 @@
         }
       }
     },
+    "%@ %lld%% left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 剩余 %2$lld%%"
+          }
+        }
+      }
+    },
+    "%@ %lld%% left, resets %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 剩余 %2$lld%%，%3$@ 重置"
+          }
+        }
+      }
+    },
+    "%@ %lld%% used": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 已用 %2$lld%%"
+          }
+        }
+      }
+    },
+    "%@ %lld%% used, resets %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 已用 %2$lld%%，%3$@ 重置"
+          }
+        }
+      }
+    },
     "%@ %lld%%, resets %@": {
       "localizations": {
         "zh-Hans": {
@@ -1945,6 +1985,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "剩余 %@"
+          }
+        }
+      }
+    },
+    "%@ left of %@'s %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 的%3$@剩余 %1$@"
+          }
+        }
+      }
+    },
+    "%@ left of %@'s week": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 本周剩余 %1$@"
+          }
+        }
+      }
+    },
+    "%@ left of its %@ 5 hours": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 5 小时限额的 %1$@"
+          }
+        }
+      }
+    },
+    "%@ left of its %@ week": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 每周限额的 %1$@"
+          }
+        }
+      }
+    },
+    "%@ left of its %@ window": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 窗口限额的 %1$@"
+          }
+        }
+      }
+    },
+    "%@ left of its 5 hours": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 小时限额的 %@"
+          }
+        }
+      }
+    },
+    "%@ left of its month": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本月限额的 %@"
+          }
+        }
+      }
+    },
+    "%@ left of its week": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本周限额的 %@"
+          }
+        }
+      }
+    },
+    "%@ left of its year": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全年限额的 %@"
           }
         }
       }
@@ -6771,6 +6901,26 @@
         }
       }
     },
+    "%lld%% left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余 %lld%%"
+          }
+        }
+      }
+    },
+    "%lld%% used": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用 %lld%%"
+          }
+        }
+      }
+    },
     "%lld%% · resets %@": {
       "localizations": {
         "zh-Hans": {
@@ -10835,6 +10985,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "到 %@ 时由你批准，或者写上说明退回。"
+          }
+        }
+      }
+    },
+    "At 0% left, sessions on this account wait for the window to reset; you can switch one to another agent and carry on. Routines pause before then and run after it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余 0% 后，这个账号上的会话会等窗口重置；你可以把会话切换到另一个智能体接着做。定时任务会在那之前暂停，重置后再运行。"
           }
         }
       }
@@ -33375,6 +33535,64 @@
           "stringUnit": {
             "state": "translated",
             "value": "已批准计划"
+          }
+        }
+      }
+    },
+    "Plan limit display": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限额显示方式"
+          }
+        }
+      }
+    },
+    "Plan limit display: Left": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "剩余"
+          }
+        }
+      }
+    },
+    "Plan limit display: Used": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Used"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已用"
+          }
+        }
+      }
+    },
+    "Plan limit hello left": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 剩余"
           }
         }
       }
