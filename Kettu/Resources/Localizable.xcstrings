@@ -1153,6 +1153,16 @@
         }
       }
     },
+    "%@ in all. Kettu cloud is off, so the report is only saved or shared locally.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %@。Kettu 云服务已关闭，报告仅保存到本地或手动分享。"
+          }
+        }
+      }
+    },
     "%@ in all. Sending uses %@'s Kettu account; sharing hands you the file.": {
       "localizations": {
         "zh-Hans": {
@@ -10885,6 +10895,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "最多 %lld 个字符"
+          }
+        }
+      }
+    },
+    "Attach the saved file to an issue if you want to share it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如需提交反馈，可将保存的文件附在 Issue 中。"
           }
         }
       }
@@ -24709,6 +24729,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "调用失败后 Kettu 会检查一遍这个服务器，结果在概览的状态里；命令型的服务器还可以看日志。"
+          }
+        }
+      }
+    },
+    "Kettu cloud is off on %@, so pages on Kettu cannot be changed here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已关闭 Kettu 云服务，无法在此修改发布在 Kettu 上的页面。"
+          }
+        }
+      }
+    },
+    "Kettu cloud is off on %@, so this page cannot be changed here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已关闭 Kettu 云服务，无法在此修改此页面。"
+          }
+        }
+      }
+    },
+    "Kettu cloud is off on %@. Connect a Cloudflare account in Settings › Sharing to publish.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已关闭 Kettu 云服务。可在「设置 › 分享」连接 Cloudflare 账号以发布。"
           }
         }
       }
