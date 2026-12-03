@@ -21527,6 +21527,16 @@
         }
       }
     },
+    "HarmonyOS app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HarmonyOS 应用"
+          }
+        }
+      }
+    },
     "Harness": {
       "localizations": {
         "zh-Hans": {
@@ -45635,6 +45645,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "它们属于另一个 Kettu 账号，不是这里登录的这个。用那个账号登录后就会回来。"
+          }
+        }
+      }
+    },
+    "They can ask to connect. Approve each one on %@ or on a paired phone.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "They can ask to connect. Approve each one on %@ or on a paired phone."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它们可以请求连接，可在 %@ 或已配对手机上批准每台设备。"
           }
         }
       }

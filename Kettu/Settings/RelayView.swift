@@ -57,7 +57,7 @@ final class RelayRegionStatus {
   func name(_ origin: String, main: String, language: String? = nil) -> String {
     if origin == main { return String(localized: "Main relay") }
     if let fallback = snapshot.names[origin] {
-      // 优先按当前应用展示语言选择区域多语言名称，切换语言后可即时生效。
+      // Pick the localized region label for the active app language so language switches apply immediately.
       let current =
         language ?? ShownLanguage.code ?? Bundle.main.preferredLocalizations.first
         ?? Locale.preferredLanguages.first
@@ -68,6 +68,21 @@ final class RelayRegionStatus {
     }
     return Relay.region(of: origin, main: main).map { String(localized: "Region \($0.uppercased())") }
       ?? String(localized: "Main relay")
+  }
+
+  /// Localized display name for a host-reported official relay status (`"Main relay"` or the
+  /// localized region name from verified lists), never exposing raw official domains or IPs.
+  func name(for status: KettuKit.RelayRegionStatus, main: String, language: String? = nil) -> String {
+    if status.id == "main" { return String(localized: "Main relay") }
+    if let origin = Relay.origin(of: status.url), snapshot.names[origin] != nil {
+      return name(origin, main: main, language: language)
+    }
+    if let origin = snapshot.regions.first(where: { $0.id == status.id })?.origin
+      ?? snapshot.originsById[status.id]
+    {
+      return name(origin, main: main, language: language)
+    }
+    return String(localized: "Region \(status.id.uppercased())")
   }
 
   /// "38 ms", this device's round trip to the region, once timed.
