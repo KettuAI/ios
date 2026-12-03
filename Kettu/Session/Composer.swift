@@ -133,15 +133,34 @@ struct ComposerArea: View {
     return prefix + inside
   }
 
-  /// The `@` word being typed, while the session's folder can be read and the draft has room.
+  /// Whether project files can be listed and attached via `@`.
+  private var canMentionFiles: Bool {
+    model.folder != nil && model.attachments.canMention
+  }
+
+  /// Whether the `@` mention picker can offer files, session browser tabs, terminals, devices, or plugins.
+  private var canOpenMention: Bool {
+    guard model.host.state.isConnected else { return false }
+    return canMentionFiles
+      || !model.host.browserTabs.tabs(for: model.id).isEmpty
+      || !SessionResource.of(model, matching: "").isEmpty
+      || !HostPlugins.of(model.host).mentionSources.isEmpty
+  }
+
+  /// The `@` word being typed, while files or session surfaces can be mentioned.
   private var mention: MentionQuery? {
-    guard focused, model.folder != nil, model.attachments.canMention else { return nil }
+    guard focused, canOpenMention else { return nil }
     return MentionQuery.at(model.draft, caret: caret)
   }
 
-  /// The folder whose files the active `@` mention lists, or nil when no `@` mention is open.
+  /// The folder whose files the active `@` mention lists, or nil when no `@` file mention is open.
   private var mentionFolder: String? {
-    mention != nil ? model.folder : nil
+    mention != nil && canMentionFiles ? model.folder : nil
+  }
+
+  /// The session id whose browser tabs should refresh when the `@` picker opens.
+  private var mentionBrowserSession: String? {
+    mention != nil ? model.id : nil
   }
 
   /// Unified prompt cache snapshot (hit rate, TTL expiry, and hit drop) for the tray and notices.
@@ -183,13 +202,22 @@ struct ComposerArea: View {
         )
         .padding(.horizontal, 8)
         .padding(.bottom, 8)
-      } else if let mention, let folder = model.folder {
+      } else if let mention {
+        let folder = canMentionFiles ? model.folder : nil
+        let fileRows = folder.map { files.rows(mention.query, used: MentionFiles.used(in: model.entries, folder: $0)) }
         MentionList(
-          rows: files.rows(mention.query, used: MentionFiles.used(in: model.entries, folder: folder)),
-          loading: files.paths == nil, resources: SessionResource.of(model, matching: mention.query),
+          rows: fileRows ?? [],
+          loading: folder != nil && files.paths == nil,
+          browserTabs: model.host.browserTabs.matching(mention.query, for: model.id),
+          resources: SessionResource.of(model, matching: mention.query),
           plugins: pluginMentions.groups
         ) {
-          pickMention($0, at: mention, in: folder)
+          if let folder { pickMention($0, at: mention, in: folder) }
+        } pickBrowserTab: { tab in
+          let (text, at) = mention.replaced(in: model.draft, with: tab.mention)
+          model.attachments.attachSurface(tab.ref, token: tab.mentionToken)
+          model.draft = text
+          moveCaret = at
         } pickResource: { resource in
           let (text, at) = mention.replaced(in: model.draft, with: String(resource.token.dropFirst()))
           model.attachments.attachSurface(resource.ref, token: resource.token)
@@ -313,10 +341,14 @@ struct ComposerArea: View {
       }
       await files.follow(model.host.client, folder: folder, updates: model.host.updates())
     }
+    .task(id: mentionBrowserSession) {
+      guard let sessionId = mentionBrowserSession else { return }
+      _ = await model.host.refreshBrowserTabs(for: sessionId)
+    }
     .onChange(of: mention?.query) { previous, query in
       if let query {
         pluginMentions.search(query, host: model.host)
-        if previous != nil, let folder = model.folder {
+        if previous != nil, let folder = mentionFolder {
           files.queryChanged(model.host.client, folder: folder)
         }
       } else {
@@ -947,7 +979,7 @@ struct ComposerArea: View {
   // MARK: Mentions and history
 
   private var mentionAction: (() -> Void)? {
-    guard model.folder != nil, model.attachments.canMention else { return nil }
+    guard canOpenMention else { return nil }
     return startMention
   }
 

@@ -458,6 +458,7 @@ struct SessionScreen: View {
         }
         replyRuns = runs
       }
+      await model.host.ensureBrowserTabs(for: model.id)
     }
     .task(id: isStep ? model.id : nil) {
       guard isStep else {
@@ -1345,8 +1346,9 @@ struct SessionScreen: View {
       sessionView(Text("Session info"), .info) { model.infoOpen = true }
     }
     .task {
-      // The terminals row names what runs, so the list is read before the page is first opened.
+      // The surfaces row names what runs, so terminals and browser tabs are read before opening.
       if let terminals = TerminalsModel.of(model.host), !terminals.loaded { await terminals.reload() }
+      _ = await model.host.refreshBrowserTabs(for: model.id)
     }
   }
 
@@ -1373,7 +1375,10 @@ struct SessionScreen: View {
   private var panels: [SessionPanel] {
     SessionPanel.allCases.filter { item in
       switch item {
-      case .surfaces: model.host.terminalAllowed || devices?.shows(for: model.id) == true
+      case .surfaces:
+        model.host.terminalAllowed
+          || devices?.shows(for: model.id) == true
+          || !model.host.browserTabs.tabs(for: model.id).isEmpty
       case .subSessions: model.session?.origin != .subagent
       default: true
       }
@@ -1395,12 +1400,17 @@ struct SessionScreen: View {
     }
   }
 
-  /// The session's terminals by what they run, the busy one first, and its devices.
+  /// The session's terminals by what they run, the busy one first, its devices, and its active browser tab.
   private var surfaceNames: [String] {
     let terminals = TerminalsModel.of(model.host)?.terminals(of: model.id) ?? []
     let running = terminals.filter(\.busy) + terminals.filter { !$0.busy }
-    let names = running.prefix(1).map { TerminalsModel.of(model.host)?.name($0) ?? $0.name }
-    return names + (devices?.devices(of: model.id).prefix(1).map(\.name) ?? [])
+    var names = running.prefix(1).map { TerminalsModel.of(model.host)?.name($0) ?? $0.name }
+    names += devices?.devices(of: model.id).prefix(1).map(\.name) ?? []
+    let tabs = model.host.browserTabs.tabs(for: model.id)
+    if let tab = tabs.first(where: \.active) ?? tabs.first {
+      names.append(tab.displayName)
+    }
+    return names
   }
 
   private func panelDetail(_ item: SessionPanel) -> String? {

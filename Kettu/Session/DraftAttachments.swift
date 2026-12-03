@@ -227,8 +227,7 @@ final class DraftAttachments {
   /// How the text mentions a terminal, tab or device, as the desktop writes it: its kind and
   /// enough of its id, since a name with spaces would end the mention.
   static func surfaceToken(kind: String, id: String) -> String {
-    let own = id.split(separator: ":").last.map(String.init) ?? id
-    return "@\(kind):" + String(own.filter { $0.isLetter || $0.isNumber }.prefix(8))
+    "@\(kind):" + SessionBrowserTab.shortId(for: id)
   }
 
   /// The mention token for a terminal, browser page, device, or plugin reference, or nil for other refs.
