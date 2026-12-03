@@ -512,7 +512,13 @@ struct ArchivedSessionsView: View {
             withAnimation(.snappy) { cleared = true }
           } label: {
             HStack(spacing: 6) {
-              ProjectFolderMark(size: 15, repo: repo)
+              ProjectIconMark(
+                icon: host.projectIcon(filter),
+                size: 15,
+                fallback: .folder(repo: repo),
+                defaultIconTint: Palette.iconInk,
+                dynamicType: false
+              )
               Text(verbatim: host.projectName(filter)).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
               Image(icon: .xCircle).font(Typography.icon(14)).foregroundStyle(.tertiary)
             }
@@ -540,7 +546,19 @@ struct ArchivedSessionsView: View {
                       ref: botRef, bot: host.bot(botRef.botId), sourceLabel: host.botSourceLabel(for: summary))
                   }
                 }
-                Text(subtitle(summary)).font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
+                HStack(spacing: 5) {
+                  if filter == nil, !summary.scratch, let icon = host.projectIcon(summary.projectPath) {
+                    ProjectIconMark(
+                      icon: icon,
+                      size: 12.5,
+                      fallback: .line(Palette.ink3),
+                      defaultIconTint: Palette.ink3,
+                      relativeTo: .footnote
+                    )
+                    .fixedSize()
+                  }
+                  Text(subtitle(summary)).font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)
+                }
                 if let parent = summary.parentId.flatMap({ host.summaries[$0] }) {
                   Text("Sub-session of \u{201C}\(parent.shownTitle)\u{201D}")
                     .font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1)

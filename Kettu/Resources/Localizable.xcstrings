@@ -8237,6 +8237,16 @@
         }
       }
     },
+    "AI": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI"
+          }
+        }
+      }
+    },
     "API key": {
       "localizations": {
         "zh-Hans": {
@@ -10177,6 +10187,16 @@
         }
       }
     },
+    "Analytics": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图表"
+          }
+        }
+      }
+    },
     "Android app": {
       "localizations": {
         "zh-Hans": {
@@ -11725,12 +11745,52 @@
         }
       }
     },
+    "Blue": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "蓝色"
+          }
+        }
+      }
+    },
     "Board": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "看板"
+          }
+        }
+      }
+    },
+    "Bolt": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "闪电"
+          }
+        }
+      }
+    },
+    "Book": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书本"
+          }
+        }
+      }
+    },
+    "Bookmark": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "书签"
           }
         }
       }
@@ -11911,6 +11971,16 @@
         }
       }
     },
+    "Brain": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大脑"
+          }
+        }
+      }
+    },
     "Branch": {
       "localizations": {
         "zh-Hans": {
@@ -11967,6 +12037,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "浏览器标签页"
+          }
+        }
+      }
+    },
+    "Bug": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调试"
           }
         }
       }
@@ -12843,6 +12923,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在 kettu.sh 上修改"
+          }
+        }
+      }
+    },
+    "Change project icon": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改项目图标"
           }
         }
       }
@@ -14049,6 +14139,16 @@
         }
       }
     },
+    "Cloud": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端"
+          }
+        }
+      }
+    },
     "Cloud storage": {
       "localizations": {
         "zh-Hans": {
@@ -14171,6 +14271,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Codex 的会话记录"
+          }
+        }
+      }
+    },
+    "Coffee": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日常"
           }
         }
       }
@@ -15735,6 +15845,16 @@
         }
       }
     },
+    "Could not update project icon": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更新项目图标"
+          }
+        }
+      }
+    },
     "Could not use the servers now: %@": {
       "localizations": {
         "zh-Hans": {
@@ -17011,6 +17131,26 @@
         }
       }
     },
+    "Customize icon": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义图标"
+          }
+        }
+      }
+    },
+    "Customize icon…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义图标…"
+          }
+        }
+      }
+    },
     "Daily": {
       "localizations": {
         "zh-Hans": {
@@ -17057,6 +17197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "数据"
+          }
+        }
+      }
+    },
+    "Database": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "数据库"
           }
         }
       }
@@ -17557,6 +17707,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "设计"
+          }
+        }
+      }
+    },
+    "Desktop": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "桌面端"
           }
         }
       }
@@ -19151,6 +19311,16 @@
         }
       }
     },
+    "Emoji": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emoji"
+          }
+        }
+      }
+    },
     "Empty until an agent draws it": {
       "localizations": {
         "zh-Hans": {
@@ -19333,6 +19503,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "请为这台设备输入名称。"
+          }
+        }
+      }
+    },
+    "Enter a single emoji.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入单个 Emoji。"
           }
         }
       }
@@ -19853,6 +20033,16 @@
         }
       }
     },
+    "Explore": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "探索"
+          }
+        }
+      }
+    },
     "Export as Markdown": {
       "localizations": {
         "zh-Hans": {
@@ -20049,6 +20239,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "自动对比官方和自建延迟并选用最快路径"
+          }
+        }
+      }
+    },
+    "Favorite": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "星标"
           }
         }
       }
@@ -20609,6 +20809,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "固定区域：%1$@（%2$@）"
+          }
+        }
+      }
+    },
+    "Flame": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "热门"
           }
         }
       }
@@ -21327,6 +21537,16 @@
         }
       }
     },
+    "Game": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "游戏"
+          }
+        }
+      }
+    },
     "General": {
       "localizations": {
         "zh-Hans": {
@@ -21403,6 +21623,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Git"
+          }
+        }
+      }
+    },
+    "Git branch": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分支"
           }
         }
       }
@@ -21843,6 +22073,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "请求头"
+          }
+        }
+      }
+    },
+    "Heart": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "喜欢"
           }
         }
       }
@@ -22399,6 +22639,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "我装好了"
+          }
+        }
+      }
+    },
+    "Icon color": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图标颜色"
+          }
+        }
+      }
+    },
+    "Icons": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图标"
+          }
+        }
+      }
+    },
+    "Idea": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "灵感"
           }
         }
       }
@@ -26025,6 +26295,16 @@
         }
       }
     },
+    "Lab": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实验"
+          }
+        }
+      }
+    },
     "Landscape view": {
       "localizations": {
         "zh-Hans": {
@@ -26321,6 +26601,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "启动时间、卡顿和内存超限退出，来自 iOS"
+          }
+        }
+      }
+    },
+    "Layers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "架构"
           }
         }
       }
@@ -27531,6 +27821,16 @@
         }
       }
     },
+    "Media": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "影像"
+          }
+        }
+      }
+    },
     "Medium": {
       "localizations": {
         "zh-Hans": {
@@ -27823,6 +28123,16 @@
         }
       }
     },
+    "Mobile": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移动端"
+          }
+        }
+      }
+    },
     "Mobile device request": {
       "localizations": {
         "zh-Hans": {
@@ -27939,6 +28249,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "允许在已授权项目内修改文件，禁止运行终端命令。"
+          }
+        }
+      }
+    },
+    "Module": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模块"
           }
         }
       }
@@ -28169,6 +28489,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在移动"
+          }
+        }
+      }
+    },
+    "Music": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音乐"
           }
         }
       }
@@ -29339,6 +29669,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已不在目录里"
+          }
+        }
+      }
+    },
+    "No matching icons.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的图标。"
           }
         }
       }
@@ -30541,6 +30881,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "不值得做"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "笔记"
           }
         }
       }
@@ -33121,6 +33471,16 @@
         }
       }
     },
+    "Orange": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "橙色"
+          }
+        }
+      }
+    },
     "Other comments": {
       "localizations": {
         "zh-Hans": {
@@ -34061,6 +34421,16 @@
         }
       }
     },
+    "Pink": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粉色"
+          }
+        }
+      }
+    },
     "Pinned": {
       "localizations": {
         "zh-Hans": {
@@ -34701,6 +35071,16 @@
         }
       }
     },
+    "Project details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目详情"
+          }
+        }
+      }
+    },
     "Project, %@": {
       "localizations": {
         "zh-Hans": {
@@ -35325,6 +35705,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "通过 gh 查看 Pull Request 及其检查结果。"
+          }
+        }
+      }
+    },
+    "Purple": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "紫色"
           }
         }
       }
@@ -36665,6 +37055,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在录屏 · %@"
+          }
+        }
+      }
+    },
+    "Red": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "红色"
           }
         }
       }
@@ -38553,6 +38953,26 @@
         }
       }
     },
+    "Robot": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "机器人"
+          }
+        }
+      }
+    },
+    "Rocket": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "火箭"
+          }
+        }
+      }
+    },
     "Role": {
       "localizations": {
         "zh-Hans": {
@@ -39481,6 +39901,16 @@
         }
       }
     },
+    "Saving…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在保存…"
+          }
+        }
+      }
+    },
     "Saw %lld of %lld turns": {
       "localizations": {
         "zh-Hans": {
@@ -39751,6 +40181,16 @@
         }
       }
     },
+    "Search icons…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索图标…"
+          }
+        }
+      }
+    },
     "Search memory": {
       "localizations": {
         "zh-Hans": {
@@ -39907,6 +40347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "保密"
+          }
+        }
+      }
+    },
+    "Security": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全"
           }
         }
       }
@@ -40547,6 +40997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "由 %@ 提供，不用账号"
+          }
+        }
+      }
+    },
+    "Server": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务器"
           }
         }
       }
@@ -42399,6 +42859,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "来源"
+          }
+        }
+      }
+    },
+    "Source code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码"
           }
         }
       }
@@ -46857,6 +47327,16 @@
         }
       }
     },
+    "This computer is offline.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此电脑已离线。"
+          }
+        }
+      }
+    },
     "This computer isn't connected to %@": {
       "localizations": {
         "zh-Hans": {
@@ -48825,6 +49305,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在设备上打字"
+          }
+        }
+      }
+    },
+    "Type or paste an emoji…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入或粘贴单个 Emoji…"
           }
         }
       }
@@ -51423,6 +51913,16 @@
         }
       }
     },
+    "Web": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网页"
+          }
+        }
+      }
+    },
     "Web access off": {
       "localizations": {
         "zh-Hans": {
@@ -52859,6 +53359,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 写的，可以修改"
+          }
+        }
+      }
+    },
+    "Yellow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "黄色"
           }
         }
       }

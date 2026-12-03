@@ -722,6 +722,7 @@ struct ComposerArea: View {
       }
     } else {
       let projectName = model.host.projectName(session.projectPath)
+      let projectIcon = model.summary?.scratch == true ? nil : model.host.projectIcon(session.projectPath)
       Button {
         model.infoOpen = true
       } label: {
@@ -742,10 +743,16 @@ struct ComposerArea: View {
           .layoutPriority(ComposerTrayPlaceLayout.hostNamePriority)
 
           HStack(spacing: 5) {
-            ProjectFolderMark(size: 15)
-              .opacity(connected || reconnecting ? 1 : 0.5)
-              .fixedSize()
-              .layoutPriority(ComposerTrayPlaceLayout.iconPriority)
+            ProjectIconMark(
+              icon: projectIcon,
+              size: 15,
+              fallback: .folder(),
+              defaultIconTint: Palette.iconInk,
+              dynamicType: false
+            )
+            .opacity(connected || reconnecting ? 1 : 0.5)
+            .fixedSize()
+            .layoutPriority(ComposerTrayPlaceLayout.iconPriority)
             Text(verbatim: projectName)
               .lineLimit(1)
               .truncationMode(.tail)
