@@ -78,7 +78,7 @@ struct HostSettingsPage: View {
       Text("What agents may use")
     }
     Section {
-      link(Text("Advanced"), icon: .wrench, value: nil) {
+      link(Text("Advanced"), icon: .wrench, value: advancedValue) {
         AdvancedPage(host: host)
       }
     } footer: {
@@ -141,6 +141,17 @@ struct HostSettingsPage: View {
     case .unsupported: String(localized: "Not on \(host.displayName)")
     case .older: String(localized: "Update needed")
     case .supported: onOff(settings.effectiveComputerUse.enabled)
+    }
+  }
+
+  private var advancedValue: String? {
+    let recording = admin.diagnostics?.recording != nil
+    let debugOn = admin.diagnostics?.debug.on == true
+    switch (recording, debugOn) {
+    case (true, true): return String(localized: "Recording · Debug mode")
+    case (true, false): return String(localized: "Recording")
+    case (false, true): return String(localized: "Debug mode")
+    case (false, false): return nil
     }
   }
 
@@ -337,12 +348,13 @@ extension HostPathPage {
   }
 }
 
-/// The rest of the host's settings: session titles, the proxy, Kettu's tools for every agent, and
-/// removing every session from the host's list.
-private struct AdvancedPage: View {
+/// The rest of the host's settings: proxy, Kettu's tools, host diagnostics (recording, detailed
+/// records, debug mode status and normal restart), and removing every session from the host's list.
+struct AdvancedPage: View {
   let host: HostModel
   @State private var removing = false
   @State private var failure: String?
+  @State private var notice: String?
 
   private var admin: HostAdminModel { host.admin }
 
@@ -377,6 +389,14 @@ private struct AdvancedPage: View {
             Text("Turn them off for one agent on its page.")
           }
         }
+        HostDiagnosticsSections(
+          host: host,
+          settings: settings,
+          onNotice: { message in
+            withAnimation { notice = message }
+          },
+          onFailure: { failure = $0 }
+        )
         Section {
           Button("Remove all sessions\u{2026}", role: .destructive) { removing = true }
             .disabled(sessionCount == 0 || !host.state.isConnected)
@@ -387,9 +407,25 @@ private struct AdvancedPage: View {
             Text("Clears the list on \(host.displayName) and every device. Agents keep their own transcripts.")
           }
         }
+      } else {
+        Section { LoadingRow(host: host) }
       }
     }
-    .formPage(Text("Advanced"))
+    .formPage(Text("Advanced"), computer: host)
+    .task { admin.start() }
+    .overlay(alignment: .bottom) {
+      if let notice {
+        ToastPill(icon: .check, text: Text(verbatim: notice))
+          .padding(.bottom, 24)
+          .transition(.move(edge: .bottom).combined(with: .opacity))
+          .task(id: notice) {
+            AccessibilityNotification.Announcement(notice).post()
+            try? await Task.sleep(for: .seconds(4))
+            withAnimation { self.notice = nil }
+          }
+      }
+    }
+    .animation(.snappy, value: notice)
     .alert(removeTitle, isPresented: $removing) {
       Button("Cancel", role: .cancel) {}
       Button("Remove all", role: .destructive, action: removeAll)

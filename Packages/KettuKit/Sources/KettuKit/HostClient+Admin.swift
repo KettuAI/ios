@@ -202,6 +202,33 @@ extension HostClient {
   /// Clears the host's session list; the agents keep their own transcripts.
   public func removeAllSessions() async throws { try await send("sessions.removeAll", .null) }
 
+  // MARK: Diagnostics
+
+  /// Current diagnostics state: active recording, debug mode status, and supported host actions.
+  public func diagnosticsStatus() async throws -> HostDiagnosticsStatus {
+    try await call("diagnostics.status")
+  }
+
+  /// Starts recording steps to reproduce on the host; desktop hosts only.
+  public func startDiagnosticsRecording() async throws -> HostDiagnosticsStatus {
+    try await call("diagnostics.startRecording")
+  }
+
+  /// Stops recording steps to reproduce on the host and returns the recorded span; desktop hosts only.
+  public func stopDiagnosticsRecording() async throws -> DiagnosticsStopRecordingResult {
+    try await call("diagnostics.stopRecording")
+  }
+
+  /// Deletes detailed record log files on the host; refused while detailed records are on.
+  public func clearVerboseRecords() async throws {
+    try await send("diagnostics.clearVerbose", .null)
+  }
+
+  /// Restarts the desktop app normally (leaving debug mode); never enables debug mode.
+  public func restartNormally() async throws {
+    try await send("diagnostics.restartNormally", .null)
+  }
+
   // MARK: Problem reports
 
   /// A bundle of the host's own logs for `description` over `range`, with the extras chosen;
@@ -210,7 +237,7 @@ extension HostClient {
     description: String, range: ReportRange, extras: [ReportExtra], context: ReportContext? = nil
   ) async throws -> DeviceReport {
     let request: JSONValue = [
-      "description": .string(description), "range": ["kind": .string(range.rawValue)],
+      "description": .string(description), "range": range.json,
       "extras": .array(extras.map { .string($0.rawValue) }), "context": context?.json ?? .null,
     ]
     let answer = try await channel.request("host.report", ["request": request])
