@@ -2399,6 +2399,46 @@
         }
       }
     },
+    "%@ on Wayland: apps can be read but not driven yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（Wayland）：目前只能读取应用，不能操作。"
+          }
+        }
+      }
+    },
+    "%@ on Wayland: screenshots ask you first, and input needs Cua’s GNOME helper.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（Wayland）：截图前会先问你，输入需要 Cua 的 GNOME 辅助程序。"
+          }
+        }
+      }
+    },
+    "%@ on Wayland: screenshots ask you first, and some input may not work.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（Wayland）：截图前会先问你，部分输入可能无效。"
+          }
+        }
+      }
+    },
+    "%@ on X11: apps can be read and driven, most actions in the foreground.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（X11）：可以读取和操作应用，多数操作在前台进行。"
+          }
+        }
+      }
+    },
     "%@ on average": {
       "localizations": {
         "zh-Hans": {
@@ -8465,6 +8505,16 @@
         }
       }
     },
+    "Accessibility": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "辅助功能"
+          }
+        }
+      }
+    },
     "Accessibility size": {
       "localizations": {
         "zh-Hans": {
@@ -9533,6 +9583,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "智能体用 Kettu 内置服务器上的市场工具发布，每次都会在会话里等你确认。%@"
+          }
+        }
+      }
+    },
+    "Agents read the windows of apps on %@ and click and type in them, in the background, for turns sent from %@. Each app asks you before its first use in a session.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在从 %2$@ 发出的回合里，智能体可以读取 %1$@ 上应用的窗口，并在后台点击和输入。每个应用在一个会话里第一次使用前都会先询问。"
           }
         }
       }
@@ -10695,6 +10755,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@批准"
+          }
+        }
+      }
+    },
+    "Apps you always allow from a session’s card show here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在会话卡片上选了“始终允许”的应用会显示在这里。"
           }
         }
       }
@@ -14653,6 +14723,26 @@
         }
       }
     },
+    "Computer use": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computer use"
+          }
+        }
+      }
+    },
+    "Computer use needs the desktop app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computer use 需要桌面应用"
+          }
+        }
+      }
+    },
     "Computer use not set up": {
       "localizations": {
         "zh-Hans": {
@@ -14683,12 +14773,32 @@
         }
       }
     },
+    "Computer use settings and permissions can only be changed on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Computer use 的设置和权限只能在 %@ 上更改。"
+          }
+        }
+      }
+    },
     "Computer use setup": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "设置 Computer use"
+          }
+        }
+      }
+    },
+    "Computer use state is not available": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法查看 Computer use 状态"
           }
         }
       }
@@ -15851,6 +15961,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "读不了 %1$@ 的文件 · %2$@"
+          }
+        }
+      }
+    },
+    "Could not read permissions from %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能读取 %@ 的权限状态。"
           }
         }
       }
@@ -26313,6 +26433,16 @@
         }
       }
     },
+    "Kettu’s desktop app drives desktop apps, and %@ runs Kettu without it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作桌面应用由 Kettu 桌面应用来做，而 %@ 上运行的 Kettu 不带桌面应用。"
+          }
+        }
+      }
+    },
     "Kettu’s desktop app publishes artifacts, and %@ runs Kettu without it.": {
       "localizations": {
         "zh-Hans": {
@@ -26821,6 +26951,16 @@
         }
       }
     },
+    "Let agents use %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许智能体使用 %@"
+          }
+        }
+      }
+    },
     "Let devices on your account find this computer": {
       "localizations": {
         "zh-Hans": {
@@ -26867,6 +27007,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "允许“%1$@”读取 %2$@ 里的文件？"
+          }
+        }
+      }
+    },
+    "Lets Kettu read apps’ windows and click and type in them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 Kettu 读取应用的窗口，并在里面点击和输入。"
+          }
+        }
+      }
+    },
+    "Lets Kettu take screenshots of apps’ windows.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 Kettu 截取应用窗口的画面。"
           }
         }
       }
@@ -28819,6 +28979,16 @@
         }
       }
     },
+    "Needs no permission. Windows of apps run as administrator cannot be used, and most actions in Electron apps bring the window to the front.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不需要额外授权。以管理员身份运行的应用窗口无法使用，Electron 应用里的多数操作会把窗口切到前台。"
+          }
+        }
+      }
+    },
     "Needs reconnecting": {
       "localizations": {
         "zh-Hans": {
@@ -29439,6 +29609,16 @@
         }
       }
     },
+    "No apps yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有应用"
+          }
+        }
+      }
+    },
     "No archived sessions": {
       "localizations": {
         "zh-Hans": {
@@ -29735,6 +29915,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "这里没有文件夹。"
+          }
+        }
+      }
+    },
+    "No graphical desktop was found for Kettu.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有找到 Kettu 可用的图形桌面。"
           }
         }
       }
@@ -30441,6 +30631,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有添加"
+          }
+        }
+      }
+    },
+    "Not allowed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未允许"
           }
         }
       }
@@ -31217,6 +31417,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "没有选中"
+          }
+        }
+      }
+    },
+    "Nothing to allow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无需授权"
           }
         }
       }
@@ -34017,6 +34227,16 @@
         }
       }
     },
+    "Password managers, terminals, system settings, browsers and Kettu itself are never used. Web pages open in Kettu’s browser.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码管理器、终端、系统设置、浏览器和 Kettu 自己永远不会被使用。网页请在 Kettu 的浏览器里打开。"
+          }
+        }
+      }
+    },
     "Past year · today outlined": {
       "localizations": {
         "zh-Hans": {
@@ -34133,6 +34353,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "暂停 Bot"
+          }
+        }
+      }
+    },
+    "Pause when you use the same app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你用同一个应用时暂停"
           }
         }
       }
@@ -40217,6 +40447,16 @@
         }
       }
     },
+    "Screen Recording": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "屏幕录制"
+          }
+        }
+      }
+    },
     "Screen of %@": {
       "localizations": {
         "zh-Hans": {
@@ -43805,6 +44045,16 @@
         }
       }
     },
+    "Stop from anywhere": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在任何地方停止"
+          }
+        }
+      }
+    },
     "Stop it and remove the worktree anyway": {
       "localizations": {
         "zh-Hans": {
@@ -44001,6 +44251,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "会停掉正在跑的一轮"
+          }
+        }
+      }
+    },
+    "Stops using the computer from any app, also while Kettu is in the background, where a label shows at the top of the screen.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在任何应用里停止使用电脑，Kettu 在后台时也行，那时屏幕顶部会显示一枚标签。"
           }
         }
       }
@@ -47383,6 +47643,16 @@
         }
       }
     },
+    "This build carries no Cua Driver, so agents cannot use the computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个版本没有带 Cua Driver，智能体无法使用电脑。"
+          }
+        }
+      }
+    },
     "This build of Kettu isn't updated from Settings": {
       "localizations": {
         "zh-Hans": {
@@ -49793,6 +50063,26 @@
         }
       }
     },
+    "Unknown": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知"
+          }
+        }
+      }
+    },
+    "Unknown desktop": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未知桌面"
+          }
+        }
+      }
+    },
     "Unknown model": {
       "localizations": {
         "zh-Hans": {
@@ -50289,6 +50579,16 @@
         }
       }
     },
+    "Update Kettu on %@ to view its Computer use status, permissions and allowed apps here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 %@ 上的 Kettu 后，就可以在这里查看它的 Computer use 状态、权限和始终允许的应用。"
+          }
+        }
+      }
+    },
     "Update Kettu on this %@ to pair with %@.": {
       "localizations": {
         "zh-Hans": {
@@ -50395,6 +50695,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "更新记忆"
+          }
+        }
+      }
+    },
+    "Update needed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要更新"
           }
         }
       }
@@ -54049,6 +54359,16 @@
         }
       }
     },
+    "Your click or key in the app an agent uses takes it over, and the agent waits; Hand back lets it go on.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在智能体正在用的应用里点击或按键时就算接管，智能体会等着；交还后它接着做。"
+          }
+        }
+      }
+    },
     "Your comment goes back to %@ with a send back": {
       "localizations": {
         "zh-Hans": {
@@ -55933,6 +56253,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "localhost, .internal"
+          }
+        }
+      }
+    },
+    "macOS asks for these for Kettu. If screenshots still fail after allowing Screen Recording, quit and reopen Kettu.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这两项权限由 macOS 授予 Kettu。允许屏幕录制后如果截图仍然失败，请退出并重新打开 Kettu。"
           }
         }
       }

@@ -201,9 +201,15 @@ public struct HostSettings: Codable, Hashable, Sendable {
   public var workflow: Workflow?
   /// Read-only cloud availability reported by the host; absent from older hosts, which are treated as on.
   public var cloud: Cloud?
+  /// Read-only computer use settings reported by the host; absent from older hosts and from hosts
+  /// without computer use (such as the daemon).
+  public var computerUse: ComputerUse?
 
   /// Effective host cloud availability, defaulting to `true` when older hosts omit `cloud`.
   public var cloudEnabled: Bool { cloud?.enabled ?? true }
+
+  /// Effective host computer use settings, defaulting to off when absent from older or headless hosts.
+  public var effectiveComputerUse: ComputerUse { computerUse ?? .default }
 
   public struct Cloud: Codable, Hashable, Sendable {
     /// Whether Kettu's cloud services are turned on for this host; read-only for paired devices.
@@ -214,11 +220,78 @@ public struct HostSettings: Codable, Hashable, Sendable {
     }
   }
 
+  /// Read-only computer use settings of the host; changes stay local to the computer.
+  public struct ComputerUse: Hashable, Sendable {
+    /// An app always allowed for computer use on the host.
+    public struct App: Codable, Hashable, Sendable, Identifiable {
+      /// Bundle identifier on macOS, or lowercased executable file name on Windows and Linux.
+      public var id: String
+      public var name: String
+
+      public init(id: String, name: String) {
+        self.id = id
+        self.name = name
+      }
+    }
+
+    public var enabled: Bool
+    /// Apps the user allowed for every session on the host.
+    public var allowedApps: [App]
+    /// Whether a click or key in the app an agent uses pauses the agent until handed back.
+    public var pauseOnUse: Bool
+    /// Global Electron accelerator that stops computer use from anywhere; empty means the platform default.
+    public var stopShortcut: String
+
+    public static let `default` = ComputerUse(enabled: false, allowedApps: [], pauseOnUse: true, stopShortcut: "")
+
+    public init(enabled: Bool, allowedApps: [App] = [], pauseOnUse: Bool = true, stopShortcut: String = "") {
+      self.enabled = enabled
+      self.allowedApps = allowedApps
+      self.pauseOnUse = pauseOnUse
+      self.stopShortcut = stopShortcut
+    }
+  }
+
   public struct Workflow: Codable, Hashable, Sendable {
     /// How many step sessions work at once across the host's tasks.
     public var maxWorkingSteps: Int
 
     public static let workingStepLimits = Array(1...12)
+  }
+}
+
+extension HostSettings.ComputerUse: Codable {
+  private enum Keys: String, CodingKey { case enabled, allowedApps, pauseOnUse, stopShortcut }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: Keys.self)
+    guard let enabled = try? container.decode(Bool.self, forKey: .enabled) else {
+      self = .default
+      return
+    }
+    self.enabled = enabled
+    if let rawApps = try? container.decodeIfPresent([JSONValue].self, forKey: .allowedApps) {
+      var seen: Set<String> = []
+      var parsed: [App] = []
+      for item in rawApps {
+        guard let id = item["id"]?.stringValue, !id.isEmpty, id.count <= 512,
+          let name = item["name"]?.stringValue, name.count <= 512,
+          seen.insert(id).inserted
+        else { continue }
+        parsed.append(App(id: id, name: name))
+      }
+      allowedApps = parsed
+    } else {
+      allowedApps = []
+    }
+    pauseOnUse = (try? container.decodeIfPresent(Bool.self, forKey: .pauseOnUse)) ?? true
+    if let shortcut = try? container.decodeIfPresent(String.self, forKey: .stopShortcut),
+      ComputerUseShortcut.isValid(shortcut)
+    {
+      stopShortcut = shortcut
+    } else {
+      stopShortcut = ""
+    }
   }
 }
 
@@ -904,11 +977,14 @@ public struct HostDetails: Codable, Hashable, Sendable {
   public var relayMeasure: Bool?
   /// Listing a Windows host's drives with `paths.drives`; absent from hosts before it.
   public var drives: Bool?
+  /// Reading the host's computer use state (`computer.status` and read-only `computerUse` in
+  /// `settings.get`), which the desktop app has and the daemon does not; absent from older hosts.
+  public var computerUse: Bool?
 
   public init(
     name: String, version: String, system: String, sharing: Bool, updates: Bool, remoteUpdateFlow: Bool? = nil,
     remoteSwitch: Bool, remoteReset: Bool, ownRelay: Bool? = nil, dualRelay: Bool? = nil,
-    relayMeasure: Bool? = nil, drives: Bool? = nil
+    relayMeasure: Bool? = nil, drives: Bool? = nil, computerUse: Bool? = nil
   ) {
     self.name = name
     self.version = version
@@ -922,6 +998,7 @@ public struct HostDetails: Codable, Hashable, Sendable {
     self.dualRelay = dualRelay
     self.relayMeasure = relayMeasure
     self.drives = drives
+    self.computerUse = computerUse
   }
 }
 

@@ -33,6 +33,12 @@ final class HostAdminModel {
   /// What the host publishes and with which accounts; nil until read, and on a host that
   /// publishes nothing.
   private(set) var sharing: SharingStatus?
+  /// Read-only computer use runtime status of the host; nil until read, when unsupported, or on failure.
+  private(set) var computerStatus: ComputerUseStatus?
+  /// Whether the last `computer.status` read failed on a host that supports computer use.
+  private(set) var computerStatusFailed = false
+  /// Whether the host supports reading computer use state (`host.info.computerUse`).
+  var computerUseSupport: ComputerUseSupport { ComputerUseSupport(details: details) }
   /// Whether the host hands its agents memory; nil until read, and from hosts without memory.
   private(set) var memoryOn: Bool?
   /// Why the last read failed, as when the host is older than these requests.
@@ -69,8 +75,10 @@ final class HostAdminModel {
         case .foreground:
           self.refreshRemote()
           self.refreshUpdatesIfNeeded()
+          self.refreshComputerStatusIfNeeded()
         case .resumed:
           self.refreshUpdatesIfNeeded()
+          self.refreshComputerStatusIfNeeded()
         case .event(let json):
           if let event = HostAdminEvent(json: json) { self.apply(event) }
           if json["type"]?.stringValue == "memory.changed" { self.readMemory() }
@@ -107,6 +115,20 @@ final class HostAdminModel {
           updateTracker.reconciledAfterReconnect(detailsVersion: readDetails.version, status: nil)
         }
         if readDetails.sharing { self.sharing = try? await client.sharingStatus() }
+        if readDetails.computerUse == true {
+          do {
+            self.computerStatus = try await client.computerStatus()
+            self.computerStatusFailed = false
+          } catch is CancellationError {
+            throw CancellationError()
+          } catch {
+            self.computerStatus = nil
+            self.computerStatusFailed = true
+          }
+        } else {
+          self.computerStatus = nil
+          self.computerStatusFailed = false
+        }
         self.memoryOn = (try? await client.memoryOverview())?.enabled
       } catch is CancellationError {
       } catch {
@@ -135,9 +157,54 @@ final class HostAdminModel {
     }
   }
 
+  /// Refreshes the host's read-only computer use runtime status when the host supports it.
+  func refreshComputerStatus() async {
+    guard let client, host?.state.isConnected == true, details?.computerUse == true else { return }
+    do {
+      computerStatus = try await client.computerStatus()
+      computerStatusFailed = false
+    } catch is CancellationError {
+    } catch {
+      computerStatus = nil
+      computerStatusFailed = true
+    }
+  }
+
+  /// Reloads host settings, details, and computer use runtime status, e.g. on pull-to-refresh.
+  func refreshComputerUse() async {
+    guard let client, host?.state.isConnected == true else { return }
+    do {
+      async let readSettings = client.hostSettings()
+      async let readDetails = client.hostDetails()
+      let (nextSettings, nextDetails) = try await (readSettings, readDetails)
+      settings = nextSettings
+      details = nextDetails
+      readError = nil
+      if nextDetails.computerUse == true {
+        await refreshComputerStatus()
+      } else {
+        computerStatus = nil
+        computerStatusFailed = false
+      }
+    } catch is CancellationError {
+    } catch {
+      if details?.computerUse == true {
+        computerStatus = nil
+        computerStatusFailed = true
+      }
+    }
+  }
+
+  private func refreshComputerStatusIfNeeded() {
+    guard host?.state.isConnected == true, details?.computerUse == true else { return }
+    Task { await refreshComputerStatus() }
+  }
+
   private func apply(_ event: HostAdminEvent) {
     switch event {
-    case .settingsChanged(let settings): self.settings = settings
+    case .settingsChanged(let settings):
+      self.settings = settings
+      refreshComputerStatusIfNeeded()
     case .remoteChanged(let status): remote = status
     case .sharingChanged(let status): sharing = status
     case .updatesChanged(let status):

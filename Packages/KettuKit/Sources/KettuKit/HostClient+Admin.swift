@@ -157,6 +157,9 @@ extension HostClient {
 
   public func hostDetails() async throws -> HostDetails { try await call("host.info") }
 
+  /// Read-only computer use runtime status of the host (driver availability and system permissions).
+  public func computerStatus() async throws -> ComputerUseStatus { try await call("computer.status") }
+
   public func updateStatus() async throws -> HostUpdateStatus { try await call("updates.status") }
   public func checkForUpdate() async throws -> HostUpdateStatus { try await call("updates.check") }
 
