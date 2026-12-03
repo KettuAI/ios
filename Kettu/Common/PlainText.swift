@@ -221,6 +221,34 @@ private struct PlainTextView: UIViewRepresentable {
     let lineHeight = font.lineHeight
     let minHeight = lineHeight * CGFloat(lines.lowerBound)
     let maxHeight = lineHeight * CGFloat(lines.upperBound)
+    let previousLayoutWidth = coordinator.lastLayoutWidth
+    coordinator.lastLayoutWidth = width
+    let widthChanged = previousLayoutWidth.map { abs($0 - width) > 0.5 } ?? true
+    if widthChanged,
+      view.markedTextRange == nil,
+      coordinator.currentChipCount > 0 || !chipTitles.isEmpty || textNow.contains("://")
+    {
+      let enabled = context.environment.isEnabled
+      let isDark = context.environment.colorScheme == .dark
+      let colorChanged =
+        coordinator.lastBaseStyle?.enabled != enabled || coordinator.lastBaseStyle?.dark != isDark
+      let textColor: UIColor =
+        if !colorChanged, let cached = coordinator.baseTypingColor {
+          cached
+        } else {
+          UIColor(enabled ? Palette.ink : Palette.disabled)
+        }
+      syncStyles(
+        in: view,
+        coordinator: coordinator,
+        font: font,
+        textColor: textColor,
+        enabled: enabled,
+        dark: isDark,
+        forceFullRewrite: false,
+        proposedWidth: width
+      )
+    }
     let hasChipLineSpacing = coordinator.lastBaseStyle?.hasChipLineSpacing ?? false
     let currentTextLength = (textNow as NSString).length
 
@@ -351,11 +379,13 @@ private struct PlainTextView: UIViewRepresentable {
     textColor: UIColor,
     enabled: Bool,
     dark: Bool,
-    forceFullRewrite: Bool
+    forceFullRewrite: Bool,
+    proposedWidth: CGFloat? = nil
   ) {
     let storage = view.textStorage
     let textLength = storage.length
     let textNow = storage.string
+    let nsText = textNow as NSString
 
     let links = textNow.contains("://") ? ComposerChip.links(in: textNow) : []
     let rawDesired = PlainTextStylePlanner.desiredSpans(
@@ -369,12 +399,20 @@ private struct PlainTextView: UIViewRepresentable {
 
     // Resolve each candidate chip once and store its exact `trail` so desired and applied chip
     // spans match 1:1 when diffing.
+    let chipMaxWidth = availableChipWidth(in: view, coordinator: coordinator, proposedWidth: proposedWidth)
     var resolvedChips: [PlainTextChipSpan] = []
     var builtChips: [PlainTextChipSpan: ComposerChip] = [:]
     if !rawDesired.chips.isEmpty {
       resolvedChips.reserveCapacity(rawDesired.chips.count)
       for candidate in rawDesired.chips {
-        if let chip = ComposerChip.of(candidate.token, title: candidate.title),
+        let trailingReserve = Self.trailingReserveWidth(after: candidate.range, in: nsText, font: font)
+        if let chip = ComposerChip.of(
+          candidate.token,
+          title: candidate.title,
+          font: font,
+          maxWidth: chipMaxWidth,
+          trailingReserve: trailingReserve
+        ),
           candidate.range.length > chip.hidden
         {
           let resolved = PlainTextChipSpan(range: candidate.range, token: candidate.token, title: chip.trail)
@@ -409,7 +447,6 @@ private struct PlainTextView: UIViewRepresentable {
       return
     }
 
-    let nsText = textNow as NSString
     let actualSpans: PlainTextStyledSpans
     if coordinator.hasAppliedSpecialSpans, textLength > 0, !forceFullRewrite, coordinator.lastBaseStyle == nextBase {
       actualSpans = Self.readAppliedSpans(from: storage, text: nsText)
@@ -541,6 +578,34 @@ private struct PlainTextView: UIViewRepresentable {
     return PlainTextStyledSpans(references: references, tinted: tinted, chips: chips)
   }
 
+  private func availableChipWidth(
+    in view: KeyTextView,
+    coordinator: Coordinator,
+    proposedWidth: CGFloat? = nil
+  ) -> CGFloat? {
+    let rawWidth: CGFloat
+    if let proposedWidth, proposedWidth > 0 {
+      rawWidth = proposedWidth
+    } else if view.bounds.width > 0 {
+      rawWidth = view.bounds.width
+    } else if let cached = coordinator.lastLayoutWidth, cached > 0 {
+      rawWidth = cached
+    } else {
+      return nil
+    }
+    let horizontalInsets =
+      view.textContainerInset.left
+      + view.textContainerInset.right
+      + view.textContainer.lineFragmentPadding * 2
+    return max(0, rawWidth - horizontalInsets)
+  }
+
+  private static func trailingReserveWidth(after range: NSRange, in text: NSString, font: UIFont) -> CGFloat {
+    guard let trailing = ComposerChipLayoutMath.trailingPunctuationRange(after: range, in: text) else { return 0 }
+    let punctuation = text.substring(with: trailing)
+    return (punctuation as NSString).size(withAttributes: [.font: font]).width
+  }
+
   private static func resetAttributes(
     in storage: NSTextStorage,
     range: NSRange,
@@ -551,8 +616,7 @@ private struct PlainTextView: UIViewRepresentable {
     guard range.length > 0, NSMaxRange(range) <= storage.length else { return }
     storage.addAttribute(.foregroundColor, value: textColor, range: range)
     storage.addAttribute(.font, value: font, range: range)
-    storage.removeAttribute(.composerChip, range: range)
-    storage.removeAttribute(.kern, range: range)
+    ComposerChip.removeAttributes(in: storage, range: range)
     storage.removeAttribute(.plainTextReference, range: range)
     storage.removeAttribute(.plainTextTinted, range: range)
     if hasChipLineSpacing {
@@ -582,7 +646,7 @@ private struct PlainTextView: UIViewRepresentable {
       storage.addAttribute(.plainTextTinted, value: true, range: range)
     }
     for chipSpan in spans.chips where NSMaxRange(chipSpan.range) <= length {
-      if let chip = builtChips[chipSpan] ?? ComposerChip.of(chipSpan.token, title: chipSpan.title) {
+      if let chip = builtChips[chipSpan] ?? ComposerChip.of(chipSpan.token, title: chipSpan.title, font: font) {
         ComposerChip.apply(chip, to: storage, range: chipSpan.range, font: font)
       }
     }
@@ -603,10 +667,9 @@ private struct PlainTextView: UIViewRepresentable {
   ) {
     let current = view.typingAttributes
     let hasStaleSpecialKey =
-      current[.composerChip] != nil
+      ComposerChip.hasChipAttributes(in: current)
       || current[.plainTextReference] != nil
       || current[.plainTextTinted] != nil
-      || current[.kern] != nil
     let currentFont = current[.font] as? UIFont
     let currentParagraph = current[.paragraphStyle] as? NSParagraphStyle
     let paragraphMatches =
@@ -658,6 +721,7 @@ private struct PlainTextView: UIViewRepresentable {
     var hasAppliedSpecialSpans = false
     var currentChipCount = 0
     var cachedSize: SizeCache?
+    var lastLayoutWidth: CGFloat?
     var hadDeletionSinceSizeCache = false
     /// True after user editing so style updates can keep the caret visible without fighting manual scrolling.
     var hasRecentEdit = false
@@ -693,7 +757,11 @@ private struct PlainTextView: UIViewRepresentable {
       let offset = textLayoutManager.offset(from: textLayoutManager.documentRange.location, to: location)
       guard offset > 0, offset < storage.length else { return true }
       var range = NSRange()
-      guard storage.attribute(.composerChip, at: offset, effectiveRange: &range) != nil else { return true }
+      guard
+        storage.attribute(
+          .composerChip, at: offset, longestEffectiveRange: &range,
+          in: NSRange(location: 0, length: storage.length)) != nil
+      else { return true }
       return offset == range.location
     }
 
