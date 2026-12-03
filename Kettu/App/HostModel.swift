@@ -478,6 +478,11 @@ final class HostModel: Identifiable {
   private(set) var usesKettuRelay = false
   /// Per-host relay route preference (`auto`, `own`, or `official`).
   private(set) var relayRoutePreference: RelayRoutePreference = .auto
+  /// Direct LAN/VPN addresses last reported by this host.
+  private(set) var directAddresses: [DirectAddress] = []
+
+  /// Whether both an official Kettu relay and an owner-hosted relay are available for this host.
+  var isDualRelay: Bool { ownRelayEndpoint != nil && usesKettuRelay }
 
   /// Keeps which account the host belongs to, its relay id, and dual-relay endpoints from KnownHost.
   func remember(_ known: KnownHost) {
@@ -497,6 +502,7 @@ final class HostModel: Identifiable {
     let official = known.relay?.usesOfficialRelay(main: main) ?? false
     if usesKettuRelay != official { usesKettuRelay = official }
     if relayRoutePreference != known.relayRoutePreference { relayRoutePreference = known.relayRoutePreference }
+    if directAddresses != known.addresses { directAddresses = known.addresses }
     if info.ownRelay != endpoint?.url { info.ownRelay = endpoint?.url }
   }
 
@@ -505,6 +511,35 @@ final class HostModel: Identifiable {
     guard let remote, relayRoutePreference != preference else { return }
     relayRoutePreference = preference
     Task { await remote.setRelayRoutePreference(preference) }
+  }
+
+  /// Localized display name for an official relay origin, never exposing raw official hostnames or IPs.
+  func officialRelayRegionName(for origin: String) -> String {
+    let main = app?.account.services.relay ?? CloudServices.current.relay
+    if let status = app?.account.regionStatus {
+      return status.name(origin, main: main)
+    }
+    if origin == main { return String(localized: "Main relay") }
+    if let region = Relay.region(of: origin, main: main) {
+      return String(localized: "Region \(region.uppercased())")
+    }
+    return String(localized: "Main relay")
+  }
+
+  /// Privacy-safe localized description of how this device currently reaches the host.
+  var reachLabel: String? {
+    let main = app?.account.services.relay ?? CloudServices.current.relay
+    switch reach {
+    case .direct(let address)?:
+      return String(localized: "Direct · \(address.host)")
+    case .relay(let origin, let region)? where RelayUse.isOwnReach(origin: origin, region: region, main: main):
+      return String(localized: "Own relay · \(OwnRelay.name(origin))")
+    case .relay(let origin, _)?:
+      let regionName = officialRelayRegionName(for: origin)
+      return String(localized: "Official relay · \(regionName)")
+    case .missed?, nil:
+      return nil
+    }
   }
 
   /// Whether the host belongs to another account than `signedIn`, so it is folded away.

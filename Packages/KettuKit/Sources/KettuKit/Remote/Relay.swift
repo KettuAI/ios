@@ -115,10 +115,11 @@ public enum Relay {
   }
 
   /// The region a relay other than the main one stands for, by the first label of its host, as
-  /// `hk` for `https://hk.relay.kettu.sh`; nil for the main relay.
+  /// `hk` for `https://hk.relay.kettu.sh`; nil for the main relay or bare IP hosts.
   public static func region(of origin: String, main: String) -> String? {
     guard let host = URLComponents(string: origin)?.host?.lowercased(),
-      host != URLComponents(string: main)?.host?.lowercased()
+      host != URLComponents(string: main)?.host?.lowercased(),
+      !RelayRegions.isIPHost(host)
     else { return nil }
     return host.split(separator: ".").first.map(String.init)
   }

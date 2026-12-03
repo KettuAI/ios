@@ -10,6 +10,7 @@ struct RemoteAccessPage: View {
   @Environment(AppModel.self) private var app
   @State private var failure: String?
   @State private var renaming = false
+  @State private var measuringRelays = false
 
   private var admin: HostAdminModel { host.admin }
 
@@ -40,7 +41,8 @@ struct RemoteAccessPage: View {
 
   @ViewBuilder private func content(_ settings: HostSettings, _ status: RemoteAccessStatus) -> some View {
     let alwaysOn = admin.details?.remoteSwitch == false
-    let line = StatusLine(status: status)
+    let main = app.account.services.relay
+    let line = StatusLine(status: status) { app.account.regionStatus.name(for: $0, main: main) }
     Section {
       LabeledContent {
         statusBadge(on: settings.remote.enabled)
@@ -279,9 +281,10 @@ struct RemoteAccessPage: View {
       switch host.reach {
       case .direct?: return String(localized: "Online · direct, LAN")
       case .relay(let origin, let region)? where RelayUse.isOwnReach(origin: origin, region: region, main: main):
-        return String(localized: "Online · through \(OwnRelay.name(origin))")
-      case .relay(_, let region?)?: return String(localized: "Online · relay, \(region)")
-      case .relay?: return String(localized: "Online · relay")
+        return String(localized: "Online · Own relay · \(OwnRelay.name(origin))")
+      case .relay(let origin, _)?:
+        let regionName = app.account.regionStatus.name(origin, main: main)
+        return String(localized: "Online · Official relay · \(regionName)")
       default: return String(localized: "Online")
       }
     }
@@ -317,6 +320,20 @@ struct RemoteAccessPage: View {
     }
   }
 
+  /// Triggers a host-side probe across official relay regions when supported by the host.
+  private func measureHostRelays() {
+    guard !measuringRelays else { return }
+    measuringRelays = true
+    Task {
+      defer { measuringRelays = false }
+      do {
+        try await host.client.measureRelays()
+      } catch {
+        failure = error.localizedDescription
+      }
+    }
+  }
+
   private var model: String { UIDevice.current.model }
 
   // MARK: Relay
@@ -334,12 +351,12 @@ struct RemoteAccessPage: View {
       }
       regionRows(status)
     } header: {
-      Text("Relays")
+      regionsHeader(showMeasure: settings.remote.relay && admin.details?.relayMeasure != false)
     } footer: {
       FormFootnoteMark {
         if case .on(let relays) = status.relay, !relays.isEmpty, status.ownRelay == nil {
           Text(
-            "Signed in to each at once; a device uses whichever joins first. Change relay settings on \(host.displayName)."
+            "Automatically connects to the main relay, the fastest regions for \(host.displayName), and regions preferred by your paired devices. Change relay settings on \(host.displayName)."
           )
         } else {
           Text("Change relay settings on \(host.displayName).")
@@ -353,6 +370,8 @@ struct RemoteAccessPage: View {
     let officialOn = settings.remote.kettuRelayEnabled
     let ownOn = settings.remote.isOwnRelayEnabled
     let keptOwn = settings.remote.ownRelay
+    let disableWarning = RelayDisableWarning.evaluate(
+      target: .official, officialEnabled: officialOn, ownEnabled: ownOn, status: status, excluding: app.deviceId)
 
     Section {
       LabeledContent {
@@ -364,7 +383,7 @@ struct RemoteAccessPage: View {
             if officialOn, case .signedOut = status.relay {
               Text("\(host.displayName) is signed out of Kettu")
             } else {
-              Text("Run by Kettu, with your Kettu account.")
+              Text("Automatically joins the main relay and fastest regions.")
             }
           }
           .font(Typography.facts)
@@ -394,7 +413,7 @@ struct RemoteAccessPage: View {
       FormFootnoteMark {
         if officialOn && ownOn {
           Text(
-            "Both relays run at once; devices use whichever connects fastest. Change relay settings on \(host.displayName)."
+            "Both relays run at once; pairing codes carry both routes. Change relay switches on \(host.displayName)."
           )
         } else if !officialOn && !ownOn {
           Text("Local network, a VPN or SSH only. Change relay settings on \(host.displayName).")
@@ -404,14 +423,29 @@ struct RemoteAccessPage: View {
       }
     }
 
+    if let disableWarning {
+      let count = disableWarning.offlineDevices.count
+      let names = disableWarning.offlineDevices.prefix(3).map(\.name).formatted(.list(type: .and))
+      Section {
+        Banner(tone: .warn, icon: .alert) {
+          Text(
+            "^[\(count) paired device](inflect: true) (\(names)) is currently offline. Before turning off either relay on \(host.displayName), let offline devices reconnect to sync both routes or update their pairing link."
+          )
+        }
+        .formBareRow()
+      }
+    }
+
     if officialOn, case .on(let relays) = status.relay, !relays.isEmpty {
       Section {
         ForEach(relays) { relay in RegionRow(relay: relay) }
       } header: {
-        Text("Regions")
+        regionsHeader(showMeasure: admin.details?.relayMeasure != false)
       } footer: {
         FormFootnoteMark {
-          Text("Signed in to each at once; a device uses whichever joins first.")
+          Text(
+            "Automatically connects to the main relay, the fastest regions for \(host.displayName), and regions preferred by your paired devices."
+          )
         }
       }
     }
@@ -465,7 +499,7 @@ struct RemoteAccessPage: View {
         Section {
           regionRows(status)
         } header: {
-          Text("Regions")
+          regionsHeader(showMeasure: admin.details?.relayMeasure != false)
         } footer: {
           regionsNote(status)
         }
@@ -510,6 +544,32 @@ struct RemoteAccessPage: View {
     }
   }
 
+  @ViewBuilder private func regionsHeader(showMeasure: Bool) -> some View {
+    HStack {
+      Text("Automatic regions")
+      Spacer(minLength: 8)
+      if showMeasure {
+        Button {
+          measureHostRelays()
+        } label: {
+          HStack(spacing: 5) {
+            if measuringRelays {
+              DotMatrix(phase: .fetch, size: 12, tint: Palette.primaryInk)
+              Text("Testing…")
+            } else {
+              Image(icon: .refresh).font(Typography.icon(13))
+              Text("Test")
+            }
+          }
+          .font(Typography.facts)
+          .foregroundStyle(Palette.primaryInk)
+        }
+        .buttonStyle(.plain)
+        .disabled(measuringRelays)
+      }
+    }
+  }
+
   @ViewBuilder private func regionRows(_ status: RemoteAccessStatus) -> some View {
     if case .on(let relays) = status.relay, status.ownRelay == nil {
       ForEach(relays) { relay in RegionRow(relay: relay) }
@@ -519,7 +579,9 @@ struct RemoteAccessPage: View {
   @ViewBuilder private func regionsNote(_ status: RemoteAccessStatus) -> some View {
     FormFootnoteMark {
       if case .on(let relays) = status.relay, !relays.isEmpty, status.ownRelay == nil {
-        Text("Signed in to each at once; a device uses whichever joins first.")
+        Text(
+          "Automatically connects to the main relay, the fastest regions for \(host.displayName), and regions preferred by your paired devices."
+        )
       }
     }
   }
@@ -537,7 +599,8 @@ private func found(_ status: RemoteAccessStatus, own: [DirectAddress]) -> [Direc
   return addresses.filter { !own.contains($0) }
 }
 
-/// One relay the host signs in to, with how it is doing.
+/// One official relay region the host automatically connects to, showing only its localized
+/// display name, live connection state, and host-measured round-trip latency.
 private struct RegionRow: View {
   let relay: KettuKit.RelayRegionStatus
   @Environment(AppModel.self) private var app
@@ -546,10 +609,15 @@ private struct RegionRow: View {
     let (state, color) = look
     let title = app.account.regionStatus.name(for: relay, main: app.account.services.relay)
     HStack(spacing: 10) {
-      Circle().fill(color).frame(width: 7, height: 7).frame(width: 28)
+      Circle().fill(color).frame(width: 7, height: 7).frame(width: 20)
       Text(verbatim: title).lineLimit(1)
-      Spacer(minLength: 4)
-      state.foregroundStyle(color == Palette.ok ? AnyShapeStyle(.secondary) : AnyShapeStyle(color))
+      Spacer(minLength: 8)
+      if let rtt = relay.rtt, relay.connection.state == "connected" {
+        Pill(Text(verbatim: "\(rtt) ms"), tone: rtt < 80 ? .ok : .neutral)
+      }
+      state
+        .font(Typography.scaled(14, relativeTo: .subheadline))
+        .foregroundStyle(color == Palette.ok ? AnyShapeStyle(Palette.ink3) : AnyShapeStyle(color))
     }
     .accessibilityElement(children: .combine)
   }
@@ -577,7 +645,7 @@ private struct StatusLine {
   var detail: String?
   var retry: Retry?
 
-  init(status: RemoteAccessStatus) {
+  init(status: RemoteAccessStatus, regionName: (KettuKit.RelayRegionStatus) -> String) {
     let online = status.online.count
     let devices = Inflected.text("^[\(online) device](inflect: true) online")
     switch status.state {
@@ -603,7 +671,7 @@ private struct StatusLine {
         case "connected":
           self.init(
             title: String(localized: "On"),
-            detail: [devices, String(localized: "through \(name)")].joined(separator: " · "))
+            detail: [devices, String(localized: "Own relay · \(name)")].joined(separator: " · "))
         case "failed", "refused", "retrying", "conflict":
           self.init(title: String(localized: "Can't reach \(name)"), detail: devices, retry: .relay)
         default:
@@ -613,7 +681,7 @@ private struct StatusLine {
       }
       var targets: [String] = []
       if case .on(let relays) = status.relay {
-        targets.append(contentsOf: relays.filter { $0.connection.state == "connected" }.map(\.id))
+        targets.append(contentsOf: relays.filter { $0.connection.state == "connected" }.map(regionName))
       }
       if ownConn?.state == "connected" { targets.append(name) }
       if !targets.isEmpty {
@@ -639,7 +707,7 @@ private struct StatusLine {
     case "connected":
       var regions: [String] = []
       if case .on(let relays) = status.relay {
-        regions = relays.filter { $0.connection.state == "connected" }.map(\.id)
+        regions = relays.filter { $0.connection.state == "connected" }.map(regionName)
       }
       self.init(
         title: String(localized: "Connected to the relay"), detail: ([devices] + regions).joined(separator: " · "))
@@ -812,7 +880,7 @@ struct DevicePage: View {
             }
           }
         } else {
-          FormLoadingRow()
+          DotMatrix(phase: .think, size: 15, tint: Palette.ink3).frame(maxWidth: .infinity)
         }
       } header: {
         Text("Activity")
@@ -839,9 +907,13 @@ struct DevicePage: View {
 
   private var onlineLine: String {
     guard isThis else { return String(localized: "Online") }
+    let main = app.account.services.relay
     switch host.reach {
-    case .relay: return String(localized: "Online · via relay")
-    case .direct: return String(localized: "Online · direct")
+    case .relay(let origin, let region) where RelayUse.isOwnReach(origin: origin, region: region, main: main):
+      return String(localized: "Online · Own relay")
+    case .relay(let origin, _):
+      return String(localized: "Online · Official relay · \(app.account.regionStatus.name(origin, main: main))")
+    case .direct: return String(localized: "Online · Direct")
     default: return String(localized: "Online")
     }
   }
@@ -957,7 +1029,7 @@ struct DeviceActivityPage: View {
             ActivityRow(event: event, host: host)
           }
         } else {
-          FormLoadingRow()
+          DotMatrix(phase: .think, size: 15, tint: Palette.ink3).frame(maxWidth: .infinity)
         }
       } header: {
         ComputerHeader(info: host.info, name: host.displayName)
