@@ -48,6 +48,7 @@ struct SessionScreen: View {
   /// The thread follows new output until the user drags it up, and again once back at the end.
   @State private var following = true
   @State private var followPace = FollowPace()
+  @State private var listScroller = ThreadListScroller()
   /// The bottom area's height: the composer, the dock, the reply box or the queue.
   @State private var bottomHeight: CGFloat = 0
   /// Tracks docked keyboard overlap explicitly so dismissed keyboards never leave a stale bottom gap.
@@ -92,8 +93,7 @@ struct SessionScreen: View {
   @State private var outlineHeld = false
   /// The height the outline's list opens at, level with the bar's thumb.
   @State private var outlineAnchor: CGFloat = 0
-  /// Active outline scrub and jump tasks, cancelled whenever a newer selection arrives.
-  @State private var scrubTask: Task<Void, Never>?
+  /// Active outline/find jump task, cancelled whenever a newer selection arrives.
   @State private var revealTask: Task<Void, Never>?
   @Environment(\.taskBelow) private var taskBelow
 
@@ -336,7 +336,8 @@ struct SessionScreen: View {
       hiddenAbove = nil
       keptTop = nil
       following = true
-      scrubTask?.cancel()
+      followPace.cancel()
+      listScroller.cancel()
       revealTask?.cancel()
       track.reset()
       outlineOpen = false
@@ -503,6 +504,9 @@ struct SessionScreen: View {
         } else {
           menu = nil
           planOpen = false
+          followPace.cancel()
+          listScroller.cancel()
+          revealTask?.cancel()
           app.sessionUnfocused(screen)
           model.disappear(screen)
           // A sound stops when its session leaves the screen, as on the desktop.
@@ -527,254 +531,272 @@ struct SessionScreen: View {
     let shown = entered || reduceMotion
     // A List, whose cells size themselves: a LazyVStack in a ScrollView livelocked its layout at
     // full CPU when scrolled, its estimates for rows taller than the screen never settling.
-    return ScrollViewReader { proxy in
-      List {
-        Group {
-          if start > 0 || model.older != nil {
-            // A hair high, so the item held in place moves no more than that.
-            Color.clear.frame(height: 1)
-              .listRowInsets(EdgeInsets())
-              .onAppear { askEarlier() }
-          }
-          if let step, step.sentBack != nil {
-            StepSentBackNote(step: step).listRowInsets(Self.rowInsets)
-          }
-          ForEach(Array(items.enumerated().dropFirst(start)), id: \.element.id) { index, item in
-            ConversationItemView(
-              item: item, model: model, latest: index == items.count - 1 && thread.session.status.isRunning
-            )
-            // Only a row whose item changed is drawn again, not every row each time the screen is.
-            .equatable()
-            .environment(\.threadMarks, marks(item))
-            .opacity(waiting && item.isUser ? 0.5 : 1)
-            .modifier(EntranceRise(entered: shown, delay: 0.02 * Double(max(0, index - firstRising))))
-            .modifier(ReadingMark(item: item, track: track))
-            .listRowInsets(Self.insets(item))
-          }
-          Group {
-            if waiting, items.last?.isUser == true { WorktreeWaitNote() }
-            if let worktree = summary?.worktree {
-              WorktreeStateCard(model: model, worktree: worktree)
+    // Scrolling is driven through `ThreadListScroller` rather than `ScrollViewReader` so every
+    // UIKit `scrollToItem` call runs outside SwiftUI's update cycle with live bounds checks.
+    return List {
+      Group {
+        if start > 0 || model.older != nil {
+          // A hair high, so the item held in place moves no more than that.
+          Color.clear.frame(height: 1)
+            .background {
+              ThreadListProbe(scroller: listScroller)
+                .frame(width: 1, height: 1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
-            if thread.session.status == .authRequired {
-              SignedOutLine(model: model, agentId: thread.session.agentId)
-            }
-          }
-          .listRowInsets(Self.rowInsets)
-          Group {
-            if thread.session.status.isRunning {
-              RunStatusLine(session: thread.session, run: model.runActivity, host: model.host)
-              // The phone has no live view of the computer, so it says where there is one.
-              if thread.session.computer?.app != nil {
-                QuietLine(icon: .computer, text: Text("Watch live and take over in Kettu on \(model.host.displayName)"))
-                  .padding(.top, -4)
-              }
-            } else if let limit = LimitReachedNotice.limit(model, thread.session) {
-              LimitReachedNotice(model: model, session: thread.session, limit: limit)
-            }
-          }
-          .modifier(EntranceRise(entered: shown, delay: 0.02 * Double(max(0, items.count - firstRising))))
-          .listRowInsets(Self.rowInsets)
-          Color.clear.frame(height: 0).id(ConversationEnd.id)
-            .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 6, trailing: 16))
+            .listRowInsets(EdgeInsets())
+            .onAppear { askEarlier() }
         }
-        .listRowSeparator(.hidden)
-        .listRowBackground(Color.clear)
-      }
-      .listStyle(.plain)
-      .scrollContentBackground(.hidden)
-      // The outline is the thread's scroll bar, drawn in its place.
-      .scrollIndicators(.hidden)
-      .environment(\.defaultMinListRowHeight, 0)
-      .environment(\.replyRuns, replyRuns)
-      .environment(
-        \.sideChatPassage,
-        thread.session.sideChat == nil
-          ? nil
-          : SideChatPassage(sessionId: model.id) { passage in
-            model.sideQuote = passage
-            model.sideChatOpen = true
+        if let step, hasStepSentBack {
+          StepSentBackNote(step: step).listRowInsets(Self.rowInsets)
+        }
+        ForEach(Array(items.enumerated().dropFirst(start)), id: \.element.id) { index, item in
+          ConversationItemView(
+            item: item, model: model, latest: index == items.count - 1 && thread.session.status.isRunning
+          )
+          // Only a row whose item changed is drawn again, not every row each time the screen is.
+          .equatable()
+          .environment(\.threadMarks, marks(item))
+          .opacity(waiting && item.isUser ? 0.5 : 1)
+          .modifier(EntranceRise(entered: shown, delay: 0.02 * Double(max(0, index - firstRising))))
+          .modifier(ReadingMark(item: item, track: track))
+          .listRowInsets(Self.insets(item))
+        }
+        Group {
+          if waiting, items.last?.isUser == true { WorktreeWaitNote() }
+          if let worktree = summary?.worktree {
+            WorktreeStateCard(model: model, worktree: worktree)
           }
+          if thread.session.status == .authRequired {
+            SignedOutLine(model: model, agentId: thread.session.agentId)
+          }
+        }
+        .listRowInsets(Self.rowInsets)
+        Group {
+          if thread.session.status.isRunning {
+            RunStatusLine(session: thread.session, run: model.runActivity, host: model.host)
+            // The phone has no live view of the computer, so it says where there is one.
+            if thread.session.computer?.app != nil {
+              QuietLine(icon: .computer, text: Text("Watch live and take over in Kettu on \(model.host.displayName)"))
+                .padding(.top, -4)
+            }
+          } else if let limit = LimitReachedNotice.limit(model, thread.session) {
+            LimitReachedNotice(model: model, session: thread.session, limit: limit)
+          }
+        }
+        .modifier(EntranceRise(entered: shown, delay: 0.02 * Double(max(0, items.count - firstRising))))
+        .listRowInsets(Self.rowInsets)
+        Color.clear.frame(height: 0)
+          .background {
+            ThreadListProbe(scroller: listScroller)
+              .frame(width: 1, height: 1)
+              .allowsHitTesting(false)
+              .accessibilityHidden(true)
+          }
+          .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 6, trailing: 16))
+      }
+      .listRowSeparator(.hidden)
+      .listRowBackground(Color.clear)
+    }
+    .listStyle(.plain)
+    .scrollContentBackground(.hidden)
+    // The outline is the thread's scroll bar, drawn in its place.
+    .scrollIndicators(.hidden)
+    .environment(\.defaultMinListRowHeight, 0)
+    .environment(\.replyRuns, replyRuns)
+    .environment(
+      \.sideChatPassage,
+      thread.session.sideChat == nil
+        ? nil
+        : SideChatPassage(sessionId: model.id) { passage in
+          model.sideQuote = passage
+          model.sideChatOpen = true
+        }
+    )
+    .environment(\.answersInDock, docks(thread.session))
+    .buttonStyle(.borderless)
+    // Room for the capsule that floats over the top of the thread; the task's crumb takes its own.
+    .contentMargins(
+      .top, !model.host.state.isConnected && model.host.signal == .failed && step?.summary == nil ? 44 : 8,
+      for: .scrollContent
+    )
+    .defaultScrollAnchor(.bottom)
+    .scrollDismissesKeyboard(.interactively)
+    // One rounded reading for both the distance to the end and the outline: to 2 pt within 160 pt of
+    // the end, to 12 pt further up, so most scrolling changes nothing.
+    .onScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
+      let visibleHeight = max(
+        0,
+        geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
       )
-      .environment(\.answersInDock, docks(thread.session))
-      .buttonStyle(.borderless)
-      // Room for the capsule that floats over the top of the thread; the task's crumb takes its own.
-      .contentMargins(
-        .top, !model.host.state.isConnected && model.host.signal == .failed && step?.summary == nil ? 44 : 8,
-        for: .scrollContent
-      )
-      .defaultScrollAnchor(.bottom)
-      .scrollDismissesKeyboard(.interactively)
-      // One rounded reading for both the distance to the end and the outline: to 2 pt within 160 pt of
-      // the end, to 12 pt further up, so most scrolling changes nothing.
-      .onScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
-        let visibleHeight = max(
-          0,
-          geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
+      let rawToEnd =
+        geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
+        - geometry.contentOffset.y
+      let step: CGFloat = rawToEnd < 160 ? 2 : 12
+      return ThreadOutlineScroll(
+        offset: Double((geometry.contentOffset.y / step).rounded() * step),
+        toEnd: Double((rawToEnd / step).rounded() * step),
+        viewportHeight: Double((visibleHeight / 4).rounded() * 4),
+        contentHeight: Double((geometry.contentSize.height / step).rounded() * step))
+    } action: { old, scroll in
+      let new = CGFloat(scroll.toEnd)
+      let oldToEnd = CGFloat(old.toEnd)
+      if (new > 120) != farFromEnd { farFromEnd = new > 120 }
+      // Following stops on the user's own drag up, never on new output.
+      if scrollState.dragging && new > oldToEnd + 2 && following {
+        following = false
+      } else if following && !scrollState.dragging && scrollState.phase == .idle && new > oldToEnd + 2 {
+        // A row that grew once drawn, as a card that reads its state, keeps the end in view.
+        scrollToEnd(animated: false, requireIdle: true)
+      }
+      if new < 40 && (!following || newBelow) {
+        following = true
+        newBelow = false
+      }
+      track.setFollowing(following)
+      track.apply(scroll)
+    }
+    .onChange(of: following, initial: true) { _, now in
+      track.setFollowing(now)
+    }
+    .onScrollGeometryChange(for: Bool.self) {
+      $0.contentOffset.y + $0.contentInsets.top > 4
+    } action: { _, now in
+      underBar = now
+    }
+    .overlay(alignment: .top) { TopBarGround(shown: underBar) }
+    .onScrollPhaseChange { _, phase in
+      scrollState.dragging = phase == .interacting
+      track.setScrolling(phase == .interacting || phase == .decelerating)
+      if phase == .interacting {
+        followPace.cancel()
+        listScroller.cancel()
+        if planOpen { closePlan() }
+      }
+      scrollState.phase = phase
+      if phase == .idle {
+        keyboard.reconcileIfNeeded()
+        if wantsEarlier { drawEarlier() }
+      }
+    }
+    #if DEBUG
+      // The scroll bench moves the list as a finger would, so following lets go of the end.
+      .onChange(of: SessionBench.shared.driving) { _, driving in
+        scrollState.dragging = driving
+        track.setScrolling(driving)
+      }
+    #endif
+    .onChange(of: items.dropFirst(start).first?.id) {
+      // Drawn above the item that was on top, which stays where it was, or below the end
+      // while the thread follows it.
+      track.invalidateOffscreen()
+      guard let top = keptTop else { return }
+      keptTop = nil
+      if following {
+        scrollToEnd(animated: false)
+      } else {
+        scrollToEntry(top, animated: false)
+      }
+    }
+    .onAppear {
+      if following { scrollToEnd(animated: false) }
+    }
+    .onChange(of: finder.current) { _, target in
+      guard model.finding, let target else { return }
+      following = false
+      reveal(target, at: finder.position(of: target))
+    }
+    .task(id: drawnLive == model.id ? model.revealOnOpen?.entryId : nil) {
+      // A search hit opened the session on one of its messages, once its live thread is drawn.
+      guard drawnLive == model.id, let target = model.revealOnOpen else { return }
+      model.revealOnOpen = nil
+      following = false
+      try? await Task.sleep(for: .milliseconds(120))
+      reveal(target.entryId, at: target.pos)
+    }
+    .onChange(of: model.mark) { old, new in
+      keepWindow(old, new)
+      if following || Self.sentByUser(old, new) {
+        following = true
+        follow()
+      } else if new.count >= old.count && !newBelow && !Self.olderOnly(old, new) {
+        newBelow = true
+      }
+    }
+    .onChange(of: thread.session.status) {
+      if following { follow() }
+    }
+    // The dock, the reply box or the queue can take the composer's place after the thread first
+    // lands at its end, and the end has to stay above whatever is there.
+    .onChange(of: bottomHeight) {
+      guard following else { return }
+      // On the next turn, once the list has the new inset.
+      scrollToEnd(animated: false)
+    }
+    .background {
+      KeyboardShowFollow(observer: keyboard) {
+        guard following, !scrollState.dragging else { return }
+        scrollToEnd(animated: false)
+      }
+    }
+    .overlay(alignment: .bottom) {
+      Group {
+        if farFromEnd {
+          Group {
+            if docks(thread.session), model.dockRequest != nil, !model.replyingInstead {
+              WaitingBelowChip(agentName: model.agentName) { jump() }
+            } else {
+              JumpButton(state: jumpState(thread)) { jump() }
+            }
+          }
+          .padding(.bottom, 12)
+          .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.8)))
+        }
+      }
+      // The animation covers the floating button alone, not the whole thread's list.
+      .animation(.easeOut(duration: 0.18), value: farFromEnd)
+    }
+    .overlay(alignment: .top) {
+      Group {
+        if model.loadingOlder {
+          ProgressView().padding(.top, 12).transition(.opacity)
+        }
+      }
+      .animation(.easeOut(duration: 0.15), value: model.loadingOlder)
+    }
+    .overlay {
+      // The thread fades behind the outline's card, so the card never mixes with its text.
+      Palette.app.opacity(0.66)
+        .opacity(outlineHeld || outlineOpen ? 1 : 0)
+        .animation(.easeOut(duration: 0.25), value: outlineHeld || outlineOpen)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+    .overlay {
+      if outline.rows.count > 1 {
+        OutlineScrubber(
+          rows: outline.rows, track: track,
+          hits: model.finding ? Set(finder.matches) : [], pinned: model.finding || outlineOpen,
+          time: messageTime, held: $outlineHeld,
+          pass: { scrub(to: $0) },
+          land: { reveal($0, at: outline.pos(of: $0)) },
+          openList: { y in
+            outlineAnchor = y
+            outlineOpen = true
+          }
         )
-        let rawToEnd =
-          geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
-          - geometry.contentOffset.y
-        let step: CGFloat = rawToEnd < 160 ? 2 : 12
-        return ThreadOutlineScroll(
-          offset: Double((geometry.contentOffset.y / step).rounded() * step),
-          toEnd: Double((rawToEnd / step).rounded() * step),
-          viewportHeight: Double((visibleHeight / 4).rounded() * 4),
-          contentHeight: Double((geometry.contentSize.height / step).rounded() * step))
-      } action: { old, scroll in
-        let new = CGFloat(scroll.toEnd)
-        let oldToEnd = CGFloat(old.toEnd)
-        if (new > 120) != farFromEnd { farFromEnd = new > 120 }
-        // Following stops on the user's own drag up, never on new output.
-        if scrollState.dragging && new > oldToEnd + 2 && following {
-          following = false
-        } else if following && !scrollState.dragging && scrollState.phase == .idle && new > oldToEnd + 2 {
-          // A row that grew once drawn, as a card that reads its state, keeps the end in view.
-          proxy.scrollTo(ConversationEnd.id, anchor: .bottom)
-        }
-        if new < 40 && (!following || newBelow) {
-          following = true
-          newBelow = false
-        }
-        track.setFollowing(following)
-        track.apply(scroll)
       }
-      .onChange(of: following, initial: true) { _, now in
-        track.setFollowing(now)
-      }
-      .onScrollGeometryChange(for: Bool.self) {
-        $0.contentOffset.y + $0.contentInsets.top > 4
-      } action: { _, now in
-        underBar = now
-      }
-      .overlay(alignment: .top) { TopBarGround(shown: underBar) }
-      .onScrollPhaseChange { _, phase in
-        scrollState.dragging = phase == .interacting
-        track.setScrolling(phase == .interacting || phase == .decelerating)
-        if phase == .interacting && planOpen { closePlan() }
-        scrollState.phase = phase
-        if phase == .idle {
-          keyboard.reconcileIfNeeded()
-          if wantsEarlier { drawEarlier() }
-        }
-      }
-      #if DEBUG
-        // The scroll bench moves the list as a finger would, so following lets go of the end.
-        .onChange(of: SessionBench.shared.driving) { _, driving in
-          scrollState.dragging = driving
-          track.setScrolling(driving)
-        }
-      #endif
-      .onChange(of: items.dropFirst(start).first?.id) {
-        // Drawn above the item that was on top, which stays where it was, or below the end
-        // while the thread follows it.
-        track.invalidateOffscreen()
-        guard let top = keptTop else { return }
-        keptTop = nil
-        if following {
-          proxy.scrollTo(ConversationEnd.id, anchor: .bottom)
-        } else {
-          proxy.scrollTo(top, anchor: .top)
-        }
-      }
-      .onAppear { proxy.scrollTo(ConversationEnd.id, anchor: .bottom) }
-      .onChange(of: finder.current) { _, target in
-        guard model.finding, let target else { return }
-        following = false
-        reveal(target, at: finder.position(of: target), proxy)
-      }
-      .task(id: drawnLive == model.id ? model.revealOnOpen?.entryId : nil) {
-        // A search hit opened the session on one of its messages, once its live thread is drawn.
-        guard drawnLive == model.id, let target = model.revealOnOpen else { return }
-        model.revealOnOpen = nil
-        following = false
-        try? await Task.sleep(for: .milliseconds(120))
-        reveal(target.entryId, at: target.pos, proxy)
-      }
-      .onChange(of: model.mark) { old, new in
-        keepWindow(old, new)
-        if following || Self.sentByUser(old, new) {
-          following = true
-          follow(proxy)
-        } else if new.count >= old.count && !newBelow && !Self.olderOnly(old, new) {
-          newBelow = true
-        }
-      }
-      .onChange(of: thread.session.status) {
-        if following { follow(proxy) }
-      }
-      // The dock, the reply box or the queue can take the composer's place after the thread first
-      // lands at its end, and the end has to stay above whatever is there.
-      .onChange(of: bottomHeight) {
-        guard following else { return }
-        // On the next turn, once the list has the new inset.
-        Task { proxy.scrollTo(ConversationEnd.id, anchor: .bottom) }
-      }
-      .background {
-        KeyboardShowFollow(observer: keyboard) {
-          guard following, !scrollState.dragging else { return }
-          Task { proxy.scrollTo(ConversationEnd.id, anchor: .bottom) }
-        }
-      }
-      .overlay(alignment: .bottom) {
-        Group {
-          if farFromEnd {
-            Group {
-              if docks(thread.session), model.dockRequest != nil, !model.replyingInstead {
-                WaitingBelowChip(agentName: model.agentName) { jump(proxy) }
-              } else {
-                JumpButton(state: jumpState(thread)) { jump(proxy) }
-              }
-            }
-            .padding(.bottom, 12)
-            .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.8)))
-          }
-        }
-        // The animation covers the floating button alone, not the whole thread's list.
-        .animation(.easeOut(duration: 0.18), value: farFromEnd)
-      }
-      .overlay(alignment: .top) {
-        Group {
-          if model.loadingOlder {
-            ProgressView().padding(.top, 12).transition(.opacity)
-          }
-        }
-        .animation(.easeOut(duration: 0.15), value: model.loadingOlder)
-      }
-      .overlay {
-        // The thread fades behind the outline's card, so the card never mixes with its text.
-        Palette.app.opacity(0.66)
-          .opacity(outlineHeld || outlineOpen ? 1 : 0)
-          .animation(.easeOut(duration: 0.25), value: outlineHeld || outlineOpen)
-          .allowsHitTesting(false)
-          .accessibilityHidden(true)
-      }
-      .overlay {
-        if outline.rows.count > 1 {
-          OutlineScrubber(
-            rows: outline.rows, track: track,
-            hits: model.finding ? Set(finder.matches) : [], pinned: model.finding || outlineOpen,
-            time: messageTime, held: $outlineHeld,
-            pass: { scrub(to: $0, proxy) },
-            land: { reveal($0, at: outline.pos(of: $0), proxy) },
-            openList: { y in
-              outlineAnchor = y
-              outlineOpen = true
-            }
-          )
-        }
-      }
-      .overlay {
-        outlineList(proxy)
-          .animation(
-            reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.36, dampingFraction: 0.86),
-            value: outlineOpen
-          )
-      }
-      .task(id: "\(model.id):\(model.userMessages):\(drawnLive ?? "")") {
-        await outline.refresh(model)
-        track.setRows(outline.rows)
-      }
+    }
+    .overlay {
+      outlineList
+        .animation(
+          reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.36, dampingFraction: 0.86),
+          value: outlineOpen
+        )
+    }
+    .task(id: "\(model.id):\(model.userMessages):\(drawnLive ?? "")") {
+      await outline.refresh(model)
+      track.setRows(outline.rows)
     }
     .overlay(alignment: .top) {
       Group {
@@ -991,26 +1013,93 @@ struct SessionScreen: View {
     }
   }
 
-  /// Keeps the end in view, by whole lines eased over 160 ms.
-  private func follow(_ proxy: ScrollViewProxy) {
+  private var hasStepSentBack: Bool {
+    step?.view != nil && step?.sentBack != nil
+  }
+
+  private func bottomScrollTarget() -> ThreadListScrollPlan.Target? {
+    guard model.thread != nil else { return nil }
+    let items = model.items
+    let start = drawnStart(items)
+    return .bottom(
+      expectedMinimumRows: ThreadListScrollPlan.expectedMinimumRows(
+        itemCount: items.count,
+        drawnStart: start,
+        hasEarlierSentinel: start > 0 || model.older != nil,
+        hasStepSentBack: hasStepSentBack
+      )
+    )
+  }
+
+  private func entryScrollTarget(_ entryId: String) -> ThreadListScrollPlan.Target? {
+    guard model.thread != nil else { return nil }
+    let items = model.items
+    let start = drawnStart(items)
+    let hasEarlier = start > 0 || model.older != nil
+    guard let index = items.firstIndex(where: { $0.id == entryId }),
+      let rowIndex = ThreadListScrollPlan.rowIndex(
+        itemIndex: index,
+        itemCount: items.count,
+        drawnStart: start,
+        hasEarlierSentinel: hasEarlier,
+        hasStepSentBack: hasStepSentBack
+      )
+    else {
+      return nil
+    }
+    return .item(
+      rowIndex: rowIndex,
+      expectedMinimumRows: ThreadListScrollPlan.expectedMinimumRows(
+        itemCount: items.count,
+        drawnStart: start,
+        hasEarlierSentinel: hasEarlier,
+        hasStepSentBack: hasStepSentBack
+      )
+    )
+  }
+
+  private func scrollToEnd(animated: Bool, requireIdle: Bool = false) {
+    listScroller.scrollToBottom(
+      animated: animated,
+      stopIfUserDragging: true,
+      onlyIf: {
+        following && !scrollState.dragging && (!requireIdle || scrollState.phase == .idle)
+      },
+      resolveTarget: { bottomScrollTarget() }
+    )
+  }
+
+  private func scrollToEntry(_ entryId: String, animated: Bool) {
+    listScroller.scrollToRow(
+      position: .top,
+      animated: animated,
+      stopIfUserDragging: false,
+      resolveTarget: { entryScrollTarget(entryId) }
+    )
+  }
+
+  /// Keeps the end in view, paced so streaming updates do not restart the scroll on every chunk.
+  private func follow() {
     if reduceMotion {
-      proxy.scrollTo(ConversationEnd.id, anchor: .bottom)
+      scrollToEnd(animated: false)
       return
     }
     followPace.run {
-      guard following else { return }
-      withAnimation(.easeOut(duration: FollowPace.ease)) { proxy.scrollTo(ConversationEnd.id, anchor: .bottom) }
+      guard following, !scrollState.dragging else { return }
+      scrollToEnd(animated: true)
     }
   }
 
-  private func jump(_ proxy: ScrollViewProxy) {
+  private func jump() {
     following = true
     newBelow = false
-    if reduceMotion {
-      proxy.scrollTo(ConversationEnd.id, anchor: .bottom)
-    } else {
-      withAnimation(.spring(response: 0.45, dampingFraction: 1)) { proxy.scrollTo(ConversationEnd.id, anchor: .bottom) }
-    }
+    followPace.cancel()
+    listScroller.scrollToBottom(
+      animated: !reduceMotion,
+      stopIfUserDragging: false,
+      onlyIf: { following },
+      resolveTarget: { bottomScrollTarget() }
+    )
   }
 
   private func jumpState(_ thread: ThreadState) -> JumpState {
@@ -1085,12 +1174,12 @@ struct SessionScreen: View {
   }
 
   /// The outline's list, grown out of the bar's thumb with the row being read level with it.
-  private func outlineList(_ proxy: ScrollViewProxy) -> some View {
+  private var outlineList: some View {
     OutlineListLayer(
       rows: outline.rows, track: track, anchorY: outlineAnchor, open: $outlineOpen, time: messageTime,
       pick: { id in
         outlineOpen = false
-        reveal(id, at: outline.pos(of: id), proxy)
+        reveal(id, at: outline.pos(of: id))
       })
   }
 
@@ -1101,8 +1190,8 @@ struct SessionScreen: View {
 
   /// Shows a message the outline's thumb passes, at once and only from what has been read; the one
   /// it is let go on is revealed in full.
-  private func scrub(to entryId: String, _ proxy: ScrollViewProxy) {
-    scrubTask?.cancel()
+  private func scrub(to entryId: String) {
+    followPace.cancel()
     revealTask?.cancel()
     model.makeWaitingRows()
     let items = model.items
@@ -1110,26 +1199,16 @@ struct SessionScreen: View {
     following = false
     track.setFollowing(false)
     track.anchor(on: entryId)
-    guard index < drawnStart(items) else {
-      proxy.scrollTo(entryId, anchor: .top)
-      return
+    if index < drawnStart(items) {
+      windowGeneration = model.threadGeneration
+      hiddenAbove = index
     }
-    windowGeneration = model.threadGeneration
-    hiddenAbove = index
-    scrubTask = Task {
-      try? await Task.sleep(for: .milliseconds(30))
-      guard !Task.isCancelled else { return }
-      proxy.scrollTo(entryId, anchor: .top)
-    }
+    scrollToEntry(entryId, animated: false)
   }
 
-  /// Draws the thread down to a message of the user's and scrolls to it, reading the host's
-  /// earlier pages until it is here.
-  private func reveal(_ entryId: String, _ proxy: ScrollViewProxy) { reveal(entryId, at: nil, proxy) }
-
   /// Reveals a message, reading back to its turn in one page first when its position is known.
-  private func reveal(_ entryId: String, at pos: Int?, _ proxy: ScrollViewProxy) {
-    scrubTask?.cancel()
+  private func reveal(_ entryId: String, at pos: Int? = nil) {
+    followPace.cancel()
     revealTask?.cancel()
     // Stop following before loading earlier pages so prepended items never snap the list back to the end.
     following = false
@@ -1159,11 +1238,11 @@ struct SessionScreen: View {
       track.anchor(on: entryId)
       try? await Task.sleep(for: .milliseconds(60))
       guard !Task.isCancelled else { return }
-      withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(entryId, anchor: .top) }
+      scrollToEntry(entryId, animated: !reduceMotion)
       // The rows above it size themselves as they come in, which can move it; once more after.
       try? await Task.sleep(for: .milliseconds(350))
       guard !Task.isCancelled else { return }
-      proxy.scrollTo(entryId, anchor: .top)
+      scrollToEntry(entryId, animated: false)
       track.anchor(on: entryId)
     }
   }
@@ -1595,22 +1674,42 @@ private final class FollowPace {
   static let ease = 0.16
   private var until = ContinuousClock.now
   private var waiting = false
+  private var pendingStep: (() -> Void)?
+  private var task: Task<Void, Never>?
+
+  isolated deinit {
+    task?.cancel()
+    task = nil
+  }
 
   func run(_ step: @escaping () -> Void) {
     let now = ContinuousClock.now
     guard now >= until else {
+      pendingStep = step
       guard !waiting else { return }
       waiting = true
       let at = until
-      Task {
+      task?.cancel()
+      task = Task { @MainActor [weak self] in
         try? await Task.sleep(until: at, clock: .continuous)
+        guard let self, !Task.isCancelled else { return }
         self.waiting = false
-        self.run(step)
+        self.task = nil
+        guard let next = self.pendingStep else { return }
+        self.pendingStep = nil
+        self.run(next)
       }
       return
     }
     until = now + .seconds(Self.ease)
     step()
+  }
+
+  func cancel() {
+    waiting = false
+    pendingStep = nil
+    task?.cancel()
+    task = nil
   }
 }
 
@@ -1771,9 +1870,4 @@ private struct OutlineListLayer: View {
       .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topTrailing)
     }
   }
-}
-
-/// The empty last row of the conversation, which it scrolls to.
-private enum ConversationEnd {
-  static let id = "conversation-end"
 }
