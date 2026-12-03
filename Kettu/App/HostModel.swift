@@ -674,8 +674,27 @@ final class HostModel: Identifiable {
     saveLists()
   }
 
+  func project(_ path: String) -> Project? {
+    projects.first { $0.path == path }
+  }
+
+  func projectIcon(_ path: String) -> ProjectIcon? {
+    projects.first { $0.path == path }?.icon
+  }
+
   func projectName(_ path: String) -> String {
     projects.first { $0.path == path }?.name ?? (path as NSString).lastPathComponent
+  }
+
+  /// Updates a project's custom icon (or resets it to the default folder when `icon` is `nil`) on
+  /// the host and refreshes the local cache immediately.
+  @discardableResult
+  func updateProjectIcon(_ path: String, icon: ProjectIcon?) async throws -> Project {
+    let updated = try await client.updateProject(path, icon: .set(icon))
+    cache.upsert(project: updated)
+    publish()
+    saveLists()
+    return updated
   }
 
   /// A session's thread when this device already holds it, without reading it.

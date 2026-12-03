@@ -128,7 +128,7 @@ struct SessionFacts: View {
         HomeFact(icon: .chat, text: Text("No project"))
           .layoutPriority(1)
       } else {
-        HomeFact(icon: .folder, text: Text(verbatim: host.projectName(summary.projectPath)))
+        ProjectHomeFact(icon: host.projectIcon(summary.projectPath), name: host.projectName(summary.projectPath))
           .layoutPriority(1)
       }
       if let pr = summary.pr {
@@ -195,6 +195,38 @@ struct HomeFact: View {
         .accessibilityHidden(true)
       text
         .foregroundStyle(color == nil ? AnyShapeStyle(Palette.ink3) : AnyShapeStyle(.primary))
+        .lineLimit(1)
+        .truncationMode(.tail)
+    }
+  }
+}
+
+/// A project fact on a row's metadata line: renders the project's custom built-in icon or emoji,
+/// or falls back to the default muted folder glyph when unconfigured.
+struct ProjectHomeFact: View {
+  let icon: ProjectIcon?
+  let name: String
+
+  var body: some View {
+    HStack(spacing: 3) {
+      if let icon {
+        ProjectIconMark(
+          icon: icon,
+          size: 13,
+          fallback: .line(Palette.ink3),
+          defaultIconTint: Palette.ink3,
+          relativeTo: .footnote
+        )
+        .fixedSize()
+      } else {
+        Image(icon: .folder)
+          .font(Typography.icon(13))
+          .foregroundStyle(.tertiary)
+          .fixedSize()
+          .accessibilityHidden(true)
+      }
+      Text(verbatim: name)
+        .foregroundStyle(Palette.ink3)
         .lineLimit(1)
         .truncationMode(.tail)
     }

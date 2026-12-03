@@ -618,10 +618,19 @@ struct NewSessionView: View {
   /// The project, which opens that computer's projects right above it.
   private var projectItem: some View {
     let name = project.map { host?.projectName($0) ?? $0 } ?? String(localized: "No project")
+    let icon = project.flatMap { host?.projectIcon($0) }
     return Button {
       toggle(.project)
     } label: {
-      TrayItem(title: name, picks: true) { ProjectFolderMark(size: 15) }
+      TrayItem(title: name, picks: true) {
+        ProjectIconMark(
+          icon: icon,
+          size: 15,
+          fallback: .folder(),
+          defaultIconTint: Palette.iconInk,
+          dynamicType: false
+        )
+      }
     }
     .buttonStyle(.plain)
     .disabled(host == nil)
@@ -650,7 +659,12 @@ struct NewSessionView: View {
         MenuButton(title: Text(verbatim: item.name), on: project == item.path) {
           choose(project: item.path)
         } lead: {
-          Image(icon: .folder).font(Typography.icon(18)).foregroundStyle(Palette.control)
+          ProjectIconMark(
+            icon: item.icon,
+            size: 18,
+            fallback: .line(Palette.control),
+            defaultIconTint: Palette.iconInk
+          )
         } trail: {
           if shared { Text(verbatim: Self.shortPath(item.path)).lineLimit(1).truncationMode(.head) }
         }
