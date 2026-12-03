@@ -304,6 +304,7 @@ struct ComposerArea: View {
     .animation(.easeOut(duration: 0.22), value: model.switchingTo)
     .animation(.easeOut(duration: 0.22), value: historyOpen)
     .animation(.easeOut(duration: 0.22), value: session.computer)
+    .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: session.rewound)
     .animation(.easeOut(duration: 0.22), value: activeBotWorkRequest?.id)
     .task(id: mentionFolder) {
       guard let folder = mentionFolder else {
@@ -372,6 +373,11 @@ struct ComposerArea: View {
           index: (messages.firstIndex { $0.id == history.entryId } ?? 0) + 1, count: messages.count,
           hasOlder: model.older != nil, older: { browse(older: true) }, newer: { browse(older: false) },
           close: leaveHistory)
+      } else if let rewound = session.rewound {
+        RewoundHeader(
+          turns: rewound.turns,
+          busy: model.puttingBack || model.rewinding || !connected,
+          putBack: model.putBackRewound)
       }
       if !model.comments.isEmpty {
         CommentsCard(model: model).padding(.horizontal, 6)
@@ -1069,6 +1075,43 @@ private struct ComposerModelMenu: View, Equatable {
       choose: { agent, values in model.switchTo(agent, options: values) }, close: close,
       maxHeight: maxHeight, slide: slide
     )
+  }
+}
+
+/// Header row on the composer card's upper edge after Edit from here: how many turns were set
+/// aside, and Put back, which restores them and the draft held before the edit.
+private struct RewoundHeader: View {
+  let turns: Int
+  let busy: Bool
+  let putBack: () -> Void
+
+  var body: some View {
+    HStack(spacing: 6) {
+      Image(icon: .undo)
+        .font(Typography.icon(14))
+        .foregroundStyle(Palette.ink2)
+        .accessibilityHidden(true)
+      (turns == 1 ? Text("Rewound 1 turn") : Text("Rewound \(turns) turns"))
+        .font(.system(size: 12.5, weight: .medium))
+        .foregroundStyle(Palette.ink2)
+        .lineLimit(1)
+      Spacer(minLength: 4)
+      Button(action: putBack) {
+        Text("Put back")
+          .font(.system(size: 12.5, weight: .semibold))
+          .foregroundStyle(busy ? Palette.ink3 : Palette.control)
+          .frame(minHeight: 28)
+          .padding(.horizontal, 6)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .disabled(busy)
+      .opacity(busy ? 0.55 : 1)
+    }
+    .padding(.leading, 8)
+    .padding(.trailing, 2)
+    .padding(.bottom, -6)
+    .accessibilityElement(children: .contain)
   }
 }
 

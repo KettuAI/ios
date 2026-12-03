@@ -472,6 +472,16 @@ public struct TurnEndEntry: Codable, Hashable, Sendable {
   public var id: String
   public var stopReason: StopReason
   public var durationMs: Double
+  /// Context tokens reported when this turn ended, used for prompt cache resend estimates;
+  /// nil from older hosts or when omitted.
+  public var used: Int?
+
+  public init(id: String, stopReason: StopReason, durationMs: Double, used: Int? = nil) {
+    self.id = id
+    self.stopReason = stopReason
+    self.durationMs = durationMs
+    self.used = used
+  }
 }
 
 public struct GitEntry: Codable, Hashable, Sendable {

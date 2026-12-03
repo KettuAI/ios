@@ -46,7 +46,7 @@ struct ConversationItemView: View, Equatable {
     case .workflowCreated(let tool): WorkflowCreatedCard(tool: tool, model: model)
     case .subagent(let entry): ThreadSessionCard(entry: entry, host: model.host)
     case .notice(let entry): NoticeCard(entry: entry, model: model)
-    case .turnEnd(let entry, let afterUser): TurnEndLine(entry: entry, trailing: afterUser)
+    case .turnEnd(let entry, let afterUser): TurnEndLine(entry: entry, model: model, trailing: afterUser)
     case .git(let entry): GitLine(entry: entry, model: model)
     case .artifact(let entry): ThreadArtifactCard(entry: entry, model: model)
     case .compaction(let entry): CompactionMarker(entry: entry)
@@ -164,7 +164,9 @@ struct UserMessage: View {
       if let genUiNotice {
         GenUiActionRow(notice: genUiNotice)
       } else {
-        if !attachments.isEmpty { SentAttachments(attachments: attachments, model: model) }
+        if !attachments.isEmpty {
+          SentAttachments(attachments: attachments, model: model, contextMenu: optionalMenu)
+        }
         if carries {
           richBubble.padding(.leading, 59)
         } else if !text.isEmpty || attachments.isEmpty {
@@ -250,24 +252,44 @@ struct UserMessage: View {
     .joined(separator: "\n")
   }
 
+  private var canEdit: Bool { model.canEditFrom(entry.id) }
+
+  private var optionalMenu: (() -> AnyView)? {
+    guard canEdit || !copiedText.isEmpty else { return nil }
+    return { AnyView(menu) }
+  }
+
   @ViewBuilder private var menu: some View {
     Section {
-      Button {
-        UIPasteboard.general.string = copiedText
-      } label: {
-        Label {
-          Text("Copy")
-        } icon: {
-          Image(icon: .copy)
+      if canEdit {
+        Button {
+          model.requestEditFrom(entry.id)
+        } label: {
+          Label {
+            Text("Edit from here")
+          } icon: {
+            Image(icon: .edit)
+          }
         }
       }
-      Button {
-        full = true
-      } label: {
-        Label {
-          Text("Show full message")
-        } icon: {
-          Image(icon: .chat)
+      if !copiedText.isEmpty {
+        Button {
+          UIPasteboard.general.string = copiedText
+        } label: {
+          Label {
+            Text("Copy")
+          } icon: {
+            Image(icon: .copy)
+          }
+        }
+        Button {
+          full = true
+        } label: {
+          Label {
+            Text("Show full message")
+          } icon: {
+            Image(icon: .chat)
+          }
         }
       }
     } header: {
@@ -310,7 +332,7 @@ struct UserMessage: View {
       .padding(.vertical, 9)
       .background(Palette.subtle, in: shape)
       .contentShape(.contextMenuPreview, shape)
-      .contextMenu { menu }
+      .optionalContextMenu(optionalMenu)
     }
   }
 
@@ -380,7 +402,7 @@ struct UserMessage: View {
       .padding(.vertical, 9)
       .background(Palette.subtle, in: shape)
       .contentShape(.contextMenuPreview, shape)
-      .contextMenu { menu }
+      .optionalContextMenu(optionalMenu)
     }
   }
 
@@ -817,24 +839,41 @@ struct NoticeCard: View {
 }
 
 /// How a turn ended other than on its own: an icon, the reason and, for a stop or the length
-/// limit, how long it ran.
+/// limit, how long it ran. For the latest cancelled turn when rewind is available, offers a quick
+/// Edit action matching desktop and Android.
 struct TurnEndLine: View {
   let entry: TurnEndEntry
+  let model: SessionModel
   /// Under the user's message, on the right.
   var trailing = false
 
   var body: some View {
     if let (icon, text) = words {
-      HStack(spacing: 6) {
-        Image(icon: icon).font(Typography.icon(14)).accessibilityHidden(true)
-        Text(verbatim: text).lineLimit(1)
+      let editUserId = entry.stopReason == .cancelled ? model.canEditCancelledTurn(turnEndId: entry.id) : nil
+      HStack(spacing: 10) {
+        HStack(spacing: 6) {
+          Image(icon: icon).font(Typography.icon(14)).accessibilityHidden(true)
+          Text(verbatim: text).lineLimit(1)
+        }
+        .accessibilityElement(children: .combine)
+        if let editUserId {
+          Button {
+            model.requestEditFrom(editUserId)
+          } label: {
+            Text(LocalizedStringResource("Edit from here: confirm", defaultValue: "Edit"))
+              .fontWeight(.medium)
+              .foregroundStyle(Palette.control)
+              .frame(minHeight: 24)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+        }
       }
       .threadFont(13, relativeTo: .footnote)
       .foregroundStyle(Palette.threadMuted)
       .frame(minHeight: 24)
       .frame(maxWidth: .infinity, alignment: trailing ? .trailing : .leading)
       .padding(.top, trailing ? -6 : 0)
-      .accessibilityElement(children: .combine)
     }
   }
 
