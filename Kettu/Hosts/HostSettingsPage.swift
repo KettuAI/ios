@@ -68,6 +68,9 @@ struct HostSettingsPage: View {
     }
     PluginSettingsGroup(host: host)
     Section {
+      link(Text("Computer use"), icon: .cursor, value: computerUseValue(settings)) {
+        ComputerUsePage(host: host)
+      }
       link(Text("Mobile devices"), icon: .phone, value: nil) {
         AllowedDevicesPage(host: host)
       }
@@ -130,6 +133,15 @@ struct HostSettingsPage: View {
   private var sharingValue: String? {
     if admin.details?.sharing == false { return String(localized: "Not on \(host.displayName)") }
     return admin.sharing?.auto.map { onOff($0.enabled) }
+  }
+
+  private func computerUseValue(_ settings: HostSettings) -> String? {
+    switch admin.computerUseSupport {
+    case .loading: nil
+    case .unsupported: String(localized: "Not on \(host.displayName)")
+    case .older: String(localized: "Update needed")
+    case .supported: onOff(settings.effectiveComputerUse.enabled)
+    }
   }
 
   /// The shell's program name, or Default for the system's own.
