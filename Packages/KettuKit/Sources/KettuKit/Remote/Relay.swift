@@ -228,7 +228,9 @@ public struct RelayInfo: Hashable, Sendable {
     if case .array(let list)? = info["features"] { features = Set(list.compactMap(\.stringValue)) }
     let version = info["version"]?.stringValue.flatMap { text in
       text.utf8.count <= 32 && !text.isEmpty
-        && text.unicodeScalars.allSatisfy { CharacterSet.alphanumerics.contains($0) && $0.isASCII || ".+-".unicodeScalars.contains($0) }
+        && text.unicodeScalars.allSatisfy {
+          CharacterSet.alphanumerics.contains($0) && $0.isASCII || ".+-".unicodeScalars.contains($0)
+        }
         ? text : nil
     }
     self.init(features: features, version: version)
@@ -307,6 +309,11 @@ public struct HostRelay: Codable, Hashable, Sendable {
   /// Trusted Kettu relay origins advertised by the host.
   public func officialURLs(main: String) -> [String] {
     urls.filter { Relay.isTrusted($0, main: main) }
+  }
+
+  /// Whether this host advertises at least one trusted official Kettu relay under `main`.
+  public func usesOfficialRelay(main: String) -> Bool {
+    !officialURLs(main: main).isEmpty
   }
 
   /// Whether `text` is a certificate pin: 32 bytes in base64url without padding.

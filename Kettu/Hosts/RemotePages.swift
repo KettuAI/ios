@@ -140,7 +140,7 @@ struct RemoteAccessPage: View {
               if noOfficial {
                 Text("Only with the Kettu relay.")
               } else {
-                Text("They can ask to connect. Approve each one on \(host.displayName).")
+                Text("They can ask to connect. Approve each one on \(host.displayName) or on a paired phone.")
               }
             }
             .font(Typography.facts)
@@ -295,6 +295,7 @@ struct RemoteAccessPage: View {
       switch device.kind {
       case "ios": String(localized: "iOS app")
       case "android": String(localized: "Android app")
+      case "harmonyos": String(localized: "HarmonyOS app")
       case "web": String(localized: "Web client")
       case "desktop": String(localized: "Desktop app")
       default: device.kind.isEmpty ? String(localized: "Desktop app") : device.kind
@@ -539,18 +540,14 @@ private func found(_ status: RemoteAccessStatus, own: [DirectAddress]) -> [Direc
 /// One relay the host signs in to, with how it is doing.
 private struct RegionRow: View {
   let relay: KettuKit.RelayRegionStatus
+  @Environment(AppModel.self) private var app
 
   var body: some View {
     let (state, color) = look
+    let title = app.account.regionStatus.name(for: relay, main: app.account.services.relay)
     HStack(spacing: 10) {
       Circle().fill(color).frame(width: 7, height: 7).frame(width: 28)
-      VStack(alignment: .leading, spacing: 1) {
-        if relay.id == "main" { Text("Main relay") } else { Text("Region \(relay.id.uppercased())") }
-        if let origin = URL(string: relay.url)?.host() {
-          Text(verbatim: origin).font(Typography.mono(12, relativeTo: .footnote)).foregroundStyle(.tertiary)
-            .lineLimit(1)
-        }
-      }
+      Text(verbatim: title).lineLimit(1)
       Spacer(minLength: 4)
       state.foregroundStyle(color == Palette.ok ? AnyShapeStyle(.secondary) : AnyShapeStyle(color))
     }
@@ -696,7 +693,7 @@ struct DeviceIcon: View {
   var size: CGFloat = 18
 
   var body: some View {
-    if device.kind == "ios" || device.kind == "android" {
+    if device.kind == "ios" || device.kind == "android" || device.kind == "harmonyos" {
       icon(isTablet ? .tablet : .phone)
     } else if let system {
       HostIcon(HostInfo(id: device.id, name: device.name, kind: .desktop, system: system.name), size: size)
@@ -713,6 +710,7 @@ struct DeviceIcon: View {
     if DevicePlatform.name(device.platform).lowercased().hasPrefix("ipados") { return true }
     return device.model.localizedCaseInsensitiveContains("ipad")
       || device.model.localizedCaseInsensitiveContains("tablet")
+      || device.model.localizedCaseInsensitiveContains("matepad")
   }
 
   private var system: HostSystem? {

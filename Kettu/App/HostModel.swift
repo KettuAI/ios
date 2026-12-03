@@ -475,12 +475,14 @@ final class HostModel: Identifiable {
   /// The owner-hosted relay endpoint configured by this host, if any.
   private(set) var ownRelayEndpoint: OwnRelayEndpoint?
   /// Whether this host can also be reached over official Kettu relays.
-  private(set) var usesKettuRelay = true
+  private(set) var usesKettuRelay = false
+  /// Per-host relay route preference (`auto`, `own`, or `official`).
+  private(set) var relayRoutePreference: RelayRoutePreference = .auto
 
   /// Keeps which account the host belongs to, its relay id, and dual-relay endpoints from KnownHost.
   func remember(_ known: KnownHost) {
     if account != known.account {
-      // 主机切换账号时重置列表增量修订号，避免跨账号复用旧游标
+      // Reset delta sync cursor when the host switches accounts so cursors are never reused across accounts.
       if account != nil || known.account != nil {
         cache.resetSessionsRevision()
         hasLiveSessionSync = false
@@ -492,9 +494,17 @@ final class HostModel: Identifiable {
     let main = app?.account.services.relay ?? CloudServices.current.relay
     let endpoint = known.relay?.ownEndpoint(main: main)
     if ownRelayEndpoint != endpoint { ownRelayEndpoint = endpoint }
-    let official = !(known.relay?.isOwn(main: main) ?? false)
+    let official = known.relay?.usesOfficialRelay(main: main) ?? false
     if usesKettuRelay != official { usesKettuRelay = official }
+    if relayRoutePreference != known.relayRoutePreference { relayRoutePreference = known.relayRoutePreference }
     if info.ownRelay != endpoint?.url { info.ownRelay = endpoint?.url }
+  }
+
+  /// Updates this host's per-host relay route preference (`auto`, `own`, or `official`).
+  func setRelayRoutePreference(_ preference: RelayRoutePreference) {
+    guard let remote, relayRoutePreference != preference else { return }
+    relayRoutePreference = preference
+    Task { await remote.setRelayRoutePreference(preference) }
   }
 
   /// Whether the host belongs to another account than `signedIn`, so it is folded away.
