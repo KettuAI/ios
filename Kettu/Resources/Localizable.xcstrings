@@ -5089,6 +5089,16 @@
         }
       }
     },
+    "%lld files changed since stay as they are": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后改过的 %lld 个文件保持原样"
+          }
+        }
+      }
+    },
     "%lld files have conflicts": {
       "localizations": {
         "en": {
@@ -7243,6 +7253,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "改动了 1 个文件"
+          }
+        }
+      }
+    },
+    "1 file changed since stays as it is": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后改过的 1 个文件保持原样"
           }
         }
       }
@@ -15655,6 +15675,16 @@
         }
       }
     },
+    "Could not edit from here: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能从这里重新编辑：%@"
+          }
+        }
+      }
+    },
     "Could not look for MCP servers on this computer.": {
       "localizations": {
         "zh-Hans": {
@@ -15681,6 +15711,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法打开这个产物"
+          }
+        }
+      }
+    },
+    "Could not put back: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能放回原处：%@"
           }
         }
       }
@@ -18991,6 +19031,42 @@
         }
       }
     },
+    "Edit from here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从这里重新编辑"
+          }
+        }
+      }
+    },
+    "Edit from here: confirm": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新编辑"
+          }
+        }
+      }
+    },
+    "Edit from here?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从这里重新编辑？"
+          }
+        }
+      }
+    },
     "Edit memory": {
       "localizations": {
         "zh-Hans": {
@@ -20183,6 +20259,16 @@
         }
       }
     },
+    "File changes since stay as they are": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后的文件改动保持原样"
+          }
+        }
+      }
+    },
     "File is too large": {
       "localizations": {
         "zh-Hans": {
@@ -20209,6 +20295,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "文件"
+          }
+        }
+      }
+    },
+    "Files changed since go back as they were; Put back restores them": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "之后改过的文件会退回原样，放回原处可以恢复"
           }
         }
       }
@@ -34761,12 +34857,32 @@
         }
       }
     },
+    "Prompt cache expired · %@ tokens sent again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提示词缓存已过期 · 会重新发送 %@ 个 token"
+          }
+        }
+      }
+    },
     "Prompt cache hit dropped": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "提示词缓存命中下降"
+          }
+        }
+      }
+    },
+    "Prompt cache kept · %@ left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提示词缓存还在 · 还剩 %@"
           }
         }
       }
@@ -35479,6 +35595,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "改回 Kettu 的"
+          }
+        }
+      }
+    },
+    "Put back": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放回原处"
           }
         }
       }
@@ -38529,6 +38655,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "撤回"
+          }
+        }
+      }
+    },
+    "Rewound %lld turns": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已回退 %lld 轮"
+          }
+        }
+      }
+    },
+    "Rewound 1 turn": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已回退 1 轮"
           }
         }
       }
@@ -43329,6 +43475,36 @@
         }
       }
     },
+    "Stops %lld background tasks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会停掉 %lld 个后台任务"
+          }
+        }
+      }
+    },
+    "Stops 1 background task": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会停掉 1 个后台任务"
+          }
+        }
+      }
+    },
+    "Stops the running turn": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会停掉正在跑的一轮"
+          }
+        }
+      }
+    },
     "Storage": {
       "localizations": {
         "zh-Hans": {
@@ -47203,6 +47379,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "这里的记忆已满，先删掉一些再加。"
+          }
+        }
+      }
+    },
+    "This message and everything after it leave the conversation, %lld turns in all. The message goes back to the composer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这条消息和它之后的对话都会拿掉，一共 %lld 轮。消息回到输入框。"
+          }
+        }
+      }
+    },
+    "This message and everything after it leave the conversation, 1 turn in all. The message goes back to the composer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这条消息和它之后的对话都会拿掉，一共 1 轮。消息回到输入框。"
           }
         }
       }

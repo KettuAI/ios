@@ -405,6 +405,28 @@ public struct AgentStatus: Codable, Hashable, Sendable, Identifiable {
     public var forkAtMessage: Bool?
     /// It accepts a steered message into a running turn.
     public var steering: Bool?
+    /// It cuts a session's conversation before a turn, for Edit from here.
+    public var rewind: Bool?
+    /// That cut also takes back the files the agent changed since.
+    public var rewindFiles: Bool?
+
+    public init(
+      reports: Bool? = nil,
+      listSessions: Bool? = nil,
+      forkSession: Bool? = nil,
+      forkAtMessage: Bool? = nil,
+      steering: Bool? = nil,
+      rewind: Bool? = nil,
+      rewindFiles: Bool? = nil
+    ) {
+      self.reports = reports
+      self.listSessions = listSessions
+      self.forkSession = forkSession
+      self.forkAtMessage = forkAtMessage
+      self.steering = steering
+      self.rewind = rewind
+      self.rewindFiles = rewindFiles
+    }
   }
 
   public var id: String

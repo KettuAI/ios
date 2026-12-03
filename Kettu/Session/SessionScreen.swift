@@ -414,6 +414,9 @@ struct SessionScreen: View {
           }
       }
     }
+    .sheet(item: Binding(get: { model.pendingEditFacts }, set: { model.pendingEditFacts = $0 })) { facts in
+      EditFromHereSheet(model: model, facts: facts)
+    }
     .environment(
       \.openPullRequest,
       OpenPullRequestAction { url in
