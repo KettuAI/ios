@@ -179,6 +179,9 @@ private struct HostPageContent: View {
         .formBareRow()
       }
     }
+    if online && isOwner {
+      HostDiagnosticsBanners(host: host) { failure = $0 }
+    }
     load
     agents
     projects

@@ -57835,6 +57835,286 @@
           }
         }
       }
+    },
+    "%@ is running in debug mode.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 正处于调试模式。"
+          }
+        }
+      }
+    },
+    "Also records the full messages with agents: prompts, code and tool output, with any keys an agent read. Turns off after 24 hours.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连同和智能体来往的完整消息一起记下：提示词、代码和工具输出，也包括智能体读过的密钥。24 小时后自动关闭。"
+          }
+        }
+      }
+    },
+    "Copy logs path": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制日志路径"
+          }
+        }
+      }
+    },
+    "Debug mode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调试模式"
+          }
+        }
+      }
+    },
+    "Debug mode can only be turned on from %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调试模式只能在 %@ 上打开。"
+          }
+        }
+      }
+    },
+    "Delete records": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除记录"
+          }
+        }
+      }
+    },
+    "Detailed records deleted": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已删除详细记录"
+          }
+        }
+      }
+    },
+    "DevTools Protocol": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "DevTools Protocol"
+          }
+        }
+      }
+    },
+    "Diagnostics": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断"
+          }
+        }
+      }
+    },
+    "Not open; the port may be taken": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有打开，端口可能被占用"
+          }
+        }
+      }
+    },
+    "On until Kettu restarts. The ports are also listed in debug-ports.json in the logs folder.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下次重启前一直开着。这些端口也写在日志文件夹的 debug-ports.json 里。"
+          }
+        }
+      }
+    },
+    "Opens debugging ports on %@ for one run, so a developer can look into Kettu while it works.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只在一次运行里打开 %@ 上的调试端口，方便开发者查看 Kettu 运行时的情况。"
+          }
+        }
+      }
+    },
+    "Over a pipe": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "经管道"
+          }
+        }
+      }
+    },
+    "Record steps to reproduce": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制复现步骤"
+          }
+        }
+      }
+    },
+    "Recorded %@ – %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制时段 %1$@ – %2$@"
+          }
+        }
+      }
+    },
+    "Recording": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制中"
+          }
+        }
+      }
+    },
+    "Recording · Debug mode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录制中 · 调试模式"
+          }
+        }
+      }
+    },
+    "Restart Kettu on %@ to turn debug mode off.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 %@ 上重启 Kettu 以关闭调试模式。"
+          }
+        }
+      }
+    },
+    "Restart normally": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正常重启"
+          }
+        }
+      }
+    },
+    "Restarting %@ normally…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在正常重启 %@…"
+          }
+        }
+      }
+    },
+    "Start recording": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开始录制"
+          }
+        }
+      }
+    },
+    "Stop and report": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "结束并报告"
+          }
+        }
+      }
+    },
+    "The recording": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "录下的这段"
+          }
+        }
+      }
+    },
+    "Turns on detailed records while you repeat the problem, for up to 30 minutes, then opens a report of just that time.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重现问题时打开详细记录，最长 30 分钟，结束后只报告这段时间。"
+          }
+        }
+      }
+    },
+    "View open debugging ports or restart normally.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看已打开的调试端口或正常重启。"
+          }
+        }
+      }
+    },
+    "View open debugging ports.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看已打开的调试端口。"
+          }
+        }
+      }
+    },
+    "Waiting for the port…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等待端口…"
+          }
+        }
+      }
+    },
+    "^[%lld hour](inflect: true) left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还剩 %lld 小时"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
