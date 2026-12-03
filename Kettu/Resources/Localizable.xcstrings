@@ -12141,6 +12141,16 @@
         }
       }
     },
+    "Browser tabs, %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览器标签页，%lld 个"
+          }
+        }
+      }
+    },
     "Bug": {
       "localizations": {
         "zh-Hans": {
@@ -15521,6 +15531,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已复制"
+          }
+        }
+      }
+    },
+    "Copied the link": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制链接"
           }
         }
       }

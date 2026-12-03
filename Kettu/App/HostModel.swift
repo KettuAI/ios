@@ -85,6 +85,8 @@ final class HostModel: Identifiable {
   /// The other clients that have a session this device watches in front, by session, as the host
   /// last said; the host's own window and other devices, never this one.
   private(set) var viewers: [String: [SessionViewer]] = [:]
+  /// Open desktop browser tabs reported to the host for watched sessions.
+  @ObservationIgnored let browserTabs = SessionBrowserTabs()
   @ObservationIgnored let screens: SessionScreens
   /// The app it belongs to, for what the other computers know, such as an account's newest limits.
   @ObservationIgnored weak var app: AppModel?
@@ -615,6 +617,7 @@ final class HostModel: Identifiable {
     sessionModels.values.forEach { $0.cancelOpening() }
     daemonBackfillTask?.cancel()
     daemonBackfillTask = nil
+    browserTabs.clear()
     terminalFeed?.finish()
     deviceFeed?.finish()
     if let remote { Task { await remote.stop() } }
@@ -695,6 +698,19 @@ final class HostModel: Identifiable {
     publish()
     saveLists()
     return updated
+  }
+
+  /// Syncs `sessionId`'s reported desktop browser tabs once per connection if not already known.
+  func ensureBrowserTabs(for sessionId: String) async {
+    guard state.isConnected else { return }
+    await browserTabs.ensureLoaded(sessionId, using: client)
+  }
+
+  /// Fetches `sessionId`'s latest reported desktop browser tabs from the host.
+  @discardableResult
+  func refreshBrowserTabs(for sessionId: String) async -> [SessionBrowserTab] {
+    guard state.isConnected else { return [] }
+    return await browserTabs.load(sessionId, using: client)
   }
 
   /// A session's thread when this device already holds it, without reading it.
@@ -1086,6 +1102,7 @@ final class HostModel: Identifiable {
         reloadTask?.cancel()
         reloadTask = nil
         viewers = [:]
+        browserTabs.clear()
         daemonBackfillTask?.cancel()
         daemonBackfillTask = nil
       }
@@ -1103,8 +1120,19 @@ final class HostModel: Identifiable {
         removeUnusedAttachments()
         app?.pairingRequests.connected(self)
         if !resuming {
+          browserTabs.clear()
           client.invalidateArtifactLists()
           startReload()
+        } else {
+          let visible = screens.sessionIds
+          if !visible.isEmpty {
+            Task { [weak self] in
+              guard let self else { return }
+              for sessionId in visible {
+                await self.ensureBrowserTabs(for: sessionId)
+              }
+            }
+          }
         }
         maybeBackfillDaemonAccount()
         resuming = false
@@ -1138,6 +1166,7 @@ final class HostModel: Identifiable {
         hasLiveSessionSync = false
       }
       if reason.forgetsDevice {
+        browserTabs.clear()
         sessionModels.values.forEach { $0.forget(because: reason) }
         sessionModels = [:]
         cachedAt = nil
@@ -1178,6 +1207,7 @@ final class HostModel: Identifiable {
           app?.pairingRequests.receive(event, from: self)
         }
         if let (sessionId, list) = SessionViewer.event(json) { viewers[sessionId] = list.isEmpty ? nil : list }
+        browserTabs.handleEvent(json)
         if let state = GitHubStarState(event: json) { star = state }
         references.receive(json)
         load.receive(json)
@@ -1189,6 +1219,9 @@ final class HostModel: Identifiable {
         // A task's page reads its whole view from the event, of which the list keeps the summary.
         switch event {
         case .taskChanged, .taskRemoved: listeners.values.forEach { $0.yield(json) }
+        case .sessionRemoved(let sessionId, _):
+          viewers[sessionId] = nil
+          browserTabs.forget(sessionId)
         default: break
         }
       }
