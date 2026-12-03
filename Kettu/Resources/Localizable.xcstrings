@@ -10689,6 +10689,16 @@
         }
       }
     },
+    "Approved %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@批准"
+          }
+        }
+      }
+    },
     "Archive": {
       "localizations": {
         "zh-Hans": {
@@ -20489,6 +20499,16 @@
         }
       }
     },
+    "File view": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件视图"
+          }
+        }
+      }
+    },
     "Files": {
       "localizations": {
         "zh-Hans": {
@@ -21619,6 +21639,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "来自你的工作流"
+          }
+        }
+      }
+    },
+    "Full file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整文件"
           }
         }
       }
@@ -51325,6 +51355,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "以别人的视角看"
+          }
+        }
+      }
+    },
+    "View changes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看更改"
           }
         }
       }
