@@ -689,6 +689,8 @@ public struct BotView: Codable, Hashable, Sendable, Identifiable {
   public var updatedAt: Double
   public var roleMarkdown: String
   public var status: BotStatus
+  /// Work it finished that the user has not seen since last opening it.
+  public var unread: Bool
   public var activeCount: Int
   public var needsYouCount: Int
   public var pendingHostCount: Int
@@ -704,8 +706,9 @@ public struct BotView: Codable, Hashable, Sendable, Identifiable {
     targets: [BotTargetRef] = [],
     scope: PermissionScope = .standard, limits: BotLimits = .standard, channels: BotChannelsConfig? = nil,
     paused: Bool = false, mainSessionId: String? = nil, createdAt: Double = 0, updatedAt: Double = 0,
-    roleMarkdown: String = "", status: BotStatus = .idle, activeCount: Int = 0, needsYouCount: Int = 0,
-    pendingHostCount: Int = 0, todayCount: Int = 0, memoryCount: Int = 0, lastActivityAt: Double? = nil
+    roleMarkdown: String = "", status: BotStatus = .idle, unread: Bool = false, activeCount: Int = 0,
+    needsYouCount: Int = 0, pendingHostCount: Int = 0, todayCount: Int = 0, memoryCount: Int = 0,
+    lastActivityAt: Double? = nil
   ) {
     self.id = id
     self.name = name
@@ -728,6 +731,7 @@ public struct BotView: Codable, Hashable, Sendable, Identifiable {
     self.updatedAt = updatedAt
     self.roleMarkdown = roleMarkdown
     self.status = status
+    self.unread = unread
     self.activeCount = activeCount
     self.needsYouCount = needsYouCount
     self.pendingHostCount = pendingHostCount
@@ -770,6 +774,7 @@ public struct BotView: Codable, Hashable, Sendable, Identifiable {
     updatedAt = try c.decodeIfPresent(Double.self, forKey: .updatedAt) ?? 0
     roleMarkdown = try c.decodeIfPresent(String.self, forKey: .roleMarkdown) ?? ""
     status = try c.decodeIfPresent(BotStatus.self, forKey: .status) ?? (paused ? .paused : .idle)
+    unread = try c.decodeIfPresent(Bool.self, forKey: .unread) ?? false
     activeCount = try c.decodeIfPresent(Int.self, forKey: .activeCount) ?? 0
     needsYouCount = try c.decodeIfPresent(Int.self, forKey: .needsYouCount) ?? 0
     pendingHostCount = try c.decodeIfPresent(Int.self, forKey: .pendingHostCount) ?? 0

@@ -1523,6 +1523,16 @@
         }
       }
     },
+    "%@ is offline. Its projects show here once it is back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已离线。它重新上线后，项目会显示在这里。"
+          }
+        }
+      }
+    },
     "%@ is offline. Its sessions show here once it is back.": {
       "localizations": {
         "zh-Hans": {
@@ -6193,6 +6203,16 @@
         }
       }
     },
+    "%lld running · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个运行中 · %2$@"
+          }
+        }
+      }
+    },
     "%lld s": {
       "localizations": {
         "zh-Hans": {
@@ -6947,6 +6967,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 个在等你"
+          }
+        }
+      }
+    },
+    "%lld waiting · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个等你 · %2$@"
           }
         }
       }
@@ -10135,6 +10165,16 @@
         }
       }
     },
+    "Always first": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终在最前"
+          }
+        }
+      }
+    },
     "Always on": {
       "localizations": {
         "en": {
@@ -11991,6 +12031,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bot 选项"
+          }
+        }
+      }
+    },
+    "Bot settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 设置"
           }
         }
       }
@@ -18795,6 +18845,16 @@
         }
       }
     },
+    "Done today": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天完成"
+          }
+        }
+      }
+    },
     "Don’t": {
       "localizations": {
         "zh-Hans": {
@@ -19393,6 +19453,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "编辑记忆"
+          }
+        }
+      }
+    },
+    "Edit order": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调整顺序"
           }
         }
       }
@@ -28077,6 +28147,16 @@
         }
       }
     },
+    "Mark all as read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部标为已读"
+          }
+        }
+      }
+    },
     "Mark as read": {
       "localizations": {
         "zh-Hans": {
@@ -29179,6 +29259,16 @@
         }
       }
     },
+    "New Bot": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建 Bot"
+          }
+        }
+      }
+    },
     "New branch": {
       "localizations": {
         "zh-Hans": {
@@ -30259,6 +30349,16 @@
         }
       }
     },
+    "No projects on %@ yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上还没有项目。"
+          }
+        }
+      }
+    },
     "No projects on this computer yet.": {
       "localizations": {
         "zh-Hans": {
@@ -30435,6 +30535,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 上还没有会话。"
+          }
+        }
+      }
+    },
+    "No sessions outside a project on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上没有不属于项目的会话。"
           }
         }
       }
@@ -31497,6 +31607,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "无需授权"
+          }
+        }
+      }
+    },
+    "Nothing to do right now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在没有要做的事"
           }
         }
       }
@@ -35503,6 +35623,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "项目详情"
+          }
+        }
+      }
+    },
+    "Project options": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目选项"
           }
         }
       }
@@ -42373,6 +42503,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在显示 v%1$lld，共 %2$lld 个 · 最新在前"
+          }
+        }
+      }
+    },
+    "Showing what it last synced. New sessions and requests appear once it’s back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示的是它上次同步的内容。它重新上线后，新的会话和请求会出现在这里。"
           }
         }
       }
@@ -52049,6 +52189,16 @@
         }
       }
     },
+    "Waiting for a computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在等电脑上线"
+          }
+        }
+      }
+    },
     "Waiting for a review": {
       "localizations": {
         "zh-Hans": {
@@ -52387,6 +52537,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待更新到 Kettu %@"
+          }
+        }
+      }
+    },
+    "Waiting · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等你 · %@"
           }
         }
       }
@@ -55261,6 +55421,16 @@
         }
       }
     },
+    "^[%lld session](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个会话"
+          }
+        }
+      }
+    },
     "^[%lld session](inflect: true) running on it will stop. Its sessions, sign-in and settings stay.": {
       "localizations": {
         "zh-Hans": {
@@ -56619,6 +56789,16 @@
         }
       }
     },
+    "offline, can’t reorder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已离线，不能调整顺序"
+          }
+        }
+      }
+    },
     "on %@": {
       "localizations": {
         "zh-Hans": {
@@ -57409,6 +57589,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "最多 %lld 次"
+          }
+        }
+      }
+    },
+    "update Kettu there to reorder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在那台电脑上更新 Kettu 后才能调整顺序"
           }
         }
       }

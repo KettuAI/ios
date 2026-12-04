@@ -50,6 +50,8 @@ enum AppRoute: Hashable {
   case hostLoad(String)
   /// A project on a host, with what the desktop's project menu does.
   case project(hostId: String, path: String)
+  /// A computer's sessions outside any project.
+  case noProject(hostId: String)
   case routines(hostId: String?)
   /// A single routine's page pushed directly from a session entry.
   case routine(hostId: String, routineId: String)
@@ -369,6 +371,8 @@ struct RouteView: View {
       if let host = app.host(id) { HostLoadPage(host: host) }
     case .project(let hostId, let path):
       if let host = app.host(hostId) { ProjectPage(host: host, path: path) }
+    case .noProject(let hostId):
+      if let host = app.host(hostId) { NoProjectPage(host: host) }
     case .routines(let hostId): RoutinesView(hostId: hostId)
     case .routine(let hostId, let routineId):
       if let host = app.host(hostId) { RoutineRouteView(host: host, routineId: routineId) }

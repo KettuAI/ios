@@ -6,6 +6,8 @@ struct NewSessionTarget: Identifiable, Hashable {
   let id = UUID()
   var hostId: String?
   var projectPath: String?
+  /// Starts on No project instead of a project.
+  var noProject = false
   /// The agent picked where the session was asked for, as in a share.
   var agentId: String?
   /// What was shared to Kettu for this session: the first message, and pictures and files that go
@@ -181,6 +183,7 @@ struct NewSessionView: View {
           ?? hosts.first?.id
       }
       if projectPath == nil {
+        if target.noProject { noProject = true }
         projectPath =
           target.projectPath
           ?? (last?.host.id == hostId ? last?.projectPath : nil) ?? host?.projects.first?.path

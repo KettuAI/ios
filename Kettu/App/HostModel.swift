@@ -68,6 +68,8 @@ final class HostModel: Identifiable {
   private(set) var cachedPermissionCount = 0
   private(set) var cachedOverviewBadge = 0
   private(set) var projects: [Project] = []
+  /// The No project group's orders; nil until a host that keeps them has said.
+  private(set) var noProject: NoProject?
   private(set) var agents: [AgentStatus] = []
   private(set) var agentOptions: [AgentOptions] = []
   /// This connection's prepared session, which New session shows the options of.
@@ -210,6 +212,7 @@ final class HostModel: Identifiable {
     }
     refreshBotWaitingTotals()
     if projects != cache.projects { projects = cache.projects }
+    if noProject != cache.noProject { noProject = cache.noProject }
     if agents != cache.agents { agents = cache.agents }
     if agentOptions != cache.agentOptions { agentOptions = cache.agentOptions }
     if prepared != cache.prepared { prepared = cache.prepared }
@@ -687,6 +690,21 @@ final class HostModel: Identifiable {
 
   func projectName(_ path: String) -> String {
     projects.first { $0.path == path }?.name ?? (path as NSString).lastPathComponent
+  }
+
+  /// Puts a project just before `before`, or last with nil, at once here and then on the host,
+  /// which lists them again in that order; a refusal puts back the host's order.
+  func moveProject(_ path: String, before: String?) {
+    guard cache.moveProject(path, before: before) else { return }
+    Task {
+      do {
+        try await client.moveProject(path, before: before)
+      } catch {
+        actionError = words(for: error)
+        if let projects = try? await client.projects() { cache.load(projects: projects) }
+      }
+      saveLists()
+    }
   }
 
   /// Updates a project's custom icon (or resets it to the default folder when `icon` is `nil`) on
@@ -1309,7 +1327,10 @@ final class HostModel: Identifiable {
       async let botsList = try? client.bots()
       async let targetsList = try? client.botTargets()
       async let hostCloud = try? client.cloudEnabled()
-      let (tasks, bots, targets, cloud) = await (tasksList, botsList, targetsList, hostCloud)
+      async let noProjectRead = try? client.noProject()
+      let (tasks, bots, targets, cloud, noProject) = await (
+        tasksList, botsList, targetsList, hostCloud, noProjectRead
+      )
       guard !Task.isCancelled, reloadGeneration == generation, state == .connected else {
         await screensBack
         return
@@ -1318,6 +1339,7 @@ final class HostModel: Identifiable {
       if let bots { cache.load(bots: bots) }
       if let targets { botTargets = targets }
       if let cloud { setCloudEnabled(cloud) }
+      if let noProject { cache.load(noProject: noProject) }
       cachedAt = nil
       listsDropped = false
       saveLists()

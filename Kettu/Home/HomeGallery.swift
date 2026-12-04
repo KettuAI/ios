@@ -4,7 +4,8 @@
 
   /// Two computers whose sessions each wait on a request of another kind, a workflow task waiting
   /// for a review, sessions at work, a failed one and a finished one, for the Needs you card's
-  /// kinds and the Overview's states a test host cannot reach. A Debug build launched with
+  /// kinds and the Overview's states a test host cannot reach; with projects in each computer's
+  /// order, for every state of a project's row, and Bots with each mark of their avatars. A Debug build launched with
   /// `-KettuGallery home` opens the app on them; with `-KettuGallery overview`, on one computer with
   /// the Overview frames' six rows. Neither is in a Release build.
   enum HomeGallery {
@@ -23,6 +24,15 @@
       mac["sessions.list"] = .array(macList.map { $0.summary(now) })
       box["sessions.list"] = .array(boxList.map { $0.summary(now) })
       mac["tasks.list"] = .array([.object(taskSummary(now))])
+      if !overviewOnly {
+        mac["projects.list"] = projects(macProjects)
+        box["projects.list"] = projects(boxProjects)
+        mac["projects.noProject"] = ["pinnedAt": nil, "sessionSort": "activity", "sessionOrder": []]
+        box["projects.noProject"] = ["pinnedAt": nil, "sessionSort": "activity", "sessionOrder": []]
+        mac["projects.move"] = .null
+        box["projects.move"] = .null
+        mac["bots.list"] = bots(now)
+      }
       box["tasks.list"] = []
       mac["tasks.get#\(taskId)"] = taskView(now)
       mac["git.pullRequest"] = readyPullRequest(now)
@@ -66,6 +76,12 @@
       var turn: Double = 1
       var running = false
       var failed = false
+      /// Its failed turn was refused by a used-up 5-hour window.
+      var limited = false
+      /// Ended and already looked at.
+      var seen = false
+      /// The running turn's plan, as the summary carries it.
+      var plan: JSONValue = .null
       var entry: JSONValue?
       var outputs: JSONValue?
 
@@ -85,12 +101,19 @@
           case .asks: "permission"
           case .failed: "error"
           case .running: "none"
-          case .ended: parent == nil ? "unread" : "none"
+          case .ended: parent == nil && !seen ? "unread" : "none"
           }
         let lastTurn: JSONValue =
           switch run {
           case .asks, .running: .null
           case .ended: ["reason": "end_turn", "endedAt": .double(at)]
+          case .failed where limited:
+            [
+              "reason": "limit", "endedAt": .double(at),
+              "limit": [
+                "window": "5h", "label": "5-hour", "account": "Personal", "resetsAt": .double(now + 95 * 60_000),
+              ],
+            ]
           case .failed: ["reason": "failed", "endedAt": .double(at)]
           }
         let pullRequest: JSONValue =
@@ -114,7 +137,7 @@
           "parentId": parent.map(JSONValue.string) ?? .null, "origin": "user", "routine": nil, "task": nil,
           "description": nil, "missing": false, "branch": branch.map(JSONValue.string) ?? .null, "pr": pullRequest,
           "prs": pulls, "cache": nil, "model": nil, "pinnedAt": pinned ? .double(at - 86_400_000) : .null,
-          "archivedAt": nil, "acpSessionId": nil, "plan": nil,
+          "archivedAt": nil, "acpSessionId": nil, "plan": plan,
           "turnStartedAt": run == .asks || run == .running ? .double(turnStarted(now)) : .null, "activity": nil,
           "phase": nil, "lastTurn": lastTurn,
         ]
@@ -270,7 +293,9 @@
         Session(
           id: "g-run-grid", title: grid, agent: "codex", project: "/Users/me/Dev/habits-web", branch: "feat/grid",
           minutes: 4, running: true),
-        Session(id: "g-run-sync", title: sync, project: "/Users/me/Dev/notes-api", minutes: 12, running: true),
+        Session(
+          id: "g-run-sync", title: sync, project: "/Users/me/Dev/notes-api", minutes: 12, running: true,
+          plan: ["done": 2, "total": 5, "current": ["index": 2, "text": "Batch the writes"]]),
         Session(
           id: "g-failed", title: "Nightly dependency check", project: tracker, minutes: 41, turn: 8, failed: true),
       ]
@@ -315,6 +340,96 @@
             "kind": "surface_access", "id": "t-terminal", "surface": "terminal", "targetId": "term-1",
             "targetName": "pnpm dev",
           ]),
+        Session(
+          id: "g-limit", title: "Region heartbeat retries", project: "/home/me/relay-node", minutes: 35, turn: 20,
+          failed: true, limited: true),
+        Session(id: "g-unread", title: "Pricing page copy", agent: "codex", project: "/home/me/website", minutes: 50),
+        Session(
+          id: "g-cloud-a", title: "Speed up the sync job", project: "/home/me/kettu-cloud", minutes: 7, running: true),
+        Session(
+          id: "g-cloud-b", title: "Trim the cold start", agent: "codex", project: "/home/me/kettu-cloud", minutes: 3,
+          running: true),
+        Session(id: "g-tls", title: "Rotate the TLS certificates", project: "/home/me/infra", minutes: 90, failed: true),
+        Session(
+          id: "g-scripts", title: "Clean up the backup script", project: "/home/me/scripts", minutes: 2_000, seen: true),
+        Session(id: "g-csv", title: "Compare two CSV exports", project: nil, minutes: 2, running: true),
+      ]
+    }
+
+    /// The MacBook's projects in its order: the one without sessions has an icon of its own.
+    private static let macProjects: [(path: String, icon: JSONValue)] = [
+      (tracker, .null), ("/Users/me/Dev/habits-web", .null), ("/Users/me/Dev/notes-api", .null),
+      ("/Users/me/Dev/habits-docs", ["kind": "icon", "value": "rocket", "color": "orange"]),
+    ]
+
+    /// build-box's projects in its order, one for each state of a project's row.
+    private static let boxProjects: [(path: String, icon: JSONValue)] = [
+      ("/home/me/notes-api", .null), ("/home/me/kettu-cloud", .null), ("/home/me/relay-node", .null),
+      ("/home/me/website", .null), ("/home/me/infra", .null), ("/home/me/scripts", .null),
+    ]
+
+    private static func projects(_ list: [(path: String, icon: JSONValue)]) -> JSONValue {
+      .array(
+        list.enumerated().map { index, project in
+          [
+            "path": .string(project.path), "name": .string(URL(fileURLWithPath: project.path).lastPathComponent),
+            "icon": project.icon, "folders": [.string(project.path)], "missing": false,
+            "lastOpenedAt": .double(1_795_351_000_000 - Double(index) * 60_000), "pinnedAt": nil, "archivedAt": nil,
+            "order": .int(index), "sessionSort": "activity", "sessionOrder": [],
+            "repositories": [["path": .string(project.path), "name": "root", "source": "root", "git": .bool(index != 1)]],
+          ]
+        })
+    }
+
+    /// One Bot for each mark of a Home avatar: running, waiting for the user, done and unseen,
+    /// idle, waiting for build-box and paused; six, so the row slides.
+    private static func bots(_ now: Double) -> JSONValue {
+      func bot(
+        _ id: String, _ name: String, _ preset: String, _ palette: String, status: String, active: Int = 0,
+        needs: Int = 0, pending: Int = 0, unread: Bool = false, paused: Bool = false, age: Double
+      ) -> JSONValue {
+        [
+          "id": .string(id), "name": .string(name), "handle": .string(name.lowercased()), "description": "",
+          "avatar": ["kind": "preset", "preset": .string(preset), "palette": .string(palette)],
+          "agentId": "claude-code", "model": "claude-opus-4-7", "effort": nil, "targets": [],
+          "scope": ["level": "edit", "web": true],
+          "limits": ["maxConcurrent": 2, "maxDaily": 20, "timeLimitMinutes": 45, "maxUnattendedRounds": 8],
+          "paused": .bool(paused), "mainSessionId": nil, "createdAt": .double(now - age * 3_600_000),
+          "updatedAt": .double(now - 60_000), "roleMarkdown": "", "status": .string(status), "unread": .bool(unread),
+          "activeCount": .int(active), "needsYouCount": .int(needs), "pendingHostCount": .int(pending),
+          "todayCount": 0, "memoryCount": 0, "lastActivityAt": .double(now - 60_000),
+        ]
+      }
+      func request(_ id: String, _ bot: String, _ title: String, status: String, ended: Double? = nil) -> JSONValue {
+        [
+          "id": .string(id), "botId": .string(bot), "title": .string(title), "prompt": .string(title),
+          "source": ["kind": "main"], "targetHostId": status == "waiting_host" ? "gallery-box" : nil,
+          "targetHostName": status == "waiting_host" ? "build-box" : "MacBook Pro",
+          "targetPlatform": status == "waiting_host" ? "linux" : "darwin",
+          "projectPath": .string(tracker), "projectName": "habit-tracker", "agentId": "claude-code", "model": nil,
+          "scope": ["level": "edit", "web": true], "worktree": false, "branch": nil, "sessionId": nil,
+          "status": .string(status), "summary": nil, "error": nil, "dedupKey": nil,
+          "createdAt": .double(now - 3_600_000), "updatedAt": .double(now - 60_000), "startedAt": nil,
+          "endedAt": ended.map(JSONValue.double) ?? .null, "archivedAt": nil,
+        ]
+      }
+      return [
+        "bots": [
+          bot("b-dev", "Dev", "architect", "fox", status: "running", active: 2, age: 300),
+          bot("b-argus", "Argus", "owl", "indigo", status: "idle", unread: true, age: 200),
+          bot("b-atlas", "Atlas", "sentinel", "cyan", status: "idle", age: 150),
+          bot("b-nova", "Nova", "spark", "amber", status: "needs_you", needs: 1, age: 120),
+          bot("b-scout", "Scout", "compass", "rose", status: "idle", pending: 1, age: 100),
+          bot("b-ops", "Ops", "anvil", "slate", status: "paused", paused: true, age: 50),
+        ],
+        "requests": [
+          request("q-ship", "b-dev", "Ship the iOS 0.0.11 build", status: "running"),
+          request("q-notes", "b-dev", "Update the TestFlight notes", status: "queued"),
+          request("q-timer", "b-dev", "Bump the Live Activity timer", status: "delivered", ended: now - 2 * 3_600_000),
+          request("q-crash", "b-dev", "Triage widget crash reports", status: "delivered", ended: now - 3 * 3_600_000),
+          request("q-bench", "b-scout", "Run the relay benchmark", status: "waiting_host"),
+        ],
+        "channels": [],
       ]
     }
 
