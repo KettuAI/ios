@@ -1347,6 +1347,18 @@ final class SessionModel {
     }
   }
 
+  /// Confirms or declines a routine creation, update, deletion, or run card.
+  func answerRoutineChange(_ entryId: String, decision: RoutineChangeEntry.Decision) async {
+    if decision == .confirm, !(await AppLock.mayAllow()) { return }
+    do {
+      try await host.client.answerRoutineChange(id, entryId: entryId, decision: decision)
+    } catch let error as HostRequestError where error.code == "not_found" || error.answeredAlready {
+      // Answered already, here or on another device; the entry's update shows the answer.
+    } catch {
+      fail(error)
+    }
+  }
+
   /// Persists debounced local state edits on an inline GenUI card without interrupting interaction.
   func genUiSaveState(entryId: String, state: GenUiState) async {
     try? await host.client.genUiSaveState(id, entryId: entryId, state: state)

@@ -80,6 +80,12 @@ struct ConversationItemView: View, Equatable {
       } else {
         BotChangeLine(entry: entry, model: model)
       }
+    case .routineChange(let entry):
+      if entry.outcome == nil {
+        RoutineChangeCard(entry: entry, model: model)
+      } else {
+        RoutineChangeLine(entry: entry, model: model)
+      }
     case .genui(let entry):
       GenUiCardView(entry: entry, model: model)
     case .projectHooks(let entry):
@@ -1643,6 +1649,7 @@ struct RunActivity: Equatable {
       case .deviceAccess(let access) where access.decision == nil: return .answer
       case .mcpChange(let change) where change.outcome == nil: return .approval
       case .botChange(let change) where change.outcome == nil: return .approval
+      case .routineChange(let change) where change.outcome == nil: return .approval
       case .projectHooks(let hooks) where hooks.decision == nil: return .answer
       case .marketPublish(let publish) where publish.outcome == nil: return .answer
       case .settingsChange(let change) where change.asked && change.outcome == nil: return .approval

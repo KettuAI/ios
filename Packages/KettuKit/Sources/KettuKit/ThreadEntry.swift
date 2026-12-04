@@ -32,6 +32,7 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
   case botDispatch(BotDispatchEntry)
   case botHandoff(BotHandoffEntry)
   case botChange(BotChangeEntry)
+  case routineChange(RoutineChangeEntry)
   case genui(GenUiEntry)
   case unsupported(id: String, kind: String)
 
@@ -66,6 +67,7 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
     case .botDispatch(let e): e.id
     case .botHandoff(let e): e.id
     case .botChange(let e): e.id
+    case .routineChange(let e): e.id
     case .genui(let e): e.id
     case .unsupported(let id, _): id
     }
@@ -107,6 +109,7 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
     case "bot_dispatch": self = decode(ThreadEntry.botDispatch)
     case "bot_handoff": self = decode(ThreadEntry.botHandoff)
     case "bot_change": self = decode(ThreadEntry.botChange)
+    case "routine_change": self = decode(ThreadEntry.routineChange)
     case "genui": self = decode(ThreadEntry.genui)
     // A session the agent started draws as one of its sub-sessions does.
     case "session_started": self = decode(ThreadEntry.subagent)

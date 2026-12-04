@@ -58125,6 +58125,326 @@
           }
         }
       }
+    },
+    "%@ wants to change a routine on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 想修改 %2$@ 上的一个定时任务"
+          }
+        }
+      }
+    },
+    "%@ wants to create a routine on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 想在 %2$@ 上新建一个定时任务"
+          }
+        }
+      }
+    },
+    "%@ wants to delete a routine on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 想删除 %2$@ 上的一个定时任务"
+          }
+        }
+      }
+    },
+    "%@ wants to run a routine on %@ now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 想立即运行 %2$@ 上的一个定时任务"
+          }
+        }
+      }
+    },
+    "Change routine": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改定时任务"
+          }
+        }
+      }
+    },
+    "Change routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改定时任务 %@"
+          }
+        }
+      }
+    },
+    "Changed the routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已修改定时任务 %@"
+          }
+        }
+      }
+    },
+    "Create routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建定时任务 %@"
+          }
+        }
+      }
+    },
+    "Created the routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已新建定时任务 %@"
+          }
+        }
+      }
+    },
+    "Delete routine": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除定时任务"
+          }
+        }
+      }
+    },
+    "Delete routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除定时任务 %@"
+          }
+        }
+      }
+    },
+    "Deleted the routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已删除定时任务 %@"
+          }
+        }
+      }
+    },
+    "Didn’t change the routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有修改定时任务 %@"
+          }
+        }
+      }
+    },
+    "Didn’t create the routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有新建定时任务 %@"
+          }
+        }
+      }
+    },
+    "Didn’t delete the routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有删除定时任务 %@"
+          }
+        }
+      }
+    },
+    "Didn’t run the routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有运行定时任务 %@"
+          }
+        }
+      }
+    },
+    "Follow scope above": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "遵循上方权限范围"
+          }
+        }
+      }
+    },
+    "Full access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完全访问"
+          }
+        }
+      }
+    },
+    "It takes one of the %lld slots for runs that work at once.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会占用同时运行的 %lld 个名额中的一个。"
+          }
+        }
+      }
+    },
+    "Routine change request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定时任务变更请求"
+          }
+        }
+      }
+    },
+    "Run routine %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行定时任务 %@"
+          }
+        }
+      }
+    },
+    "Run routine now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即运行定时任务"
+          }
+        }
+      }
+    },
+    "Session permission mode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话权限模式"
+          }
+        }
+      }
+    },
+    "Started a run of %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开始运行定时任务 %@"
+          }
+        }
+      }
+    },
+    "State": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态"
+          }
+        }
+      }
+    },
+    "View in Routines": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在定时任务中查看"
+          }
+        }
+      }
+    },
+    "change a routine": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改定时任务"
+          }
+        }
+      }
+    },
+    "create a routine": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建一个定时任务"
+          }
+        }
+      }
+    },
+    "delete a routine": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除定时任务"
+          }
+        }
+      }
+    },
+    "no web": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不联网"
+          }
+        }
+      }
+    },
+    "run a routine now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即运行定时任务"
+          }
+        }
+      }
+    },
+    "uses the web": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用网络"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
