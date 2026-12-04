@@ -227,6 +227,32 @@ public func sessionTitle(summary: SessionSummary?, session: SessionView?) -> Str
   summary.map(\.title) ?? session?.title
 }
 
+/// How a project or the No project group orders its sessions and tasks; `pin`, the order they
+/// were pinned in, is the Pinned group's alone.
+public enum SessionSort: String, Codable, Hashable, Sendable {
+  case activity, created, name, custom, pin
+}
+
+/// One folder of a project's repository list: the project folder, a repository found in it, or
+/// a folder the user added.
+public struct ProjectRepository: Codable, Hashable, Sendable {
+  public var path: String
+  public var name: String
+  /// `root`, `discovered` or `added`.
+  public var source: String
+  /// False for a project folder or an added folder that is no repository.
+  public var git: Bool
+  public var missing: Bool?
+
+  public init(path: String, name: String, source: String, git: Bool, missing: Bool? = nil) {
+    self.path = path
+    self.name = name
+    self.source = source
+    self.git = git
+    self.missing = missing
+  }
+}
+
 public struct Project: Codable, Hashable, Sendable, Identifiable {
   public var path: String
   public var name: String
@@ -235,28 +261,67 @@ public struct Project: Codable, Hashable, Sendable, Identifiable {
   /// Custom sidebar icon (built-in icon with optional preset color, or emoji); nil uses the
   /// default folder icon.
   public var icon: ProjectIcon?
+  /// Every source folder, `path` first, when the project has more than one.
+  public var folders: [String]?
   public var missing: Bool
   public var lastOpenedAt: Double
+  public var pinnedAt: Double?
+  public var archivedAt: Double?
+  /// Its place in the host's order; nil until the user moves a project there, when the host
+  /// lists the latest opened first.
+  public var order: Double?
+  /// The host keeps an order of its projects: it sends `order`, null until the user moves one.
+  /// An older host leaves it out and cannot move them.
+  public var movable: Bool
+  /// How its sessions and tasks are ordered; nil on hosts without session sorting.
+  public var sessionSort: SessionSort?
+  /// Its sessions' and tasks' ids in the order the user put them, for `custom`.
+  public var sessionOrder: [String]?
+  /// The project folder, the repositories in it and the added folders; nil on older hosts and
+  /// until the host has looked.
+  public var repositories: [ProjectRepository]?
 
   public var id: String { path }
+
+  /// One of its folders is a Git repository, as far as the host has looked.
+  public var isRepository: Bool { repositories?.contains(where: \.git) ?? false }
 
   public init(
     path: String,
     name: String,
     customName: Bool? = nil,
     icon: ProjectIcon? = nil,
+    folders: [String]? = nil,
     missing: Bool,
-    lastOpenedAt: Double
+    lastOpenedAt: Double,
+    pinnedAt: Double? = nil,
+    archivedAt: Double? = nil,
+    order: Double? = nil,
+    movable: Bool = false,
+    sessionSort: SessionSort? = nil,
+    sessionOrder: [String]? = nil,
+    repositories: [ProjectRepository]? = nil
   ) {
     self.path = path
     self.name = name
     self.customName = customName
     self.icon = icon
+    self.folders = folders
     self.missing = missing
     self.lastOpenedAt = lastOpenedAt
+    self.pinnedAt = pinnedAt
+    self.archivedAt = archivedAt
+    self.order = order
+    self.movable = movable || order != nil
+    self.sessionSort = sessionSort
+    self.sessionOrder = sessionOrder
+    self.repositories = repositories
   }
 
-  private enum CodingKeys: String, CodingKey { case path, name, customName, icon, missing, lastOpenedAt }
+  private enum CodingKeys: String, CodingKey {
+    case path, name, customName, icon, folders, missing, lastOpenedAt, pinnedAt, archivedAt, order, sessionSort
+    case sessionOrder, repositories
+  }
 
   public init(from decoder: any Decoder) throws {
     let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -268,8 +333,17 @@ public struct Project: Codable, Hashable, Sendable, Identifiable {
     } else {
       icon = nil
     }
+    folders = try? container.decodeIfPresent([String].self, forKey: .folders)
     missing = try container.decode(Bool.self, forKey: .missing)
     lastOpenedAt = try container.decode(Double.self, forKey: .lastOpenedAt)
+    pinnedAt = try? container.decodeIfPresent(Double.self, forKey: .pinnedAt)
+    archivedAt = try? container.decodeIfPresent(Double.self, forKey: .archivedAt)
+    order = try? container.decodeIfPresent(Double.self, forKey: .order)
+    movable = container.contains(.order)
+    // A sort a later host adds reads as the default rather than failing the whole list.
+    sessionSort = try? container.decodeIfPresent(SessionSort.self, forKey: .sessionSort)
+    sessionOrder = try? container.decodeIfPresent([String].self, forKey: .sessionOrder)
+    repositories = try? container.decodeIfPresent([ProjectRepository].self, forKey: .repositories)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -278,8 +352,55 @@ public struct Project: Codable, Hashable, Sendable, Identifiable {
     try container.encode(name, forKey: .name)
     try container.encodeIfPresent(customName, forKey: .customName)
     try container.encodeIfPresent(icon, forKey: .icon)
+    try container.encodeIfPresent(folders, forKey: .folders)
     try container.encode(missing, forKey: .missing)
     try container.encode(lastOpenedAt, forKey: .lastOpenedAt)
+    try container.encodeIfPresent(pinnedAt, forKey: .pinnedAt)
+    try container.encodeIfPresent(archivedAt, forKey: .archivedAt)
+    if let order {
+      try container.encode(order, forKey: .order)
+    } else if movable {
+      try container.encodeNil(forKey: .order)
+    }
+    try container.encodeIfPresent(sessionSort, forKey: .sessionSort)
+    try container.encodeIfPresent(sessionOrder, forKey: .sessionOrder)
+    try container.encodeIfPresent(repositories, forKey: .repositories)
+  }
+}
+
+/// The sidebar's No project group, which holds the sessions started without a project, with the
+/// orders the desktop keeps for it and for the Pinned group.
+public struct NoProject: Codable, Hashable, Sendable {
+  public var pinnedAt: Double?
+  /// How its sessions are ordered; nil on older hosts.
+  public var sessionSort: SessionSort?
+  public var sessionOrder: [String]?
+  /// How the Pinned group's sessions and tasks are ordered; nil on older hosts.
+  public var pinnedSessionSort: SessionSort?
+  public var pinnedSessionOrder: [String]?
+  /// The Pinned group's projects and No project groups once the user reordered them.
+  public var pinnedProjectOrder: [String]?
+
+  public init(
+    pinnedAt: Double? = nil, sessionSort: SessionSort? = nil, sessionOrder: [String]? = nil,
+    pinnedSessionSort: SessionSort? = nil, pinnedSessionOrder: [String]? = nil, pinnedProjectOrder: [String]? = nil
+  ) {
+    self.pinnedAt = pinnedAt
+    self.sessionSort = sessionSort
+    self.sessionOrder = sessionOrder
+    self.pinnedSessionSort = pinnedSessionSort
+    self.pinnedSessionOrder = pinnedSessionOrder
+    self.pinnedProjectOrder = pinnedProjectOrder
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    pinnedAt = try? container.decodeIfPresent(Double.self, forKey: .pinnedAt)
+    sessionSort = try? container.decodeIfPresent(SessionSort.self, forKey: .sessionSort)
+    sessionOrder = try? container.decodeIfPresent([String].self, forKey: .sessionOrder)
+    pinnedSessionSort = try? container.decodeIfPresent(SessionSort.self, forKey: .pinnedSessionSort)
+    pinnedSessionOrder = try? container.decodeIfPresent([String].self, forKey: .pinnedSessionOrder)
+    pinnedProjectOrder = try? container.decodeIfPresent([String].self, forKey: .pinnedProjectOrder)
   }
 }
 
@@ -702,7 +823,8 @@ public enum HostEvent: Sendable {
   case sessionRemoved(sessionId: String, rev: Int? = nil)
   case agentStatus(AgentStatus)
   case agentOptions(AgentOptions)
-  case projectsChanged([Project])
+  /// The projects in the host's order, with the No project group on hosts that send it.
+  case projectsChanged([Project], noProject: NoProject? = nil)
   /// A task changed; the event carries its whole view, of which the list keeps the summary.
   case taskChanged(TaskSummary)
   case taskRemoved(taskId: String)
@@ -728,7 +850,9 @@ public enum HostEvent: Sendable {
       self = .sessionRemoved(sessionId: json["sessionId"]?.stringValue ?? "", rev: json["rev"]?.intValue)
     case "agent.status": self = .agentStatus(try (json["status"] ?? .null).decode())
     case "agent.options": self = .agentOptions(try (json["options"] ?? .null).decode())
-    case "projects.changed": self = .projectsChanged(try (json["projects"] ?? .null).decode())
+    case "projects.changed":
+      let noProject = json["noProject"].flatMap { $0 == .null ? nil : try? $0.decode(as: NoProject.self) }
+      self = .projectsChanged(try (json["projects"] ?? .null).decode(), noProject: noProject)
     case "task.changed": self = .taskChanged(try (json["task"] ?? .null).decode())
     case "task.removed": self = .taskRemoved(taskId: json["taskId"]?.stringValue ?? "")
     case "bot.changed": self = .botChanged(try (json["bot"] ?? .null).decode())

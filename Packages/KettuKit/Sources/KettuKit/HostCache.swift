@@ -5,6 +5,8 @@ import Foundation
 public struct HostCache: Sendable {
   public private(set) var summaries: [String: SessionSummary] = [:]
   public private(set) var projects: [Project] = []
+  /// The No project group's orders; nil until a host that keeps them has said.
+  public private(set) var noProject: NoProject?
   public private(set) var agents: [AgentStatus] = []
   public private(set) var agentOptions: [AgentOptions] = []
   /// The host's workflow tasks; empty on a host from before them.
@@ -150,6 +152,39 @@ public struct HostCache: Sendable {
   }
 
   /// Inserts or replaces a single project entry in place without reordering existing items.
+  /// The projects as the host just listed them, in its order.
+  public mutating func load(projects: [Project]) {
+    self.projects = projects
+  }
+
+  public mutating func load(noProject: NoProject?) {
+    self.noProject = noProject
+  }
+
+  /// Puts a project just before `before`, or last with nil, as the host's `projects.move` does,
+  /// so the new order shows before the host lists it. Every project then has a place. False when
+  /// either is not listed or they are the same.
+  @discardableResult
+  public mutating func moveProject(_ path: String, before: String?) -> Bool {
+    guard path != before, let from = projects.firstIndex(where: { $0.path == path }) else { return false }
+    var ordered = projects
+    let moved = ordered.remove(at: from)
+    let at: Int
+    if let before {
+      guard let index = ordered.firstIndex(where: { $0.path == before }) else { return false }
+      at = index
+    } else {
+      at = ordered.count
+    }
+    ordered.insert(moved, at: at)
+    for index in ordered.indices {
+      ordered[index].order = Double(index)
+      ordered[index].movable = true
+    }
+    projects = ordered
+    return true
+  }
+
   public mutating func upsert(project: Project) {
     if let index = projects.firstIndex(where: { $0.path == project.path }) {
       projects[index] = project
@@ -205,7 +240,9 @@ public struct HostCache: Sendable {
       } else {
         agentOptions.append(options)
       }
-    case .projectsChanged(let projects): self.projects = projects
+    case .projectsChanged(let projects, let noProject):
+      self.projects = projects
+      if let noProject { self.noProject = noProject }
     case .taskChanged(let task): tasks[task.id] = task
     case .taskRemoved(let id):
       tasks[id] = nil
