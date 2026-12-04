@@ -89,6 +89,13 @@ struct RequestCard: View {
       case .delete: return wants(Text("delete a Bot"))
       case .roleEdit: return wants(Text("update a Bot role"))
       }
+    case .routineChange(let e):
+      switch e.action {
+      case .create: return wants(Text("create a routine"))
+      case .update: return wants(Text("change a routine"))
+      case .delete: return wants(Text("delete a routine"))
+      case .run: return wants(Text("run a routine now"))
+      }
     case .projectHooks(let e): return wants(Text("run \(e.hooks.count) project hooks"))
     case .memory(let e):
       switch e.action {
@@ -199,6 +206,19 @@ struct RequestCard: View {
       RequestResource(icon: .bot, name: "\(e.bot.name) (@\(e.bot.handle))")
       if !e.bot.description.isEmpty {
         RequestWhy(text: Text(verbatim: e.bot.description), lines: 2)
+      }
+    case .routineChange(let e):
+      RequestResource(
+        icon: .routines,
+        name: e.routine.name,
+        note: e.action == .run ? nil : Text(verbatim: RoutineFormat.words(e.routine.schedule, short: true)))
+      if e.action == .create, !e.routine.prompt.isEmpty {
+        RequestWhy(text: Text(verbatim: e.routine.prompt), lines: 2)
+      } else if e.action == .update, let before = e.before, before.prompt != e.routine.prompt, !e.routine.prompt.isEmpty
+      {
+        RequestWhy(text: Text(verbatim: e.routine.prompt), lines: 2)
+      } else if e.action == .delete, let sessions = e.sessions, sessions > 0 {
+        RequestWhy(text: Text("Its \(sessions) run sessions are deleted with it."), lines: 2)
       }
     case .projectHooks(let e):
       RequestRows {

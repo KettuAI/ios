@@ -51,6 +51,8 @@ enum AppRoute: Hashable {
   /// A project on a host, with what the desktop's project menu does.
   case project(hostId: String, path: String)
   case routines(hostId: String?)
+  /// A single routine's page pushed directly from a session entry.
+  case routine(hostId: String, routineId: String)
   case usage(hostId: String?)
   /// One account's plan limits: an agent, or an OpenCode provider as `agentId:providerId`.
   case planLimits(hostId: String, card: String)
@@ -395,6 +397,8 @@ struct RouteView: View {
     case .project(let hostId, let path):
       if let host = app.host(hostId) { ProjectPage(host: host, path: path) }
     case .routines(let hostId): RoutinesView(hostId: hostId)
+    case .routine(let hostId, let routineId):
+      if let host = app.host(hostId) { RoutineRouteView(host: host, routineId: routineId) }
     case .usage(let hostId): UsageView(hostId: hostId, pushed: true)
     case .planLimits(let hostId, let card):
       if let host = app.host(hostId) { UsageAccountPage(host: host, cardId: card) }
