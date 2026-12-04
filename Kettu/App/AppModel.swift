@@ -67,6 +67,8 @@ final class AppModel {
   let account = AccountModel()
   /// What the Overview read of its sessions and tasks, kept while it is closed.
   let overview = OverviewReads()
+  /// The requests waiting on every computer, which the request bar shows on each tab root.
+  let requests = RequestStore()
   /// Starring Kettu on GitHub, and when to ask.
   let star = StarPrompt()
   /// Requests of the account to join one of these computers, which this iPhone answers too.
@@ -312,7 +314,6 @@ final class AppModel {
       if BotsGallery.isOn {
         allHosts = BotsGallery.hosts()
         allHosts.forEach { $0.app = self }
-        section = .bots
         phase = .main
         return
       }
@@ -336,7 +337,7 @@ final class AppModel {
         if ArtifactsGallery.isOn { section = .artifacts }
         allHosts.forEach { $0.app = self }
         phase = .main
-        if RoutinesGallery.isOn { open(.routines(hostId: nil)) }
+        if RoutinesGallery.isOn { section = .routines }
         if YouGallery.isOn { YouGallery.stage(self) }
         if SessionBench.isOn { SessionBench.shared.start(in: self) }
         return
@@ -626,23 +627,6 @@ final class AppModel {
 
   /// This device's id on every host, which the hosts derive from its key.
   var deviceId: String? { (try? deviceKeys.key()).map { KnownHost.deviceId($0.publicKey) } }
-
-  /// The requests waiting for the user on every host, those of sub-sessions, sub-agents and tasks
-  /// included, and the sessions and tasks that failed: the sidebar's count.
-  var waitingCount: Int {
-    hosts.reduce(0) { $0 + $1.cachedWaitingCount }
-  }
-
-  /// The requests waiting for the user on every host, as Home's Needs you counts them: the
-  /// Sessions tab's badge.
-  var needsYouCount: Int {
-    hosts.reduce(0) { $0 + $1.cachedNeedsYouCount }
-  }
-
-  /// Pending Bot approvals across all visible paired computers: the Bots tab and sidebar badge.
-  var botNeedsYouCount: Int {
-    hosts.reduce(0) { $0 + $1.cachedBotNeedsYouCount }
-  }
 
   /// The stack that pages are pushed on: the tab's in front on iPhone, the detail column's on iPad.
   private var stack: AppSection { regular ? .sessions : section }
