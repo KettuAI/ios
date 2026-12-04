@@ -478,6 +478,7 @@ struct ComposerArea: View {
         sideChat: session.sideChat == nil ? nil : { model.sideChatOpen = true },
         quickDispatch: isBotMainComposer ? botContext?.onQuickDispatch : nil
       )
+      .layoutPriority(3)
       .offline(!connected)
       if isBotMainComposer, let onQuickDispatch = botContext?.onQuickDispatch {
         Button(action: onQuickDispatch) {
@@ -515,6 +516,7 @@ struct ComposerArea: View {
       .accessibilityLabel(ComposerOptions.modelLabel(options, fallback: agentName))
       // While the computer is reached again only Send works, and what it sends is held here.
       actionControls
+        .layoutPriority(3)
     }
   }
 
@@ -927,6 +929,18 @@ struct ComposerArea: View {
       anchorY: above + area.height - bottom,
       containerTop: menuSafeTop
     )
+    let modelMenuMaxWidth = CGFloat(
+      SessionViewportLayout.floatingCardWidth(
+        preferred: Double(ModelMenuScrim.cardWidth),
+        containerWidth: Double(area.width),
+        horizontalMargin: 12
+      )
+    )
+    let modeMenuLeading = CGFloat(
+      SessionViewportLayout.modeMenuLeadingPadding(
+        containerWidth: Double(area.width)
+      )
+    )
     return ZStack(alignment: card == .mode ? .bottomLeading : .bottomTrailing) {
       if card == .model {
         // The model menu dims what is above the composer; the composer stays clear, so the card
@@ -948,7 +962,7 @@ struct ComposerArea: View {
           startsOnAgents: model.choosingAgent, maxHeight: room, slide: slide, set: setOption, close: closeCard
         )
         .equatable()
-        .frame(maxWidth: ModelMenuScrim.cardWidth)
+        .frame(maxWidth: modelMenuMaxWidth)
         .padding(.horizontal, 12)
         .padding(.bottom, bottom)
         .transition(cardTransition(anchor: .bottomTrailing, scale: 0.96))
@@ -957,7 +971,7 @@ struct ComposerArea: View {
           setOption(mode.id, .string(value))
           closeCard()
         }
-        .padding(.leading, 44)
+        .padding(.leading, modeMenuLeading)
         .padding(.trailing, 12)
         .padding(.bottom, bottom)
         .transition(cardTransition(anchor: .bottomLeading))

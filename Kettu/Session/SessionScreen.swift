@@ -66,7 +66,10 @@ struct SessionScreen: View {
   @State private var planOpen = false
   /// Whether the blocks first drawn have risen into place.
   @State private var entered = false
-  @State private var width: CGFloat = 393
+  /// Safe content width and surrounding horizontal safe-area insets for responsive outer-display layout.
+  @State private var viewportMeasurement = SessionViewportMeasurement.unmeasured
+  /// System vertical bar edge reported by iOS 27.1+ inside this navigation hierarchy.
+  @State private var systemVerticalBarEdge: SessionVerticalBarEdge?
   /// This screen's own claim on the session, apart from any other screen showing it.
   @State private var screen = UUID()
   /// The session whose live thread this screen has drawn. The panel and the devices are read only
@@ -189,10 +192,23 @@ struct SessionScreen: View {
       }
     }
     .background(Palette.app)
-    .onGeometryChange(for: CGFloat.self) {
-      $0.size.width
-    } action: {
-      if abs(width - $0) > 0.5 { width = $0 }
+    .onGeometryChange(for: SessionViewportMeasurement.self) { proxy in
+      SessionViewportMeasurement(
+        width: Double(proxy.size.width),
+        leadingSafeArea: Double(proxy.safeAreaInsets.leading),
+        trailingSafeArea: Double(proxy.safeAreaInsets.trailing)
+      )
+    } action: { next in
+      if viewportMeasurement.differsMeaningfully(from: next) {
+        viewportMeasurement = next
+        keyboard.scheduleReconcile(delayMilliseconds: 60)
+      }
+    }
+    .kettuOnVerticalBarEdgeChange { edge in
+      if systemVerticalBarEdge != edge {
+        systemVerticalBarEdge = edge
+        keyboard.scheduleReconcile(delayMilliseconds: 60)
+      }
     }
     .toolbarVisibility(.hidden, for: .tabBar)
     .toolbar {
@@ -216,6 +232,7 @@ struct SessionScreen: View {
           BotNavTitleView(host: model.host, bot: botHeader.bot, waitingCount: botHeader.waitingCount) {
             botHeader.onOpenInfo()
           }
+          .frame(maxWidth: titleWidth)
         } else {
           titleItem
         }
@@ -257,6 +274,18 @@ struct SessionScreen: View {
             containerHeight: geometry.size.height,
             topOffset: 2
           )
+          let prWidth = CGFloat(
+            SessionViewportLayout.floatingCardWidth(
+              preferred: 260,
+              containerWidth: Double(geometry.size.width)
+            )
+          )
+          let menuWidth = CGFloat(
+            SessionViewportLayout.floatingCardWidth(
+              preferred: 286,
+              containerWidth: Double(geometry.size.width)
+            )
+          )
           Group {
             if menuPullRequests {
               PullRequestsMenu(prs: summary.menuPullRequests, maxHeight: maxHeight) {
@@ -265,9 +294,9 @@ struct SessionScreen: View {
                 menu = nil
                 pullRequest = PullRequestTarget(url: pr.url)
               }
-              .frame(width: 260)
+              .frame(width: prWidth)
             } else {
-              sessionMenu(summary, maxHeight: maxHeight)
+              sessionMenu(summary, maxHeight: maxHeight, width: menuWidth)
             }
           }
           .padding(.top, 2)
@@ -300,12 +329,19 @@ struct SessionScreen: View {
             containerHeight: geometry.size.height,
             topOffset: 2
           )
+          let viewersWidth = CGFloat(
+            SessionViewportLayout.floatingCardWidth(
+              preferred: 276,
+              containerWidth: Double(geometry.size.width)
+            )
+          )
           ViewersMenu(
             host: model.host, viewers: viewers,
             worktree: summary.flatMap { s in
               s.worktree.flatMap { _ in s.branch }.map { ($0, panelSummary.changedFiles) }
             },
-            maxHeight: maxHeight
+            maxHeight: maxHeight,
+            width: viewersWidth
           ) {
             menu = nil
             open(.changes)
@@ -323,7 +359,14 @@ struct SessionScreen: View {
             containerHeight: geometry.size.height,
             topOffset: 2
           )
+          let panelMaxWidth = CGFloat(
+            SessionViewportLayout.floatingCardWidth(
+              preferred: 320,
+              containerWidth: Double(geometry.size.width)
+            )
+          )
           panelMenu(maxHeight: maxHeight)
+            .frame(maxWidth: panelMaxWidth)
             .padding(.horizontal, 16)
             .padding(.top, 2)
             .frame(maxWidth: .infinity, alignment: .topTrailing)
@@ -618,6 +661,7 @@ struct SessionScreen: View {
         }
     )
     .environment(\.answersInDock, docks(thread.session))
+    .environment(\.sessionUserBubbleLeadingInset, userBubbleLeadingInset)
     .buttonStyle(.borderless)
     // Room for the capsule that floats over the top of the thread; the task's crumb takes its own.
     .contentMargins(
@@ -781,6 +825,7 @@ struct SessionScreen: View {
         OutlineScrubber(
           rows: outline.rows, track: track,
           hits: model.finding ? Set(finder.matches) : [], pinned: model.finding || outlineOpen,
+          trailingClearance: outlineTrailingClearance,
           time: messageTime, held: $outlineHeld,
           pass: { scrub(to: $0) },
           land: { reveal($0, at: outline.pos(of: $0)) },
@@ -904,6 +949,7 @@ struct SessionScreen: View {
         }
         KeyboardInsetSpacer(observer: keyboard)
       }
+      .frame(maxWidth: .infinity)
     }
   }
 
@@ -1180,7 +1226,8 @@ struct SessionScreen: View {
   /// The outline's list, grown out of the bar's thumb with the row being read level with it.
   private var outlineList: some View {
     OutlineListLayer(
-      rows: outline.rows, track: track, anchorY: outlineAnchor, open: $outlineOpen, time: messageTime,
+      rows: outline.rows, track: track, anchorY: outlineAnchor,
+      trailingClearance: outlineTrailingClearance, open: $outlineOpen, time: messageTime,
       pick: { id in
         outlineOpen = false
         reveal(id, at: outline.pos(of: id))
@@ -1439,9 +1486,38 @@ struct SessionScreen: View {
 
   // MARK: The title and the session menu
 
-  /// The title's room: the bar's width less the back button, the count and the panel button.
+  /// Active side vertical bar edge on compact outer displays, resolved from iOS 27.1+ environment
+  /// traits when available or strongly asymmetric horizontal safe-area insets otherwise.
+  private var verticalBarEdge: SessionVerticalBarEdge? {
+    SessionViewportLayout.resolveVerticalBarEdge(
+      systemEdge: systemVerticalBarEdge,
+      leadingSafeArea: viewportMeasurement.leadingSafeArea,
+      trailingSafeArea: viewportMeasurement.trailingSafeArea,
+      inSplitLayout: inSplitLayout
+    )
+  }
+
+  /// Extra trailing clearance keeping the outline scrubber clear of a right-edge vertical bar.
+  private var outlineTrailingClearance: CGFloat {
+    CGFloat(SessionViewportLayout.outlineTrailingInset(verticalBarEdge: verticalBarEdge))
+  }
+
+  /// Leading inset for right-aligned user bubbles, preserving 59 pt on standard screens and
+  /// scaling smoothly on narrower outer displays.
+  private var userBubbleLeadingInset: CGFloat {
+    CGFloat(SessionViewportLayout.userBubbleLeadingInset(containerWidth: viewportMeasurement.width))
+  }
+
+  /// The title's room: bounded to the measured safe width and adapted for horizontal vs vertical bars.
   private var titleWidth: CGFloat {
-    max(120, width - 150 - (hasBackButton && waitingElsewhere > 0 ? 60 : 0))
+    CGFloat(
+      SessionViewportLayout.titleWidth(
+        containerWidth: viewportMeasurement.width,
+        hasBackButton: hasBackButton,
+        hasWaitingBadge: waitingElsewhere > 0,
+        verticalBarEdge: verticalBarEdge
+      )
+    )
   }
 
   /// The session a sub-session is under; a sub-agent's page names its own.
@@ -1527,7 +1603,7 @@ struct SessionScreen: View {
 
   /// The session's menu, right under its title: what is needed now in its own group, Delete last
   /// in red.
-  private func sessionMenu(_ summary: SessionSummary, maxHeight: CGFloat?) -> some View {
+  private func sessionMenu(_ summary: SessionSummary, maxHeight: CGFloat?, width: CGFloat = 286) -> some View {
     let muted = NotificationsModel.shared.states[model.host.id]?.choices.muted.contains(summary.id)
     func row(_ title: Text, _ icon: ImageResource, tint: Color? = nil, action: @escaping () -> Void) -> some View {
       MenuButton(title: title, tint: tint) {
@@ -1643,7 +1719,7 @@ struct SessionScreen: View {
         row(Text("Delete…"), .trash, tint: Palette.dangerStrong) { deleting = true }
       }
     }
-    .frame(width: 286)
+    .frame(width: width)
   }
 
   /// The session's agent, its model and how much of the context it holds, over the menu.
@@ -1849,6 +1925,8 @@ private struct OutlineListLayer: View {
   let track: OutlineTrack
   /// The height the list opens at, level with the bar's thumb.
   let anchorY: CGFloat
+  /// Extra trailing clearance when a vertical bar occupies the trailing display edge.
+  var trailingClearance: CGFloat = 0
   @Binding var open: Bool
   let time: (String) -> Double?
   let pick: (String) -> Void
@@ -1865,6 +1943,13 @@ private struct OutlineListLayer: View {
             OutlineList.tallest,
             max(OutlineList.rowHeight + OutlineList.inset * 2, geometry.size.height - 16)
           )
+          let listTrailing = 22 + trailingClearance
+          let listWidth = CGFloat(
+            SessionViewportLayout.outlineListWidth(
+              containerWidth: Double(geometry.size.width),
+              trailingInset: Double(listTrailing)
+            )
+          )
           let height = OutlineList.height(rows.count, maxHeight: maxHeight)
           // A list that scrolls puts its current row in the middle.
           let row =
@@ -1874,8 +1959,8 @@ private struct OutlineListLayer: View {
           let anchor = UnitPoint(x: 1, y: min(1, max(0, (anchorY - top) / max(1, height))))
           Color.clear.contentShape(Rectangle()).onTapGesture { open = false }
             .accessibilityHidden(true)
-          OutlineList(rows: rows, reading: current, time: time, pick: pick, maxHeight: maxHeight)
-            .padding(.trailing, 22)
+          OutlineList(rows: rows, reading: current, time: time, pick: pick, maxHeight: maxHeight, width: listWidth)
+            .padding(.trailing, listTrailing)
             .padding(.top, top)
             .transition(reduceMotion ? .opacity : .scale(scale: 0.12, anchor: anchor).combined(with: .opacity))
         }
