@@ -46,13 +46,11 @@ final class AppModel {
   var language = AppLanguage.stored(in: .standard, domain: Bundle.main.bundleIdentifier ?? "") {
     didSet { language.store(in: .standard) }
   }
-  /// The computer the tabs' lists are filtered to; nil shows every computer. Kept on this device
-  /// across launches. It names a computer unless All computers was picked (`settleHostFilter`).
+  /// The computer the tabs' lists are filtered to; nil, the default, shows every computer. Kept
+  /// on this device across launches.
   var hostFilter: String? {
-    didSet { defaults.set(hostFilter ?? Self.allComputers, forKey: "hostFilter") }
+    didSet { defaults.set(hostFilter, forKey: "computerFilter") }
   }
-  /// What `hostFilter` stores once All computers was picked, so a filter never set stays apart.
-  private static let allComputers = "*"
   /// Which parents on Home are folded, as the user left them.
   let folds = HomeFolds()
   /// New session while it is open as the iPad's sheet; the iPhone pushes it as a page.
@@ -360,8 +358,7 @@ final class AppModel {
       return model
     }
     // The computer chosen last time, while this device still knows it.
-    if let id = defaults.string(forKey: "hostFilter"), allHosts.contains(where: { $0.id == id }) { hostFilter = id }
-    settleHostFilter()
+    if let id = defaults.string(forKey: "computerFilter"), allHosts.contains(where: { $0.id == id }) { hostFilter = id }
     syncOwnRelays()
     phase = .main
     if !localNetworkNoteShown { needsLocalNetworkNote = true }
@@ -482,7 +479,6 @@ final class AppModel {
     model.app = self
     model.remember(host)
     allHosts.append(model)
-    settleHostFilter()
     syncOwnRelays()
     model.start()
     model.setForeground(foreground)
@@ -629,20 +625,6 @@ final class AppModel {
 
   func host(_ id: String) -> HostModel? { hosts.first { $0.info.id == id } }
 
-  /// Points the tabs at the first computer when none is chosen yet or the chosen one is gone,
-  /// unless All computers was picked. With no computer left nothing is remembered.
-  func settleHostFilter() {
-    let shown = hosts
-    if let id = hostFilter, shown.contains(where: { $0.id == id }) { return }
-    if hostFilter == nil && defaults.string(forKey: "hostFilter") == Self.allComputers { return }
-    if let first = shown.first {
-      hostFilter = first.id
-    } else if hostFilter != nil || defaults.object(forKey: "hostFilter") != nil {
-      hostFilter = nil
-      defaults.removeObject(forKey: "hostFilter")
-    }
-  }
-
   /// This device's id on every host, which the hosts derive from its key.
   var deviceId: String? { (try? deviceKeys.key()).map { KnownHost.deviceId($0.publicKey) } }
 
@@ -778,7 +760,7 @@ final class AppModel {
       await account.regions.registerOwnRelays(remainingOwnRelays)
     }
     if selection?.hostId == host.id { selection = nil }
-    settleHostFilter()
+    if hostFilter == host.id { hostFilter = nil }
     let beforeFocus = focusedSession
     sessionFocusStack.removeAll { $0.ref.hostId == host.id }
     if focusedSession != beforeFocus, foreground {

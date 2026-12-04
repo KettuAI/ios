@@ -315,24 +315,19 @@ extension View {
   }
 }
 
-/// A tab root's opening sentence (`.hello`) and the line under it (`.hello-sub`); under the tabs'
-/// own top bar the computer scope sits above the title.
+/// A tab root's opening sentence (`.hello`) and the line under it (`.hello-sub`).
 struct TabHello<Sub: View>: View {
   let title: Text
   @ViewBuilder var sub: Sub
-  @Environment(\.showsComputerLine) private var computerLine
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      VStack(alignment: .leading, spacing: 0) {
-        if computerLine { ComputerLine().padding(.leading, -2) }
-        title.font(Typography.hello).foregroundStyle(Palette.ink).lineLimit(2)
-      }
+      title.font(Typography.hello).foregroundStyle(Palette.ink).lineLimit(2)
       sub.font(Typography.scaled(15.5, relativeTo: .callout)).foregroundStyle(Palette.ink2).lineLimit(1)
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.horizontal, 20)
-    .padding(.top, computerLine ? 0 : 8)
+    .padding(.top, 8)
   }
 }
 

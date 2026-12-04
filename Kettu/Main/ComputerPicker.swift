@@ -10,7 +10,7 @@ extension AppModel {
     if let id, host(id)?.needsKettuUpdate == true { open(.host(id)) }
   }
 
-  /// The chosen computer as the picker checks it, nil for All computers.
+  /// The chosen computer as the picker checks it, nil for All.
   var pickedComputer: String? {
     hostFilter.flatMap { id in hosts.contains { $0.id == id } ? id : nil }
   }
@@ -66,7 +66,7 @@ struct ComputerDot: View {
   }
 }
 
-/// The long press on the computer scope: All computers and every computer with how it is reached,
+/// The long press on the computer scope: All and every computer with how it is reached,
 /// the chosen one checked by the system, then Add a computer and Manage computers. Its own view, so the counts it
 /// reads redraw only the menu.
 struct ComputerMenuItems: View {
@@ -81,7 +81,7 @@ struct ComputerMenuItems: View {
       Picker("Computers", selection: Binding(get: { app.pickedComputer }, set: { app.pickComputer($0) })) {
         let needs = hosts.reduce(0) { $0 + $1.homeCounts.needs }
         Label {
-          Text("All computers")
+          Text("All")
           Text(verbatim: ComputerLines.all(hosts, needs: needs))
         } icon: {
           Image(icon: .layers, tint: ink)
@@ -141,7 +141,7 @@ enum ComputerLines {
   }
 }
 
-/// The computer scope's tap: a sheet with All computers, each computer with how it is reached and
+/// The computer scope's tap: a sheet with All, each computer with how it is reached and
 /// what runs and waits there, the chosen one checked, then Manage computers. Picking a row switches
 /// every tab and closes the sheet.
 struct ComputerPickerSheet: View {
@@ -159,7 +159,7 @@ struct ComputerPickerSheet: View {
             row(nil, on: picked == nil, needs: needs) {
               Label {
                 VStack(alignment: .leading, spacing: 1) {
-                  Text("All computers").foregroundStyle(Palette.ink)
+                  Text("All").foregroundStyle(Palette.ink)
                   Text("\(hosts.count { $0.signal == .online }) of \(hosts.count) online")
                     .font(Typography.facts).foregroundStyle(Palette.ink3)
                 }

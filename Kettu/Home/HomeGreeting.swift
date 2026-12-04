@@ -1,9 +1,9 @@
 import KettuKit
 import SwiftUI
 
-/// Home's opening (`.hello`): the greeting with the account's name, or the chosen computer's name
-/// where no computer scope sits above it, then how things stand: what needs the user and what
-/// runs, each after its agents' marks, and what is ready to deliver.
+/// Home's opening (`.hello`): the greeting with the account's name, or the chosen computer's name,
+/// then how things stand: what needs the user and what runs, each after its agents' marks, and
+/// what is ready to deliver.
 struct HomeGreeting: View {
   enum Line {
     /// No session on any computer yet.
@@ -21,8 +21,6 @@ struct HomeGreeting: View {
   /// The computer Home is filtered to, which the title names instead of the greeting.
   var chosen: HostModel?
   @Environment(AppModel.self) private var app
-  /// The computer scope above the title names the computer and says how it stands.
-  @Environment(\.showsComputerLine) private var computerLine
 
   var body: some View {
     TabHello(title: title) {
@@ -34,7 +32,7 @@ struct HomeGreeting: View {
   }
 
   private var title: Text {
-    if let chosen, !computerLine { return Text("On \(chosen.displayName)") }
+    if let chosen { return Text("On \(chosen.displayName)") }
     let name = app.account.account?.profile.name
     return Text(verbatim: Greeting.hello(at: .now, name: name))
   }
@@ -56,8 +54,7 @@ struct HomeGreeting: View {
       } else {
         Text("Connecting to \(hosts.count) computers…").foregroundStyle(Palette.ink2)
       }
-    case .status(let requests, let requestAgents, let running, let runningAgents, let ready, let shown):
-      let host = computerLine ? nil : shown
+    case .status(let requests, let requestAgents, let running, let runningAgents, let ready, let host):
       let counts = requests > 0 || running > 0 || ready > 0
       if !counts && host == nil {
         Text("Nothing needs you here")
