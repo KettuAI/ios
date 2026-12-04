@@ -12,6 +12,8 @@ struct TaskNodeRow: View {
   let open: Bool
   /// The task's whole view, once read: what it waits for and its rounds.
   let view: TaskView?
+  /// On its project's page, which names the project and the computer already.
+  var inProject = false
   let toggle: () -> Void
   private var host: HostModel { node.host }
   private var live: Bool { host.state.isConnected }
@@ -72,28 +74,33 @@ struct TaskNodeRow: View {
   /// and the computer; the branch is left to the task's page.
   private var facts: some View {
     let gap: CGFloat = 8
+    let lead = inProject ? 0 : gap
     return HStack(spacing: 0) {
-      ProjectHomeFact(icon: host.projectIcon(task.projectPath), name: host.projectName(task.projectPath))
-        .layoutPriority(1)
+      if !inProject {
+        ProjectHomeFact(icon: host.projectIcon(task.projectPath), name: host.projectName(task.projectPath))
+          .layoutPriority(1)
+      }
       if task.status == .running {
         if let at = atSteps {
           HomeFact(icon: .flowchart, text: at)
-            .padding(.leading, gap)
+            .padding(.leading, lead)
             .layoutPriority(0)
         }
       } else if let pr = pullRequest {
         HomeFact(pr: pr)
-          .padding(.leading, gap)
+          .padding(.leading, lead)
           .layoutPriority(1)
       } else {
         HomeFact(icon: .flowchart, text: Text(verbatim: workflowName))
-          .padding(.leading, gap)
+          .padding(.leading, lead)
           .layoutPriority(-1)
       }
       Spacer(minLength: 0)
         .layoutPriority(-2)
-      HomeHostFact(host: host, leadingSpacing: gap)
-        .layoutPriority(0)
+      if !inProject {
+        HomeHostFact(host: host, leadingSpacing: gap)
+          .layoutPriority(0)
+      }
     }
     .font(.footnote)
     .padding(.top, 1)
