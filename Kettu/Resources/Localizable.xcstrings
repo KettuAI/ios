@@ -5783,6 +5783,16 @@
         }
       }
     },
+    "%lld offline": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 台离线"
+          }
+        }
+      }
+    },
     "%lld on": {
       "localizations": {
         "zh-Hans": {

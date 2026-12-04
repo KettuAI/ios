@@ -2,20 +2,17 @@ import KettuKit
 import SwiftUI
 
 extension AppModel {
-  /// Shows one computer's lists in every tab, or every computer's with nil. With one computer
-  /// paired the lists already show only it, so the choice stays all. A computer that needs a Kettu
-  /// update also opens its page, where the update is.
+  /// Shows one computer's lists in every tab, or every computer's with nil, which is remembered as
+  /// a choice of its own. A computer that needs a Kettu update also opens its page, where the
+  /// update is.
   func pickComputer(_ id: String?) {
-    let filter = hosts.count > 1 ? id : nil
-    if hostFilter != filter { withAnimation(.snappy) { hostFilter = filter } }
+    if hostFilter != id { withAnimation(.snappy) { hostFilter = id } }
     if let id, host(id)?.needsKettuUpdate == true { open(.host(id)) }
   }
 
-  /// The chosen computer as the picker checks it: the only one when one is paired.
+  /// The chosen computer as the picker checks it, nil for All computers.
   var pickedComputer: String? {
-    let hosts = hosts
-    if hosts.count == 1 { return hosts[0].id }
-    return hostFilter.flatMap { id in hosts.contains { $0.id == id } ? id : nil }
+    hostFilter.flatMap { id in hosts.contains { $0.id == id } ? id : nil }
   }
 }
 
@@ -69,8 +66,8 @@ struct ComputerDot: View {
   }
 }
 
-/// The long press on the computer scope: every computer with how it is reached, the chosen one
-/// checked by the system, then Add a computer and Manage computers. Its own view, so the counts it
+/// The long press on the computer scope: All computers and every computer with how it is reached,
+/// the chosen one checked by the system, then Add a computer and Manage computers. Its own view, so the counts it
 /// reads redraw only the menu.
 struct ComputerMenuItems: View {
   @Environment(AppModel.self) private var app
@@ -82,16 +79,14 @@ struct ComputerMenuItems: View {
       with: UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light))
     if !hosts.isEmpty {
       Picker("Computers", selection: Binding(get: { app.pickedComputer }, set: { app.pickComputer($0) })) {
-        if hosts.count > 1 {
-          let needs = hosts.reduce(0) { $0 + $1.homeCounts.needs }
-          Label {
-            Text("All computers")
-            Text(verbatim: ComputerLines.all(hosts, needs: needs))
-          } icon: {
-            Image(icon: .layers, tint: ink)
-          }
-          .tag(String?.none)
+        let needs = hosts.reduce(0) { $0 + $1.homeCounts.needs }
+        Label {
+          Text("All computers")
+          Text(verbatim: ComputerLines.all(hosts, needs: needs))
+        } icon: {
+          Image(icon: .layers, tint: ink)
         }
+        .tag(String?.none)
         ForEach(hosts) { host in
           let counts = host.homeCounts
           Label {
@@ -158,7 +153,7 @@ struct ComputerPickerSheet: View {
     let picked = app.pickedComputer
     NavigationStack {
       Form {
-        if hosts.count > 1 {
+        if !hosts.isEmpty {
           Section {
             let needs = hosts.reduce(0) { $0 + $1.homeCounts.needs }
             row(nil, on: picked == nil, needs: needs) {
