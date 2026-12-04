@@ -2,9 +2,9 @@ import KettuKit
 import SwiftUI
 
 /// The iPhone's tabs and the iPad sidebar's sections. You is pushed from the account's picture,
-/// with the computers under it.
+/// with the computers under it; Bots are reached from Home's row.
 enum AppSection: Hashable, CaseIterable {
-  case sessions, bots, artifacts, usage
+  case sessions, artifacts, routines, usage
 }
 
 /// A page any section's stack can push.
@@ -53,6 +53,8 @@ enum AppRoute: Hashable {
   /// A computer's sessions outside any project.
   case noProject(hostId: String)
   case routines(hostId: String?)
+  /// A routine's run, its session under the run's banner.
+  case routineRun(RoutineRunRef)
   /// A single routine's page pushed directly from a session entry.
   case routine(hostId: String, routineId: String)
   case usage(hostId: String?)
@@ -81,6 +83,7 @@ struct MainView: View {
 
   var body: some View {
     @Bindable var app = app
+    @Bindable var requests = app.requests
     Group {
       if sizeClass == .regular {
         SplitMain().environment(\.inSplitLayout, true)
@@ -95,6 +98,7 @@ struct MainView: View {
         CrashNotice()
           .padding(.horizontal, 16)
           .padding(.bottom, sizeClass == .regular ? 24 : 64)
+          .aboveRequestBar()
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
@@ -103,6 +107,7 @@ struct MainView: View {
       if let toast = app.toast {
         ToastView(toast: toast) { app.toast = nil }
           .padding(.bottom, 96)
+          .aboveRequestBar()
           .transition(.move(edge: .bottom).combined(with: .opacity))
           .id(toast.id)
       }
@@ -111,6 +116,8 @@ struct MainView: View {
     .sheet(item: $app.newSession) { target in
       NewSessionView(target: target)
     }
+    .sheet(isPresented: $requests.sheet) { RequestSheet() }
+    .modifier(RequestReads())
     .pairingRequestSheet(app.pairingRequests)
     .fullScreenCover(item: $app.pairing) { request in
       PairingView(app: app, link: request.link) { app.pairing = nil }
@@ -207,8 +214,9 @@ private struct CrashNotice: View {
   }
 }
 
-/// The iPhone's tabs: Sessions, Bots, Artifacts and Usage as line icons, each with its own
-/// stack, and New session as the separate round button.
+/// The iPhone's tabs: Sessions, Artifacts, Routines and Usage as line icons, each with its own
+/// stack, and New session as the separate round button. No tab carries a count: the request bar
+/// over the tab bar says what waits, on every tab's root.
 private struct TabsMain: View {
   private enum Choice: Hashable {
     case section(AppSection)
@@ -220,26 +228,25 @@ private struct TabsMain: View {
   @State private var startingNewSession = false
 
   var body: some View {
+    let inset = !RequestBarPlace.inTabBar
     TabView(selection: $tab) {
       Tab(value: Choice.section(.sessions)) {
-        SectionStack(section: .sessions) { HomeView() }
+        SectionStack(section: .sessions) { HomeView().requestBarInset(inset) }
       } label: {
         Self.icon(.sessions, "Sessions")
       }
-      .badge(app.needsYouCount)
-      Tab(value: Choice.section(.bots)) {
-        SectionStack(section: .bots) { BotsListView(root: true) }
-      } label: {
-        Self.icon(.bot, "Bots")
-      }
-      .badge(app.botNeedsYouCount)
       Tab(value: Choice.section(.artifacts)) {
-        SectionStack(section: .artifacts) { ArtifactsView() }
+        SectionStack(section: .artifacts) { ArtifactsView().requestBarInset(inset) }
       } label: {
         Self.icon(.artifacts, "Artifacts")
       }
+      Tab(value: Choice.section(.routines)) {
+        SectionStack(section: .routines) { RoutinesView(root: true).requestBarInset(inset) }
+      } label: {
+        Self.icon(.routines, "Routines")
+      }
       Tab(value: Choice.section(.usage)) {
-        SectionStack(section: .usage) { UsageView() }
+        SectionStack(section: .usage) { UsageView().requestBarInset(inset) }
       } label: {
         Self.icon(.usage, "Usage")
       }
@@ -253,6 +260,7 @@ private struct TabsMain: View {
     // The chosen tab is ink on the selected gray, as in the frames; the pages keep the blue tint.
     .tint(Palette.ink)
     .kettuTabBarMinimizeOnScrollDown()
+    .requestBarAccessory()
     .onChange(of: tab) { old, new in
       switch new {
       case .section(let section):
@@ -374,6 +382,8 @@ struct RouteView: View {
     case .noProject(let hostId):
       if let host = app.host(hostId) { NoProjectPage(host: host) }
     case .routines(let hostId): RoutinesView(hostId: hostId)
+    case .routineRun(let ref):
+      if let host = app.host(ref.hostId) { RoutineRunScreen(ref: ref, host: host) }
     case .routine(let hostId, let routineId):
       if let host = app.host(hostId) { RoutineRouteView(host: host, routineId: routineId) }
     case .usage(let hostId): UsageView(hostId: hostId, pushed: true)
@@ -477,12 +487,15 @@ private struct SplitMain: View {
     if let ref = app.selection, let host = app.host(ref.hostId) {
       SessionScreen(model: host.session(ref.sessionId))
     } else {
-      switch app.section {
-      case .sessions: HomeView()
-      case .bots: BotsListView(root: true)
-      case .artifacts: ArtifactsView()
-      case .usage: UsageView()
+      Group {
+        switch app.section {
+        case .sessions: HomeView()
+        case .artifacts: ArtifactsView()
+        case .routines: RoutinesView(root: true)
+        case .usage: UsageView()
+        }
       }
+      .requestBarInset()
     }
   }
 }

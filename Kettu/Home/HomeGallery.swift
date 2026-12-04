@@ -3,27 +3,42 @@
   import KettuKit
 
   /// Two computers whose sessions each wait on a request of another kind, a workflow task waiting
-  /// for a review, sessions at work, a failed one and a finished one, for the Needs you card's
-  /// kinds and the Overview's states a test host cannot reach; with projects in each computer's
-  /// order, for every state of a project's row, and Bots with each mark of their avatars. A Debug build launched with
-  /// `-KettuGallery home` opens the app on them; with `-KettuGallery overview`, on one computer with
-  /// the Overview frames' six rows. Neither is in a Release build.
+  /// for a review, a Bot's work session and a routine's run waiting too, sessions at work, a failed
+  /// one and a finished one, for the request bar's kinds and the Overview's states a test host
+  /// cannot reach; with projects in each computer's order, for every state of a project's row, and
+  /// Bots with each mark of their avatars. Every answer goes through. A Debug build launched with
+  /// `-KettuGallery home` opens the app on them; with `-KettuGallery home-one`, on the same
+  /// computers with only one request; with `-KettuGallery overview`, on one computer with the
+  /// Overview frames' six rows. None is in a Release build.
   enum HomeGallery {
-    static var isOn: Bool { ["home", "overview"].contains(UserDefaults.standard.string(forKey: "KettuGallery")) }
-    private static var overviewOnly: Bool { UserDefaults.standard.string(forKey: "KettuGallery") == "overview" }
+    static var isOn: Bool { ["home", "home-one", "overview"].contains(page) }
+    private static var page: String? { UserDefaults.standard.string(forKey: "KettuGallery") }
+    private static var overviewOnly: Bool { page == "overview" }
+    /// Only the command waits, for the bar with one request.
+    private static var oneOnly: Bool { page == "home-one" }
 
     static func hosts() -> [HostModel] {
       let now = Date.now.timeIntervalSince1970 * 1000
       let base = ComputersGallery.answers()
       var mac = base
       var box = base
-      let macList =
+      let macAll =
         overviewOnly
-        ? overviewSessions : macSessions + working(grid: "Paginate GET /notes", sync: "Benchmark the batch writer")
-      let boxList = overviewOnly ? [] : boxSessions
+        ? overviewSessions
+        : macSessions + [botWork] + working(grid: "Paginate GET /notes", sync: "Benchmark the batch writer")
+      let macList = oneOnly ? macAll.filter { $0.entry == nil || $0.id == "g-command" } : macAll
+      let boxList = overviewOnly ? [] : oneOnly ? boxSessions.filter { $0.entry == nil } : boxSessions
       mac["sessions.list"] = .array(macList.map { $0.summary(now) })
       box["sessions.list"] = .array(boxList.map { $0.summary(now) })
-      mac["tasks.list"] = .array([.object(taskSummary(now))])
+      mac["tasks.list"] = oneOnly ? [] : .array([.object(taskSummary(now))])
+      let runWaits = !overviewOnly && !oneOnly
+      mac["routines.list"] = ["routines": runWaits ? [sweepRoutine(now)] : [], "problem": nil]
+      box["routines.list"] = ["routines": [], "problem": nil]
+      if runWaits { mac["sessions.requests#\(sweep.id)"] = sweep.requests(now) }
+      for method in answerMethods {
+        mac[method] = .null
+        box[method] = .null
+      }
       if !overviewOnly {
         mac["projects.list"] = projects(macProjects)
         box["projects.list"] = projects(boxProjects)
@@ -82,6 +97,8 @@
       var seen = false
       /// The running turn's plan, as the summary carries it.
       var plan: JSONValue = .null
+      /// The Bot it works for, as a Bot's work session.
+      var bot: JSONValue?
       var entry: JSONValue?
       var outputs: JSONValue?
 
@@ -134,7 +151,8 @@
           "scratch": .bool(project == nil), "title": .string(title),
           "status": status, "attention": attention, "permissionCount": waits ? 1 : 0,
           "createdAt": .double(at - 600_000), "updatedAt": .double(at),
-          "parentId": parent.map(JSONValue.string) ?? .null, "origin": "user", "routine": nil, "task": nil,
+          "parentId": parent.map(JSONValue.string) ?? .null, "origin": .string(bot == nil ? "user" : "bot_work"),
+          "bot": bot ?? .null, "routine": nil, "task": nil,
           "description": nil, "missing": false, "branch": branch.map(JSONValue.string) ?? .null, "pr": pullRequest,
           "prs": pulls, "cache": nil, "model": nil, "pinnedAt": pinned ? .double(at - 86_400_000) : .null,
           "archivedAt": nil, "acpSessionId": nil, "plan": plan,
@@ -280,6 +298,64 @@
       ]
     }
 
+    /// Dev's work session for its running request, waiting to upload the build.
+    private static var botWork: Session {
+      Session(
+        id: "g-bot-ship", title: "Ship the iOS 0.0.11 build", project: tracker, branch: "release/0.0.11",
+        minutes: 4, turn: 6,
+        bot: [
+          "botId": "b-dev", "role": "work", "requestId": "q-ship", "homeHostId": "gallery-macbook",
+          "botName": "Dev", "botHandle": "dev",
+        ],
+        entry: [
+          "kind": "tool", "id": "t-bot-ship", "title": "Run fastlane beta", "toolKind": "execute",
+          "status": "pending", "content": [], "locations": [],
+          "permission": ["requestId": "r-bot-ship", "options": permissionOptions], "permissionResult": nil,
+          "rawInput": "fastlane beta", "description": "Uploads build 0.0.11 to TestFlight.",
+        ])
+    }
+
+    /// The nightly sweep's run session, which waits on a command and is listed under its routine
+    /// only.
+    private static var sweep: Session {
+      Session(
+        id: "s-sweep", title: "Nightly test sweep", project: tracker, minutes: 6,
+        entry: [
+          "kind": "tool", "id": "t-sweep", "title": "Run pnpm test --all", "toolKind": "execute",
+          "status": "pending", "content": [], "locations": [],
+          "permission": ["requestId": "r-sweep", "options": permissionOptions], "permissionResult": nil,
+          "rawInput": "pnpm test --all", "description": "Runs every test, the slow integration ones included.",
+        ])
+    }
+
+    /// The routine whose run waits: started 9 minutes ago and waiting since its third minute.
+    private static func sweepRoutine(_ now: Double) -> JSONValue {
+      let started = now - 9 * 60_000
+      let run: JSONValue = [
+        "id": "run-sweep", "routineId": "r-sweep", "trigger": "schedule", "scheduledFor": .double(started),
+        "count": 1, "status": "waiting", "reason": nil, "sessionId": .string(sweep.id),
+        "startedAt": .double(started), "endedAt": nil, "workingMs": 180_000, "stopReason": nil, "error": nil,
+        "output": nil, "usage": nil, "changedFiles": [], "seen": true,
+      ]
+      return [
+        "id": "r-sweep", "name": "Nightly test sweep",
+        "prompt": "Run the full test suite and explain each failure with its likely cause.",
+        "agentId": "claude-code", "projectPath": .string(tracker), "options": [],
+        "trigger": ["kind": "schedule", "schedule": ["kind": "every", "minutes": 1_440, "from": .double(started)]],
+        "scope": ["level": "read", "web": false], "timeLimitMinutes": 60, "enabled": true, "createdAt": 0,
+        "updatedAt": 0, "checkedThrough": 0, "state": "on", "nextRunAt": .double(started + 86_400_000),
+        "pause": nil, "activeRun": run, "lastRun": nil, "unseen": ["failed": 0, "ended": 0], "sessions": 12,
+      ]
+    }
+
+    /// What answering a request sends, each taken as done.
+    private static let answerMethods = [
+      "permissions.respond", "settings.answerChange", "surfaces.answerAccess", "devices.answerAccess",
+      "sessions.answerProjectMcp", "market.answerMcpChange", "bots.answerChange", "routines.answerChange",
+      "sessions.answerProjectHooks", "sessions.answerMemory", "control.answerAsk", "computer.answerApp",
+      "browser.answerOrigin", "computer.declineSetup",
+    ]
+
     /// The finished session with a pull request, a document and two sub-sessions.
     private static var ready: Session {
       Session(
@@ -349,7 +425,8 @@
         Session(
           id: "g-cloud-b", title: "Trim the cold start", agent: "codex", project: "/home/me/kettu-cloud", minutes: 3,
           running: true),
-        Session(id: "g-tls", title: "Rotate the TLS certificates", project: "/home/me/infra", minutes: 90, failed: true),
+        Session(
+          id: "g-tls", title: "Rotate the TLS certificates", project: "/home/me/infra", minutes: 90, failed: true),
         Session(
           id: "g-scripts", title: "Clean up the backup script", project: "/home/me/scripts", minutes: 2_000, seen: true),
         Session(id: "g-csv", title: "Compare two CSV exports", project: nil, minutes: 2, running: true),
@@ -376,7 +453,9 @@
             "icon": project.icon, "folders": [.string(project.path)], "missing": false,
             "lastOpenedAt": .double(1_795_351_000_000 - Double(index) * 60_000), "pinnedAt": nil, "archivedAt": nil,
             "order": .int(index), "sessionSort": "activity", "sessionOrder": [],
-            "repositories": [["path": .string(project.path), "name": "root", "source": "root", "git": .bool(index != 1)]],
+            "repositories": [
+              ["path": .string(project.path), "name": "root", "source": "root", "git": .bool(index != 1)]
+            ],
           ]
         })
     }

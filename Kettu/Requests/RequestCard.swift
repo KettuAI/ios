@@ -17,6 +17,12 @@ struct RequestCard: View {
   var connected = true
   /// Why the last answer given here failed.
   var failure: String?
+  /// Every answer the session's dock gives, laid out as the dock does: the main one across and the
+  /// others under it, as on the request bar's sheet.
+  var full = false
+  /// The page offers Open session under the card, so a request answered only in the session draws
+  /// no button for it.
+  var openBelow = false
   /// Opens the session, for what is read or answered there: the whole plan, an MCP server's form,
   /// a publish or a problem report.
   let open: () -> Void
@@ -45,13 +51,15 @@ struct RequestCard: View {
       case .mcpAsk, .publish, .report, .suggestion, .genui:
         VStack(alignment: .leading, spacing: 0) {
           RequestLead(icon: request.icon, text: request.headline(computer: computer, folder: folder, mono: 13))
-          CardAnswers {
-            Button(action: open) {
-              Label("Open session", image: .external)
+          if !openBelow {
+            CardAnswers {
+              Button(action: open) {
+                Label("Open session", image: .external)
+              }
+              .buttonStyle(.card(.primary))
             }
-            .buttonStyle(.card(.primary))
+            .padding(.top, 4)
           }
-          .padding(.top, 4)
         }
       default:
         VStack(alignment: .leading, spacing: 0) {
@@ -259,13 +267,31 @@ struct RequestCard: View {
   }
 
   /// The main answer and the one that declines, side by side; the dock's others wait in the session.
-  private var answers: some View {
+  /// In `full`, all of the dock's answers as the dock lays them out.
+  @ViewBuilder private var answers: some View {
     let all = request.answers(answerer)
     let main = all.first { $0.role == .main }
-    let decline = all.first { $0.role == .decline }
-    return CardAnswers {
-      if let decline { answer(decline, kind: .secondary) }
-      if let main { answer(main, kind: .primary) }
+    if full {
+      let others = all.filter { $0.role == .decline || $0.role == .more }
+      let extras = all.filter { $0.role == .extra }
+      VStack(spacing: 8) {
+        DockActions {
+          if let main { answer(main, kind: .primary) }
+        } others: {
+          ForEach(others) { answer($0, kind: .secondary) }
+        }
+        if !extras.isEmpty {
+          HStack(spacing: 8) {
+            ForEach(extras) { answer($0, kind: .secondary) }
+          }
+        }
+      }
+    } else {
+      let decline = all.first { $0.role == .decline }
+      CardAnswers {
+        if let decline { answer(decline, kind: .secondary) }
+        if let main { answer(main, kind: .primary) }
+      }
     }
   }
 
@@ -280,7 +306,7 @@ struct RequestCard: View {
         Image(icon: item.icon).foregroundStyle(item.tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.tint))
       }
     }
-    .buttonStyle(.card(kind))
+    .buttonStyle(full ? .dock(kind) : .card(kind))
     .tint(kind == .primary ? Palette.primaryInk : Palette.ink)
   }
 }

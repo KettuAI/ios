@@ -42657,6 +42657,16 @@
         }
       }
     },
+    "Shows the requests": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示等你处理的请求"
+          }
+        }
+      }
+    },
     "Shows this request": {
       "localizations": {
         "zh-Hans": {

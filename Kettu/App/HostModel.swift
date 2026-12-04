@@ -58,12 +58,9 @@ final class HostModel: Identifiable {
   @ObservationIgnored private var homeTotals = HomeTotals()
   /// The cache's revision of the summaries last published.
   @ObservationIgnored private var summaryRevision = 0
-  /// 供 Tab 角标与后台整理订阅的细粒度计数标量，数值未变时不触发根视图重建。
+  /// The requests Home's parents hold, as a scalar the notifications' tidying follows without
+  /// reading every summary.
   private(set) var cachedNeedsYouCount = 0
-  private(set) var cachedWaitingCount = 0
-  /// Pending Bot approvals owned by this host (plus orphaned local waiting Bot work sessions),
-  /// kept as a scalar so the Bots tab badge updates without subscribing to full dictionaries.
-  private(set) var cachedBotNeedsYouCount = 0
   /// 等待权限审批的可见会话数，供会话返回键徽标读取而不订阅整个 summaries 字典。
   private(set) var cachedPermissionCount = 0
   private(set) var cachedOverviewBadge = 0
@@ -210,7 +207,6 @@ final class HostModel: Identifiable {
     } else if !touched.isEmpty {
       buildHomeParents(of: touched)
     }
-    refreshBotWaitingTotals()
     if projects != cache.projects { projects = cache.projects }
     if noProject != cache.noProject { noProject = cache.noProject }
     if agents != cache.agents { agents = cache.agents }
@@ -272,39 +268,14 @@ final class HostModel: Identifiable {
 
   private func setHomeTotals(_ totals: HomeTotals) {
     homeTotals = totals
-    refreshBotWaitingTotals()
+    refreshHomeTotals()
   }
 
-  /// Updates fine-grained scalar badge totals for the Sessions tab (normal sessions & tasks) and
-  /// the Bots tab (pending Bot approvals) without double-counting across tabs or hosts.
-  private func refreshBotWaitingTotals() {
+  /// Publishes the totals only when they change, so what follows them is not drawn again for
+  /// nothing.
+  private func refreshHomeTotals() {
     if cachedNeedsYouCount != homeTotals.needsYou { cachedNeedsYouCount = homeTotals.needsYou }
-    if cachedWaitingCount != homeTotals.waiting { cachedWaitingCount = homeTotals.waiting }
     if cachedOverviewBadge != homeTotals.overview { cachedOverviewBadge = homeTotals.overview }
-    recomputeBotNeedsYouCount()
-    // When this host holds waiting `bot_work` sessions dispatched by a Bot living on another paired
-    // host, refresh that owning host's scalar count as well so the Bots tab badge stays accurate.
-    if let hosts = app?.hosts {
-      let foreignBotIds = Set(waitingBotWorkSessions.compactMap { $0.bot?.botId })
-      for other in hosts where other !== self && foreignBotIds.contains(where: { other.bot($0) != nil }) {
-        other.recomputeBotNeedsYouCount()
-      }
-    }
-  }
-
-  /// Recomputes `cachedBotNeedsYouCount` for Bots owned by this host plus any local waiting
-  /// `bot_work` sessions whose owning Bot is not present on any visible host.
-  func recomputeBotNeedsYouCount() {
-    let ownedWaiting = bots.reduce(0) { total, bot in
-      total + max(bot.needsYouCount, waitingBotWorkCount(for: bot.id))
-    }
-    let knownHosts = app?.hosts ?? [self]
-    let orphanWaiting = waitingBotWorkSessions.count { summary in
-      guard let botId = summary.bot?.botId else { return true }
-      return !knownHosts.contains { $0.bot(botId) != nil }
-    }
-    let total = ownedWaiting + orphanWaiting
-    if cachedBotNeedsYouCount != total { cachedBotNeedsYouCount = total }
   }
 
   /// The prepared session as the host answered with it, should its event not have come yet, for
