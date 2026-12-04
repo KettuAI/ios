@@ -155,6 +155,7 @@ struct HomeProjectRow: View, Equatable {
   let several: Bool
   @Environment(AppModel.self) private var app
   @State private var removing = false
+  @State private var customizing = false
 
   static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.item == rhs.item && lhs.run == rhs.run && lhs.several == rhs.several
@@ -209,6 +210,9 @@ struct HomeProjectRow: View, Equatable {
       }
     }
     .removeProjectConfirmation($removing, host: host, project: item.project, remove: remove)
+    .sheet(isPresented: $customizing) {
+      if let project = item.project { ProjectIconPickerSheet(host: host, project: project) }
+    }
   }
 
   private func time(at now: Date) -> Text {
@@ -328,6 +332,12 @@ struct HomeProjectRow: View, Equatable {
     }
     if item.project != nil {
       Section {
+        Button {
+          customizing = true
+        } label: {
+          Label("Customize icon…", image: .paint)
+        }
+        .disabled(!live)
         Button("Remove project…", image: .folderRemove, role: .destructive) { removing = true }
           .destructiveMenuIcon()
           .disabled(!live)
