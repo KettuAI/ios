@@ -22343,6 +22343,16 @@
         }
       }
     },
+    "Headless server? Approve on a paired Kettu desktop or phone, or run kettu requests and kettu requests add in its terminal.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果是无桌面服务器，请在已连接它的 Kettu 桌面端或手机上批准；若尚未配对其他设备，请在服务器终端运行 kettu requests 和 kettu requests add。"
+          }
+        }
+      }
+    },
     "Heart": {
       "localizations": {
         "zh-Hans": {
