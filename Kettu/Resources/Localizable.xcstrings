@@ -8961,6 +8961,16 @@
         }
       }
     },
+    "Add another computer to see its sessions here too.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再添加一台电脑，它的会话也会显示在这里。"
+          }
+        }
+      }
+    },
     "Add device": {
       "localizations": {
         "zh-Hans": {
@@ -27971,6 +27981,26 @@
         }
       }
     },
+    "Manage computers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理电脑"
+          }
+        }
+      }
+    },
+    "Manage computers…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理电脑…"
+          }
+        }
+      }
+    },
     "Manage devices on kettu.sh": {
       "localizations": {
         "zh-Hans": {
@@ -28945,6 +28975,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "需要 %@"
+          }
+        }
+      }
+    },
+    "Needs a Kettu update": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要更新 Kettu"
           }
         }
       }
@@ -41603,6 +41643,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的智能体在这个文件夹已有的会话，比如在终端里开的。"
+          }
+        }
+      }
+    },
+    "Sessions, Artifacts, Routines and Usage show the computer you pick.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话、产物、定时任务和用量显示你选的电脑。"
           }
         }
       }
@@ -54705,6 +54755,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "发布者名写在你发布的每一项上。已经装了的照常能用。"
+          }
+        }
+      }
+    },
+    "Your relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自建中继"
           }
         }
       }

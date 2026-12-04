@@ -259,7 +259,6 @@ struct ArtifactsView: View {
     .onChange(of: openSession) { _, next in if next != nil { toolMenu = nil } }
     .onChange(of: app.hostFilter) { toolMenu = nil }
     .onChange(of: app.section) { toolMenu = nil }
-    .onChange(of: app.computerMenu.open) { _, open in if open { toolMenu = nil } }
     .onDisappear { toolMenu = nil }
     .task(id: connected.map(\.id)) { await model.follow(connected) }
     .onChange(of: offline.map(\.id), initial: true) { model.readCopies(offline) }

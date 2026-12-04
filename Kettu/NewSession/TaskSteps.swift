@@ -113,7 +113,6 @@ struct WorkflowChoice {
 extension AppModel {
   /// Opens the task New session started, in place of New session itself.
   func openStarted(_ task: TaskRef) {
-    computerMenu.close()
     if regular {
       newSession = nil
       open(task)
