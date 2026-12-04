@@ -128,7 +128,7 @@ private struct RequestBarInset: ViewModifier {
   @Environment(AppModel.self) private var app
 
   func body(content: Content) -> some View {
-    let items = on ? app.requests.items(on: app.hosts) : []
+    let items = on ? app.requests.items(in: app) : []
     content
       .safeAreaInset(edge: .bottom, spacing: 0) {
         VStack(spacing: 0) {
@@ -137,6 +137,11 @@ private struct RequestBarInset: ViewModifier {
               .padding(.horizontal, 8)
               .padding(.bottom, 8)
               .transition(.move(edge: .bottom).combined(with: .opacity))
+              .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+              } action: {
+                app.requests.room($0)
+              }
           }
         }
         .animation(.snappy, value: items.isEmpty)
@@ -150,7 +155,7 @@ private struct RequestBarAccessory: ViewModifier {
 
   func body(content: Content) -> some View {
     if #available(iOS 26.1, *) {
-      let shown = app.tabRootInFront && !app.requests.items(on: app.hosts).isEmpty
+      let shown = app.tabRootInFront && !app.requests.items(in: app).isEmpty
       content.tabViewBottomAccessory(isEnabled: shown) { AccessoryRequestBar() }
     } else {
       content
@@ -165,7 +170,7 @@ private struct AccessoryRequestBar: View {
   @Environment(\.tabViewBottomAccessoryPlacement) private var placement
 
   var body: some View {
-    let items = app.requests.items(on: app.hosts)
+    let items = app.requests.items(in: app)
     let inline = placement == .inline
     Button {
       app.requests.sheet = true
@@ -180,6 +185,23 @@ private struct AccessoryRequestBar: View {
     }
     .buttonStyle(.plain)
     .overlay { Capsule(style: .continuous).strokeBorder(Palette.attRing, lineWidth: 1).allowsHitTesting(false) }
+    // Minimized, the bar sits in the tab bar's row and leaves nothing above it to make room for.
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.height
+    } action: {
+      app.requests.room(placement == .inline ? 0 : $0 + 8)
+    }
+  }
+}
+
+/// Lifts what sits at the bottom of the window, such as a toast, over the request bar while the
+/// bar shows.
+private struct AboveRequestBar: ViewModifier {
+  @Environment(AppModel.self) private var app
+
+  func body(content: Content) -> some View {
+    let shown = app.tabRootInFront && !app.requests.items(in: app).isEmpty
+    content.padding(.bottom, shown ? app.requests.barHeight : 0)
   }
 }
 
@@ -192,5 +214,10 @@ extension View {
   /// The request bar in this tab view's bottom accessory, where the system has one that turns off.
   func requestBarAccessory() -> some View {
     modifier(RequestBarAccessory())
+  }
+
+  /// Keeps this, at the bottom of the window, above the request bar while the bar shows.
+  func aboveRequestBar() -> some View {
+    modifier(AboveRequestBar())
   }
 }

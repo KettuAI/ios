@@ -15,7 +15,7 @@ struct RequestSheet: View {
 
   var body: some View {
     let store = app.requests
-    let items = store.items(on: app.hosts)
+    let items = store.items(in: app)
     let index = items.firstIndex { $0.id == shownId } ?? min(place, max(items.count - 1, 0))
     let item = items.indices.contains(index) ? items[index] : nil
     FittedSheet {

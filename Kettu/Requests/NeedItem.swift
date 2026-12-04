@@ -148,6 +148,15 @@ extension NeedItem {
     return NeedBot(ref: BotRef(hostId: homeId, botId: ref.botId), bot: bot, name: name)
   }
 
+  /// The agents that ask, for the marks before a count of requests.
+  var agentIds: [String] {
+    switch kind {
+    case .session(let summary): [summary.agentId]
+    case .task(let task): task.steps.filter { $0.state == .needsYou }.compactMap(\.agentId)
+    case .run(let need): [need.routine.agentId]
+    }
+  }
+
   /// Its name where several are listed: a Bot's request goes by the Bot's name.
   func name(in app: AppModel) -> String { bot(in: app)?.name ?? title }
 

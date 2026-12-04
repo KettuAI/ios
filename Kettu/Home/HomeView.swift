@@ -2,21 +2,18 @@ import KettuKit
 import SwiftUI
 
 /// Home, the Sessions tab's root, filtered by the chosen computer: the greeting and how things
-/// stand, Needs you as one card that answers each request in place, a row of Bots, then a row per
-/// project in the desktop sidebar's order: No project first, then each computer's projects in the
-/// order it keeps, the computers in this iPhone's order. Every row keeps its place; what happens
-/// in it changes only its marks and words. A project's sessions are on its own page.
+/// stand, a row of Bots, then a row per project in the desktop sidebar's order: No project first,
+/// then each computer's projects in the order it keeps, the computers in this iPhone's order.
+/// Every row keeps its place; what happens in it changes only its marks and words, and requests
+/// wait in the bar over the tab bar rather than in the list. A project's sessions are on its own
+/// page.
 struct HomeView: View {
   @Environment(AppModel.self) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
-  @State private var asks = PendingAsks()
   @State private var runs = RunLines()
-  @State private var views = TaskViews()
-  /// Home's reads of waiting and running sessions stop while another page covers it, so they do
-  /// not hold up the session opened from it.
+  /// Home's reads of running sessions stop while another page covers it, so they do not hold up
+  /// the session opened from it.
   @State private var onScreen = false
-  /// The request open on Needs you's card; the newest when nil.
-  @State private var openNeed: String?
   /// What Home showed when another page covered it. Drawn from this until it is back, so the
   /// summaries of a session streaming in front do not draw Home again behind it.
   @State private var covered: Covered?
@@ -55,10 +52,7 @@ struct HomeView: View {
   var body: some View {
     let groups = covered?.groups ?? HomeGroups(merging: hosts.map(\.homeGroups))
     let nodes = groups.all
-    let needsYou = groups.needsYou
     let projects = covered?.projects ?? HomeProject.rows(hosts)
-    let botWaiting = hosts.flatMap { host in host.waitingBotWorkSessions.map { (host, $0) } }
-    let items = NeedItem.items(needsYou, botWaiting: botWaiting, asks: asks)
     let empty = isEmpty
     List {
       Group {
@@ -71,17 +65,10 @@ struct HomeView: View {
         if inSplitLayout {
           HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
         }
-        HomeGreeting(
-          line: greetingLine(nodes: nodes, needsYou: needsYou, botWaiting: botWaiting, running: groups.running),
-          chosen: filtered
-        )
-        .padding(.bottom, 4)
+        HomeGreeting(line: greetingLine(nodes: nodes, running: groups.running), chosen: filtered)
+          .padding(.bottom, 4)
         if let filtered, filtered.isOffline {
           offline(filtered)
-        }
-        if !items.isEmpty {
-          SectionTitle("Needs you", count: items.count)
-          NeedsYouCard(items: items, openId: $openNeed, asks: asks, views: views)
         }
         HomeBotsSection(hosts: hosts, editing: editing)
         if empty {
@@ -132,14 +119,8 @@ struct HomeView: View {
       editing = false
       covered = Covered(groups: groups, projects: projects, empty: empty)
     }
-    .task(id: onScreen ? asks.key(askSources(needsYou, botWaiting: botWaiting)) : nil) {
-      if onScreen { await asks.refresh(askSources(needsYou, botWaiting: botWaiting)) }
-    }
     .task(id: onScreen ? runs.key(followed(projects)) : nil) {
       if onScreen { await runs.follow(followed(projects)) }
-    }
-    .task(id: onScreen ? views.key(viewed(needsYou)) : nil) {
-      if onScreen { await views.refresh(viewed(needsYou)) }
     }
     .task(id: onScreen ? missingSteps(nodes) : nil) {
       if onScreen { await loadSteps(nodes) }
@@ -147,17 +128,14 @@ struct HomeView: View {
   }
 
   /// Running counts sessions at work now and not waiting for the user, who is counted once, under
-  /// need you.
-  private func greetingLine(
-    nodes: [HomeNode], needsYou: [HomeNode], botWaiting: [HomeSession], running: [HomeNode]
-  ) -> HomeGreeting.Line {
+  /// need you: the requests of the computers shown, as the request bar holds them.
+  private func greetingLine(nodes: [HomeNode], running: [HomeNode]) -> HomeGreeting.Line {
     if isEmpty { return .empty }
     if !reaching.isEmpty && filtered == nil { return .reaching(reaching) }
     let ready = nodes.count { OverviewRow.state($0) == .ready }
-    let requestItems = NeedItem.items(needsYou, botWaiting: botWaiting, asks: asks)
-    let requestAgents = needsYou.flatMap(\.requestAgents) + botWaiting.map(\.summary.agentId)
+    let requests = app.requests.items(in: app, on: hosts)
     return .status(
-      requests: requestItems.count, requestAgents: requestAgents,
+      requests: requests.count, requestAgents: requests.flatMap(\.agentIds),
       running: running.count, runningAgents: running.flatMap(\.runningAgents), ready: ready, host: filtered)
   }
 
@@ -269,31 +247,12 @@ struct HomeView: View {
 
   // MARK: What the rows read
 
-  /// The sessions whose requests Needs you shows: a parent's own, its sub-agents', its children's,
-  /// and waiting active Bot work sessions.
-  private func askSources(_ needsYou: [HomeNode], botWaiting: [HomeSession]) -> [AskSource] {
-    var sources = needsYou.flatMap { node -> [AskSource] in
-      var asking = node.subagents.filter(\.waits) + node.children.compactMap(\.asking)
-      if let summary = node.session, summary.waits { asking.insert(summary, at: 0) }
-      return asking.map { AskSource(host: node.host, sessionId: $0.id, changedAt: $0.updatedAt) }
-    }
-    for (host, summary) in botWaiting {
-      sources.append(AskSource(host: host, sessionId: summary.id, changedAt: summary.updatedAt))
-    }
-    return sources
-  }
-
   /// The sessions whose running turn a project's row names.
   private func followed(_ projects: [HomeProject]) -> [HomeSession] {
     projects.compactMap { item -> HomeSession? in
       guard let summary = item.runningSession, summary.status.isRunning else { return nil }
       return (item.host, summary)
     }
-  }
-
-  /// The tasks in Needs you, whose card shows what they wait for.
-  private func viewed(_ needsYou: [HomeNode]) -> [HomeNode] {
-    needsYou.filter(\.isTask)
   }
 
   /// The step sessions of the tasks shown that the lists do not have yet.

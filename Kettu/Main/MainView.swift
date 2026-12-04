@@ -4,7 +4,7 @@ import SwiftUI
 /// The iPhone's tabs and the iPad sidebar's sections. You is pushed from the account's picture,
 /// with the computers under it; Bots are reached from Home's row.
 enum AppSection: Hashable, CaseIterable {
-  case sessions, bots, artifacts, routines, usage
+  case sessions, artifacts, routines, usage
 }
 
 /// A page any section's stack can push.
@@ -53,6 +53,8 @@ enum AppRoute: Hashable {
   /// A computer's sessions outside any project.
   case noProject(hostId: String)
   case routines(hostId: String?)
+  /// A routine's run, its session under the run's banner.
+  case routineRun(RoutineRunRef)
   /// A single routine's page pushed directly from a session entry.
   case routine(hostId: String, routineId: String)
   case usage(hostId: String?)
@@ -96,6 +98,7 @@ struct MainView: View {
         CrashNotice()
           .padding(.horizontal, 16)
           .padding(.bottom, sizeClass == .regular ? 24 : 64)
+          .aboveRequestBar()
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
     }
@@ -104,6 +107,7 @@ struct MainView: View {
       if let toast = app.toast {
         ToastView(toast: toast) { app.toast = nil }
           .padding(.bottom, 96)
+          .aboveRequestBar()
           .transition(.move(edge: .bottom).combined(with: .opacity))
           .id(toast.id)
       }
@@ -378,6 +382,8 @@ struct RouteView: View {
     case .noProject(let hostId):
       if let host = app.host(hostId) { NoProjectPage(host: host) }
     case .routines(let hostId): RoutinesView(hostId: hostId)
+    case .routineRun(let ref):
+      if let host = app.host(ref.hostId) { RoutineRunScreen(ref: ref, host: host) }
     case .routine(let hostId, let routineId):
       if let host = app.host(hostId) { RoutineRouteView(host: host, routineId: routineId) }
     case .usage(let hostId): UsageView(hostId: hostId, pushed: true)
@@ -483,7 +489,7 @@ private struct SplitMain: View {
     } else {
       Group {
         switch app.section {
-        case .sessions, .bots: HomeView()
+        case .sessions: HomeView()
         case .artifacts: ArtifactsView()
         case .routines: RoutinesView(root: true)
         case .usage: UsageView()
