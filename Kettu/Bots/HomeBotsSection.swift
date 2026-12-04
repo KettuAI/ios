@@ -24,51 +24,337 @@ struct HostBot: Identifiable, Equatable {
   }
 }
 
-/// Home 首页置顶 Bots 区域（对齐高保真设计稿帧 01）：
-/// - 0 个 Bot 时严格渲染为空（零占位）；
-/// - 去掉外围上下硬分割线，白纸平铺紧凑 Bot 行，与下方 Projects / Sessions 无缝融合；
-/// - 顶部显示 `Bots N` + 右侧 `All M ›` 快捷跳转 Bots 主列表。
+/// Where each Bot sits in Home's row, kept on this iPhone: the Bots the user moved in that order,
+/// then the others, the oldest first. Saved as one `hostId/botId` a line.
+enum HomeBotOrder {
+  static let key = "homeBotOrder"
+
+  static func ordered(_ bots: [HostBot], saved: String) -> [HostBot] {
+    let ids = saved.split(separator: "\n").map(String.init)
+    let rank = Dictionary(ids.enumerated().map { ($1, $0) }) { first, _ in first }
+    return bots.sorted { a, b in
+      switch (rank[a.id], rank[b.id]) {
+      case (let x?, let y?): return x < y
+      case (_?, nil): return true
+      case (nil, _?): return false
+      case (nil, nil):
+        return a.bot.createdAt != b.bot.createdAt ? a.bot.createdAt < b.bot.createdAt : a.id < b.id
+      }
+    }
+  }
+
+  /// What to save once `moving` takes `target`'s place among those `shown`: the Bots of other
+  /// computers, not shown while one is chosen, keep their places.
+  static func move(_ moving: String, to target: String, shown: [HostBot], saved: String) -> String? {
+    var order = shown.map(\.id)
+    guard let from = order.firstIndex(of: moving), let to = order.firstIndex(of: target), from != to else {
+      return nil
+    }
+    order.remove(at: from)
+    order.insert(moving, at: to)
+    var all = saved.split(separator: "\n").map(String.init)
+    for id in shown.map(\.id) where !all.contains(id) { all.append(id) }
+    let shownIds = Set(order)
+    var next = order.makeIterator()
+    for index in all.indices where shownIds.contains(all[index]) {
+      if let id = next.next() { all[index] = id }
+    }
+    return all.joined(separator: "\n")
+  }
+}
+
+/// Home's Bots: one row of avatars in the order set on this iPhone, sliding sideways past five,
+/// each with a mark on its corner for what it is doing; state never moves it. A tap opens its
+/// main chat and a long press shows its work; while Home's order is edited, the avatars drag.
 struct HomeBotsSection: View {
   let hosts: [HostModel]
-  let filteredHostId: String?
+  let editing: Bool
   @Environment(AppModel.self) private var app
+  @AppStorage(HomeBotOrder.key) private var saved = ""
+  @State private var editor: Editor?
 
-  private static let maxVisible = 3
+  private enum Editor: Identifiable {
+    case new(HostModel)
+    case edit(HostBot)
+
+    var id: String {
+      switch self {
+      case .new(let host): "new/\(host.id)"
+      case .edit(let item): item.id
+      }
+    }
+  }
 
   var body: some View {
-    let ordered = HostBot.ordered(from: hosts)
-    if !ordered.isEmpty {
-      let shown = Array(ordered.prefix(Self.maxVisible))
-      SectionTitle(text: Text("Bots"), count: shown.count) {
-        Button {
-          app.selection = nil
-          app.section = .bots
-        } label: {
-          HStack(spacing: 2) {
-            Text("All \(ordered.count)")
-              .monospacedDigit()
-            Image(icon: .chevronRight)
-              .font(Typography.icon(12, .semibold))
-          }
-          .font(Typography.scaled(13, .medium, relativeTo: .footnote))
-          .foregroundStyle(Palette.primaryInk)
-          .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-      }
-      VStack(spacing: 0) {
-        ForEach(Array(shown.enumerated()), id: \.element.id) { index, item in
-          BotCompactRow(host: item.host, bot: item.bot, showFolderIcon: false)
-            .overlay(alignment: .top) {
-              if index > 0 {
-                Rectangle()
-                  .fill(Palette.lineSubtle)
-                  .frame(height: 0.5)
-                  .padding(.leading, 76)
-                  .padding(.trailing, 20)
-              }
+    let bots = HomeBotOrder.ordered(
+      hosts.flatMap { host in host.bots.map { HostBot(host: host, bot: $0) } }, saved: saved)
+    let creator = hosts.first { $0.state.isConnected }
+    if !bots.isEmpty || creator != nil {
+      VStack(alignment: .leading, spacing: 0) {
+        SectionTitle(text: Text("Bots"), count: bots.isEmpty ? nil : bots.count) {
+          if !bots.isEmpty, let creator {
+            Button {
+              editor = .new(creator)
+            } label: {
+              Image(icon: .plus)
+                .font(Typography.icon(16))
+                .frame(width: 30, height: 22)
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("New Bot")
+          }
         }
+        ScrollView(.horizontal) {
+          HStack(alignment: .top, spacing: 4) {
+            ForEach(bots) { item in tile(item, shown: bots) }
+            if bots.isEmpty, let creator {
+              Button {
+                editor = .new(creator)
+              } label: {
+                HomeNewBotTile()
+              }
+              .buttonStyle(.plain)
+            }
+          }
+          .padding(.horizontal, 12)
+          .padding(.top, 4)
+          .padding(.bottom, 2)
+        }
+        .scrollIndicators(.hidden)
+      }
+      .sheet(item: $editor) { editor in
+        switch editor {
+        case .new(let host):
+          BotEditorSheet(
+            host: host,
+            onSaved: { savedHost, savedBot in app.open(BotRef(hostId: savedHost.id, botId: savedBot.id)) })
+        case .edit(let item):
+          BotEditorSheet(host: item.host, editingBot: item.bot)
+        }
+      }
+    }
+  }
+
+  @ViewBuilder private func tile(_ item: HostBot, shown: [HostBot]) -> some View {
+    if editing {
+      HomeBotTile(item: item)
+        .draggable(item.id) { HomeBotTile(item: item) }
+        .dropDestination(for: String.self) { ids, _ in
+          guard let moving = ids.first, let next = HomeBotOrder.move(moving, to: item.id, shown: shown, saved: saved)
+          else { return false }
+          withAnimation(.snappy) { saved = next }
+          return true
+        }
+    } else {
+      Button {
+        app.open(BotRef(hostId: item.host.id, botId: item.bot.id))
+      } label: {
+        HomeBotTile(item: item)
+      }
+      .buttonStyle(.plain)
+      .contextMenu {
+        menu(item)
+      } preview: {
+        HomeBotPeek(item: item)
+      }
+    }
+  }
+
+  @ViewBuilder private func menu(_ item: HostBot) -> some View {
+    let live = item.host.state.isConnected
+    Section {
+      Button {
+        app.open(BotRef(hostId: item.host.id, botId: item.bot.id))
+      } label: {
+        Label("Open chat", image: .chat)
+      }
+      Button {
+        item.host.setBotPaused(item.bot.id, paused: !item.bot.paused)
+      } label: {
+        Label(item.bot.paused ? "Resume" : "Pause", image: item.bot.paused ? .play : .pause)
+      }
+      .disabled(!live)
+    }
+    Button {
+      editor = .edit(item)
+    } label: {
+      Label("Bot settings", image: .settings)
+    }
+    .disabled(!live)
+  }
+}
+
+/// A Bot in Home's row: its avatar over its name. The avatar's corner says, the most pressing
+/// first, that it waits for the user, then that it works, that it finished work the user has not
+/// seen, or that its work waits for another computer, whose system it shows; paused, it is gray.
+private struct HomeBotTile: View {
+  let item: HostBot
+
+  private var bot: BotView { item.bot }
+  private var host: HostModel { item.host }
+
+  var body: some View {
+    let asks = bot.needsYouCount > 0 || bot.status == .needsYou || host.waitingBotWorkCount(for: bot.id) > 0
+    let runs = bot.activeCount > 0 || bot.status == .running
+    let waitsFor = bot.pendingHostCount > 0 ? waitingHost : nil
+    let faded = bot.paused || host.isOffline || (waitsFor != nil && !runs)
+    VStack(spacing: 6) {
+      BotAvatarView(avatar: bot.avatar, size: 54, host: host, botId: bot.id, fallbackName: bot.name)
+        .grayscale(bot.paused ? 1 : 0)
+        .opacity(faded ? 0.5 : 1)
+        .overlay(alignment: .topTrailing) {
+          if asks { AskDot(size: 12, ground: Palette.app).offset(x: 5, y: -5) }
+        }
+        .overlay(alignment: .bottomTrailing) {
+          if runs {
+            TypingBadge(live: host.state.isConnected).offset(x: 5, y: 4)
+          } else if bot.unread {
+            corner { Image(icon: .check).font(Typography.icon(11, .semibold)).foregroundStyle(Palette.ok) }
+          } else if let waitsFor {
+            corner { waitsFor.foregroundStyle(Palette.ink2) }
+          }
+        }
+      Text(verbatim: bot.name)
+        .font(Typography.scaled(12.5, relativeTo: .caption))
+        .foregroundStyle(Palette.ink2)
+        .lineLimit(1)
+        .frame(maxWidth: 68)
+    }
+    .frame(width: 70)
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: bot.name))
+    .accessibilityValue(state(asks: asks, runs: runs))
+  }
+
+  /// The system of the computer its work waits for, else a computer.
+  private var waitingHost: AnyView {
+    let id = host.requests(forBot: bot.id).first { $0.status == .waitingHost }?.targetHostId
+    if let info = id.flatMap({ host.app?.host($0)?.info }) {
+      return AnyView(HostIcon(info, size: 11, relativeTo: .caption2))
+    }
+    return AnyView(Image(icon: .computer).font(Typography.icon(11)))
+  }
+
+  private func corner<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    content()
+      .frame(width: 20, height: 20)
+      .raised(.control, in: Circle())
+      .offset(x: 5, y: 5)
+  }
+
+  private func state(asks: Bool, runs: Bool) -> Text {
+    if asks { return Text("Needs you") }
+    if runs { return Text("Running") }
+    if bot.paused { return Text("Paused") }
+    if bot.unread { return Text("Done") }
+    if bot.pendingHostCount > 0 { return Text("Waiting for a computer") }
+    return Text(verbatim: "")
+  }
+}
+
+/// The row when there is no Bot yet: a dashed New Bot.
+private struct HomeNewBotTile: View {
+  var body: some View {
+    VStack(spacing: 6) {
+      RoundedRectangle(cornerRadius: 15, style: .continuous)
+        .strokeBorder(Palette.line, style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
+        .frame(width: 54, height: 54)
+        .overlay { Image(icon: .plus).font(Typography.icon(20)).foregroundStyle(Palette.ink3) }
+      Text("New Bot")
+        .font(Typography.scaled(12.5, relativeTo: .caption))
+        .foregroundStyle(Palette.ink2)
+        .lineLimit(1)
+    }
+    .frame(width: 70)
+    .contentShape(Rectangle())
+  }
+}
+
+/// What a long press on a Bot shows above its menu: the Bot, its computer and model, then what it
+/// is working on, what is queued and what it finished today.
+private struct HomeBotPeek: View {
+  let item: HostBot
+
+  var body: some View {
+    let requests = item.host.requests(forBot: item.bot.id)
+    let working = requests.filter { $0.status == .running || $0.status == .waitingUser }
+    let queued = requests.filter { $0.status == .received || $0.status == .queued || $0.status == .waitingHost }
+    let done = requests.filter { request in
+      request.status == .delivered
+        && request.endedAt.map { Calendar.current.isDateInToday(Date(timeIntervalSince1970: $0 / 1000)) } == true
+    }
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 12) {
+        BotAvatarView(
+          avatar: item.bot.avatar, size: 44, host: item.host, botId: item.bot.id, fallbackName: item.bot.name)
+        VStack(alignment: .leading, spacing: 1) {
+          Text(verbatim: item.bot.name).font(Typography.body.weight(.semibold)).foregroundStyle(Palette.ink)
+          Text(verbatim: [item.host.displayName, model].compactMap { $0 }.joined(separator: " · "))
+            .font(Typography.facts)
+            .foregroundStyle(Palette.ink3)
+        }
+        .lineLimit(1)
+      }
+      .padding(.bottom, 4)
+      if working.isEmpty && queued.isEmpty && done.isEmpty {
+        Text(item.bot.paused ? "Paused" : "Nothing to do right now")
+          .font(Typography.facts)
+          .foregroundStyle(Palette.ink3)
+          .padding(.top, 10)
+      }
+      group(Text("Working"), working) { request in
+        if request.status == .waitingUser {
+          AskDot(ground: Palette.card)
+        } else {
+          DotMatrix(phase: .chase, size: 13)
+        }
+      }
+      group(Text("Queued"), queued) { _ in
+        Image(icon: .clock).font(Typography.icon(14)).foregroundStyle(Palette.ink3)
+      }
+      group(Text("Done today"), done) { _ in
+        Image(icon: .check).font(Typography.icon(14)).foregroundStyle(Palette.ok)
+      }
+    }
+    .padding(16)
+    .frame(width: 340, alignment: .leading)
+    .background(Palette.card)
+  }
+
+  /// The name its agent lists its model by, else the model's id.
+  private var model: String? {
+    guard let model = item.bot.model else { return nil }
+    let options = item.host.agentOptions.first { $0.agentId == item.bot.agentId }
+    let choices = options?.config.first { $0.category == .model }?.choices ?? []
+    return choices.first { $0.value == model }?.name ?? model
+  }
+
+  @ViewBuilder private func group<Mark: View>(
+    _ title: Text, _ requests: [BotRequest], @ViewBuilder mark: @escaping (BotRequest) -> Mark
+  ) -> some View {
+    if !requests.isEmpty {
+      title
+        .font(Typography.section)
+        .foregroundStyle(Palette.ink3)
+        .padding(.top, 12)
+        .padding(.bottom, 2)
+      ForEach(requests.prefix(3)) { request in
+        HStack(spacing: 10) {
+          mark(request).frame(width: 18)
+          Text(verbatim: request.title)
+            .font(Typography.body)
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+          Spacer(minLength: 8)
+          Text(verbatim: request.projectName)
+            .font(Typography.facts)
+            .foregroundStyle(Palette.ink3)
+            .lineLimit(1)
+            .layoutPriority(-1)
+        }
+        .padding(.vertical, 6)
       }
     }
   }

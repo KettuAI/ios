@@ -13,18 +13,14 @@ struct ProjectPage: View {
   @State private var status: GitStatus?
   @State private var importing = false
   @State private var pickingIcon = false
-  @State private var confirmRemove = false
+  @State private var askingRemove = false
   @State private var removing = false
   @State private var failure: String?
-  /// What removing stops, read as the user asks.
-  @State private var stopping: [RunningWork] = []
 
   private var project: Project? { host.projects.first { $0.path == path } }
   private var online: Bool { host.state.isConnected }
   /// Its sessions in Kettu: every top-level one, archived or not.
-  private var sessions: [SessionSummary] {
-    host.summaries.values.filter { $0.projectPath == path && $0.parentId == nil && !$0.scratch }
-  }
+  private var sessions: [SessionSummary] { ProjectRemoval.sessions(host, path) }
   private var archived: Int { host.archivedSessions.count { $0.projectPath == path } }
   private var repo: Bool { status?.repo != nil }
 
@@ -177,7 +173,9 @@ struct ProjectPage: View {
         }
       }
       Section {
-        Button(role: .destructive, action: askRemove) {
+        Button(role: .destructive) {
+          askingRemove = true
+        } label: {
           HStack(spacing: 8) {
             Label("Remove project…", image: .folderRemove)
               .labelStyle(DangerLabelStyle())
@@ -193,50 +191,16 @@ struct ProjectPage: View {
     }
     .sheet(isPresented: $importing) { ImportSessionsSheet(host: host, project: project) }
     .sheet(isPresented: $pickingIcon) { ProjectIconPickerSheet(host: host, project: project) }
-    .alert(Text("Remove \(project.name)?"), isPresented: $confirmRemove) {
-      Button("Cancel", role: .cancel) {}
-      Button("Remove", role: .destructive) { remove(project) }
-    } message: {
-      Text(verbatim: removeMessage)
-    }
+    .removeProjectConfirmation($askingRemove, host: host, project: project) { remove(project) }
   }
 
   private static let sessionsShown = 5
-
-  /// Names what stops before asking, when the host can say.
-  private func askRemove() {
-    Task {
-      let running = sessions.filter { $0.status.isRunning }.map(\.id)
-      stopping = running.isEmpty ? [] : ((try? await host.client.runningWork(running)) ?? [])
-      confirmRemove = true
-    }
-  }
 
   /// "MacBook Pro · main", with the branch once the repository was read.
   private var headLine: Text {
     let name = Text("\(Image(host: host.info, size: 13)) \(host.displayName)")
     guard let branch = status?.head.branch else { return name }
     return Text("\(name) · \(Text(Image(icon: .branch))) \(Text(verbatim: branch))")
-  }
-
-  /// What removing costs: the sessions that leave Kettu, the running ones that stop, and that the
-  /// folder stays.
-  private var removeMessage: String {
-    let count = sessions.count
-    let running = sessions.filter { $0.status.isRunning }
-    var parts: [String] = []
-    if count > 0 { parts.append(String(localized: "Its \(count) sessions leave Kettu.")) }
-    let named = stopping.compactMap { work in work.title ?? host.summaries[work.sessionId]?.title }
-    if !named.isEmpty {
-      let list = named.prefix(3).formatted(.list(type: .and))
-      parts.append(
-        named.count == 1
-          ? String(localized: "\(list) is running and stops.") : String(localized: "\(list) are running and stop."))
-    } else if !running.isEmpty {
-      parts.append(String(localized: "\(running.count) running sessions stop."))
-    }
-    let stay = String(localized: "The folder and its files stay on \(host.displayName).")
-    return parts.isEmpty ? stay : parts.joined(separator: " ") + "\n\n" + stay
   }
 
   private func remove(_ project: Project) {
