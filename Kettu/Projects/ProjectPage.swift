@@ -169,7 +169,7 @@ struct ProjectPage: View {
     case .session(let summary):
       SessionNodeRow(
         node: node, summary: summary, group: group, line: runs.line(host, summary), open: open, inProject: true,
-        request: asker(node).flatMap { asks.ask(host, $0.id) }
+        request: asker(node).flatMap { request($0) }
       ) {
         app.folds.set(node, open: !open)
       }
@@ -359,6 +359,11 @@ struct ProjectPage: View {
     guard let session = node.session else { return nil }
     if session.waits { return session }
     return node.askingSubagent ?? node.askingChild?.asking
+  }
+
+  /// What the session asks, as this page read it, else as the request bar last did.
+  private func request(_ summary: SessionSummary) -> OpenRequest? {
+    asks.ask(host, summary.id) ?? app.requests.asks.ask(host, summary.id)
   }
 
   private func askSources(_ nodes: [HomeNode]) -> [AskSource] {
