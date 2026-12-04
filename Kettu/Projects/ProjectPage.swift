@@ -87,21 +87,22 @@ struct ProjectPage: View {
       if !worktrees.isEmpty {
         Section {
           ForEach(worktrees.keys.sorted(), id: \.self) { path in
-            let tree = worktrees[path]![0]
-            HStack(spacing: 12) {
-              Image(icon: .gitFork).font(Typography.icon(19)).foregroundStyle(Palette.iconInk).frame(width: 30)
-              VStack(alignment: .leading, spacing: 1) {
-                Text(verbatim: tree.branch).font(Typography.scaled(16, .medium, relativeTo: .callout)).lineLimit(1)
-                Text(verbatim: NewSessionView.shortPath(path)).font(Typography.mono(12, relativeTo: .caption))
-                  .foregroundStyle(Palette.ink3).lineLimit(1).truncationMode(.middle)
+            if let group = worktrees[path], let tree = group.first {
+              HStack(spacing: 12) {
+                Image(icon: .gitFork).font(Typography.icon(19)).foregroundStyle(Palette.iconInk).frame(width: 30)
+                VStack(alignment: .leading, spacing: 1) {
+                  Text(verbatim: tree.branch).font(Typography.scaled(16, .medium, relativeTo: .callout)).lineLimit(1)
+                  Text(verbatim: NewSessionView.shortPath(path)).font(Typography.mono(12, relativeTo: .caption))
+                    .foregroundStyle(Palette.ink3).lineLimit(1).truncationMode(.middle)
+                }
+                Spacer(minLength: 8)
+                HStack(spacing: 6) {
+                  Image(icon: .sessions).font(Typography.icon(14)).foregroundStyle(Palette.faint)
+                  Text(group.count, format: .number)
+                }
+                .font(Typography.scaled(13.5, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink2)
               }
-              Spacer(minLength: 8)
-              HStack(spacing: 6) {
-                Image(icon: .sessions).font(Typography.icon(14)).foregroundStyle(Palette.faint)
-                Text(worktrees[path]!.count, format: .number)
-              }
-              .font(Typography.scaled(13.5, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink2)
             }
           }
         } header: {

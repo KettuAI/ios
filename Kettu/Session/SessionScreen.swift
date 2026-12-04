@@ -148,7 +148,12 @@ struct SessionScreen: View {
   private var hasBackButton: Bool { !inSplitLayout || app.selection != ref }
 
   private func goBack() {
-    if app.selection == ref { app.selection = nil } else { dismiss() }
+    if inSplitLayout, app.selection == ref {
+      app.selection = nil
+    } else {
+      if app.selection == ref { app.selection = nil }
+      dismiss()
+    }
   }
 
   /// How many other sessions wait for a permission, from the host's cached count, so the screen does
@@ -673,19 +678,13 @@ struct SessionScreen: View {
     // One rounded reading for both the distance to the end and the outline: to 2 pt within 160 pt of
     // the end, to 12 pt further up, so most scrolling changes nothing.
     .onScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
-      let visibleHeight = max(
-        0,
-        geometry.containerSize.height - geometry.contentInsets.top - geometry.contentInsets.bottom
+      ThreadOutlineScroll.quantized(
+        contentOffsetY: Double(geometry.contentOffset.y),
+        contentHeight: Double(geometry.contentSize.height),
+        containerHeight: Double(geometry.containerSize.height),
+        topInset: Double(geometry.contentInsets.top),
+        bottomInset: Double(geometry.contentInsets.bottom)
       )
-      let rawToEnd =
-        geometry.contentSize.height + geometry.contentInsets.bottom - geometry.containerSize.height
-        - geometry.contentOffset.y
-      let step: CGFloat = rawToEnd < 160 ? 2 : 12
-      return ThreadOutlineScroll(
-        offset: Double((geometry.contentOffset.y / step).rounded() * step),
-        toEnd: Double((rawToEnd / step).rounded() * step),
-        viewportHeight: Double((visibleHeight / 4).rounded() * 4),
-        contentHeight: Double((geometry.contentSize.height / step).rounded() * step))
     } action: { old, scroll in
       let new = CGFloat(scroll.toEnd)
       let oldToEnd = CGFloat(old.toEnd)
@@ -931,9 +930,9 @@ struct SessionScreen: View {
           if new.contains(where: { !old.contains($0) }) { model.replyingInstead = false }
         }
         .onGeometryChange(for: CGFloat.self) {
-          $0.size.height
+          GeometrySafety.nonNegativeFinite($0.size.height)
         } action: {
-          if abs(bottomHeight - $0) > 0.5 { bottomHeight = $0 }
+          if GeometrySafety.valueChangedMeaningfully(from: bottomHeight, to: $0) { bottomHeight = $0 }
         }
         // The thread fades out behind the composer, so nothing shows beside or below it.
         .background {
@@ -1313,8 +1312,10 @@ struct SessionScreen: View {
     let start = drawnStart(items)
     windowGeneration = model.threadGeneration
     if start > 0 {
-      keptTop = items[start].id
-      hiddenAbove = max(0, start - Self.moreDrawn)
+      if items.indices.contains(start) {
+        keptTop = items[start].id
+      }
+      hiddenAbove = max(0, min(start, items.count) - Self.moreDrawn)
       return
     }
     guard model.older != nil else { return }
@@ -1934,6 +1935,9 @@ private struct OutlineListLayer: View {
 
   var body: some View {
     GeometryReader { geometry in
+      let containerWidth = GeometrySafety.nonNegativeFinite(geometry.size.width)
+      let containerHeight = GeometrySafety.nonNegativeFinite(geometry.size.height)
+      let safeAnchorY = GeometrySafety.finite(anchorY)
       ZStack(alignment: .topTrailing) {
         if open {
           // A session opens at its latest message, until scrolling says otherwise.
@@ -1941,12 +1945,12 @@ private struct OutlineListLayer: View {
           let index = rows.firstIndex { $0.entryId == current } ?? max(0, rows.count - 1)
           let maxHeight = min(
             OutlineList.tallest,
-            max(OutlineList.rowHeight + OutlineList.inset * 2, geometry.size.height - 16)
+            max(OutlineList.rowHeight + OutlineList.inset * 2, containerHeight - 16)
           )
-          let listTrailing = 22 + trailingClearance
+          let listTrailing = 22 + GeometrySafety.nonNegativeFinite(trailingClearance)
           let listWidth = CGFloat(
             SessionViewportLayout.outlineListWidth(
-              containerWidth: Double(geometry.size.width),
+              containerWidth: Double(containerWidth),
               trailingInset: Double(listTrailing)
             )
           )
@@ -1955,8 +1959,8 @@ private struct OutlineListLayer: View {
           let row =
             height >= maxHeight
             ? height / 2 : OutlineList.inset + (CGFloat(index) + 0.5) * OutlineList.rowHeight
-          let top = min(max(anchorY - row, 8), max(8, geometry.size.height - height - 8))
-          let anchor = UnitPoint(x: 1, y: min(1, max(0, (anchorY - top) / max(1, height))))
+          let top = GeometrySafety.clamped(safeAnchorY - row, min: 8, max: max(8, containerHeight - height - 8))
+          let anchor = UnitPoint(x: 1, y: GeometrySafety.clamped((safeAnchorY - top) / max(1, height), min: 0, max: 1))
           Color.clear.contentShape(Rectangle()).onTapGesture { open = false }
             .accessibilityHidden(true)
           OutlineList(rows: rows, reading: current, time: time, pick: pick, maxHeight: maxHeight, width: listWidth)
@@ -1965,7 +1969,7 @@ private struct OutlineListLayer: View {
             .transition(reduceMotion ? .opacity : .scale(scale: 0.12, anchor: anchor).combined(with: .opacity))
         }
       }
-      .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topTrailing)
+      .frame(width: containerWidth, height: containerHeight, alignment: .topTrailing)
     }
   }
 }
