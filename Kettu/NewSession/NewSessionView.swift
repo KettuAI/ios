@@ -354,10 +354,12 @@ struct NewSessionView: View {
         )
         .padding(.horizontal, 8)
         controls
-          .onGeometryChange(for: CGFloat.self) {
-            $0.frame(in: .named(ComposerCard.space)).minY
-          } action: {
-            controlTop = $0
+          .onGeometryChange(for: CGFloat?.self) {
+            let frame = $0.frame(in: .named(ComposerCard.space))
+            return GeometrySafety.isValidRect(frame) ? frame.minY : nil
+          } action: { top in
+            guard let top, GeometrySafety.valueChangedMeaningfully(from: controlTop, to: top) else { return }
+            controlTop = top
           }
       }
     } row: {
@@ -376,11 +378,7 @@ struct NewSessionView: View {
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
     } action: { frame in
-      if abs(area.origin.x - frame.origin.x) > 0.5
-        || abs(area.origin.y - frame.origin.y) > 0.5
-        || abs(area.width - frame.width) > 0.5
-        || abs(area.height - frame.height) > 0.5
-      {
+      if GeometrySafety.rectChangedMeaningfully(from: area, to: frame) {
         area = frame
       }
     }
@@ -478,20 +476,30 @@ struct NewSessionView: View {
   /// The open menu over the page, right above its button, and under it a layer that closes the
   /// menu on a tap without passing the tap on.
   private var cardLayer: some View {
-    let above = max(0, area.minY)
-    let bottom = max(0, area.height - controlTop + 7)
+    let bounds = GeometrySafety.overlayVerticalBounds(area: area, controlTop: controlTop)
+    let safeArea = GeometrySafety.isValidRect(area) ? area : .zero
+    let safeComputerFrame = GeometrySafety.isValidRect(computerFrame) ? computerFrame : .zero
+    let safeProjectFrame = GeometrySafety.isValidRect(projectFrame) ? projectFrame : .zero
+    let above = bounds.above
+    let bottom = bounds.bottom
     let controlRoom = FloatingMenuLayout.maxHeightAbove(
-      anchorY: above + area.height - bottom,
+      anchorY: bounds.anchorY,
       containerTop: safeTop
     )
-    let computerBottom = max(0, area.height - computerFrame.minY + 4)
+    let computerBounds = GeometrySafety.overlayVerticalBounds(
+      area: safeArea, controlTop: safeComputerFrame.minY, extraBottom: 4
+    )
+    let computerBottom = computerBounds.bottom
     let computerRoom = FloatingMenuLayout.maxHeightAbove(
-      anchorY: above + area.height - computerBottom,
+      anchorY: computerBounds.anchorY,
       containerTop: safeTop
     )
-    let projectBottom = max(0, area.height - projectFrame.minY + 4)
+    let projectBounds = GeometrySafety.overlayVerticalBounds(
+      area: safeArea, controlTop: safeProjectFrame.minY, extraBottom: 4
+    )
+    let projectBottom = projectBounds.bottom
     let projectRoom = FloatingMenuLayout.maxHeightAbove(
-      anchorY: above + area.height - projectBottom,
+      anchorY: projectBounds.anchorY,
       containerTop: safeTop
     )
     return ZStack(alignment: card == .model ? .bottomTrailing : .bottomLeading) {
@@ -535,10 +543,10 @@ struct NewSessionView: View {
       } else if card == .computer {
         // As wide as the screen allows, since each row ends with its computer's load.
         let width = FloatingMenuLayout.clampedWidth(
-          naturalWidth: 420, minWidth: 232, maxWidth: 420, containerWidth: area.width
+          naturalWidth: 420, minWidth: 232, maxWidth: 420, containerWidth: safeArea.width
         )
         let leading = FloatingMenuLayout.leadingOffset(
-          anchorMinX: computerFrame.minX, anchorLeadInset: 12, menuWidth: width, containerWidth: area.width
+          anchorMinX: safeComputerFrame.minX, anchorLeadInset: 12, menuWidth: width, containerWidth: safeArea.width
         )
         computerMenu(maxHeight: computerRoom)
           .frame(width: width)
@@ -548,11 +556,11 @@ struct NewSessionView: View {
       } else if card == .project, let host {
         // Under the item, moved left as far as its longest row needs, within the screen.
         let width = FloatingMenuLayout.clampedWidth(
-          naturalWidth: projectMenuWidth, minWidth: 232, maxWidth: max(232, area.width - 24),
-          containerWidth: area.width
+          naturalWidth: projectMenuWidth, minWidth: 232, maxWidth: max(232, safeArea.width - 24),
+          containerWidth: safeArea.width
         )
         let leading = FloatingMenuLayout.leadingOffset(
-          anchorMinX: projectFrame.minX, anchorLeadInset: 50, menuWidth: width, containerWidth: area.width
+          anchorMinX: safeProjectFrame.minX, anchorLeadInset: 50, menuWidth: width, containerWidth: safeArea.width
         )
         projectMenu(host, maxHeight: projectRoom)
           .frame(width: width)
@@ -561,14 +569,20 @@ struct NewSessionView: View {
           .transition(cardTransition(anchor: .bottomLeading))
       }
     }
-    .frame(height: area.height + above, alignment: .bottom)
+    .frame(height: bounds.totalHeight, alignment: .bottom)
     .frame(maxWidth: .infinity)
     .background(alignment: .bottomLeading) {
       // The project menu's own width, which places it.
       if card == .project, let host {
         projectMenu(host, maxHeight: nil)
           .fixedSize()
-          .onGeometryChange(for: CGFloat.self, of: \.size.width) { projectMenuWidth = $0 }
+          .onGeometryChange(for: CGFloat.self) {
+            GeometrySafety.nonNegativeFinite($0.size.width)
+          } action: { width in
+            if GeometrySafety.valueChangedMeaningfully(from: projectMenuWidth, to: width) {
+              projectMenuWidth = width
+            }
+          }
           .hidden()
           .accessibilityHidden(true)
       }
@@ -595,8 +609,10 @@ struct NewSessionView: View {
     .disabled(hosts.isEmpty)
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .named(ComposerCard.space))
-    } action: {
-      computerFrame = $0
+    } action: { frame in
+      if GeometrySafety.rectChangedMeaningfully(from: computerFrame, to: frame) {
+        computerFrame = frame
+      }
     }
     .accessibilityLabel(Text("Computer, \(host?.displayName ?? "")"))
   }
@@ -636,8 +652,10 @@ struct NewSessionView: View {
     .disabled(host == nil)
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .named(ComposerCard.space))
-    } action: {
-      projectFrame = $0
+    } action: { frame in
+      if GeometrySafety.rectChangedMeaningfully(from: projectFrame, to: frame) {
+        projectFrame = frame
+      }
     }
     .accessibilityLabel(Text("Project, \(name)"))
   }

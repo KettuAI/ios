@@ -826,12 +826,11 @@ private final class MediaPagerViewController: UIViewController, UIScrollViewDele
   private func settleInteractiveScroll() {
     let width = view.bounds.width
     let height = view.bounds.height
-    guard width > 0, !items.isEmpty else {
+    guard width.isFinite, width > 0, !items.isEmpty else {
       flushPendingItemsIfPossible()
       return
     }
-    let rawIndex = Int((scrollView.contentOffset.x / width).rounded())
-    let clampedIndex = min(max(rawIndex, 0), items.count - 1)
+    let clampedIndex = GeometrySafety.safeInt(scrollView.contentOffset.x / width, in: 0...(items.count - 1))
     let nextSource = items[clampedIndex].source
     let previousSource = currentSource
 
@@ -861,10 +860,11 @@ private final class MediaPagerViewController: UIViewController, UIScrollViewDele
     guard !isProgrammaticScroll else { return }
     let width = view.bounds.width
     let height = view.bounds.height
-    guard width > 0, height > 0, !items.isEmpty else { return }
+    guard width.isFinite, height.isFinite, width > 0, height > 0, !items.isEmpty else { return }
     let progress = scrollView.contentOffset.x / width
-    let lower = max(0, min(items.count - 1, Int(floor(progress))))
-    let upper = max(0, min(items.count - 1, Int(ceil(progress))))
+    guard progress.isFinite else { return }
+    let lower = GeometrySafety.safeInt(progress, rounding: .down, in: 0...(items.count - 1))
+    let upper = GeometrySafety.safeInt(progress, rounding: .up, in: 0...(items.count - 1))
     let interactive = scrollView.isDragging || scrollView.isDecelerating
     for index in lower...upper {
       let item = items[index]

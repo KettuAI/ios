@@ -321,10 +321,12 @@ struct ComposerArea: View {
       } row: {
         trayRow
       }
-      .onGeometryChange(for: CGFloat.self) {
-        $0.frame(in: .global).minY
-      } action: {
-        if abs(trayTop - $0) > 0.5 { trayTop = $0 }
+      .onGeometryChange(for: CGFloat?.self) {
+        let frame = $0.frame(in: .global)
+        return GeometrySafety.isValidRect(frame) ? frame.minY : nil
+      } action: { top in
+        guard let top, GeometrySafety.valueChangedMeaningfully(from: trayTop, to: top) else { return }
+        trayTop = top
       }
       .zIndex(1)
     }
@@ -383,11 +385,7 @@ struct ComposerArea: View {
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
     } action: { frame in
-      if abs(area.origin.x - frame.origin.x) > 0.5
-        || abs(area.origin.y - frame.origin.y) > 0.5
-        || abs(area.width - frame.width) > 0.5
-        || abs(area.height - frame.height) > 0.5
-      {
+      if GeometrySafety.rectChangedMeaningfully(from: area, to: frame) {
         area = frame
       }
     }
@@ -459,10 +457,12 @@ struct ComposerArea: View {
       }
       .padding(.horizontal, 8)
       controlRow
-        .onGeometryChange(for: CGFloat.self) {
-          $0.frame(in: .named(ComposerCard.space)).minY
-        } action: {
-          controlTop = $0
+        .onGeometryChange(for: CGFloat?.self) {
+          let frame = $0.frame(in: .named(ComposerCard.space))
+          return GeometrySafety.isValidRect(frame) ? frame.minY : nil
+        } action: { top in
+          guard let top, GeometrySafety.valueChangedMeaningfully(from: controlTop, to: top) else { return }
+          controlTop = top
         }
     }
   }
@@ -922,23 +922,25 @@ struct ComposerArea: View {
   /// The open menu over the thread, right above its button, and under it a layer that closes the
   /// menu on a tap without passing the tap on.
   private var cardLayer: some View {
-    let above = max(0, area.minY)
-    let bottom = max(0, area.height - controlTop + 7)
+    let bounds = GeometrySafety.overlayVerticalBounds(area: area, controlTop: controlTop)
+    let above = bounds.above
+    let bottom = bounds.bottom
     // What the menu may take: up to under the top bar, so the keyboard takes height from it.
     let room = FloatingMenuLayout.maxHeightAbove(
-      anchorY: above + area.height - bottom,
+      anchorY: bounds.anchorY,
       containerTop: menuSafeTop
     )
+    let areaWidth = GeometrySafety.isValidRect(area) ? area.width : 0
     let modelMenuMaxWidth = CGFloat(
       SessionViewportLayout.floatingCardWidth(
         preferred: Double(ModelMenuScrim.cardWidth),
-        containerWidth: Double(area.width),
+        containerWidth: Double(areaWidth),
         horizontalMargin: 12
       )
     )
     let modeMenuLeading = CGFloat(
       SessionViewportLayout.modeMenuLeadingPadding(
-        containerWidth: Double(area.width)
+        containerWidth: Double(areaWidth)
       )
     )
     return ZStack(alignment: card == .mode ? .bottomLeading : .bottomTrailing) {
@@ -977,7 +979,7 @@ struct ComposerArea: View {
         .transition(cardTransition(anchor: .bottomLeading))
       }
     }
-    .frame(height: area.height + above, alignment: .bottom)
+    .frame(height: bounds.totalHeight, alignment: .bottom)
     .frame(maxWidth: .infinity)
   }
 

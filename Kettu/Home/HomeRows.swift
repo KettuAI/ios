@@ -317,10 +317,15 @@ private struct HostPillMaxWidthLayout: Layout {
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     guard let child = subviews.first else { return .zero }
-    let cap = max(0, maxWidth.isFinite ? maxWidth : 0)
-    let cappedWidth = proposal.width.map { min($0, cap) } ?? cap
-    let size = child.sizeThatFits(ProposedViewSize(width: cappedWidth, height: proposal.height))
-    return CGSize(width: min(size.width, cap), height: size.height)
+    let cap = GeometrySafety.nonNegativeFinite(maxWidth)
+    let cappedWidth = GeometrySafety.cappedDimension(proposal.width, max: cap)
+    let size = child.sizeThatFits(
+      ProposedViewSize(width: cappedWidth, height: GeometrySafety.proposalWidth(proposal.height))
+    )
+    return CGSize(
+      width: GeometrySafety.clamped(size.width, min: 0, max: cap),
+      height: GeometrySafety.nonNegativeFinite(size.height)
+    )
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -328,7 +333,10 @@ private struct HostPillMaxWidthLayout: Layout {
     child.place(
       at: CGPoint(x: bounds.midX, y: bounds.midY),
       anchor: .center,
-      proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+      proposal: ProposedViewSize(
+        width: GeometrySafety.nonNegativeFinite(bounds.width),
+        height: GeometrySafety.nonNegativeFinite(bounds.height)
+      )
     )
   }
 }

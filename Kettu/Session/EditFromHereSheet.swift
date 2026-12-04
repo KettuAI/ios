@@ -55,12 +55,13 @@ struct EditFromHereSheet: View {
       .padding(.horizontal, 24)
       .padding(.bottom, 8)
       .onGeometryChange(for: CGFloat.self) {
-        $0.size.height
-      } action: {
-        if abs(height - $0) > 0.5 { height = $0 }
+        GeometrySafety.nonNegativeFinite($0.size.height)
+      } action: { measured in
+        guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height, to: measured) else { return }
+        height = measured
       }
     }
-    .presentationDetents([.height(max(height, 260))])
+    .presentationDetents([.height(GeometrySafety.detentHeight(height, minimum: 260, fallback: 260))])
     .presentationDragIndicator(.visible)
     .presentationBackground(Palette.card)
   }

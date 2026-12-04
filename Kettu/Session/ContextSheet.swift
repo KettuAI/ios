@@ -581,6 +581,7 @@ private struct Stripes: View {
 
   var body: some View {
     Canvas { context, size in
+      guard GeometrySafety.isValidSize(size), size.width > 0, size.height > 0, width.isFinite, width > 0 else { return }
       var path = Path()
       var x = -size.height
       while x < size.width {

@@ -204,6 +204,7 @@ final class OutlineTrack {
 
   /// Updates the top edge of the thread viewport in global coordinates.
   func setViewTop(_ value: CGFloat) {
+    guard value.isFinite else { return }
     let next = Double(value)
     guard abs(next - tracker.viewTop) > 0.5 else { return }
     tracker.setViewTop(next)
@@ -268,6 +269,7 @@ final class OutlineTrack {
 
   /// Notes where a message of the user's is, from its top in the window.
   func saw(_ entryId: String, at minY: CGFloat) {
+    guard minY.isFinite else { return }
     let previousIndex = barVisible ? lastNotifiedIndex : nil
     tracker.recordMinY(entryId, minY: Double(minY))
     guard barVisible else {
@@ -346,8 +348,9 @@ struct OutlineScrubber: View {
 
   var body: some View {
     GeometryReader { geometry in
-      let width = geometry.size.width
-      let bar = ThreadOutlineBarLayout(height: Double(geometry.size.height), count: rows.count)
+      let width = GeometrySafety.nonNegativeFinite(geometry.size.width)
+      let height = GeometrySafety.nonNegativeFinite(geometry.size.height)
+      let bar = ThreadOutlineBarLayout(height: Double(height), count: rows.count)
       // Read only while shown, so a scroll redraws nothing while the bar is away.
       let resolved = visible ? track.position() : nil
       let fallbackY = bar.y(forIndex: max(0, rows.count - 1))
@@ -365,8 +368,8 @@ struct OutlineScrubber: View {
           .equatable()
           thumbMark(bar, at: thumb, width: width)
         }
-        if let picked, let finger, picked < rows.count {
-          card(picked, width: width, y: finger, height: geometry.size.height)
+        if let picked, let finger, rows.indices.contains(picked) {
+          card(picked, width: width, y: finger, height: height)
             .transition(reduceMotion ? .opacity : .scale(scale: 0.6, anchor: .trailing).combined(with: .opacity))
         }
         // Full-track touch strip pinned to the bar's fixed geometry so tapping or grabbing
@@ -396,10 +399,11 @@ struct OutlineScrubber: View {
       .animation(.easeOut(duration: visible ? 0.12 : 0.45), value: visible)
     }
     .coordinateSpace(.named(Self.space))
-    .onGeometryChange(for: CGFloat.self) {
-      $0.frame(in: .global).minY
+    .onGeometryChange(for: CGFloat?.self) {
+      let frame = $0.frame(in: .global)
+      return GeometrySafety.isValidRect(frame) ? frame.minY : nil
     } action: {
-      track.setViewTop($0)
+      if let top = $0 { track.setViewTop(top) }
     }
     .sensoryFeedback(.selection, trigger: picked) { old, new in old != nil && new != nil }
     .sensoryFeedback(.impact(weight: .light), trigger: finger != nil) { _, now in now }
@@ -461,7 +465,7 @@ struct OutlineScrubber: View {
         trailingInset: Double(trailingClearance)
       )
     )
-    let clampedY = min(max(y, 36), max(36, height - 36))
+    let clampedY = GeometrySafety.clamped(y, min: 36, max: max(36, height - 36))
     let centerX = max(12 + cardWidth / 2, width - trailingClearance - 50 - cardWidth / 2)
     return VStack(alignment: .leading, spacing: 2) {
       HStack(spacing: 8) {
@@ -494,6 +498,7 @@ struct OutlineScrubber: View {
     DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space))
       .updating($gestureActive) { _, state, _ in state = true }
       .onChanged { value in
+        guard value.location.y.isFinite else { return }
         lastY = value.location.y
         if !pressing {
           pressing = true
@@ -532,6 +537,7 @@ struct OutlineScrubber: View {
   }
 
   private func grab(at y: CGFloat, _ bar: ThreadOutlineBarLayout) {
+    guard y.isFinite else { return }
     press?.cancel()
     hide?.cancel()
     interactiveOff?.cancel()
@@ -545,6 +551,7 @@ struct OutlineScrubber: View {
   }
 
   private func move(to y: CGFloat, _ bar: ThreadOutlineBarLayout) {
+    guard y.isFinite else { return }
     finger = y
     let index = bar.index(forY: Double(y))
     guard index != picked, rows.indices.contains(index) else { return }
@@ -649,7 +656,8 @@ struct OutlineList: View {
 
   /// The list's height for this many rows.
   static func height(_ count: Int, maxHeight: CGFloat = tallest) -> CGFloat {
-    min(maxHeight, CGFloat(count) * rowHeight + inset * 2)
+    let safeMax = GeometrySafety.nonNegativeFinite(maxHeight, fallback: tallest)
+    return min(safeMax, CGFloat(max(0, count)) * rowHeight + inset * 2)
   }
 
   var body: some View {
@@ -707,9 +715,12 @@ struct ReadingMark: ViewModifier {
         .onScrollVisibilityChange(threshold: 0.3) { shown in track.show(item.id, shown) }
         // In the window: the scroll view's own space does not follow a List's rows as they scroll.
         // Quantize to an 8 pt grid (only on user rows, written un-observed) for crisp tracking without churn.
-        .onGeometryChange(for: Int.self) {
-          Int(($0.frame(in: .global).minY / 8).rounded())
+        .onGeometryChange(for: Int?.self) {
+          let frame = $0.frame(in: .global)
+          guard GeometrySafety.isValidRect(frame) else { return nil }
+          return GeometrySafety.quantizedBucket(frame.minY, step: 8)
         } action: { bucket in
+          guard let bucket else { return }
           track.saw(item.id, at: CGFloat(bucket * 8))
         }
     } else {
