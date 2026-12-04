@@ -9,10 +9,10 @@ enum TabBarSearch {
   case action(icon: ImageResource, label: LocalizedStringKey, () -> Void)
 }
 
-/// A tab root's own top bar (`.topbar`): the account at the left, which opens Settings, and the
-/// tab's actions at the right, all on Liquid Glass; once content scrolls under it the bar turns to
-/// solid glass. The tab's opening sentence (`TabHello`) goes under it, in the page, with the
-/// computer scope (`ComputerLine`) above its title.
+/// A tab root's own top bar (`.topbar`): the account at the left, which opens Settings, the
+/// computer scope beside it, and the tab's actions at the right, all on Liquid Glass; once content
+/// scrolls under it the bar turns to solid glass. The tab's opening sentence (`TabHello`) goes
+/// under it, in the page.
 struct TabTopBar<Actions: View>: View {
   typealias Search = TabBarSearch
 
@@ -31,6 +31,7 @@ struct TabTopBar<Actions: View>: View {
       }
       .buttonStyle(.plain)
       .accessibilityLabel("You")
+      ComputerScope()
       Spacer(minLength: 0)
       actions
       switch search {
@@ -76,7 +77,6 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .environment(\.showsComputerLine, true)
       .toolbar(.hidden, for: .navigationBar)
       .overlay(alignment: .bottom) {
         // 仅 iOS 26+ 悬浮玻璃底栏需要底部淡出遮罩以防下方图表染色。
@@ -133,25 +133,18 @@ private struct OverviewButton: View {
   }
 }
 
-extension EnvironmentValues {
-  /// Set on a tab root under `TabTopBar`, whose opening shows the computer scope above its title.
-  @Entry var showsComputerLine = false
-}
-
-/// The computer scope above a tab root's title (`.eyeb`): the chosen computer's system mark, full
-/// name and its state while it is not connected, or All computers with how many are offline. It
-/// filters every tab. A tap opens the sheet of computers; a long press opens the system menu, where
-/// a finger slides onto a computer.
-struct ComputerLine: View {
+/// The computer scope (`.scope`): a glass capsule that says All, or the chosen computer's mark,
+/// name and state. It filters every tab. A tap opens the sheet of
+/// computers; a long press opens the system menu, where a finger slides onto a computer.
+struct ComputerScope: View {
   @Environment(AppModel.self) private var app
   @State private var picking = false
 
   var body: some View {
-    let host = app.hostFilter.flatMap(app.host)
     Menu {
       ComputerMenuItems()
     } label: {
-      label(host)
+      label
     } primaryAction: {
       picking = true
     }
@@ -161,63 +154,37 @@ struct ComputerLine: View {
     .tint(Palette.ink)
     .sheet(isPresented: $picking) { ComputerPickerSheet() }
     .accessibilityLabel(Text("Computers"))
-    .accessibilityValue(host.map { Text(verbatim: $0.displayName) } ?? Text("All computers"))
+    .accessibilityValue(shown.map { Text(verbatim: $0.displayName) } ?? Text("All computers"))
   }
 
-  private func label(_ host: HostModel?) -> some View {
-    let hosts = app.hosts
-    return HStack(spacing: 5) {
+  /// The computer the capsule names: the chosen one, nil while All is.
+  private var shown: HostModel? { app.hostFilter.flatMap(app.host) }
+
+  private var label: some View {
+    let host = shown
+    return HStack(spacing: 7) {
       if let host {
-        HostIcon(host.info, size: 13, relativeTo: .subheadline)
+        HostIcon(host.info, size: 15, relativeTo: .subheadline)
           .opacity(host.signal == .offline ? 0.45 : 1)
-        Text(verbatim: host.displayName).lineLimit(1)
-        if host.signal != .online || host.needsKettuUpdate {
-          if host.signal == .reconnecting {
-            TimelineView(.periodic(from: .now, by: 30)) { context in state(host, at: context.date) }
-          } else {
-            state(host, at: .now)
-          }
-        }
-      } else if hosts.isEmpty {
-        Text("No computer yet")
+        // A flexible frame alone would stretch to its maximum; fixed, the name keeps its own width
+        // and truncates only past it, so the capsule hugs a short name.
+        Text(verbatim: host.displayName).lineLimit(1).frame(maxWidth: 110, alignment: .leading)
+          .fixedSize(horizontal: true, vertical: false)
+        ComputerDot(host: host, size: 8).padding(.horizontal, 3)
       } else {
-        Image(icon: .layers).font(Typography.icon(14))
-        Text("All computers")
-        let offline = hosts.count { $0.signal == .offline }
-        if offline > 0 {
-          dot
-          Text("\(offline) offline").fontWeight(.regular).foregroundStyle(Palette.ink3).fixedSize()
-        }
+        Image(icon: .layers).font(Typography.icon(17))
+        Text("All")
       }
-      Image(icon: .chevronDown).font(Typography.icon(12)).foregroundStyle(Palette.ink3).padding(.leading, 1)
+      Image(icon: .chevronDown).font(Typography.icon(14)).foregroundStyle(Palette.ink3)
     }
-    .font(Typography.scaled(14, .medium, relativeTo: .subheadline))
-    .foregroundStyle(Palette.ink2)
-    .frame(minHeight: 30)
-    .contentShape(Rectangle())
+    .font(Typography.scaled(15, .medium, relativeTo: .subheadline))
+    .foregroundStyle(Palette.ink)
+    .padding(.leading, 10)
+    .padding(.trailing, 12)
+    .frame(height: 38)
+    .contentShape(Capsule())
+    .kettuGlass(in: Capsule(), interactive: true)
   }
-
-  /// How the computer stands while it is not connected: amber while it is being reached or needs a
-  /// Kettu update, red when it cannot connect, gray while it is offline.
-  private func state(_ host: HostModel, at now: Date) -> some View {
-    return HStack(spacing: 5) {
-      dot
-      ComputerDot(host: host, size: 7)
-      Text(verbatim: host.pickerConnection(at: now)).fontWeight(.regular).foregroundStyle(tone(host)).lineLimit(1)
-    }
-    .fixedSize()
-  }
-
-  private func tone(_ host: HostModel) -> Color {
-    if host.needsKettuUpdate { return Palette.warning }
-    switch host.signal {
-    case .failed: return Palette.danger
-    case .offline: return Palette.ink3
-    default: return Palette.warning
-    }
-  }
-
-  private var dot: some View { Text(verbatim: "·").foregroundStyle(Palette.faint) }
 }
 
 struct HostFilterChips: View {
