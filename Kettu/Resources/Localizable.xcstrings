@@ -58445,6 +58445,56 @@
           }
         }
       }
+    },
+    "Enter code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入配对码"
+          }
+        }
+      }
+    },
+    "Enter pairing code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入配对码"
+          }
+        }
+      }
+    },
+    "K7M9-P4X2 or https://kettu.sh/pair#…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "K7M9-P4X2 或 https://kettu.sh/pair#…"
+          }
+        }
+      }
+    },
+    "Enter the 8-character code or pairing link shown in Add a device or `kettu pair`.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入“添加设备”或 `kettu pair` 显示的 8 位配对码或配对链接。"
+          }
+        }
+      }
+    },
+    "That isn't a Kettu pairing code or link. Enter an 8-character code (such as K7M9-P4X2) or a kettu.sh/pair link.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这不是 Kettu 配对码或链接。请输入 8 位配对码（如 K7M9-P4X2）或 kettu.sh/pair 链接。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
