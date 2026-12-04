@@ -543,11 +543,15 @@ struct ArchivedSessionsView: View {
   var project: String?
   /// Whether that project is a Git repository, for the chip's folder mark.
   var repo = false
+  /// Only the sessions started without a project, in place of `project`.
+  var noProject = false
   @State private var deleting: SessionSummary?
   @State private var cleared = false
 
   private var filter: String? { cleared ? nil : project }
+  private var scratchOnly: Bool { !cleared && noProject }
   private var shown: [SessionSummary] {
+    if scratchOnly { return host.archivedSessions.filter(\.scratch) }
     guard let filter else { return host.archivedSessions }
     return host.archivedSessions.filter { $0.projectPath == filter }
   }
@@ -568,6 +572,25 @@ struct ArchivedSessionsView: View {
                 dynamicType: false
               )
               Text(verbatim: host.projectName(filter)).font(.subheadline.weight(.medium)).foregroundStyle(.primary)
+              Image(icon: .xCircle).font(Typography.icon(14)).foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(Palette.subtle, in: Capsule())
+          }
+          .buttonStyle(.plain)
+          .accessibilityLabel(Text("Show every project's"))
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .formBareRow()
+        }
+      } else if scratchOnly {
+        Section {
+          Button {
+            withAnimation(.snappy) { cleared = true }
+          } label: {
+            HStack(spacing: 6) {
+              DashedFolder()
+              Text("No project").font(.subheadline.weight(.medium)).foregroundStyle(.primary)
               Image(icon: .xCircle).font(Typography.icon(14)).foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 10)
@@ -638,7 +661,7 @@ struct ArchivedSessionsView: View {
         } header: {
           HStack(spacing: 8) {
             ComputerHeader(info: host.info, name: host.displayName)
-            if filter != nil { Text(shown.count, format: .number).monospacedDigit() }
+            if filter != nil || scratchOnly { Text(shown.count, format: .number).monospacedDigit() }
           }
         } footer: {
           FormFootnoteMark {
@@ -654,7 +677,7 @@ struct ArchivedSessionsView: View {
   /// "habit-tracker · 2 days ago", or "feat/csv · Codex · 2 days ago" within one project.
   private func subtitle(_ summary: SessionSummary) -> String {
     var parts =
-      filter == nil
+      filter == nil && !scratchOnly
       ? [host.projectName(summary.projectPath)]
       : [summary.branch, host.agentName(summary.agentId)].compactMap { $0 }
     if let archivedAt = summary.archivedAt {

@@ -1879,6 +1879,16 @@
         }
       }
     },
+    "%@ is working here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 正在这里工作"
+          }
+        }
+      }
+    },
     "%@ is writing this frame": {
       "localizations": {
         "zh-Hans": {
@@ -19301,6 +19311,16 @@
         }
       }
     },
+    "Earlier this week": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本周早些时候"
+          }
+        }
+      }
+    },
     "Earlier turn": {
       "localizations": {
         "zh-Hans": {
@@ -29355,6 +29375,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在这台电脑上新建会话"
+          }
+        }
+      }
+    },
+    "New session in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 里新建会话"
           }
         }
       }
@@ -40777,6 +40807,16 @@
         }
       }
     },
+    "Search ^[%lld session](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索 %lld 个会话"
+          }
+        }
+      }
+    },
     "Search agents": {
       "localizations": {
         "zh-Hans": {
@@ -41753,6 +41793,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "它的智能体开的会话、你从它开的子会话和它的子智能体都在这里。"
+          }
+        }
+      }
+    },
+    "Sessions started in %@ show here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 里开始的会话会显示在这里。"
           }
         }
       }
