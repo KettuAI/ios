@@ -141,6 +141,11 @@ struct ConversationItemView: View, Equatable {
   }
 }
 
+extension EnvironmentValues {
+  /// Leading inset for right-aligned user bubbles, adapting smoothly on narrow outer displays.
+  @Entry var sessionUserBubbleLeadingInset: CGFloat = CGFloat(SessionViewportLayout.standardUserBubbleLeadingInset)
+}
+
 /// The user's message: a bubble on the right, its Markdown drawn with each line break kept, any
 /// pictures above it. A long one folds at six lines with Show more; a long press offers Copy and
 /// the whole message, under when it was sent. Pictures, sounds and links the message carries
@@ -151,6 +156,7 @@ struct UserMessage: View {
   let entry: UserEntry
   let model: SessionModel
   @Environment(AppModel.self) private var app
+  @Environment(\.sessionUserBubbleLeadingInset) private var bubbleLeadingInset
   @State private var expanded = false
   @State private var whole: CGFloat = 0
   @State private var full = false
@@ -168,9 +174,9 @@ struct UserMessage: View {
           SentAttachments(attachments: attachments, model: model, contextMenu: optionalMenu)
         }
         if carries {
-          richBubble.padding(.leading, 59)
+          richBubble.padding(.leading, bubbleLeadingInset)
         } else if !text.isEmpty || attachments.isEmpty {
-          bubble(text).padding(.leading, 59)
+          bubble(text).padding(.leading, bubbleLeadingInset)
         }
         if entry.content.commandRun != nil || entry.attached?.isEmpty == false {
           SentExpansion(run: entry.content.commandRun, attached: entry.attached ?? [])

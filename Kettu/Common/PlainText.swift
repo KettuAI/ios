@@ -61,6 +61,7 @@ struct PlainTextEditor: View {
       canSubmit: canSubmit,
       onSubmit: onSubmit
     )
+    .frame(maxWidth: .infinity, alignment: .leading)
     .overlay(alignment: .topLeading) {
       if text.isEmpty {
         Text(placeholder.shown)
@@ -112,6 +113,7 @@ private struct PlainTextView: UIViewRepresentable {
     view.textContainerInset = .zero
     view.textContainer.lineFragmentPadding = 0
     view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    view.setContentHuggingPriority(.defaultLow, for: .horizontal)
     return view
   }
 
@@ -214,45 +216,66 @@ private struct PlainTextView: UIViewRepresentable {
   }
 
   func sizeThatFits(_ proposal: ProposedViewSize, uiView view: KeyTextView, context: Context) -> CGSize? {
-    guard let width = proposal.width, width > 0 else { return nil }
     let coordinator = context.coordinator
     let textNow = view.text ?? ""
     let font = view.font ?? Typography.preferred(style)
     let lineHeight = font.lineHeight
     let minHeight = lineHeight * CGFloat(lines.lowerBound)
     let maxHeight = lineHeight * CGFloat(lines.upperBound)
-    let previousLayoutWidth = coordinator.lastLayoutWidth
-    coordinator.lastLayoutWidth = width
-    let widthChanged = previousLayoutWidth.map { abs($0 - width) > 0.5 } ?? true
-    if widthChanged,
-      view.markedTextRange == nil,
-      coordinator.currentChipCount > 0 || !chipTitles.isEmpty || textNow.contains("://")
-    {
-      let enabled = context.environment.isEnabled
-      let isDark = context.environment.colorScheme == .dark
-      let colorChanged =
-        coordinator.lastBaseStyle?.enabled != enabled || coordinator.lastBaseStyle?.dark != isDark
-      let textColor: UIColor =
-        if !colorChanged, let cached = coordinator.baseTypingColor {
-          cached
-        } else {
-          UIColor(enabled ? Palette.ink : Palette.disabled)
-        }
-      syncStyles(
-        in: view,
-        coordinator: coordinator,
-        font: font,
-        textColor: textColor,
-        enabled: enabled,
-        dark: isDark,
-        forceFullRewrite: false,
-        proposedWidth: width
-      )
+
+    let widthProposal = SessionViewportLayout.plainTextWidth(
+      proposedWidth: proposal.width.map(Double.init),
+      lastLayoutWidth: coordinator.lastLayoutWidth.map(Double.init),
+      boundsWidth: Double(view.bounds.width)
+    )
+
+    let width: CGFloat
+    let isExactProposal: Bool
+    switch widthProposal {
+    case .zero:
+      return CGSize(width: 0, height: ceil(minHeight))
+    case .fallback(let fallbackWidth):
+      width = CGFloat(fallbackWidth)
+      isExactProposal = false
+    case .exact(let exactWidth):
+      width = CGFloat(exactWidth)
+      isExactProposal = true
+    }
+
+    if isExactProposal {
+      let previousLayoutWidth = coordinator.lastLayoutWidth
+      coordinator.lastLayoutWidth = width
+      let widthChanged = previousLayoutWidth.map { abs($0 - width) > 0.5 } ?? true
+      if widthChanged,
+        view.markedTextRange == nil,
+        coordinator.currentChipCount > 0 || !chipTitles.isEmpty || textNow.contains("://")
+      {
+        let enabled = context.environment.isEnabled
+        let isDark = context.environment.colorScheme == .dark
+        let colorChanged =
+          coordinator.lastBaseStyle?.enabled != enabled || coordinator.lastBaseStyle?.dark != isDark
+        let textColor: UIColor =
+          if !colorChanged, let cached = coordinator.baseTypingColor {
+            cached
+          } else {
+            UIColor(enabled ? Palette.ink : Palette.disabled)
+          }
+        syncStyles(
+          in: view,
+          coordinator: coordinator,
+          font: font,
+          textColor: textColor,
+          enabled: enabled,
+          dark: isDark,
+          forceFullRewrite: false,
+          proposedWidth: width
+        )
+      }
     }
     let hasChipLineSpacing = coordinator.lastBaseStyle?.hasChipLineSpacing ?? false
     let currentTextLength = (textNow as NSString).length
 
-    if let cached = coordinator.cachedSize {
+    if isExactProposal, let cached = coordinator.cachedSize {
       if cached.width == width,
         cached.text == textNow,
         cached.lines == lines,
@@ -305,18 +328,20 @@ private struct PlainTextView: UIViewRepresentable {
 
     if textNow.isEmpty {
       let size = CGSize(width: width, height: ceil(minHeight))
-      coordinator.cachedSize = Coordinator.SizeCache(
-        width: width,
-        text: textNow,
-        textLength: 0,
-        lines: lines,
-        fontSize: font.pointSize,
-        hasChipLineSpacing: hasChipLineSpacing,
-        chipCount: coordinator.currentChipCount,
-        clampedAtMax: minHeight >= maxHeight,
-        size: size
-      )
-      coordinator.hadDeletionSinceSizeCache = false
+      if isExactProposal {
+        coordinator.cachedSize = Coordinator.SizeCache(
+          width: width,
+          text: textNow,
+          textLength: 0,
+          lines: lines,
+          fontSize: font.pointSize,
+          hasChipLineSpacing: hasChipLineSpacing,
+          chipCount: coordinator.currentChipCount,
+          clampedAtMax: minHeight >= maxHeight,
+          size: size
+        )
+        coordinator.hadDeletionSinceSizeCache = false
+      }
       return size
     }
 
@@ -331,18 +356,20 @@ private struct PlainTextView: UIViewRepresentable {
       ).height
       if estimated >= maxHeight + lineHeight * 2 {
         let size = CGSize(width: width, height: ceil(maxHeight))
-        coordinator.cachedSize = Coordinator.SizeCache(
-          width: width,
-          text: textNow,
-          textLength: currentTextLength,
-          lines: lines,
-          fontSize: font.pointSize,
-          hasChipLineSpacing: false,
-          chipCount: 0,
-          clampedAtMax: true,
-          size: size
-        )
-        coordinator.hadDeletionSinceSizeCache = false
+        if isExactProposal {
+          coordinator.cachedSize = Coordinator.SizeCache(
+            width: width,
+            text: textNow,
+            textLength: currentTextLength,
+            lines: lines,
+            fontSize: font.pointSize,
+            hasChipLineSpacing: false,
+            chipCount: 0,
+            clampedAtMax: true,
+            size: size
+          )
+          coordinator.hadDeletionSinceSizeCache = false
+        }
         return size
       }
     }
@@ -355,18 +382,20 @@ private struct PlainTextView: UIViewRepresentable {
     }
     let height = min(max(fitting, minHeight), maxHeight)
     let size = CGSize(width: width, height: ceil(height))
-    coordinator.cachedSize = Coordinator.SizeCache(
-      width: width,
-      text: textNow,
-      textLength: currentTextLength,
-      lines: lines,
-      fontSize: font.pointSize,
-      hasChipLineSpacing: hasChipLineSpacing,
-      chipCount: coordinator.currentChipCount,
-      clampedAtMax: clampedAtMax,
-      size: size
-    )
-    coordinator.hadDeletionSinceSizeCache = false
+    if isExactProposal {
+      coordinator.cachedSize = Coordinator.SizeCache(
+        width: width,
+        text: textNow,
+        textLength: currentTextLength,
+        lines: lines,
+        fontSize: font.pointSize,
+        hasChipLineSpacing: hasChipLineSpacing,
+        chipCount: coordinator.currentChipCount,
+        clampedAtMax: clampedAtMax,
+        size: size
+      )
+      coordinator.hadDeletionSinceSizeCache = false
+    }
     return size
   }
 
@@ -584,11 +613,11 @@ private struct PlainTextView: UIViewRepresentable {
     proposedWidth: CGFloat? = nil
   ) -> CGFloat? {
     let rawWidth: CGFloat
-    if let proposedWidth, proposedWidth > 0 {
+    if let proposedWidth, proposedWidth.isFinite, proposedWidth > 0 {
       rawWidth = proposedWidth
-    } else if view.bounds.width > 0 {
+    } else if view.bounds.width.isFinite, view.bounds.width > 0 {
       rawWidth = view.bounds.width
-    } else if let cached = coordinator.lastLayoutWidth, cached > 0 {
+    } else if let cached = coordinator.lastLayoutWidth, cached.isFinite, cached > 0 {
       rawWidth = cached
     } else {
       return nil
