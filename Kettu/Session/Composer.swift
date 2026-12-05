@@ -1,5 +1,6 @@
 import KettuKit
 import SwiftUI
+import UIKit
 
 /// The bottom of a session, floating over the end of the thread: the slash menu or a tab on the
 /// upper edge, then the composer, a card inset in a glass tray. The card holds the field over +
@@ -11,6 +12,8 @@ struct ComposerArea: View {
   let session: SessionView
   /// Bot coordinator context forwarded by `BotChatView` when presenting a Bot main session.
   var botContext: BotChatHeaderContext? = nil
+  /// 真实底部停靠键盘观察器，用于控制托盘底行与排队栈的折叠态，避免无键盘时因焦点滞留误隐藏主机与项目信息。
+  var keyboard: KeyboardInsetObserver? = nil
   @State private var focused = false
   @State private var highlighted = 0
   @State private var choosingPhotos = false
@@ -39,13 +42,17 @@ struct ComposerArea: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.menuSafeTop) private var menuSafeTop
 
-  private var running: Bool { session.status.isRunning }
+  private var running: Bool { session.isActivelyRunning }
   private var steersByDefault: Bool {
     runningSendMode.effectiveMode(supportsSteering: model.supportsSteering) == .steer
   }
   private var connected: Bool { model.host.state.isConnected }
   private var reconnecting: Bool { model.host.state == .reconnecting || model.host.state == .connecting }
   private var offline: Bool { !connected && !reconnecting }
+  /// 底部是否存在真实停靠软键盘；优先跟随键盘观察器，未传入时回退到输入焦点态。
+  private var isKeyboardDocked: Bool {
+    ComposerTrayPlaceLayout.shouldFoldTray(keyboardVisible: keyboard?.isVisible, focused: focused)
+  }
 
   /// Whether this composer belongs to a Bot coordinator main session.
   private var isBotMainComposer: Bool {
@@ -283,7 +290,7 @@ struct ComposerArea: View {
           running: running,
           open: $queueOpen,
           composerTopY: trayTop,
-          keyboardFocused: focused,
+          keyboardFocused: isKeyboardDocked,
           tuckedUnderTray: canTuckUnderTray
         )
         .zIndex(0)
@@ -299,7 +306,7 @@ struct ComposerArea: View {
         .padding(.bottom, 7)
         .transition(.move(edge: .bottom).combined(with: .opacity))
       }
-      ComposerTray(dimmed: !connected && !reconnecting, folded: focused) {
+      ComposerTray(dimmed: !connected && !reconnecting, folded: isKeyboardDocked) {
         if historyOpen {
           HistoryList(
             project: isBotMainComposer
@@ -417,19 +424,26 @@ struct ComposerArea: View {
       }
       Group {
         if connected || reconnecting {
-          // A hardware keyboard moves through the slash menu and picks with Return or Tab.
+          // A hardware keyboard moves through the slash menu, picks with Return or Tab, and accepts
+          // an empty-box next-message suggestion on Tab.
           PlainTextEditor(
             placeholder: placeholder, text: $model.draft, lines: 2...6, isFocused: $focused,
             onKey: { key in
               let matches = slashMatches
-              guard !matches.isEmpty else { return false }
-              switch key {
-              case .keyboardUpArrow: highlighted = max(0, min(highlighted, matches.count - 1) - 1)
-              case .keyboardDownArrow: highlighted = min(matches.count - 1, highlighted + 1)
-              case .keyboardReturnOrEnter, .keyboardTab: pick(matches[min(highlighted, matches.count - 1)])
-              default: return false
+              if !matches.isEmpty {
+                switch key {
+                case .keyboardUpArrow: highlighted = max(0, min(highlighted, matches.count - 1) - 1)
+                case .keyboardDownArrow: highlighted = min(matches.count - 1, highlighted + 1)
+                case .keyboardReturnOrEnter, .keyboardTab: pick(matches[min(highlighted, matches.count - 1)])
+                default: return false
+                }
+                return true
               }
-              return true
+              if key == .keyboardTab, model.draft.isEmpty, activeSuggestion != nil {
+                acceptSuggestion(focus: true)
+                return true
+              }
+              return false
             },
             style: .callout,
             references: leadingCommand, chips: model.attachments.mentionTokens,
@@ -443,7 +457,15 @@ struct ComposerArea: View {
             },
             returnToSend: returnToSend,
             canSubmit: canReturnSubmit,
-            onSubmit: submitFromReturn
+            onSubmit: submitFromReturn,
+            suggestion: activeSuggestion,
+            onAcceptSuggestion: { acceptSuggestion(focus: focused) },
+            onEditSuggestion: { acceptSuggestion(focus: true) },
+            onSendSuggestion: sendActiveSuggestion,
+            onDismissSuggestion: {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              model.dismissSuggestion()
+            }
           )
           .onChange(of: model.draft) { highlighted = 0 }
         } else {
@@ -480,15 +502,7 @@ struct ComposerArea: View {
       )
       .layoutPriority(3)
       .offline(!connected)
-      if isBotMainComposer, let onQuickDispatch = botContext?.onQuickDispatch {
-        Button(action: onQuickDispatch) {
-          BotQuickDispatchChip()
-        }
-        .buttonStyle(ComposerChipStyle(filled: true))
-        .layoutPriority(1)
-        .offline(!connected)
-        .accessibilityLabel(Text("Quick dispatch"))
-      } else if let mode {
+      if let mode {
         Button {
           toggle(.mode)
         } label: {
@@ -544,6 +558,7 @@ struct ComposerArea: View {
     ComposerControlsState.resolve(
       ComposerControlsInput(
         status: session.status,
+        waitingBackground: session.waitingBackground == true,
         queue: session.queue,
         queuePaused: session.queuePaused,
         hasDraftContent: model.hasDraftContent,
@@ -969,7 +984,50 @@ struct ComposerArea: View {
         .padding(.bottom, bottom)
         .transition(cardTransition(anchor: .bottomTrailing, scale: 0.96))
       } else if card == .mode, let mode = options.first(where: { $0.category == .mode }) {
-        ModeMenu(option: mode, running: running, maxHeight: room) { value in
+        let botCeiling = botContext?.chatCeiling ?? .full
+        let botOutside = botContext?.isOutsideGroup == true
+        let modeDisabled: ((String) -> Bool)? =
+          isBotMainComposer && botCeiling != .full
+          ? { !BotPermissionMode.isAllowed(agentId: agentId, mode: $0, ceiling: botCeiling) }
+          : nil
+        let footerNote: String? =
+          if isBotMainComposer, botContext != nil {
+            botOutside
+              ? String(
+                localized:
+                  "Outside group chats are capped at \(BotV2Labels.grantLevelTitle(botCeiling)); higher modes are locked."
+              )
+              : String(
+                localized:
+                  "Applies to this Bot's chat in its own space; work sessions dispatched to projects stay within Resources."
+              )
+          } else {
+            nil
+          }
+        let footerActionTitle: String? =
+          if isBotMainComposer, botContext != nil {
+            botOutside ? String(localized: "Settings › Entries") : String(localized: "Settings › Resources")
+          } else {
+            nil
+          }
+        ModeMenu(
+          option: mode,
+          running: running,
+          maxHeight: room,
+          isDisabled: modeDisabled,
+          footerNote: footerNote,
+          footerActionTitle: footerActionTitle,
+          onFooterAction: botContext.map { ctx in
+            {
+              closeCard()
+              if botOutside {
+                ctx.onOpenEntries()
+              } else {
+                ctx.onOpenProjects()
+              }
+            }
+          }
+        ) { value in
           setOption(mode.id, .string(value))
           closeCard()
         }
@@ -1072,6 +1130,48 @@ struct ComposerArea: View {
       return false
     }
     return expiry.phase(now: Date.now.timeIntervalSince1970 * 1000) == .expired
+  }
+
+  /// Next-message suggestion shown in the empty box when the session is idle and nothing else
+  /// owns the composer's placeholder.
+  private var activeSuggestion: String? {
+    guard let raw = model.activeSuggestion else { return nil }
+    let visible = PromptSuggestion.canDisplay(
+      PromptSuggestion.VisibilityInput(
+        isConnected: connected,
+        status: session.status,
+        isActivelyRunning: running,
+        origin: session.origin,
+        hasWaitingPermission: waiting != nil,
+        hasLimitReached: model.switchingTo == nil && LimitReachedNotice.limit(model, session)?.resetsAt != nil,
+        isSwitchingAgent: model.switchingTo != nil,
+        isRewound: session.rewound != nil,
+        hasRunningTask: SuggestionCards.of(model.host, session: model.id).runningTask != nil,
+        hasDraftText: !model.draft.isEmpty,
+        hasAttachments: AttachmentTray.shows(model.attachments),
+        hasComments: !model.comments.isEmpty,
+        isHistoryOpen: historyOpen,
+        isBrowsingHistory: history != nil,
+        isPickerOpen: !slashMatches.isEmpty || mention != nil
+      )
+    )
+    return visible ? raw : nil
+  }
+
+  /// Inserts the active next-message suggestion into the draft and places the caret at the end.
+  private func acceptSuggestion(focus: Bool) {
+    guard let text = activeSuggestion else { return }
+    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    model.draft = text
+    moveCaret = (text as NSString).length
+    if focus { focused = true }
+  }
+
+  /// Sends the active next-message suggestion immediately from the pill's long-press menu.
+  private func sendActiveSuggestion() {
+    guard let text = activeSuggestion else { return }
+    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    model.sendSuggestion(text, runningMode: runningSendMode)
   }
 
   private var placeholder: LocalizedStringResource {

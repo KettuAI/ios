@@ -43,6 +43,17 @@ struct ComposerTrayPlaceTests {
     )
   }
 
+  @Test func foldsTrayOnlyWhenDockedKeyboardIsVisible() {
+    // 焦点仍停留在输入框但系统软键盘已被 Face ID 等弹窗收起时，不得折叠底部主机与项目栏。
+    #expect(!ComposerTrayPlaceLayout.shouldFoldTray(keyboardVisible: false, focused: true))
+    #expect(!ComposerTrayPlaceLayout.shouldFoldTray(keyboardVisible: false, focused: false))
+    #expect(ComposerTrayPlaceLayout.shouldFoldTray(keyboardVisible: true, focused: true))
+    #expect(ComposerTrayPlaceLayout.shouldFoldTray(keyboardVisible: true, focused: false))
+    // 未挂载键盘观察器时回退到焦点态。
+    #expect(ComposerTrayPlaceLayout.shouldFoldTray(keyboardVisible: nil, focused: true))
+    #expect(!ComposerTrayPlaceLayout.shouldFoldTray(keyboardVisible: nil, focused: false))
+  }
+
   @Test func normalizesPosixWindowsAndUncPaths() {
     #expect(SessionLocationInfo.normalizePath("  /Users/dev/KettuAI///  ") == "/Users/dev/KettuAI")
     #expect(SessionLocationInfo.normalizePath("///") == "/")

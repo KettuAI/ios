@@ -51,9 +51,8 @@ final class PendingAsks {
   /// How many sessions' requests are read at once.
   private static let parallelReads = 4
   /// What a card hid as it was answered, until the requests are read again, to put back if the
-  /// answer fails.
-  @ObservationIgnored private var hidden: [SessionRef: (ask: OpenRequest?, suggestion: KettuKit.WorkflowSuggestion?)] =
-    [:]
+  /// answer fails. Observed, so the request bar drops a request the moment it is answered.
+  private var hidden: [SessionRef: (ask: OpenRequest?, suggestion: KettuKit.WorkflowSuggestion?)] = [:]
   /// Why the last answer on a session's card failed, with the request it was for.
   private var failures: [SessionRef: (requestId: String, words: String)] = [:]
 
@@ -127,7 +126,12 @@ final class PendingAsks {
     if times[ref] != read?.askedAt { times[ref] = read?.askedAt }
     if suggestions[ref] != read?.suggestion { suggestions[ref] = read?.suggestion }
     readKeys[ref] = key
-    hidden[ref] = nil
+    if hidden[ref] != nil { hidden[ref] = nil }
+  }
+
+  /// The session's request was answered here and stays hidden until its session is read again.
+  func answeredHere(_ host: HostModel, _ sessionId: String) -> Bool {
+    hidden[SessionRef(hostId: host.id, sessionId: sessionId)] != nil
   }
 
   /// Hides the request at once; the session's next summary says what is still waiting.

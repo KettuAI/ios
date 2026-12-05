@@ -18,16 +18,7 @@ struct BotsListView: View {
 
   @State private var asks = PendingAsks()
   @State private var selectedWaitingId: String?
-  @State private var editorTarget: EditorTarget?
-  @State private var projectsTarget: HostBot?
   @State private var channelTarget: ChannelTarget?
-
-  private struct EditorTarget: Identifiable {
-    let id = UUID()
-    let host: HostModel
-    var editingBot: BotView? = nil
-    var template: BotStarterTemplate? = nil
-  }
 
   private struct ChannelTarget: Identifiable {
     let host: HostModel
@@ -94,7 +85,8 @@ struct BotsListView: View {
             projectName: req.projectName.isEmpty
               ? (summary.map { targetHost?.projectName($0.projectPath) ?? "" } ?? "")
               : req.projectName,
-            hostName: req.targetHostName.isEmpty ? (targetHost?.displayName ?? homeHost.displayName) : req.targetHostName,
+            hostName: req.targetHostName.isEmpty
+              ? (targetHost?.displayName ?? homeHost.displayName) : req.targetHostName,
             sourceKind: req.source.kind,
             sourceLabel: req.source.badgeLabel,
             updatedAt: max(req.updatedAt, summary?.updatedAt ?? 0)
@@ -115,7 +107,8 @@ struct BotsListView: View {
               targetHost: candidateHost,
               sessionId: summary.id,
               summary: summary,
-              title: matchedReq?.title.isEmpty == false ? (matchedReq?.title ?? summary.shownTitle) : summary.shownTitle,
+              title: matchedReq?.title.isEmpty == false
+                ? (matchedReq?.title ?? summary.shownTitle) : summary.shownTitle,
               projectName: candidateHost.projectName(summary.projectPath),
               hostName: candidateHost.displayName,
               sourceKind: matchedReq?.source.kind ?? summary.bot?.sourceKind ?? .main,
@@ -225,7 +218,7 @@ struct BotsListView: View {
         tabRoot: tabRoot,
         regularRoot: regularRoot,
         canCreate: primaryConnectedHost != nil,
-        onCreate: { openNewBot(template: nil) }
+        onCreate: { openNewBot(example: nil) }
       )
     )
     .refreshable {
@@ -233,21 +226,6 @@ struct BotsListView: View {
     }
     .task(id: asks.key(askSources)) {
       await asks.refresh(askSources)
-    }
-    .sheet(item: $editorTarget) { target in
-      BotEditorSheet(
-        host: target.host,
-        editingBot: target.editingBot,
-        template: target.template,
-        onSaved: { savedHost, savedBot in
-          if target.editingBot == nil {
-            app.open(BotRef(hostId: savedHost.id, botId: savedBot.id))
-          }
-        }
-      )
-    }
-    .sheet(item: $projectsTarget) { item in
-      BotProjectsSheet(host: item.host, bot: item.bot)
     }
     .sheet(item: $channelTarget) { target in
       BotChannelConfigSheet(host: target.host, channel: target.channel)
@@ -314,8 +292,12 @@ struct BotsListView: View {
         host: item.host,
         bot: item.bot,
         showFolderIcon: true,
-        onEdit: { editorTarget = EditorTarget(host: item.host, editingBot: item.bot) },
-        onEditProjects: { projectsTarget = item }
+        onEdit: {
+          app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .role)))
+        },
+        onEditProjects: {
+          app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .resources)))
+        }
       )
       .overlay(alignment: .top) {
         if index > 0 {
@@ -354,7 +336,7 @@ struct BotsListView: View {
         .opacity(0.92)
 
         BotAvatarView(
-          avatar: .preset(preset: .architect, palette: .fox),
+          avatar: .preset(preset: .fox, palette: .fox),
           size: 64,
           ground: Palette.app
         )
@@ -364,7 +346,7 @@ struct BotsListView: View {
         .zIndex(2)
 
         BotAvatarView(
-          avatar: .preset(preset: .sentinel, palette: .amber),
+          avatar: .preset(preset: .penguin, palette: .amber),
           size: 46,
           ground: Palette.app
         )
@@ -398,21 +380,23 @@ struct BotsListView: View {
     .plainRow()
 
     VStack(spacing: 0) {
-      ForEach(Array(BotStarterTemplate.presets.enumerated()), id: \.element.id) { index, tpl in
+      ForEach(Array(BotExampleSpec.all.enumerated()), id: \.element.id) { index, example in
+        let title = BotV2Labels.exampleTitle(example.id)
+        let desc = BotV2Labels.exampleDescription(example.id)
         Button {
-          openNewBot(template: tpl)
+          openNewBot(example: example)
         } label: {
           HStack(spacing: 11) {
-            BotAvatarView(avatar: tpl.avatar, size: 40, fallbackName: tpl.name, ground: Palette.card)
+            BotAvatarView(avatar: example.avatar, size: 40, fallbackName: title, ground: Palette.card)
             VStack(alignment: .leading, spacing: 2) {
               HStack(spacing: 6) {
-                Text(verbatim: tpl.name)
+                Text(verbatim: title)
                   .font(Typography.scaled(14.5, .medium, relativeTo: .callout))
                   .foregroundStyle(Palette.ink)
                   .lineLimit(1)
-                BotMiniTag(verbatim: BotDisplay.permissionCeilingLabel(tpl.scope.level))
+                BotGrantLevelPill(level: example.defaultChatLevel, compact: true)
               }
-              Text(verbatim: tpl.description)
+              Text(verbatim: desc)
                 .font(Typography.scaled(12.5, relativeTo: .footnote))
                 .foregroundStyle(Palette.ink3)
                 .lineLimit(1)
@@ -439,7 +423,7 @@ struct BotsListView: View {
     .plainRow()
 
     Button {
-      openNewBot(template: nil)
+      openNewBot(example: nil)
     } label: {
       Label("Create custom Bot", image: .plus)
     }
@@ -495,9 +479,25 @@ struct BotsListView: View {
     }
   }
 
-  private func openNewBot(template: BotStarterTemplate?) {
+  private func openNewBot(example: BotExampleSpec?) {
     guard let host = primaryConnectedHost else { return }
-    editorTarget = EditorTarget(host: host, editingBot: nil, template: template)
+    let prefill: NewBotRoute.Prefill? = example.map { spec in
+      NewBotRoute.Prefill(
+        name: BotV2Labels.exampleTitle(spec.id),
+        handle: spec.defaultHandle,
+        description: BotV2Labels.exampleDescription(spec.id),
+        avatar: spec.avatar,
+        agentId: host.botAgentChoices.first?.id ?? "claude-code",
+        model: nil,
+        effort: nil,
+        grants: [],
+        roleMarkdown: BotV2Labels.exampleRoleMarkdown(spec.id),
+        limits: spec.limits,
+        sourceSessionId: nil,
+        sourceEntryId: nil
+      )
+    }
+    app.open(.newBot(NewBotRoute(hostId: host.id, prefill: prefill)))
   }
 
   private func refreshAll() async {

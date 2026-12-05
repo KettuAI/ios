@@ -1523,6 +1523,16 @@
         }
       }
     },
+    "%@ is offline. Its projects show here once it is back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已离线。它重新上线后，项目会显示在这里。"
+          }
+        }
+      }
+    },
     "%@ is offline. Its sessions show here once it is back.": {
       "localizations": {
         "zh-Hans": {
@@ -1865,6 +1875,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@等着继续"
+          }
+        }
+      }
+    },
+    "%@ is working here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 正在这里工作"
           }
         }
       }
@@ -6193,6 +6213,16 @@
         }
       }
     },
+    "%lld running · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个运行中 · %2$@"
+          }
+        }
+      }
+    },
     "%lld s": {
       "localizations": {
         "zh-Hans": {
@@ -6947,6 +6977,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 个在等你"
+          }
+        }
+      }
+    },
+    "%lld waiting · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个等你 · %2$@"
           }
         }
       }
@@ -8961,6 +9001,16 @@
         }
       }
     },
+    "Add another computer to see its sessions here too.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再添加一台电脑，它的会话也会显示在这里。"
+          }
+        }
+      }
+    },
     "Add device": {
       "localizations": {
         "zh-Hans": {
@@ -10125,6 +10175,16 @@
         }
       }
     },
+    "Always first": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终在最前"
+          }
+        }
+      }
+    },
     "Always on": {
       "localizations": {
         "en": {
@@ -10597,6 +10657,16 @@
         }
       }
     },
+    "Applies to this Bot's chat in its own space; work sessions dispatched to projects stay within Resources.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅作用于该 Bot 自身空间里的对话；派发到项目的工作会话仍受资源授权约束。"
+          }
+        }
+      }
+    },
     "Apply": {
       "localizations": {
         "zh-Hans": {
@@ -10789,6 +10859,16 @@
         }
       }
     },
+    "Archive chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档对话"
+          }
+        }
+      }
+    },
     "Archive completed work": {
       "localizations": {
         "zh-Hans": {
@@ -10805,6 +10885,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "归档已完成"
+          }
+        }
+      }
+    },
+    "Archive instead": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改为归档"
           }
         }
       }
@@ -10835,6 +10925,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "归档会话"
+          }
+        }
+      }
+    },
+    "Archive this chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档此对话"
           }
         }
       }
@@ -10875,6 +10975,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已归档“%@”"
+          }
+        }
+      }
+    },
+    "Archived “%@”; “%@” is now default": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已归档“%1$@”；“%2$@”已成为默认对话"
           }
         }
       }
@@ -11965,6 +12075,26 @@
         }
       }
     },
+    "Bot memory updated": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新 Bot 记忆"
+          }
+        }
+      }
+    },
+    "Bot memory · proposed from an outside chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 记忆 · 来自外部对话的提案"
+          }
+        }
+      }
+    },
     "Bot not found": {
       "localizations": {
         "zh-Hans": {
@@ -11981,6 +12111,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bot 选项"
+          }
+        }
+      }
+    },
+    "Bot settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 设置"
           }
         }
       }
@@ -12891,6 +13031,16 @@
         }
       }
     },
+    "Change %@ in Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改 Bot 记忆中的 %@"
+          }
+        }
+      }
+    },
     "Change %@ on %@": {
       "localizations": {
         "zh-Hans": {
@@ -13363,6 +13513,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "对话"
+          }
+        }
+      }
+    },
+    "Chat title": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对话标题"
           }
         }
       }
@@ -14195,6 +14355,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "关闭设备"
+          }
+        }
+      }
+    },
+    "Close empty chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭空白对话"
           }
         }
       }
@@ -17541,6 +17711,26 @@
         }
       }
     },
+    "Default chat · @%@ and task reports land here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认对话 · @%@ 与任务汇报默认落在此处"
+          }
+        }
+      }
+    },
+    "Default chat · task reports land here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认对话 · 任务汇报默认落在此处"
+          }
+        }
+      }
+    },
     "Default: %@": {
       "localizations": {
         "zh-Hans": {
@@ -17641,12 +17831,42 @@
         }
       }
     },
+    "Delete chat…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除对话…"
+          }
+        }
+      }
+    },
     "Delete file": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "删除文件"
+          }
+        }
+      }
+    },
+    "Delete permanently": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永久删除"
+          }
+        }
+      }
+    },
+    "Delete this chat…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除此对话…"
           }
         }
       }
@@ -17737,6 +17957,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "已删除的会话"
+          }
+        }
+      }
+    },
+    "Deleted “%@”": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已删除“%@”"
+          }
+        }
+      }
+    },
+    "Deleted “%@”; “%@” is now default": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已删除“%1$@”；“%2$@”已成为默认对话"
           }
         }
       }
@@ -18785,6 +19025,16 @@
         }
       }
     },
+    "Done today": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "今天完成"
+          }
+        }
+      }
+    },
     "Don’t": {
       "localizations": {
         "zh-Hans": {
@@ -19231,6 +19481,16 @@
         }
       }
     },
+    "Earlier this week": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本周早些时候"
+          }
+        }
+      }
+    },
     "Earlier turn": {
       "localizations": {
         "zh-Hans": {
@@ -19383,6 +19643,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "编辑记忆"
+          }
+        }
+      }
+    },
+    "Edit order": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "调整顺序"
           }
         }
       }
@@ -21309,6 +21579,16 @@
         }
       }
     },
+    "Forget %@ from Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Bot 记忆中忘记 %@"
+          }
+        }
+      }
+    },
     "Forget memory": {
       "localizations": {
         "zh-Hans": {
@@ -21325,6 +21605,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "忘掉了"
+          }
+        }
+      }
+    },
+    "Forgotten from Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已从 Bot 记忆中忘记"
           }
         }
       }
@@ -22009,6 +22299,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "全局"
+          }
+        }
+      }
+    },
+    "Global memory always asks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全局记忆始终需确认"
           }
         }
       }
@@ -25883,12 +26183,12 @@
         }
       }
     },
-    "Kettu follows the Home Screen's dark and tinted icon styles. The five plain ones stay as they are.": {
+    "Kettu follows the Home Screen's dark and tinted icon styles. The plain and origami ones stay as they are.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kettu 图标会跟随主屏幕的深色和着色样式，另外五款纯色图标保持不变。"
+            "value": "Kettu 图标会跟随主屏幕的深色和着色样式，其余纯色和折纸图标保持不变。"
           }
         }
       }
@@ -27971,6 +28271,26 @@
         }
       }
     },
+    "Manage computers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理电脑"
+          }
+        }
+      }
+    },
+    "Manage computers…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理电脑…"
+          }
+        }
+      }
+    },
     "Manage devices on kettu.sh": {
       "localizations": {
         "zh-Hans": {
@@ -28043,6 +28363,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "需手动下载 DMG 安装"
+          }
+        }
+      }
+    },
+    "Mark all as read": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部标为已读"
           }
         }
       }
@@ -28949,6 +29279,16 @@
         }
       }
     },
+    "Needs a Kettu update": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要更新 Kettu"
+          }
+        }
+      }
+    },
     "Needs a newer Kettu": {
       "localizations": {
         "zh-Hans": {
@@ -29139,6 +29479,16 @@
         }
       }
     },
+    "New Bot": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建 Bot"
+          }
+        }
+      }
+    },
     "New branch": {
       "localizations": {
         "zh-Hans": {
@@ -29155,6 +29505,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "从此处新建分支…"
+          }
+        }
+      }
+    },
+    "New chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新对话"
+          }
+        }
+      }
+    },
+    "New chat with %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与 %@ 新建对话"
           }
         }
       }
@@ -29225,6 +29595,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在这台电脑上新建会话"
+          }
+        }
+      }
+    },
+    "New session in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 里新建会话"
           }
         }
       }
@@ -30219,6 +30599,16 @@
         }
       }
     },
+    "No projects on %@ yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上还没有项目。"
+          }
+        }
+      }
+    },
     "No projects on this computer yet.": {
       "localizations": {
         "zh-Hans": {
@@ -30395,6 +30785,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 上还没有会话。"
+          }
+        }
+      }
+    },
+    "No sessions outside a project on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上没有不属于项目的会话。"
           }
         }
       }
@@ -31457,6 +31857,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "无需授权"
+          }
+        }
+      }
+    },
+    "Nothing to do right now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在没有要做的事"
           }
         }
       }
@@ -33947,6 +34357,16 @@
         }
       }
     },
+    "Outside group chats are capped at %@; higher modes are locked.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部群聊权限上限为 %@，更高模式已锁定。"
+          }
+        }
+      }
+    },
     "Over SSH": {
       "localizations": {
         "zh-Hans": {
@@ -35467,6 +35887,16 @@
         }
       }
     },
+    "Project options": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目选项"
+          }
+        }
+      }
+    },
     "Project, %@": {
       "localizations": {
         "zh-Hans": {
@@ -35483,6 +35913,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "项目"
+          }
+        }
+      }
+    },
+    "Projects on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的项目"
           }
         }
       }
@@ -37735,6 +38175,16 @@
         }
       }
     },
+    "Remember %@ in Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Bot 记忆中记住 %@"
+          }
+        }
+      }
+    },
     "Remembered": {
       "localizations": {
         "zh-Hans": {
@@ -38301,6 +38751,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "重命名产物"
+          }
+        }
+      }
+    },
+    "Rename chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重命名对话"
           }
         }
       }
@@ -39049,6 +39509,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "恢复产物版本"
+          }
+        }
+      }
+    },
+    "Restore chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复对话"
           }
         }
       }
@@ -40297,6 +40767,16 @@
         }
       }
     },
+    "Saved to Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存到 Bot 记忆"
+          }
+        }
+      }
+    },
     "Saved to global memory": {
       "localizations": {
         "zh-Hans": {
@@ -40603,6 +41083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "搜索"
+          }
+        }
+      }
+    },
+    "Search ^[%lld session](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索 %lld 个会话"
           }
         }
       }
@@ -41587,6 +42077,16 @@
         }
       }
     },
+    "Sessions started in %@ show here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 里开始的会话会显示在这里。"
+          }
+        }
+      }
+    },
     "Sessions stays focused": {
       "localizations": {
         "zh-Hans": {
@@ -41603,6 +42103,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的智能体在这个文件夹已有的会话，比如在终端里开的。"
+          }
+        }
+      }
+    },
+    "Sessions, Artifacts, Routines and Usage show the computer you pick.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话、产物、定时任务和用量显示你选的电脑。"
           }
         }
       }
@@ -41643,6 +42153,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "设为默认"
+          }
+        }
+      }
+    },
+    "Set as default chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设为默认对话"
           }
         }
       }
@@ -41777,6 +42297,16 @@
         }
       }
     },
+    "Settings › Entries": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 › 入口"
+          }
+        }
+      }
+    },
     "Settings › Hosts › Add host › SSH": {
       "localizations": {
         "zh-Hans": {
@@ -41793,6 +42323,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置 › 远程访问"
+          }
+        }
+      }
+    },
+    "Settings › Resources": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 › 资源"
           }
         }
       }
@@ -42327,6 +42867,16 @@
         }
       }
     },
+    "Showing what it last synced. New sessions and requests appear once it’s back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示的是它上次同步的内容。它重新上线后，新的会话和请求会出现在这里。"
+          }
+        }
+      }
+    },
     "Shown": {
       "localizations": {
         "zh-Hans": {
@@ -42463,6 +43013,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "显示整个计划"
+          }
+        }
+      }
+    },
+    "Shows the requests": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示等你处理的请求"
           }
         }
       }
@@ -44737,6 +45297,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "切换分支"
+          }
+        }
+      }
+    },
+    "Switch project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换项目"
           }
         }
       }
@@ -48359,6 +48929,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "这个路径不是普通文件"
+          }
+        }
+      }
+    },
+    "This permanently deletes all messages in this chat and cannot be undone. %@'s memory, space, grants and running work sessions are not affected.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这将永久删除此对话中的所有消息且无法恢复。%@ 的记忆、空间、资源授权与运行中的工作会话不受影响。"
           }
         }
       }
@@ -51999,6 +52579,16 @@
         }
       }
     },
+    "Waiting for a computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在等电脑上线"
+          }
+        }
+      }
+    },
     "Waiting for a review": {
       "localizations": {
         "zh-Hans": {
@@ -52337,6 +52927,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待更新到 Kettu %@"
+          }
+        }
+      }
+    },
+    "Waiting · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等你 · %@"
           }
         }
       }
@@ -54709,6 +55309,16 @@
         }
       }
     },
+    "Your relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自建中继"
+          }
+        }
+      }
+    },
     "Your review": {
       "localizations": {
         "zh-Hans": {
@@ -55201,6 +55811,16 @@
         }
       }
     },
+    "^[%lld session](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个会话"
+          }
+        }
+      }
+    },
     "^[%lld session](inflect: true) running on it will stop. Its sessions, sign-in and settings stay.": {
       "localizations": {
         "zh-Hans": {
@@ -55647,6 +56267,16 @@
         }
       }
     },
+    "change Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改 Bot 记忆"
+          }
+        }
+      }
+    },
     "change MCP servers": {
       "localizations": {
         "zh-Hans": {
@@ -55663,6 +56293,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "修改全局记忆"
+          }
+        }
+      }
+    },
+    "change something in Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改一条 Bot 记忆"
           }
         }
       }
@@ -55903,12 +56543,32 @@
         }
       }
     },
+    "forget from Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Bot 记忆中忘记"
+          }
+        }
+      }
+    },
     "forget from global memory": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "从全局记忆里忘掉"
+          }
+        }
+      }
+    },
+    "forget something from Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忘记一条 Bot 记忆"
           }
         }
       }
@@ -56559,6 +57219,16 @@
         }
       }
     },
+    "offline, can’t reorder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已离线，不能调整顺序"
+          }
+        }
+      }
+    },
     "on %@": {
       "localizations": {
         "zh-Hans": {
@@ -56881,6 +57551,16 @@
         }
       }
     },
+    "remember something in Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记住一条 Bot 记忆"
+          }
+        }
+      }
+    },
     "remembered ^[%lld memory](inflect: true)": {
       "localizations": {
         "zh-Hans": {
@@ -57021,6 +57701,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在运行 %lld 个命令"
+          }
+        }
+      }
+    },
+    "save to Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存到 Bot 记忆"
           }
         }
       }
@@ -57349,6 +58039,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "最多 %lld 次"
+          }
+        }
+      }
+    },
+    "update Kettu there to reorder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在那台电脑上更新 Kettu 后才能调整顺序"
           }
         }
       }
@@ -57799,6 +58499,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@”已经不在库里了"
+          }
+        }
+      }
+    },
+    "“%@” is now the default chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已将“%@”设为默认对话"
           }
         }
       }
@@ -58492,6 +59202,1056 @@
           "stringUnit": {
             "state": "translated",
             "value": "这不是 Kettu 配对码或链接。请输入 8 位配对码（如 K7M9-P4X2）或 kettu.sh/pair 链接。"
+          }
+        }
+      }
+    },
+    "Archived · read-only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已归档 · 只读"
+          }
+        }
+      }
+    },
+    "Search ^[%lld archived](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索 %lld 条已归档"
+          }
+        }
+      }
+    },
+    "Delete ^[%lld archived session](inflect: true)?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除 %lld 个已归档会话？"
+          }
+        }
+      }
+    },
+    "The conversation is deleted from %@. This can’t be undone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该对话将从 %@ 永久删除，且无法撤销。"
+          }
+        }
+      }
+    },
+    "These conversations are permanently deleted from %@. This can’t be undone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些对话将从 %@ 永久删除，且无法撤销。"
+          }
+        }
+      }
+    },
+    "%lld selected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选 %lld 项"
+          }
+        }
+      }
+    },
+    "Select sessions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择会话"
+          }
+        }
+      }
+    },
+    "All projects (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部项目 (%lld)"
+          }
+        }
+      }
+    },
+    "All agents (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部 Agent (%lld)"
+          }
+        }
+      }
+    },
+    "Select group": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全选此组"
+          }
+        }
+      }
+    },
+    "Deselect group": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消此组"
+          }
+        }
+      }
+    },
+    "Open read-only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只读打开"
+          }
+        }
+      }
+    },
+    "No matching archived sessions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的已归档会话"
+          }
+        }
+      }
+    },
+    "Try clearing the search or filter to see more archived sessions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尝试清除搜索或筛选条件以查看全部已归档会话。"
+          }
+        }
+      }
+    },
+    "Restored “%@”": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已恢复“%@”"
+          }
+        }
+      }
+    },
+    "Restored ^[%lld session](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已恢复 %lld 个会话"
+          }
+        }
+      }
+    },
+    "^[%lld match](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条匹配"
+          }
+        }
+      }
+    },
+    "Select": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择"
+          }
+        }
+      }
+    },
+    "Waiting for you · %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待你确认 · %lld"
+          }
+        }
+      }
+    },
+    "Proposed by external channel or group chats. Nothing enters %@’s memory until you approve.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自外部渠道或群聊的提议，需你确认后才会写入 %@ 的记忆。"
+          }
+        }
+      }
+    },
+    "Shared memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享记忆"
+          }
+        }
+      }
+    },
+    "No shared memories yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有共享记忆"
+          }
+        }
+      }
+    },
+    "No matching memories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的记忆"
+          }
+        }
+      }
+    },
+    "Notes you save here are handed to %@ in every chat.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里记下的规则与偏好，会在与 %@ 的所有对话中生效。"
+          }
+        }
+      }
+    },
+    "Clear search": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空搜索"
+          }
+        }
+      }
+    },
+    "Copy Markdown": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制 Markdown"
+          }
+        }
+      }
+    },
+    "Copied memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制记忆内容"
+          }
+        }
+      }
+    },
+    "Add details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补充内容"
+          }
+        }
+      }
+    },
+    "It is removed from %@’s memory, and won’t be used in future chats.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除后，%@ 在后续对话中将不再参考这条记忆。"
+          }
+        }
+      }
+    },
+    "Manage all in Settings › Memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在「设置 › 记忆」中管理全部"
+          }
+        }
+      }
+    },
+    "Priority: Project › %@ › Global. Higher-priority memory wins when layers disagree.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生效优先级：项目 › %@ › 全局。不同层级冲突时，优先级更高的记忆生效。"
+          }
+        }
+      }
+    },
+    "Classic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "经典"
+          }
+        }
+      }
+    },
+    "Origami": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸"
+          }
+        }
+      }
+    },
+    "Ink": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "墨黑"
+          }
+        }
+      }
+    },
+    "Paper": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "素纸"
+          }
+        }
+      }
+    },
+    "Orange Flat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扁平橙"
+          }
+        }
+      }
+    },
+    "Ink Sheets": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "叠纸黑"
+          }
+        }
+      }
+    },
+    "Paper Sheets": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "叠纸白"
+          }
+        }
+      }
+    },
+    "Origami Kettu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸橙"
+          }
+        }
+      }
+    },
+    "Origami Warm": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸暖杏"
+          }
+        }
+      }
+    },
+    "Origami Orange": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸白狐"
+          }
+        }
+      }
+    },
+    "Origami Ink": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸墨黑"
+          }
+        }
+      }
+    },
+    "Origami Paper": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸素纸"
+          }
+        }
+      }
+    },
+    "Origami Night": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸雪夜"
+          }
+        }
+      }
+    },
+    "Origami Sage": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸松青"
+          }
+        }
+      }
+    },
+    "Origami Indigo": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸靛蓝"
+          }
+        }
+      }
+    },
+    "Origami Rose": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸玫红"
+          }
+        }
+      }
+    },
+    "%lld ended · View by day or chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条已结束 · 按天或按对话查看"
+          }
+        }
+      }
+    },
+    "No active work": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有进行中的任务"
+          }
+        }
+      }
+    },
+    "%lld not done below": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "底部有 %lld 件没做成"
+          }
+        }
+      }
+    },
+    "%lld not done": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 件没做成"
+          }
+        }
+      }
+    },
+    "Dismiss all": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部忽略"
+          }
+        }
+      }
+    },
+    "Dismiss all issues": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略全部异常"
+          }
+        }
+      }
+    },
+    "Dismissed %lld not-done · kept in Work record": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已忽略 %lld 件没做成 · 工作记录仍保留"
+          }
+        }
+      }
+    },
+    "Dismissed 1 task · kept in Work record": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已忽略 1 件 · 工作记录仍保留"
+          }
+        }
+      }
+    },
+    "Swipe left to dismiss · Work record stays intact": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左滑忽略 · 工作记录仍保留"
+          }
+        }
+      }
+    },
+    "Sort and actions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序与操作"
+          }
+        }
+      }
+    },
+    "Usage limit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用量上限"
+          }
+        }
+      }
+    },
+    "Auth": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "认证失败"
+          }
+        }
+      }
+    },
+    "API error": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接口异常"
+          }
+        }
+      }
+    },
+    "Timed out": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超时"
+          }
+        }
+      }
+    },
+    "Approval timed out": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审批超时"
+          }
+        }
+      }
+    },
+    "Approval timed out · No answer in 30 min, slot released": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审批超时 · 30 分钟未审批，槽位已释放"
+          }
+        }
+      }
+    },
+    "No answer in 30 min, so its slot was freed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 分钟内未收到回复，槽位已释放"
+          }
+        }
+      }
+    },
+    "Error details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "错误详情"
+          }
+        }
+      }
+    },
+    "Copy error": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制报错"
+          }
+        }
+      }
+    },
+    "Attempt #%lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "第 %lld 次尝试"
+          }
+        }
+      }
+    },
+    "Not done · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没做成 · %@"
+          }
+        }
+      }
+    },
+    "Merged #%lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已合并 #%lld"
+          }
+        }
+      }
+    },
+    "Sent back to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已发回 %@"
+          }
+        }
+      }
+    },
+    "Main chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主对话"
+          }
+        }
+      }
+    },
+    "Webhook": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Webhook"
+          }
+        }
+      }
+    },
+    "Mentioned": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "被提及"
+          }
+        }
+      }
+    },
+    "retried ^[%lld time](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已重试 %lld 次"
+          }
+        }
+      }
+    },
+    "By chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按对话"
+          }
+        }
+      }
+    },
+    "Bot space": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 空间"
+          }
+        }
+      }
+    },
+    "Changes discarded": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改动已放弃"
+          }
+        }
+      }
+    },
+    "Tasks": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务"
+          }
+        }
+      }
+    },
+    "Space": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空间"
+          }
+        }
+      }
+    },
+    "Work record": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作记录"
+          }
+        }
+      }
+    },
+    "Edit this": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑这句"
+          }
+        }
+      }
+    },
+    "Put it in the box to edit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作为草稿放进输入框，方便修改"
+          }
+        }
+      }
+    },
+    "Send this suggestion straight away": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过编辑，立即发出这条建议"
+          }
+        }
+      }
+    },
+    "Dismiss suggestion": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略这条建议"
+          }
+        }
+      }
+    },
+    "Use suggested message": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用建议的下一条消息"
+          }
+        }
+      }
+    },
+    "Tap to put in the box, or hold for more options": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点放进输入框，长按查看更多操作"
+          }
+        }
+      }
+    },
+    "Suggest the next message": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建议下一条消息"
+          }
+        }
+      }
+    },
+    "After a turn, the empty box shows what you might say next. Tap the end button or swipe right to use it; press Tab on a hardware keyboard.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一轮结束后，空输入框显示你可能要说的下一句话，轻点句尾按钮或右滑即可采用；连接外接键盘时也可按 Tab。"
+          }
+        }
+      }
+    },
+    "No tasks yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无任务"
+          }
+        }
+      }
+    },
+    "No memories yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无记忆"
+          }
+        }
+      }
+    },
+    "No files yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无文件"
+          }
+        }
+      }
+    },
+    "Notes you save here are shared with %@ across every chat.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存在这里的笔记会共享给 %@ 的所有对话。"
+          }
+        }
+      }
+    },
+    "Priority: Project › %@ › Global": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优先级：项目 › %@ › 全局"
+          }
+        }
+      }
+    },
+    "Memory layers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "记忆层级"
+          }
+        }
+      }
+    },
+    "Add file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加文件"
+          }
+        }
+      }
+    },
+    "From you": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你上传的"
+          }
+        }
+      }
+    },
+    "Temp": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "临时文件"
+          }
+        }
+      }
+    },
+    "Clean": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清理"
+          }
+        }
+      }
+    },
+    "Cleaning…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在清理…"
+          }
+        }
+      }
+    },
+    "Notes %@ keeps and files you upload appear here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 记录的笔记和你上传的文件都会显示在这里。"
+          }
+        }
+      }
+    },
+    "Temporary outputs generated by %@. Clean anytime without touching Notes or your uploads.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 生成的临时文件，可随时清理，不影响笔记和你上传的资料。"
+          }
+        }
+      }
+    },
+    "waiting": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待处理"
+          }
+        }
+      }
+    },
+    "Search work record": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索工作记录"
+          }
+        }
+      }
+    },
+    "No matching records": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的记录"
+          }
+        }
+      }
+    },
+    "Tasks %@ dispatches across your computers show up here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 派发到各台电脑的任务都会显示在这里。"
           }
         }
       }

@@ -96,20 +96,22 @@ struct OnlineMark: View {
   }
 }
 
-/// A line that sits on the composer's upper edge like a tab: a queued message, who takes over next.
+/// 悬浮在输入框托盘上方的提示条卡片（如等待回答、限额切换提示、离线待发消息），
+/// 采用四周连续圆角并与下方输入托盘保持 8pt 间距，避免与托盘 30pt 液态玻璃圆角冲突。
 struct ComposerTab<Content: View>: View {
   @ViewBuilder var content: Content
-  private let shape = UnevenRoundedRectangle(topLeadingRadius: 15, topTrailingRadius: 15, style: .continuous)
+  private let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
 
   var body: some View {
     HStack(spacing: 7) { content }
       .font(.system(size: 13))
       .padding(.leading, 12)
-      .padding(.trailing, 6)
-      .frame(minHeight: 36)
-      .background(Palette.card, in: shape)
-      .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
+      .padding(.trailing, 8)
+      .padding(.vertical, 4)
+      .frame(minHeight: 38)
+      .raised(.card, in: shape)
       .padding(.horizontal, 12)
+      .padding(.bottom, 8)
   }
 }
 

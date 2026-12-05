@@ -111,20 +111,43 @@ public struct PluginSetting: Hashable, Sendable, Codable, Identifiable {
   public struct Option: Hashable, Sendable, Codable {
     public var value: String
     public var title: String
+    public var titles: [String: String]?
+
+    public init(value: String, title: String, titles: [String: String]? = nil) {
+      self.value = value
+      self.title = title
+      self.titles = titles
+    }
+
+    public func shownTitle(locale: String) -> String {
+      PluginText.pick(titles ?? [:], own: title, locale: locale)
+    }
   }
 
   public var key: String
-  /// `boolean`, `string`, `select` or `secret`.
+  /// `boolean`, `string`, `select`, `secret` 或 `url`。
   public var type: String
   public var title: String
+  public var titles: [String: String]?
   public var description: String?
+  public var descriptions: [String: String]?
   public var `default`: JSONValue?
   public var options: [Option]?
+  public var required: Bool?
 
   public var id: String { key }
   public var isSecret: Bool { type == "secret" }
   /// What it holds before the user sets it, when the plugin names one.
   public var defaultValue: PluginSettingValue? { PluginSettingValue(json: `default`) }
+
+  public func shownTitle(locale: String) -> String {
+    PluginText.pick(titles ?? [:], own: title, locale: locale)
+  }
+
+  public func shownDescription(locale: String) -> String? {
+    let picked = PluginText.pick(descriptions ?? [:], own: description ?? "", locale: locale)
+    return picked.isEmpty ? nil : picked
+  }
 }
 
 /// What a plugin's setting holds, as the host reports and takes it.
