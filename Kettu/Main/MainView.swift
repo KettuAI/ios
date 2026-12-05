@@ -5,6 +5,25 @@ import SwiftUI
 /// with the computers under it; Bots are reached from Home's row.
 enum AppSection: Hashable, CaseIterable {
   case sessions, artifacts, routines, usage
+
+  /// 与 KettuKit 纯逻辑导航规划器对应的 Tab 枚举。
+  var externalTab: ExternalNavTab {
+    switch self {
+    case .sessions: .sessions
+    case .artifacts: .artifacts
+    case .routines: .routines
+    case .usage: .usage
+    }
+  }
+
+  init(_ externalTab: ExternalNavTab) {
+    switch externalTab {
+    case .sessions: self = .sessions
+    case .artifacts: self = .artifacts
+    case .routines: self = .routines
+    case .usage: self = .usage
+    }
+  }
 }
 
 /// A page any section's stack can push.
@@ -73,6 +92,20 @@ enum AppRoute: Hashable {
   /// A page under You.
   case you(YouPage)
   case language
+
+  /// 转换为供 KettuKit 导航规划器检查的抽象路由节点。
+  var externalRoute: ExternalNavRoute {
+    switch self {
+    case .project(let hostId, let path): .project(hostId: hostId, path: path)
+    case .noProject(let hostId): .noProject(hostId: hostId)
+    case .session(let ref): .session(hostId: ref.hostId, sessionId: ref.sessionId)
+    case .task(let ref): .task(hostId: ref.hostId, taskId: ref.taskId)
+    case .bot(let ref): .bot(hostId: ref.hostId, botId: ref.botId)
+    case .routine(let hostId, let routineId): .routine(hostId: hostId, routineId: routineId)
+    case .routineRun(let ref): .routineRun(hostId: ref.hostId, sessionId: ref.sessionId)
+    default: .other
+    }
+  }
 }
 
 /// The tabs on iPhone, each with its own stack; on iPad the sections and the session list in a
@@ -166,9 +199,7 @@ extension MainView {
     app.shared = nil
     switch shared {
     case .session(let ref):
-      app.section = .sessions
-      app.paths[.sessions] = NavigationPath()
-      app.open(ref, regular: sizeClass == .regular)
+      app.openExternalSession(hostId: ref.hostId, sessionId: ref.sessionId, regular: sizeClass == .regular)
     case .newSession(let share):
       app.startNewSession(
         NewSessionTarget(
@@ -322,7 +353,7 @@ struct SectionStack<Root: View>: View {
   @Environment(AppModel.self) private var app
 
   var body: some View {
-    NavigationStack(path: Binding(get: { app.paths[section] ?? NavigationPath() }, set: { app.paths[section] = $0 })) {
+    NavigationStack(path: Binding(get: { app.paths[section] ?? [] }, set: { app.paths[section] = $0 })) {
       root().navigationDestination(for: AppRoute.self) { route in
         RouteView(route: route).toolbarVisibility(.hidden, for: .tabBar)
       }
@@ -436,10 +467,10 @@ private struct SplitMain: View {
       let current = app.selection.map(SidebarItem.session) ?? .section(app.section)
       let hasPushedDetail = !(app.paths[.sessions]?.isEmpty ?? true)
       if item == current {
-        if hasPushedDetail { app.paths[.sessions] = NavigationPath() }
+        if hasPushedDetail { app.paths[.sessions] = [] }
         return
       }
-      if hasPushedDetail { app.paths[.sessions] = NavigationPath() }
+      if hasPushedDetail { app.paths[.sessions] = [] }
       switch item {
       case .session(let ref):
         if app.section != .sessions { app.section = .sessions }

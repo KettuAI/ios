@@ -118,9 +118,9 @@ extension AppModel {
       open(task)
     } else {
       // On iPhone the stack in front is the section's.
-      var path = paths[section] ?? NavigationPath()
+      var path = paths[section] ?? []
       if !path.isEmpty { path.removeLast() }
-      path.append(AppRoute.task(task))
+      path.append(.task(task))
       paths[section] = path
     }
   }
