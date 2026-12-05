@@ -110,6 +110,13 @@ struct RequestCard: View {
       }
     case .projectHooks(let e): return wants(Text("run \(e.hooks.count) project hooks"))
     case .memory(let e):
+      if e.layer == .bot {
+        switch e.action {
+        case .remember: return wants(Text("save to Bot memory"))
+        case .update: return wants(Text("change Bot memory"))
+        case .forget: return wants(Text("forget from Bot memory"))
+        }
+      }
       switch e.action {
       case .remember: return wants(Text("save to global memory"))
       case .update: return wants(Text("change global memory"))
@@ -255,6 +262,15 @@ struct RequestCard: View {
         }
       }
     case .memory(let e):
+      if e.layer == .global {
+        Text("Global memory always asks")
+          .font(Typography.scaled(11, .medium, relativeTo: .caption2))
+          .foregroundStyle(Palette.ink3)
+          .padding(.horizontal, 7)
+          .padding(.vertical, 2.5)
+          .background(Palette.subtle, in: Capsule())
+          .padding(.top, 4)
+      }
       RequestResource(icon: .brain, name: e.draft?.title ?? e.title)
       if let body = e.draft?.body, !body.isEmpty {
         RequestWhy(text: Text(verbatim: body), lines: 3)

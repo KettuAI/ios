@@ -150,15 +150,27 @@ struct MemoryStepLine: View {
     let text = Text(verbatim: entry.title).threadFont(14, relativeTo: .subheadline).foregroundStyle(.secondary)
       .lineLimit(1)
     // The entry's page says so when the write was undone or the entry is gone since.
-    if let memoryId = entry.memoryId, let project {
+    if let memoryId = entry.memoryId, let scope = memoryScope {
       NavigationLink {
-        MemoryEntryPage(host: model.host, scope: .project(project), id: memoryId, fromSession: model.id)
+        MemoryEntryPage(host: model.host, scope: scope, id: memoryId, fromSession: model.id)
       } label: {
         text
       }
       .buttonStyle(.plain)
     } else {
       text
+    }
+  }
+
+  private var memoryScope: MemoryScope? {
+    switch entry.layer {
+    case .bot:
+      let botId = model.host.summary(model.id)?.bot?.botId ?? model.thread?.session.bot?.botId
+      return botId.map { .bot($0) }
+    case .project:
+      return project.map { .project($0) }
+    case .global:
+      return .global
     }
   }
 

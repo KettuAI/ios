@@ -13031,6 +13031,16 @@
         }
       }
     },
+    "Change %@ in Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改 Bot 记忆中的 %@"
+          }
+        }
+      }
+    },
     "Change %@ on %@": {
       "localizations": {
         "zh-Hans": {
@@ -21565,6 +21575,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在所有项目里忘掉 %@"
+          }
+        }
+      }
+    },
+    "Forget %@ from Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Bot 记忆中忘记 %@"
           }
         }
       }
@@ -38151,6 +38171,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在所有项目里记住 %@"
+          }
+        }
+      }
+    },
+    "Remember %@ in Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Bot 记忆中记住 %@"
           }
         }
       }
@@ -56237,6 +56267,16 @@
         }
       }
     },
+    "change Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改 Bot 记忆"
+          }
+        }
+      }
+    },
     "change MCP servers": {
       "localizations": {
         "zh-Hans": {
@@ -56499,6 +56539,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在获取页面"
+          }
+        }
+      }
+    },
+    "forget from Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Bot 记忆中忘记"
           }
         }
       }
@@ -57651,6 +57701,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在运行 %lld 个命令"
+          }
+        }
+      }
+    },
+    "save to Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存到 Bot 记忆"
           }
         }
       }

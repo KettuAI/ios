@@ -281,6 +281,13 @@ extension OpenRequest {
       return Text("Run \(bold(String(localized: "\(e.hooks.count) project hooks")))")
     case .memory(let e):
       let title = e.draft?.title ?? e.title
+      if e.layer == .bot {
+        switch e.action {
+        case .remember: return Text("Remember \(bold("\u{201C}\(title)\u{201D}")) in Bot memory")
+        case .update: return Text("Change \(bold("\u{201C}\(title)\u{201D}")) in Bot memory")
+        case .forget: return Text("Forget \(bold("\u{201C}\(title)\u{201D}")) from Bot memory")
+        }
+      }
       switch e.action {
       case .remember: return Text("Remember \(bold("\u{201C}\(title)\u{201D}")) everywhere")
       case .update: return Text("Change \(bold("\u{201C}\(title)\u{201D}")) everywhere")
