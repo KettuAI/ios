@@ -98,6 +98,30 @@ extension OpenRequest {
         main("confirm", act) { answerer.botChange(e.id, decision: .confirm, keepSessions: e.bot.keepSessions) },
         decline("decline", Text("Don’t")) { answerer.botChange(e.id, decision: .decline) },
       ]
+    case .botTargetAccess(let e):
+      let mode: BotHostProjectMode = e.requestedProjectPath == nil ? .allProjects : .selectedProjects
+      let paths: [String]? = e.requestedProjectPath.map { [$0] }
+      return [
+        main("once", Text("Just this once")) {
+          answerer.botTargetAccess(
+            e.id, decision: .allowOnce, projectMode: mode, projectPaths: paths, level: e.requestedLevel)
+        },
+        decline("decline", Text("Deny")) { answerer.botTargetAccess(e.id, decision: .decline) },
+        alwaysAnswer("perm", Text("Add to grants")) {
+          answerer.botTargetAccess(
+            e.id, decision: .allowPermanent, projectMode: mode, projectPaths: paths, level: e.requestedLevel)
+        },
+      ]
+    case .botSshAccess(let e):
+      return [
+        main("once", Text("Just this once")) {
+          answerer.botSshAccess(e.id, decision: .allowOnce, level: e.level)
+        },
+        decline("decline", Text("Deny")) { answerer.botSshAccess(e.id, decision: .decline) },
+        alwaysAnswer("perm", Text("Add to grants")) {
+          answerer.botSshAccess(e.id, decision: .allowPermanent, level: e.level)
+        },
+      ]
     case .routineChange(let e):
       let confirm: (title: Text, icon: ImageResource) =
         switch e.action {
@@ -165,6 +189,8 @@ extension OpenRequest {
     case .projectMcp(let e): e.whole ? .folder : .mcp
     case .mcpChange: .mcp
     case .botChange: .bot
+    case .botTargetAccess(let e): e.requestedProjectPath == nil ? .computer : .folder
+    case .botSshAccess: .server
     case .routineChange: .routines
     case .projectHooks: .terminal
     case .memory: .brain
@@ -238,6 +264,12 @@ extension OpenRequest {
       case .delete: return Text("Delete Bot \(bold(e.bot.name))")
       case .roleEdit: return Text("Update role for \(bold(e.bot.name))")
       }
+    case .botTargetAccess(let e):
+      let target = e.requestedProjectName ?? e.hostName
+      return Text("Allow \(bold(e.botName)) access to \(bold(target))")
+    case .botSshAccess(let e):
+      let name = e.alias.isEmpty ? e.endpoint : e.alias
+      return Text("Allow \(bold(e.botName)) SSH access to \(bold(name))")
     case .routineChange(let e):
       switch e.action {
       case .create: return Text("Create routine \(bold(e.routine.name))")

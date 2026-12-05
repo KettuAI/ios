@@ -46,8 +46,12 @@ final class HostModel: Identifiable {
   private(set) var bots: [BotView] = []
   private(set) var botRequests: [BotRequest] = []
   private(set) var botChannels: [BotChannelView] = []
+  /// 按 Bot ID 索引的外部会话待确认记忆提议缓存。
+  private(set) var botMemoryProposals: [String: [BotMemoryProposal]] = [:]
   /// 跨机目标主机与托管项目快照缓存（来自 `bots.listTargets`）。
   private(set) var botTargets: [BotHostTarget] = []
+  /// 宿主机上托管的 SSH 服务器列表缓存（来自 `sshVault.get`）。
+  private(set) var sshServers: [ManagedSshServer] = []
   @ObservationIgnored private var botAvatarImages: [String: UIImage] = [:]
   /// Home's tree, built whole when a session moves in it or the tasks change, and otherwise only
   /// the parents whose sessions changed are built again.
@@ -204,6 +208,7 @@ final class HostModel: Identifiable {
     let nextBotRequests = cache.botRequests.values.sorted { $0.updatedAt > $1.updatedAt }
     if botRequests != nextBotRequests { botRequests = nextBotRequests }
     if botChannels != cache.botChannels { botChannels = cache.botChannels }
+    if botMemoryProposals != cache.botMemoryProposals { botMemoryProposals = cache.botMemoryProposals }
     if moved {
       buildHomeTreeWhole()
     } else if !touched.isEmpty {
@@ -937,6 +942,255 @@ final class HostModel: Identifiable {
     botTargets = targets
   }
 
+  /// 刷新当前宿主机的 Kettu 托管 SSH 服务器列表缓存。
+  func refreshSshServers() async {
+    guard state.isConnected, let vault = try? await client.sshVault() else { return }
+    sshServers = vault.activeServers
+  }
+
+  /// 可用于驱动 Bot 协调器对话的 Agent 列表（已注册、可启动、未隐藏且支持 HTTP MCP）。
+  var botAgentChoices: [AgentStatus] {
+    agents.menuAgents.filter { $0.capabilities?.mcpHttp != false }
+  }
+
+  /// 上报当前前台打开的 Bot 或对话，用于清除未读完成角标。
+  func showBot(_ botId: String?, chatSessionId: String? = nil) {
+    guard state.isConnected else { return }
+    Task { try? await client.showBot(botId, chatSessionId: chatSessionId) }
+  }
+
+  /// 刷新单个 Bot 最新视图。
+  func refreshBot(_ botId: String) async {
+    guard state.isConnected, let fresh = try? await client.bot(botId) else { return }
+    cache.apply(.botChanged(fresh))
+    saveLists()
+  }
+
+  /// 导出 Bot 完整归档压缩包（.zip）。
+  func exportBot(_ botId: String) async throws -> BotExportResult {
+    try await client.exportBot(botId)
+  }
+
+  /// 迁移 Bot 到另一台已配对的主电脑。
+  func moveBotHome(_ botId: String, toHostId hostId: String) async throws {
+    try await client.moveBotHome(botId, hostId: hostId)
+    cache.apply(.botRemoved(botId: botId))
+    saveLists()
+  }
+
+  /// 忽略一批 30 天闲置 Bot 的提醒。
+  func dismissIdleBots(_ botIds: [String]) async {
+    do {
+      _ = try await client.dismissIdleBots(botIds)
+      await refreshBots()
+    } catch {
+      actionError = words(for: error)
+    }
+  }
+
+  /// 上传自定义头像图片，并刷新头像缓存。
+  func uploadBotAvatar(
+    _ botId: String, mimeType: String, dataBase64: String, crop: BotAvatar.Crop? = nil
+  ) async throws -> BotView {
+    let updated = try await client.uploadBotAvatar(
+      botId: botId, mimeType: mimeType, dataBase64: dataBase64, crop: crop)
+    botAvatarImages[botId] = nil
+    cache.apply(.botChanged(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 校验本地或远端普通文件夹路径是否安全有效。
+  func checkBotFolder(hostId: String?, path: String) async throws -> BotCheckFolderResult {
+    try await client.checkBotFolder(hostId: hostId, path: path)
+  }
+
+  // MARK: Bot 多对话
+
+  /// 在主对话之外开启一条并行对话（或复用已有的空对话）。
+  func newBotChat(_ botId: String) async throws -> BotNewChatResult {
+    let result = try await client.newBotChat(botId)
+    cache.apply(.botChanged(result.bot))
+    saveLists()
+    return result
+  }
+
+  /// 向指定 Bot 对话发送消息；首条消息可选携带启动 Agent/模型/推理强度。
+  func sendBotChat(
+    botId: String, chatId: String, text: String, content: [UserContent]? = nil, start: BotChatStart? = nil
+  ) async throws -> BotSendMainResult {
+    let result = try await client.sendBotChat(
+      botId: botId, chatId: chatId, text: text, content: content, start: start)
+    cache.apply(.botChanged(result.bot))
+    saveLists()
+    return result
+  }
+
+  /// 归档非主对话。
+  func archiveBotChat(botId: String, chatId: String) async throws -> BotView {
+    let updated = try await client.archiveBotChat(botId: botId, chatId: chatId)
+    cache.apply(.botChanged(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 恢复已归档对话。
+  func restoreBotChat(botId: String, chatId: String) async throws -> BotView {
+    let updated = try await client.restoreBotChat(botId: botId, chatId: chatId)
+    cache.apply(.botChanged(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 单独设置某条对话的权限级别。
+  func setBotChatLevel(botId: String, chatId: String, level: BotGrantLevel) async throws -> BotView {
+    let updated = try await client.setBotChatLevel(botId: botId, chatId: chatId, level: level)
+    cache.apply(.botChanged(updated))
+    saveLists()
+    return updated
+  }
+
+  // MARK: Bot 空间与外部记忆提议
+
+  /// 获取 Bot 空间三分区清单（Notes / From you / Temp）。
+  func botSpaceList(_ botId: String) async throws -> BotSpaceList {
+    try await client.botSpaceList(botId)
+  }
+
+  /// 上传文件到 Bot 空间的 From you 分区。
+  func botSpaceAdd(botId: String, name: String, bytes: Data) async throws -> BotWorkspaceEntry {
+    try await client.botSpaceAdd(botId: botId, name: name, bytes: bytes)
+  }
+
+  /// 拉取某只 Bot 待主人确认的外部记忆提议。
+  func refreshBotMemoryProposals(_ botId: String) async {
+    guard state.isConnected, let list = try? await client.botMemoryProposals(botId) else { return }
+    cache.load(botMemoryProposals: list, for: botId)
+  }
+
+  /// 同意或忽略一条外部记忆提议。
+  func answerBotMemoryProposal(botId: String, proposal: BotMemoryProposal, remember: Bool) async throws {
+    try await client.answerBotMemoryProposal(
+      botId: botId, sessionId: proposal.sessionId, entryId: proposal.entryId, remember: remember)
+    let remaining = (botMemoryProposals[botId] ?? []).filter { $0.id != proposal.id }
+    cache.load(botMemoryProposals: remaining, for: botId)
+  }
+
+  // MARK: Bot 交付、队列与只读工作会话操作
+
+  /// 对代码交付卡片执行用户动作（推分支开 PR / 合并 / 丢弃 / 暂停交付 / 继续交付）。
+  func botDeliveryAction(requestId: String, action: BotDeliveryAction) async throws -> BotRequest {
+    let updated = try await client.botDeliveryAction(requestId: requestId, action: action)
+    cache.apply(.botRequest(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 将等待离线电脑的任务改派到另一台电脑。
+  func moveBotRequest(requestId: String, hostId: String?) async throws -> BotRequest {
+    let updated = try await client.moveBotRequest(requestId: requestId, hostId: hostId)
+    cache.apply(.botRequest(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 将排队中的任务提到队列最前。
+  func moveBotRequestToFront(requestId: String) async throws -> BotRequest {
+    let updated = try await client.moveBotRequestToFront(requestId: requestId)
+    cache.apply(.botRequest(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 停止只读工作会话并将其完整复制为我的普通项目会话。
+  func copyBotWorkAsMySession(_ sessionId: String) async throws -> BotCopiedSessionResult {
+    let result = try await client.copyBotWorkAsMySession(sessionId)
+    await refreshBots()
+    return result
+  }
+
+  // MARK: 一对一渠道与 Webhook
+
+  /// 为单个 Bot 连接独立的一对一外部渠道凭据。
+  func connectBotChannel(
+    botId: String, channelKey: String, credentials: [String: String]
+  ) async throws -> BotView {
+    let updated = try await client.connectBotChannel(
+      botId: botId, channelKey: channelKey, credentials: credentials)
+    cache.apply(.botChanged(updated))
+    await refreshBotChannels()
+    return updated
+  }
+
+  /// 断开并忘掉单个 Bot 在一对一外部渠道的凭据。
+  func disconnectBotChannel(botId: String, channelKey: String) async throws -> BotView {
+    let updated = try await client.disconnectBotChannel(botId: botId, channelKey: channelKey)
+    cache.apply(.botChanged(updated))
+    await refreshBotChannels()
+    return updated
+  }
+
+  /// 解绑某个已配对的主人账号。
+  func unbindBotChannelOwner(botId: String, channelKey: String, ownerId: String) async throws {
+    try await client.unbindBotChannelOwner(botId: botId, channelKey: channelKey, ownerId: ownerId)
+    await refreshBotChannels()
+  }
+
+  /// 同意或拒绝群聊加入申请。
+  func answerBotChannelGroup(botId: String, channelKey: String, chatId: String, join: Bool) async throws {
+    try await client.answerBotChannelGroup(botId: botId, channelKey: channelKey, chatId: chatId, join: join)
+    await refreshBotChannels()
+  }
+
+  /// 从已接群聊名单中移除群聊。
+  func removeBotChannelGroup(botId: String, channelKey: String, chatId: String) async throws {
+    try await client.removeBotChannelGroup(botId: botId, channelKey: channelKey, chatId: chatId)
+    await refreshBotChannels()
+  }
+
+  /// 审核发送或留在 Kettu 内的待确认群回帖。
+  func answerBotChannelReply(
+    botId: String, replyId: String, sendToChannel: Bool, text: String? = nil
+  ) async throws -> BotView {
+    let updated = try await client.answerBotChannelReply(
+      botId: botId, replyId: replyId, sendToChannel: sendToChannel, text: text)
+    cache.apply(.botChanged(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 新建 Webhook 入口并返回一次性签名密钥。
+  func createBotWebhook(botId: String, webhook: BotWebhookInput) async throws -> BotWebhookSecretResult {
+    let result = try await client.createBotWebhook(botId: botId, webhook: webhook)
+    cache.apply(.botChanged(result.bot))
+    saveLists()
+    return result
+  }
+
+  /// 更新已有 Webhook 入口。
+  func updateBotWebhook(botId: String, webhookId: String, changes: BotWebhookInput) async throws -> BotView {
+    let updated = try await client.updateBotWebhook(botId: botId, webhookId: webhookId, changes: changes)
+    cache.apply(.botChanged(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 轮换 Webhook 签名密钥并返回新的一次性密钥。
+  func rotateBotWebhook(botId: String, webhookId: String) async throws -> BotWebhookSecretResult {
+    let result = try await client.rotateBotWebhook(botId: botId, webhookId: webhookId)
+    cache.apply(.botChanged(result.bot))
+    saveLists()
+    return result
+  }
+
+  /// 删除指定 Webhook 入口。
+  func removeBotWebhook(botId: String, webhookId: String) async throws -> BotView {
+    let updated = try await client.removeBotWebhook(botId: botId, webhookId: webhookId)
+    cache.apply(.botChanged(updated))
+    saveLists()
+    return updated
+  }
+
   /// 在宿主机上创建新 Bot，并立即同步到本地缓存。
   func createBot(_ draft: BotDraft) async throws -> BotView {
     let created = try await client.createBot(draft)
@@ -1009,15 +1263,17 @@ final class HostModel: Identifiable {
     return updated
   }
 
-  func testBotChannel(_ channelKey: String) async throws -> BotChannelTestResult {
-    try await client.testBotChannel(channelKey)
+  func testBotChannel(_ channelKey: String, botId: String? = nil) async throws -> BotChannelTestResult {
+    try await client.testBotChannel(channelKey, botId: botId)
   }
 
-  func startBotChannelPairing(_ channelKey: String) async throws -> BotPairingCode {
-    let code = try await client.startBotChannelPairing(channelKey)
-    if var existing = cache.botChannels.first(where: { $0.channelKey == channelKey }) {
+  func startBotChannelPairing(_ channelKey: String, botId: String? = nil) async throws -> BotPairingCode {
+    let code = try await client.startBotChannelPairing(channelKey, botId: botId)
+    if botId == nil, var existing = cache.botChannels.first(where: { $0.channelKey == channelKey }) {
       existing.pairingCode = code
       cache.upsert(botChannel: existing)
+    } else if botId != nil {
+      await refreshBotChannels()
     }
     return code
   }
@@ -1269,6 +1525,11 @@ final class HostModel: Identifiable {
         }
         if let (sessionId, list) = SessionViewer.event(json) { viewers[sessionId] = list.isEmpty ? nil : list }
         browserTabs.handleEvent(json)
+        if type == "sshVault.changed",
+          let snap = try? (json["snapshot"] ?? .null).decode(as: SshVaultSnapshot.self)
+        {
+          sshServers = snap.activeServers
+        }
         if let state = GitHubStarState(event: json) { star = state }
         references.receive(json)
         load.receive(json)
@@ -1283,6 +1544,8 @@ final class HostModel: Identifiable {
         case .sessionRemoved(let sessionId, _):
           viewers[sessionId] = nil
           browserTabs.forget(sessionId)
+        case .botTargetsChanged:
+          Task { await self.refreshBotTargets() }
         default: break
         }
       }

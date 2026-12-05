@@ -1,18 +1,17 @@
 import KettuKit
 import SwiftUI
 
-/// 指向指定 Home Host 上某个 Bot 的导航标识符。
+/// 指向指定 Home Host 上某个 Bot 的导航标识符（统一推入方案 C 的 `BotPage`）。
 struct BotRef: Hashable, Codable {
   var hostId: String
   var botId: String
 }
 
-/// Bot coordinator main chat screen:
-/// - Navigation bar: 32pt origami avatar, name, subtitle, and workbench/actions menu.
-/// - First-message empty state: 64pt origami avatar, description, starter suggestions, and the
-///   standard `ComposerTray` with full Harness/Model/Effort picker and managed-projects tray item.
-/// - Active state: reuses `SessionScreen` with forwarded Bot header context and standard `ComposerArea`.
-/// - Approval dock: floating Liquid Glass dock whenever any of the Bot's work sessions waits for approval.
+/// Bot 单条对话页（支持主对话、用户并行对话、外部渠道私聊/群对话与新建空白对话）：
+/// - 干净顶栏：直接显示当前对话标题与 `<Bot> · <Host>`，无下拉切换菜单，右滑边缘返回 `BotPage`。
+/// - 顶部状态条：主电脑离线提示 / Bot 暂停横幅（带一键恢复与查看拦下来电）。
+/// - 托盘支持对话级权限切换（最高 `Full access`，群聊封顶至渠道 `maxLevel`）与 Agent/模型/推理选择器。
+/// - 底部浮现待审批工作停靠栏（`BotWorkApprovalDock`）。
 struct BotChatView: View {
   private struct PendingBotModel: Equatable {
     var agentId: String
@@ -22,6 +21,8 @@ struct BotChatView: View {
 
   let host: HostModel
   let botId: String
+  var chatId: String = "main"
+  var draftQuote: String? = nil
 
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
@@ -29,10 +30,6 @@ struct BotChatView: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
 
-  @State private var workbenchTab: BotWorkbenchSheet.Tab?
-  @State private var quickDispatchOpen = false
-  @State private var projectsOpen = false
-  @State private var editorOpen = false
   @State private var asks = PendingAsks()
   @State private var selectedWaitingId: String?
   @State private var messageInstead = false
@@ -49,14 +46,43 @@ struct BotChatView: View {
   @State private var pendingModel: PendingBotModel?
   @State private var modelSaveGeneration = 0
   @State private var modelSaveTask: Task<Void, Never>?
+  @State private var showPausedCalls = false
+  @State private var didApplyQuote = false
 
   private var bot: BotView? { host.bot(botId) }
 
-  private var resolvedMainSessionId: String? {
-    bot?.mainSessionId ?? activeSessionId
+  private var chat: BotChat? {
+    guard let bot else { return nil }
+    return bot.chat(id: chatId) ?? bot.allChats.first
   }
 
-  /// 当前 Bot 正在执行中的首选 `bot_work` 请求，用于输入框上方 1 行轻浮实时状态条（帧 06）。
+  private var isMainChat: Bool {
+    chat?.kind == .main || chatId == "main"
+  }
+
+  private var resolvedSessionId: String? {
+    if let sid = chat?.sessionId, !sid.isEmpty { return sid }
+    if isMainChat, let mainId = bot?.mainSessionId, !mainId.isEmpty { return mainId }
+    return activeSessionId
+  }
+
+  private var chatTitle: String {
+    guard let bot else { return String(localized: "Chat") }
+    if let chat {
+      if chat.kind == .main {
+        return chat.title.isEmpty ? String(localized: "Main chat") : chat.title
+      }
+      if let chTitle = chat.channel?.chatTitle, !chTitle.isEmpty {
+        return chTitle
+      }
+      if !chat.title.isEmpty { return chat.title }
+    }
+    if let sid = resolvedSessionId, let t = host.summary(sid)?.title, !t.isEmpty {
+      return t
+    }
+    return isMainChat ? bot.name : String(localized: "New chat")
+  }
+
   private var activeWorkRequest: BotRequest? {
     guard let bot else { return nil }
     return host.requests(forBot: bot.id)
@@ -65,7 +91,7 @@ struct BotChatView: View {
       .first
   }
 
-  /// 收集当前 Bot 下全部待审批工作项（合并 `waiting_user` 台账与本地/跨机实时 `bot_work` 会话）。
+  /// 收集当前 Bot 下全部待审批工作项。
   private var waitingWorkItems: [WaitingBotWork] {
     guard let bot else { return [] }
     var seen: Set<String> = []
@@ -138,28 +164,21 @@ struct BotChatView: View {
   var body: some View {
     Group {
       if let bot {
-        if let sessionId = resolvedMainSessionId {
+        let headerCtx = makeHeaderContext(bot: bot)
+        if let sessionId = resolvedSessionId {
           SessionScreen(
             model: host.session(sessionId),
-            botHeader: BotChatHeaderContext(
-              bot: bot,
-              host: host,
-              channels: BotDisplay.activeChannels(for: bot, allChannels: host.botChannels),
-              activeBadgeCount: max(bot.activeCount, waitingWorkItems.count),
-              waitingCount: waitingWorkItems.count,
-              activeWorkRequest: activeWorkRequest,
-              onOpenInfo: { workbenchTab = .work },
-              onQuickDispatch: { quickDispatchOpen = true },
-              onOpenProjects: { projectsOpen = true },
-              onOpenActiveWork: { openActiveWork() },
-              onTogglePause: { host.setBotPaused(bot.id, paused: !bot.paused) },
-              onArchiveDone: { Task { await host.archiveDoneBotRequests(bot.id) } },
-              onEditBot: { editorOpen = true }
-            ),
+            botHeader: headerCtx,
             botApprovalDock: shouldShowApprovalDock ? AnyView(approvalDock) : nil
           )
+          .safeAreaInset(edge: .top, spacing: 0) {
+            statusBannerOverlay(bot)
+          }
+          .onAppear {
+            applyQuoteIfNeeded(sessionId: sessionId)
+          }
         } else {
-          emptyMainChat(bot)
+          emptyChatView(bot)
         }
       } else {
         ContentUnavailableView(
@@ -171,43 +190,26 @@ struct BotChatView: View {
         .background(Palette.app)
       }
     }
-    .sheet(item: $workbenchTab) { initialTab in
-      if let bot {
-        BotWorkbenchSheet(
-          host: host,
-          bot: bot,
-          initialTab: initialTab,
-          onDeleted: { dismiss() },
-          onResetMain: { updated in activeSessionId = updated.mainSessionId }
-        )
-      }
-    }
-    .sheet(isPresented: $quickDispatchOpen) {
-      if let bot {
-        BotQuickDispatchSheet(host: host, bot: bot) { request in
-          let place = request.projectName.isEmpty ? request.targetHostName : request.projectName
-          let message =
-            request.status == .queued
-            ? String(localized: "Queued for \(place)")
-            : String(localized: "Dispatched to \(place)")
-          app.toast = Toast(message: message) {}
-        }
-      }
-    }
-    .sheet(isPresented: $projectsOpen) {
-      if let bot {
-        BotProjectsSheet(host: host, bot: bot) { projectName in
-          insertProjectMention(projectName)
-        }
-      }
-    }
-    .sheet(isPresented: $editorOpen) {
-      if let bot {
-        BotEditorSheet(host: host, editingBot: bot)
-      }
+    .sheet(isPresented: $showPausedCalls) {
+      if let bot { BotPausedCallsSheet(bot: bot) }
     }
     .task(id: asks.key(askSources)) {
       await asks.refresh(askSources)
+    }
+    .onAppear {
+      if let draftQuote, !didApplyQuote, resolvedSessionId == nil {
+        firstDraft = draftQuote
+        didApplyQuote = true
+        firstFocused = true
+      }
+      host.showBot(botId, chatSessionId: resolvedSessionId)
+    }
+    .onChange(of: resolvedSessionId) { _, sid in
+      if sid != nil { firstModelMenuOpen = false }
+      host.showBot(botId, chatSessionId: sid)
+    }
+    .onDisappear {
+      host.showBot(nil)
     }
     .onChange(of: waitingWorkItems.map(\.id)) { old, new in
       if new.contains(where: { !old.contains($0) }) || new.isEmpty {
@@ -220,12 +222,129 @@ struct BotChatView: View {
     .onChange(of: shouldShowApprovalDock) { _, shown in
       if shown { firstModelMenuOpen = false }
     }
-    .onChange(of: resolvedMainSessionId) { _, sessionId in
-      if sessionId != nil { firstModelMenuOpen = false }
-    }
     .onChange(of: botId) {
       pendingModel = nil
       firstModelMenuOpen = false
+    }
+  }
+
+  private func makeHeaderContext(bot: BotView) -> BotChatHeaderContext {
+    let resolvedChat = chat
+    let level = bot.effectiveChatLevel(for: resolvedChat)
+    let ceiling = bot.chatCeiling(for: resolvedChat)
+    return BotChatHeaderContext(
+      bot: bot,
+      host: host,
+      chat: resolvedChat,
+      chatTitle: chatTitle,
+      chatLevel: level,
+      chatCeiling: ceiling,
+      channels: BotDisplay.activeChannels(for: bot, allChannels: host.botChannels),
+      activeBadgeCount: max(
+        bot.activeCount, waitingWorkItems.count + (bot.channelReplies?.count ?? 0) + (bot.grantAsks?.count ?? 0)),
+      waitingCount: waitingWorkItems.count + (bot.channelReplies?.count ?? 0) + (bot.grantAsks?.count ?? 0),
+      activeWorkRequest: activeWorkRequest,
+      onOpenInfo: {
+        app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .tasks)))
+      },
+      onQuickDispatch: {
+        app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .tasks)))
+      },
+      onOpenProjects: {
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .resources)))
+      },
+      onOpenActiveWork: { openActiveWork() },
+      onTogglePause: { host.setBotPaused(bot.id, paused: !bot.paused) },
+      onArchiveDone: { Task { await host.archiveDoneBotRequests(bot.id) } },
+      onEditBot: {
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .role)))
+      },
+      onSetChatLevel: { newLevel in
+        let targetChatId = resolvedChat?.id ?? chatId
+        Task {
+          do {
+            _ = try await host.setBotChatLevel(botId: bot.id, chatId: targetChatId, level: newLevel)
+          } catch {
+            host.actionError = host.words(for: error)
+          }
+        }
+      },
+      onArchiveChat: isMainChat
+        ? nil
+        : {
+          let targetChatId = resolvedChat?.id ?? chatId
+          Task {
+            do {
+              _ = try await host.archiveBotChat(botId: bot.id, chatId: targetChatId)
+              dismiss()
+            } catch {
+              host.actionError = host.words(for: error)
+            }
+          }
+        }
+    )
+  }
+
+  private func applyQuoteIfNeeded(sessionId: String) {
+    guard let draftQuote, !draftQuote.isEmpty, !didApplyQuote else { return }
+    didApplyQuote = true
+    let model = host.session(sessionId)
+    if model.draft.isEmpty {
+      model.draft = draftQuote
+    } else if !model.draft.contains(draftQuote) {
+      model.draft = draftQuote + "\n" + model.draft
+    }
+    model.focusComposer = true
+  }
+
+  @ViewBuilder
+  private func statusBannerOverlay(_ bot: BotView) -> some View {
+    if !host.state.isConnected {
+      HStack(spacing: 8) {
+        Image(icon: .wifiOff).font(Typography.icon(14)).foregroundStyle(Palette.warning)
+        Text("\(host.displayName) is offline · Read-only until reconnected")
+          .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 8)
+      .background(Palette.warningTint)
+      .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 0.5) }
+    } else if bot.paused {
+      let callsCount = bot.pausedCalls?.count ?? 0
+      HStack(spacing: 8) {
+        Image(icon: .pause).font(Typography.icon(13, .semibold)).foregroundStyle(Palette.ink2)
+        Text(
+          callsCount > 0
+            ? String(localized: "Paused · \(callsCount) external calls turned away")
+            : String(localized: "Paused · Not dispatching new tasks")
+        )
+        .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
+        .foregroundStyle(Palette.ink2)
+        .lineLimit(1)
+        Spacer(minLength: 6)
+        if callsCount > 0 {
+          Button("View") { showPausedCalls = true }
+            .font(Typography.scaled(12, .semibold, relativeTo: .caption))
+            .foregroundStyle(Palette.ink2)
+            .buttonStyle(.plain)
+        }
+        Button("Resume") {
+          host.setBotPaused(bot.id, paused: false)
+        }
+        .font(Typography.scaled(12, .semibold, relativeTo: .caption))
+        .foregroundStyle(Palette.primaryInk)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 4)
+        .background(Palette.primaryBg, in: Capsule())
+        .buttonStyle(.plain)
+      }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 8)
+      .background(Palette.subtle)
+      .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 0.5) }
     }
   }
 
@@ -245,28 +364,38 @@ struct BotChatView: View {
     .padding(.bottom, 6)
   }
 
-  // MARK: - 首次对话空态（帧 05）
+  // MARK: - 空白新对话 / 首次主对话空态
 
-  private func emptyMainChat(_ bot: BotView) -> some View {
+  private func emptyChatView(_ bot: BotView) -> some View {
+    let headerCtx = makeHeaderContext(bot: bot)
     let channels = BotDisplay.activeChannels(for: bot, allChannels: host.botChannels)
-    let suggestions = BotDisplay.starterSuggestions(for: bot, host: host, channels: channels)
+    let suggestions: [(icon: ImageResource, text: String)] =
+      isMainChat
+      ? BotDisplay.starterSuggestions(for: bot, host: host, channels: channels)
+      : [
+        (icon: .taskDaily, text: String(localized: "Summarize open work across my projects")),
+        (icon: .note, text: String(localized: "Draft a weekly engineering recap")),
+      ]
 
     return ScrollView {
       VStack(spacing: 0) {
-        Spacer(minLength: 42)
+        statusBannerOverlay(bot)
+        Spacer(minLength: 36)
         BotAvatarView(
           avatar: bot.avatar,
           size: 64,
-          status: nil,
+          status: bot.status,
+          isPrivate: bot.isPrivate,
+          offline: !host.state.isConnected,
           host: host,
           botId: bot.id,
           fallbackName: bot.name,
           ground: Palette.app
         )
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 3)
+        .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
 
-        Text(verbatim: bot.name)
-          .font(Typography.scaled(21, .semibold, relativeTo: .title3))
+        Text(verbatim: isMainChat ? bot.name : String(localized: "New chat with \(bot.name)"))
+          .font(Typography.scaled(20, .semibold, relativeTo: .title3))
           .foregroundStyle(Palette.ink)
           .padding(.top, 14)
 
@@ -280,20 +409,6 @@ struct BotChatView: View {
             .padding(.top, 6)
         }
 
-        if bot.paused {
-          HStack(spacing: 6) {
-            Image(icon: .pause).font(Typography.icon(13)).foregroundStyle(Palette.ink3)
-            Text("Paused · Resume from menu to dispatch work")
-              .font(Typography.facts)
-              .foregroundStyle(Palette.ink3)
-          }
-          .padding(.horizontal, 12)
-          .padding(.vertical, 7)
-          .background(Palette.subtle, in: Capsule())
-          .padding(.top, 12)
-        }
-
-        // 3 条可点击起手建议行
         VStack(spacing: 7) {
           ForEach(Array(suggestions.enumerated()), id: \.offset) { _, item in
             Button {
@@ -335,22 +450,10 @@ struct BotChatView: View {
     .toolbarVisibility(.hidden, for: .tabBar)
     .toolbar {
       ToolbarItem(placement: .principal) {
-        BotNavTitleView(host: host, bot: bot, waitingCount: waitingWorkItems.count) {
-          workbenchTab = .work
-        }
+        BotNavTitleView(context: headerCtx)
       }
       ToolbarItem(placement: .topBarTrailing) {
-        BotNavTrailingActions(
-          bot: bot,
-          host: host,
-          activeBadgeCount: max(bot.activeCount, waitingWorkItems.count),
-          onOpenInfo: { workbenchTab = .work },
-          onQuickDispatch: { quickDispatchOpen = true },
-          onOpenProjects: { projectsOpen = true },
-          onEditBot: { editorOpen = true },
-          onTogglePause: { host.setBotPaused(bot.id, paused: !bot.paused) },
-          onArchiveDone: { Task { await host.archiveDoneBotRequests(bot.id) } }
-        )
+        BotNavTrailingActions(context: headerCtx)
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -360,7 +463,7 @@ struct BotChatView: View {
             approvalDock
               .transition(.move(edge: .bottom).combined(with: .opacity))
           } else {
-            firstComposerStack(bot)
+            firstComposerStack(bot, header: headerCtx)
           }
         }
         .background {
@@ -381,9 +484,7 @@ struct BotChatView: View {
     .background { KeyboardInsetAnchor(observer: firstKeyboard).ignoresSafeArea() }
   }
 
-  /// First-message empty-state composer stack aligned with `ComposerArea` so sending the first
-  /// message transitions into `SessionScreen` without layout jump.
-  private func firstComposerStack(_ bot: BotView) -> some View {
+  private func firstComposerStack(_ bot: BotView, header: BotChatHeaderContext) -> some View {
     VStack(spacing: 0) {
       if let sendError {
         Text(verbatim: sendError)
@@ -399,7 +500,7 @@ struct BotChatView: View {
           .padding(.bottom, 7)
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
-      firstMessageComposer(bot)
+      firstMessageComposer(bot, header: header)
         .zIndex(1)
     }
     .animation(.easeOut(duration: 0.22), value: activeWorkRequest?.id)
@@ -415,9 +516,8 @@ struct BotChatView: View {
     .keyboardAway(while: firstModelMenuOpen, focused: $firstFocused)
   }
 
-  private func firstMessageComposer(_ bot: BotView) -> some View {
+  private func firstMessageComposer(_ bot: BotView, header: BotChatHeaderContext) -> some View {
     let connected = host.state.isConnected
-    let reconnecting = host.state == .reconnecting || host.state == .connecting
     let trimmed = firstDraft.trimmingCharacters(in: .whitespacesAndNewlines)
     let canSend = !trimmed.isEmpty && !sendingFirst && connected
     let placeholderText: LocalizedStringResource =
@@ -452,63 +552,13 @@ struct BotChatView: View {
         .padding(.horizontal, 8)
 
         HStack(spacing: 6) {
-          Menu {
-            Button {
-              quickDispatchOpen = true
-            } label: {
-              Label {
-                Text("Quick dispatch")
-              } icon: {
-                Image(icon: .bolt)
-              }
-            }
-            Button {
-              projectsOpen = true
-            } label: {
-              Label {
-                Text("Managed projects")
-              } icon: {
-                Image(icon: .folder)
-              }
-            }
-            Button {
-              workbenchTab = .files
-            } label: {
-              Label {
-                Text("Bot workspace")
-              } icon: {
-                Image(icon: .file)
-              }
-            }
-            Button {
-              editorOpen = true
-            } label: {
-              Label {
-                Text("Edit Bot")
-              } icon: {
-                Image(icon: .edit)
-              }
-            }
-          } label: {
-            PlusLabel()
-          }
-          .menuOrder(.fixed)
-          .tint(Palette.ink)
-          .buttonStyle(.plain)
-          .disabled(!connected)
-          .opacity(connected ? 1 : 0.38)
-          .accessibilityLabel("More actions")
-
-          Button {
-            quickDispatchOpen = true
-          } label: {
-            BotQuickDispatchChip()
-          }
-          .buttonStyle(ComposerChipStyle(filled: true))
+          BotChatLevelChip(
+            level: header.chatLevel,
+            ceiling: header.chatCeiling,
+            disabled: !connected,
+            onSelect: header.onSetChatLevel
+          )
           .layoutPriority(1)
-          .disabled(!connected)
-          .opacity(connected ? 1 : 0.38)
-          .accessibilityLabel(Text("Quick dispatch"))
 
           Spacer(minLength: 0)
 
@@ -532,7 +582,7 @@ struct BotChatView: View {
             sendFirstMessage(bot: bot, text: trimmed)
           } label: {
             if sendingFirst {
-              ProgressView()
+              DotMatrix(phase: .chase, size: 16, tint: Palette.primaryInk)
                 .frame(width: 34, height: 34)
             } else {
               SendFace(face: canSend ? .send : .idle)
@@ -561,12 +611,17 @@ struct BotChatView: View {
         .lineLimit(1)
         .truncationMode(.tail)
         .layoutPriority(ComposerTrayPlaceLayout.hostNamePriority)
-      let projectsLabel = BotDisplay.projectsChipText(for: bot)
+      let grantCount = bot.effectiveGrants.count
       Button {
-        projectsOpen = true
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .resources)))
       } label: {
-        TrayItem(title: projectsLabel, picks: true) {
-          ProjectFolderMark(size: 15).opacity(connected || reconnecting ? 1 : 0.5)
+        TrayItem(
+          title: grantCount == 0
+            ? String(localized: "No resources")
+            : String(localized: "\(grantCount) granted"),
+          picks: true
+        ) {
+          Image(icon: .shieldCheck).font(Typography.icon(13.5)).foregroundStyle(Palette.iconInk)
         }
         .frame(minHeight: 34)
         .contentShape(Rectangle())
@@ -575,7 +630,6 @@ struct BotChatView: View {
       .disabled(!connected)
       .padding(.leading, 8)
       .layoutPriority(ComposerTrayPlaceLayout.botProjectsPriority)
-      .accessibilityLabel(Text("Managed projects, \(projectsLabel)"))
       Spacer(minLength: 6)
         .layoutPriority(ComposerTrayPlaceLayout.spacerPriority)
       if !connected {
@@ -585,15 +639,11 @@ struct BotChatView: View {
     }
   }
 
-  /// Model and agent picker card presented directly above the empty-state composer button.
   private func firstCardLayer(_ bot: BotView) -> some View {
     let bounds = GeometrySafety.overlayVerticalBounds(area: firstComposerArea, controlTop: firstControlTop)
     let above = bounds.above
     let bottom = bounds.bottom
-    let room = FloatingMenuLayout.maxHeightAbove(
-      anchorY: bounds.anchorY,
-      containerTop: firstSafeTop
-    )
+    let room = FloatingMenuLayout.maxHeightAbove(anchorY: bounds.anchorY, containerTop: firstSafeTop)
     let agentId = firstAgentId(for: bot)
     let options = firstOptions(for: bot)
     return ZStack(alignment: .bottomTrailing) {
@@ -696,7 +746,6 @@ struct BotChatView: View {
     let options = firstOptions(for: bot)
     guard let option = options.first(where: { $0.id == optionId }) else { return }
     let active = activeBotModel(for: bot)
-
     switch option.category {
     case .model:
       guard active.model != stringValue else { return }
@@ -712,19 +761,24 @@ struct BotChatView: View {
         keepEffort = true
       }
       let nextEffort = keepEffort ? active.effort : nil
-      let clearEffort = !keepEffort && (active.effort != nil || bot.effort != nil)
-      applyBotModelChange(
-        for: bot,
-        next: PendingBotModel(agentId: active.agentId, model: stringValue, effort: nextEffort),
-        changes: BotChanges(model: stringValue, clearEffort: clearEffort)
-      )
+      let next = PendingBotModel(agentId: active.agentId, model: stringValue, effort: nextEffort)
+      if isMainChat {
+        applyBotModelChange(
+          for: bot,
+          next: next,
+          changes: BotChanges(model: stringValue, clearEffort: !keepEffort)
+        )
+      } else {
+        pendingModel = next
+      }
     case .thoughtLevel:
       guard active.effort != stringValue else { return }
-      applyBotModelChange(
-        for: bot,
-        next: PendingBotModel(agentId: active.agentId, model: active.model, effort: stringValue),
-        changes: BotChanges(effort: stringValue)
-      )
+      let next = PendingBotModel(agentId: active.agentId, model: active.model, effort: stringValue)
+      if isMainChat {
+        applyBotModelChange(for: bot, next: next, changes: BotChanges(effort: stringValue))
+      } else {
+        pendingModel = next
+      }
     default:
       break
     }
@@ -736,11 +790,13 @@ struct BotChatView: View {
     if host.agentOptions.first(where: { $0.agentId == picked }) == nil {
       Task { await host.refreshAgentOptions() }
     }
-    applyBotModelChange(
-      for: bot,
-      next: PendingBotModel(agentId: picked, model: nil, effort: nil),
-      changes: BotChanges(agentId: picked, clearModel: true, clearEffort: true)
-    )
+    let next = PendingBotModel(agentId: picked, model: nil, effort: nil)
+    if isMainChat {
+      applyBotModelChange(
+        for: bot, next: next, changes: BotChanges(agentId: picked, clearModel: true, clearEffort: true))
+    } else {
+      pendingModel = next
+    }
   }
 
   private func applyBotModelChange(for bot: BotView, next: PendingBotModel, changes: BotChanges) {
@@ -753,9 +809,7 @@ struct BotChatView: View {
       await previousTask?.value
       do {
         _ = try await host.updateBot(bot.id, changes: changes)
-        if modelSaveGeneration == generation {
-          pendingModel = nil
-        }
+        if modelSaveGeneration == generation { pendingModel = nil }
       } catch {
         if modelSaveGeneration == generation {
           pendingModel = nil
@@ -773,27 +827,7 @@ struct BotChatView: View {
         return
       }
     }
-    workbenchTab = .work
-  }
-
-  private func insertProjectMention(_ projectName: String) {
-    let token = "@\(projectName) "
-    if let sessionId = resolvedMainSessionId {
-      let model = host.session(sessionId)
-      if model.draft.isEmpty || model.draft.hasSuffix(" ") || model.draft.hasSuffix("\n") {
-        model.draft += token
-      } else {
-        model.draft += " " + token
-      }
-      model.focusComposer = true
-    } else {
-      if firstDraft.isEmpty || firstDraft.hasSuffix(" ") || firstDraft.hasSuffix("\n") {
-        firstDraft += token
-      } else {
-        firstDraft += " " + token
-      }
-      firstFocused = true
-    }
+    app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: botId, tab: .tasks)))
   }
 
   private func sendFirstMessage(bot: BotView, text: String) {
@@ -802,10 +836,17 @@ struct BotChatView: View {
     sendError = nil
     firstDraft = ""
     let pendingSave = modelSaveTask
+    let chosenStart = pendingModel.map { BotChatStart(agentId: $0.agentId, model: $0.model, effort: $0.effort) }
     Task {
       await pendingSave?.value
       do {
-        let result = try await host.sendBotMain(botId: bot.id, text: text)
+        let result: BotSendMainResult
+        if isMainChat {
+          result = try await host.sendBotMain(botId: bot.id, text: text)
+        } else {
+          result = try await host.sendBotChat(
+            botId: bot.id, chatId: chat?.id ?? chatId, text: text, start: chosenStart)
+        }
         activeSessionId = result.sessionId
       } catch {
         firstDraft = text
@@ -816,12 +857,16 @@ struct BotChatView: View {
   }
 }
 
-// MARK: - Shared Bot chat context and composer accessories
+// MARK: - 共享 Bot 对话头部上下文、权限芯片与停靠栏组件
 
-/// Coordinator context forwarded to `SessionScreen` and `ComposerArea` for Bot main chats.
+/// 透传给 `SessionScreen` 与 `ComposerArea` 的 Bot 对话上下文。
 struct BotChatHeaderContext {
   let bot: BotView
   let host: HostModel
+  var chat: BotChat? = nil
+  var chatTitle: String = ""
+  var chatLevel: BotGrantLevel = .commands
+  var chatCeiling: BotGrantLevel = .full
   let channels: [BotChannelView]
   let activeBadgeCount: Int
   let waitingCount: Int
@@ -833,34 +878,82 @@ struct BotChatHeaderContext {
   let onTogglePause: () -> Void
   let onArchiveDone: () -> Void
   let onEditBot: () -> Void
+  var onSetChatLevel: (BotGrantLevel) -> Void = { _ in }
+  var onArchiveChat: (() -> Void)? = nil
 }
 
-/// Adaptive composer chip label for opening the Bot quick-dispatch sheet without crowding narrow widths.
+/// 托盘左下角的 Bot 对话权限级别选择菜单按钮（支持最高 Full access，外部群自动封顶）。
+struct BotChatLevelChip: View {
+  let level: BotGrantLevel
+  let ceiling: BotGrantLevel
+  var disabled: Bool = false
+  let onSelect: (BotGrantLevel) -> Void
+
+  var body: some View {
+    let style = BotV2Labels.grantLevelColor(level)
+    Menu {
+      Section("Chat permission level") {
+        ForEach(BotGrantLevel.upTo(ceiling), id: \.self) { option in
+          Button {
+            onSelect(option)
+          } label: {
+            if option == level {
+              Label(BotV2Labels.grantLevelTitle(option), image: .check)
+            } else {
+              Text(verbatim: BotV2Labels.grantLevelTitle(option))
+            }
+          }
+        }
+      }
+      if ceiling != .full {
+        Section {
+          Text("Group chats are capped at \(BotV2Labels.grantLevelTitle(ceiling)).")
+        }
+      }
+    } label: {
+      HStack(spacing: 4.5) {
+        Image(icon: level == .full ? .alert : .shield)
+          .font(Typography.icon(13.5, .medium))
+          .foregroundStyle(level == .full ? Palette.att : style.ink)
+        Text(verbatim: BotV2Labels.grantLevelShort(level))
+          .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
+          .foregroundStyle(level == .full ? Palette.att : Palette.ink)
+          .lineLimit(1)
+        Image(icon: .chevronDown)
+          .font(Typography.icon(10, .semibold))
+          .foregroundStyle(Palette.ink3)
+      }
+      .padding(.horizontal, 10)
+      .frame(height: 32)
+      .background(
+        level == .full ? Palette.attTint : Palette.subtle,
+        in: Capsule()
+      )
+      .overlay {
+        if level == .full {
+          Capsule().strokeBorder(Palette.attRing, lineWidth: 0.5)
+        }
+      }
+    }
+    .menuOrder(.fixed)
+    .disabled(disabled)
+    .opacity(disabled ? 0.38 : 1)
+    .accessibilityLabel(Text("Permission level, \(BotV2Labels.grantLevelTitle(level))"))
+  }
+}
+
+/// 兼容旧引用的快捷派发标签（保留以免旧文件失效）。
 struct BotQuickDispatchChip: View {
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: 5) {
-        Image(icon: .bolt)
-          .font(Typography.icon(15, .medium))
-        Text("Quick dispatch")
-          .fontWeight(.medium)
-          .fixedSize()
-      }
-      HStack(spacing: 4) {
-        Image(icon: .bolt)
-          .font(Typography.icon(15, .medium))
-        Text("Dispatch")
-          .fontWeight(.medium)
-          .fixedSize()
-      }
-      Image(icon: .bolt)
-        .font(Typography.icon(16, .medium))
+    HStack(spacing: 5) {
+      Image(icon: .bolt).font(Typography.icon(15, .medium))
+      Text("Tasks").fontWeight(.medium).fixedSize()
     }
     .foregroundStyle(Palette.ink)
   }
 }
 
-/// Single-line live status strip floating above the composer while a Bot work session is active.
+/// 输入框上方 1 行轻浮实时任务条（点击直达正在执行的工作会话）。
 struct BotLiveWorkStrip: View {
   let request: BotRequest
   let action: () -> Void
@@ -875,9 +968,7 @@ struct BotLiveWorkStrip: View {
 
     Button(action: action) {
       HStack(spacing: 7) {
-        Circle()
-          .fill(Palette.attDot)
-          .frame(width: 6.5, height: 6.5)
+        DotMatrix(phase: .chase, size: 10, tint: Palette.att)
         Text(verbatim: label)
           .lineLimit(1)
           .frame(maxWidth: .infinity, alignment: .leading)
@@ -900,34 +991,45 @@ struct BotLiveWorkStrip: View {
   }
 }
 
-/// 对话页顶栏主标题：32pt 折纸头像 + 名称 + 副标题（宿主机 · 受管项目数 / 活跃 / 待审批）。
+/// 单条对话页极简顶栏标题：直接显示当前对话标题与 `<Bot> · <Host>`（无下拉切换菜单）。
 struct BotNavTitleView: View {
-  let host: HostModel
-  let bot: BotView
-  var waitingCount: Int = 0
-  let onTap: () -> Void
+  let context: BotChatHeaderContext
+
+  init(context: BotChatHeaderContext) {
+    self.context = context
+  }
+
+  init(host: HostModel, bot: BotView, waitingCount: Int = 0, onTap: @escaping () -> Void) {
+    self.context = BotChatHeaderContext(
+      bot: bot, host: host, chatTitle: bot.name, channels: [], activeBadgeCount: waitingCount,
+      waitingCount: waitingCount, activeWorkRequest: nil, onOpenInfo: onTap, onQuickDispatch: {},
+      onOpenProjects: {}, onOpenActiveWork: {}, onTogglePause: {}, onArchiveDone: {}, onEditBot: {})
+  }
 
   var body: some View {
-    let sub = BotDisplay.headerSubtitle(for: bot, host: host, waitingCount: waitingCount)
-    Button(action: onTap) {
-      HStack(spacing: 9) {
+    let titleText = context.chatTitle.isEmpty ? context.bot.name : context.chatTitle
+    let subText = "\(context.bot.name) · \(context.host.displayName)"
+    Button(action: context.onOpenInfo) {
+      HStack(spacing: 8) {
         BotAvatarView(
-          avatar: bot.avatar,
-          size: 32,
-          status: nil,
-          host: host,
-          botId: bot.id,
-          fallbackName: bot.name,
+          avatar: context.bot.avatar,
+          size: 28,
+          status: context.bot.status,
+          isPrivate: context.bot.isPrivate,
+          offline: !context.host.state.isConnected,
+          host: context.host,
+          botId: context.bot.id,
+          fallbackName: context.bot.name,
           ground: Palette.app
         )
         VStack(alignment: .leading, spacing: 1) {
-          Text(verbatim: bot.name)
+          Text(verbatim: titleText)
             .font(Typography.scaled(15, .semibold, relativeTo: .headline))
             .foregroundStyle(Palette.ink)
             .lineLimit(1)
-          Text(verbatim: sub.text)
-            .font(Typography.scaled(11.5, sub.attention ? .medium : .regular, relativeTo: .caption2))
-            .foregroundStyle(sub.attention ? Palette.att : Palette.ink3)
+          Text(verbatim: subText)
+            .font(Typography.scaled(11.5, context.waitingCount > 0 ? .medium : .regular, relativeTo: .caption2))
+            .foregroundStyle(context.waitingCount > 0 ? Palette.att : Palette.ink3)
             .lineLimit(1)
         }
       }
@@ -937,79 +1039,84 @@ struct BotNavTitleView: View {
   }
 }
 
-/// 对话页顶栏右侧操作区：四分段工作台面板按钮（带计数徽标）与更多选项菜单。
+/// 对话页顶栏右侧轻操作区：面板入口（带等待计数徽标）+ 原生选项菜单。
 struct BotNavTrailingActions: View {
-  let bot: BotView
-  let host: HostModel
-  let activeBadgeCount: Int
-  let onOpenInfo: () -> Void
-  var onQuickDispatch: (() -> Void)? = nil
-  var onOpenProjects: (() -> Void)? = nil
-  var onEditBot: (() -> Void)? = nil
-  let onTogglePause: () -> Void
-  let onArchiveDone: () -> Void
+  let context: BotChatHeaderContext
+
+  init(context: BotChatHeaderContext) {
+    self.context = context
+  }
+
+  init(
+    bot: BotView, host: HostModel, activeBadgeCount: Int, onOpenInfo: @escaping () -> Void,
+    onQuickDispatch: (() -> Void)? = nil, onOpenProjects: (() -> Void)? = nil,
+    onEditBot: (() -> Void)? = nil, onTogglePause: @escaping () -> Void,
+    onArchiveDone: @escaping () -> Void
+  ) {
+    self.context = BotChatHeaderContext(
+      bot: bot, host: host, channels: [], activeBadgeCount: activeBadgeCount,
+      waitingCount: bot.needsYouCount, activeWorkRequest: nil, onOpenInfo: onOpenInfo,
+      onQuickDispatch: onQuickDispatch ?? {}, onOpenProjects: onOpenProjects ?? {},
+      onOpenActiveWork: {}, onTogglePause: onTogglePause, onArchiveDone: onArchiveDone,
+      onEditBot: onEditBot ?? {})
+  }
 
   var body: some View {
     HStack(spacing: 12) {
-      Button(action: onOpenInfo) {
+      Button(action: context.onOpenInfo) {
         Image(icon: .panel)
           .font(Typography.icon(18))
           .overlay(alignment: .topTrailing) {
-            if activeBadgeCount > 0 {
-              Text(activeBadgeCount, format: .number)
+            if context.activeBadgeCount > 0 {
+              Text(context.activeBadgeCount, format: .number)
                 .font(.system(size: 9.5, weight: .bold))
                 .monospacedDigit()
                 .foregroundStyle(.white)
                 .padding(.horizontal, 4)
                 .frame(minWidth: 16, minHeight: 16)
-                .background(bot.needsYouCount > 0 ? Palette.dangerStrong : Palette.fox, in: Capsule())
+                .background(context.waitingCount > 0 ? Palette.attDot : Palette.control, in: Capsule())
                 .offset(x: 7, y: -7)
             }
           }
       }
-      .accessibilityLabel(Text("Bot workbench"))
+      .accessibilityLabel(Text("Tasks, Memory & Space"))
 
       Menu {
-        if let onQuickDispatch {
-          Button(action: onQuickDispatch) {
-            Label("Quick dispatch", image: .bolt)
+        Section {
+          Button(action: context.onOpenInfo) {
+            Label("Tasks, Memory & Space", image: .taskDaily)
           }
-          .disabled(!host.state.isConnected)
-        }
-        Button(action: onOpenInfo) {
-          Label("Workbench", image: .panel)
-        }
-        if let onOpenProjects {
-          Button(action: onOpenProjects) {
-            Label("Managed projects", image: .folder)
+          Button(action: context.onOpenProjects) {
+            Label("Resources & grants", image: .shieldCheck)
+          }
+          Button(action: context.onEditBot) {
+            Label("Bot settings", image: .settings)
           }
         }
-        if let onEditBot {
-          Button(action: onEditBot) {
-            Label("Edit Bot", image: .edit)
+        Section {
+          Button(action: context.onTogglePause) {
+            Label(context.bot.paused ? "Resume Bot" : "Pause Bot", image: context.bot.paused ? .play : .pause)
           }
-          .disabled(!host.state.isConnected)
+          .disabled(!context.host.state.isConnected)
+          if let onArchiveChat = context.onArchiveChat {
+            Button(action: onArchiveChat) {
+              Label("Archive this chat", image: .archive)
+            }
+            .disabled(!context.host.state.isConnected)
+          }
         }
-        Divider()
-        Button(action: onTogglePause) {
-          Label(bot.paused ? "Resume Bot" : "Pause Bot", image: bot.paused ? .play : .pause)
-        }
-        .disabled(!host.state.isConnected)
-        Button(action: onArchiveDone) {
-          Label("Archive completed work", image: .archive)
-        }
-        .disabled(!host.state.isConnected)
       } label: {
         Image(icon: .more)
       }
-      .accessibilityLabel(Text("Bot options"))
+      .menuOrder(.fixed)
+      .accessibilityLabel(Text("Chat options"))
     }
   }
 }
 
-// MARK: - 拇指区液态玻璃审批停靠栏（帧 07）
+// MARK: - 拇指区液态玻璃审批停靠栏
 
-/// 待审批的 `bot_work` 工作项模型，供 Bots 列表卡片与对话页审批停靠栏共用。
+/// 待审批的 `bot_work` 工作项模型。
 struct WaitingBotWork: Identifiable {
   let id: String
   var botName: String = ""
@@ -1025,10 +1132,6 @@ struct WaitingBotWork: Identifiable {
   let updatedAt: Double
 }
 
-/// 浮动在对话底部的 Liquid Glass 拇指区审批停靠栏（对齐高保真设计稿帧 07）：
-/// - 28pt 圆角液态玻璃 + 1pt 狐狸橙环；
-/// - 48pt 饱满主审批键 + 下方 `Decline` / `Open session` 并排；
-/// - 底栏明确标注 `Approvals stay inside Kettu` 与切换回 `Message Bot`。
 struct BotWorkApprovalDock: View {
   let items: [WaitingBotWork]
   @Binding var selectedId: String?

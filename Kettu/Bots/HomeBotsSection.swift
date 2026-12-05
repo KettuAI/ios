@@ -63,38 +63,26 @@ enum HomeBotOrder {
   }
 }
 
-/// Home's Bots: one row of avatars in the order set on this iPhone, sliding sideways past five,
-/// each with a mark on its corner for what it is doing; state never moves it. A tap opens its
-/// main chat and a long press shows its work; while Home's order is edited, the avatars drag.
+/// 首页 Bot 横排：按本机保存顺序排列，超过五个横向滚动；点击头像固定推入方案 C 的 `BotPage`，
+/// 长按弹出快捷菜单（打开主页 / 新建对话 / 任务与空间 / 暂停恢复 / 设置）；下方附带 30 天闲置清理轻提示。
 struct HomeBotsSection: View {
   let hosts: [HostModel]
   let editing: Bool
   @Environment(AppModel.self) private var app
   @AppStorage(HomeBotOrder.key) private var saved = ""
-  @State private var editor: Editor?
-
-  private enum Editor: Identifiable {
-    case new(HostModel)
-    case edit(HostBot)
-
-    var id: String {
-      switch self {
-      case .new(let host): "new/\(host.id)"
-      case .edit(let item): item.id
-      }
-    }
-  }
+  @State private var idleCleanupOpen = false
 
   var body: some View {
     let bots = HomeBotOrder.ordered(
       hosts.flatMap { host in host.bots.map { HostBot(host: host, bot: $0) } }, saved: saved)
     let creator = hosts.first { $0.state.isConnected }
+    let idleBots = computeIdleBots(from: bots)
     if !bots.isEmpty || creator != nil {
       VStack(alignment: .leading, spacing: 0) {
         SectionTitle(text: Text("Bots"), count: bots.isEmpty ? nil : bots.count) {
           if !bots.isEmpty, let creator {
             Button {
-              editor = .new(creator)
+              app.open(.newBot(NewBotRoute(hostId: creator.id)))
             } label: {
               Image(icon: .plus)
                 .font(Typography.icon(16))
@@ -110,7 +98,7 @@ struct HomeBotsSection: View {
             ForEach(bots) { item in tile(item, shown: bots) }
             if bots.isEmpty, let creator {
               Button {
-                editor = .new(creator)
+                app.open(.newBot(NewBotRoute(hostId: creator.id)))
               } label: {
                 HomeNewBotTile()
               }
@@ -122,17 +110,70 @@ struct HomeBotsSection: View {
           .padding(.bottom, 2)
         }
         .scrollIndicators(.hidden)
-      }
-      .sheet(item: $editor) { editor in
-        switch editor {
-        case .new(let host):
-          BotEditorSheet(
-            host: host,
-            onSaved: { savedHost, savedBot in app.open(BotRef(hostId: savedHost.id, botId: savedBot.id)) })
-        case .edit(let item):
-          BotEditorSheet(host: item.host, editingBot: item.bot)
+
+        // 30 天无活跃且未挂载例行/渠道/Webhook 的闲置 Bot 轻提示条
+        if !idleBots.isEmpty && !editing {
+          idleBanner(idleBots)
         }
       }
+      .sheet(isPresented: $idleCleanupOpen) {
+        IdleBotsCleanupSheet(items: idleBots)
+      }
+    }
+  }
+
+  private func computeIdleBots(from bots: [HostBot]) -> [HostBot] {
+    let now = Date().timeIntervalSince1970 * 1000
+    return bots.filter { item in
+      guard item.host.state.isConnected else { return false }
+      let isChannelDefault = item.host.botChannels.contains {
+        $0.config.defaultBotId == item.bot.id || $0.connection(for: item.bot.id) != nil
+      }
+      return item.bot.isIdleEligible(now: now, hasRoutine: false, isChannelDefault: isChannelDefault)
+    }
+  }
+
+  private func idleBanner(_ idleBots: [HostBot]) -> some View {
+    HStack(spacing: 10) {
+      Image(icon: .clock)
+        .font(Typography.icon(14))
+        .foregroundStyle(Palette.ink3)
+      Text("^[\(idleBots.count) Bot](inflect: true) idle for 30+ days")
+        .font(Typography.scaled(12.5, relativeTo: .footnote))
+        .foregroundStyle(Palette.ink2)
+        .lineLimit(1)
+      Spacer(minLength: 6)
+      Button("Review") {
+        idleCleanupOpen = true
+      }
+      .font(Typography.scaled(12.5, .semibold, relativeTo: .footnote))
+      .foregroundStyle(Palette.primaryInk)
+      .buttonStyle(.plain)
+
+      Button {
+        dismissIdle(idleBots)
+      } label: {
+        Image(icon: .close)
+          .font(Typography.icon(13))
+          .foregroundStyle(Palette.ink3)
+          .frame(width: 22, height: 22)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Dismiss")
+    }
+    .padding(.horizontal, 12)
+    .padding(.vertical, 8)
+    .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .padding(.horizontal, 16)
+    .padding(.top, 8)
+  }
+
+  private func dismissIdle(_ items: [HostBot]) {
+    let grouped = Dictionary(grouping: items, by: \.host.id)
+    for (_, group) in grouped {
+      guard let host = group.first?.host else { continue }
+      let ids = group.map(\.bot.id)
+      Task { await host.dismissIdleBots(ids) }
     }
   }
 
@@ -167,21 +208,44 @@ struct HomeBotsSection: View {
       Button {
         app.open(BotRef(hostId: item.host.id, botId: item.bot.id))
       } label: {
-        Label("Open chat", image: .chat)
+        Label("Open Bot", image: .chat)
       }
+      Button {
+        startNewChat(for: item)
+      } label: {
+        Label("New chat", image: .newSession)
+      }
+      .disabled(!live)
+      Button {
+        app.open(.botPanel(BotPanelRoute(hostId: item.host.id, botId: item.bot.id, tab: .tasks)))
+      } label: {
+        Label("Tasks & Space", image: .taskDaily)
+      }
+    }
+    Section {
       Button {
         item.host.setBotPaused(item.bot.id, paused: !item.bot.paused)
       } label: {
         Label(item.bot.paused ? "Resume" : "Pause", image: item.bot.paused ? .play : .pause)
       }
       .disabled(!live)
+      Button {
+        app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .role)))
+      } label: {
+        Label("Bot settings", image: .settings)
+      }
+      .disabled(!live)
     }
-    Button {
-      editor = .edit(item)
-    } label: {
-      Label("Bot settings", image: .settings)
+  }
+
+  private func startNewChat(for item: HostBot) {
+    Task {
+      if let result = try? await item.host.newBotChat(item.bot.id) {
+        app.open(.botChat(BotChatRoute(hostId: item.host.id, botId: item.bot.id, chatId: result.chatId)))
+      } else {
+        app.open(BotRef(hostId: item.host.id, botId: item.bot.id))
+      }
     }
-    .disabled(!live)
   }
 }
 
@@ -200,21 +264,30 @@ private struct HomeBotTile: View {
     let waitsFor = bot.pendingHostCount > 0 ? waitingHost : nil
     let faded = bot.paused || host.isOffline || (waitsFor != nil && !runs)
     VStack(spacing: 6) {
-      BotAvatarView(avatar: bot.avatar, size: 54, host: host, botId: bot.id, fallbackName: bot.name)
-        .grayscale(bot.paused ? 1 : 0)
-        .opacity(faded ? 0.5 : 1)
-        .overlay(alignment: .topTrailing) {
-          if asks { AskDot(size: 12, ground: Palette.app).offset(x: 5, y: -5) }
+      BotAvatarView(
+        avatar: bot.avatar,
+        size: 54,
+        unread: bot.unread,
+        isPrivate: bot.isPrivate,
+        offline: host.isOffline,
+        host: host,
+        botId: bot.id,
+        fallbackName: bot.name
+      )
+      .grayscale(bot.paused ? 1 : 0)
+      .opacity(faded ? 0.5 : 1)
+      .overlay(alignment: .topTrailing) {
+        if asks { AskDot(size: 12, ground: Palette.app).offset(x: 5, y: -5) }
+      }
+      .overlay(alignment: .bottomTrailing) {
+        if runs {
+          TypingBadge(live: host.state.isConnected).offset(x: 5, y: 4)
+        } else if bot.unread {
+          corner { Image(icon: .check).font(Typography.icon(11, .semibold)).foregroundStyle(Palette.ok) }
+        } else if let waitsFor {
+          corner { waitsFor.foregroundStyle(Palette.ink2) }
         }
-        .overlay(alignment: .bottomTrailing) {
-          if runs {
-            TypingBadge(live: host.state.isConnected).offset(x: 5, y: 4)
-          } else if bot.unread {
-            corner { Image(icon: .check).font(Typography.icon(11, .semibold)).foregroundStyle(Palette.ok) }
-          } else if let waitsFor {
-            corner { waitsFor.foregroundStyle(Palette.ink2) }
-          }
-        }
+      }
       Text(verbatim: bot.name)
         .font(Typography.scaled(12.5, relativeTo: .caption))
         .foregroundStyle(Palette.ink2)
@@ -391,6 +464,9 @@ struct BotCompactRow: View {
           avatar: bot.avatar,
           size: 44,
           status: needsCount > 0 ? .needsYou : bot.status,
+          unread: bot.unread,
+          isPrivate: bot.isPrivate,
+          offline: host.isOffline,
           host: host,
           botId: bot.id,
           fallbackName: bot.name,
@@ -503,6 +579,142 @@ struct BotCompactRow: View {
       Text("\(Text(verbatim: "[\(prefix)]").fontWeight(.semibold).foregroundStyle(prefixColor)) \(subtitle.text)")
     } else {
       Text(verbatim: subtitle.text)
+    }
+  }
+}
+
+/// 30 天闲置 Bot 清理 Sheet：支持多选删除或保留并标记 30 天内不再提示。
+private struct IdleBotsCleanupSheet: View {
+  let items: [HostBot]
+
+  @Environment(\.dismiss) private var dismiss
+  @State private var selectedIds: Set<String> = []
+  @State private var working = false
+  @State private var failure: String?
+
+  var body: some View {
+    NavigationStack {
+      Form {
+        Section {
+          ForEach(items) { item in
+            let picked = selectedIds.contains(item.id)
+            Button {
+              if picked {
+                selectedIds.remove(item.id)
+              } else {
+                selectedIds.insert(item.id)
+              }
+            } label: {
+              HStack(spacing: 12) {
+                Image(icon: picked ? .checkCircle : .circle)
+                  .font(Typography.icon(19))
+                  .foregroundStyle(picked ? Palette.danger : Palette.ink3)
+                BotAvatarView(
+                  avatar: item.bot.avatar,
+                  size: 36,
+                  isPrivate: item.bot.isPrivate,
+                  host: item.host,
+                  botId: item.bot.id,
+                  fallbackName: item.bot.name
+                )
+                VStack(alignment: .leading, spacing: 2) {
+                  Text(verbatim: item.bot.name)
+                    .font(Typography.scaled(15, .medium, relativeTo: .callout))
+                    .foregroundStyle(Palette.ink)
+                  Text(verbatim: "\(item.host.displayName) · \(lastActiveLabel(item.bot))")
+                    .font(Typography.facts)
+                    .foregroundStyle(Palette.ink3)
+                }
+                Spacer(minLength: 6)
+              }
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+          }
+        } header: {
+          Text("Idle for 30+ days")
+        } footer: {
+          Text("Deleting removes the Bot and its Space files while keeping historical work sessions.")
+        }
+
+        Section {
+          Button(role: .destructive) {
+            deleteSelected()
+          } label: {
+            HStack {
+              Spacer()
+              if working {
+                DotMatrix(phase: .chase, size: 14)
+              } else {
+                Text("Delete ^[\(selectedIds.count) selected Bot](inflect: true)")
+                  .fontWeight(.semibold)
+              }
+              Spacer()
+            }
+          }
+          .disabled(selectedIds.isEmpty || working)
+
+          Button {
+            dismissAll()
+          } label: {
+            HStack {
+              Spacer()
+              Text("Keep all & dismiss reminder")
+              Spacer()
+            }
+          }
+          .disabled(working)
+        }
+      }
+      .navigationTitle("Clean up idle Bots")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Close") { dismiss() }
+        }
+      }
+      .failureAlert($failure, title: "Couldn't clean up Bots")
+    }
+    .onAppear {
+      selectedIds = Set(items.map(\.id))
+    }
+  }
+
+  private func lastActiveLabel(_ bot: BotView) -> String {
+    if let ts = bot.lastWorkTimestamp {
+      return String(localized: "Last active \(BotV2Labels.relativeTime(ts))")
+    }
+    return String(localized: "Never active")
+  }
+
+  private func deleteSelected() {
+    let targets = items.filter { selectedIds.contains($0.id) }
+    guard !targets.isEmpty else { return }
+    working = true
+    Task {
+      defer { working = false }
+      for item in targets {
+        do {
+          try await item.host.deleteBot(item.bot.id, keepSessions: true)
+        } catch {
+          failure = error.localizedDescription
+          return
+        }
+      }
+      dismiss()
+    }
+  }
+
+  private func dismissAll() {
+    working = true
+    Task {
+      defer { working = false }
+      let grouped = Dictionary(grouping: items, by: \.host.id)
+      for (_, group) in grouped {
+        guard let host = group.first?.host else { continue }
+        await host.dismissIdleBots(group.map(\.bot.id))
+      }
+      dismiss()
     }
   }
 }

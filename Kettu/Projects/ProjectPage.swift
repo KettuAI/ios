@@ -30,6 +30,7 @@ struct ProjectPage: View {
   @State private var removing = false
   @State private var failure: String?
   @State private var pushed: Pushed?
+  @State private var showingActiveBots = false
 
   init(host: HostModel, path: String?) {
     self.host = host
@@ -137,6 +138,9 @@ struct ProjectPage: View {
     }
     .sheet(isPresented: $pickingIcon) {
       if let project { ProjectIconPickerSheet(host: host, project: project) }
+    }
+    .sheet(isPresented: $showingActiveBots) {
+      ProjectBotsAtWorkSheet(host: host, projectName: project?.name ?? String(localized: "Project"), items: botsAtWork)
     }
     .removeProjectConfirmation($askingRemove, host: host, project: project, remove: remove)
     .onAppear {
@@ -265,19 +269,34 @@ struct ProjectPage: View {
     ToolbarItem(placement: .principal) {
       titleControl(sessionCount: sessionCount)
     }
-    if let work = botAtWork {
+    let activeBots = botsAtWork
+    if let first = activeBots.first {
       ToolbarItem(placement: .topBarTrailing) {
         Button {
-          app.open(BotRef(hostId: work.home.id, botId: work.bot.id))
+          showingActiveBots = true
         } label: {
           BotAvatarView(
-            avatar: work.bot.avatar, size: 28, host: work.home, botId: work.bot.id, fallbackName: work.bot.name
+            avatar: first.bot.avatar,
+            size: 28,
+            isPrivate: first.bot.isPrivate,
+            host: first.home,
+            botId: first.bot.id,
+            fallbackName: first.bot.name
           )
           .overlay(alignment: .bottomTrailing) {
-            TypingBadge(live: work.home.state.isConnected).scaleEffect(0.8).offset(x: 6, y: 4)
+            if activeBots.count > 1 {
+              Text("\(activeBots.count)")
+                .font(Typography.scaled(9.5, .bold, relativeTo: .caption2))
+                .foregroundStyle(.white)
+                .frame(minWidth: 15, minHeight: 15)
+                .background(Palette.primaryInk, in: Circle())
+                .offset(x: 6, y: 4)
+            } else {
+              TypingBadge(live: first.home.state.isConnected).scaleEffect(0.8).offset(x: 6, y: 4)
+            }
           }
         }
-        .accessibilityLabel(Text("\(work.bot.name) is working here"))
+        .accessibilityLabel(Text("\(first.bot.name) is working here"))
       }
       KettuToolbarSpacer()
     }
@@ -290,7 +309,7 @@ struct ProjectPage: View {
 
   /// 方案 D 顶栏中部控件：居中项目标志 + 名称 + 下拉箭，点击弹出原生系统项目切换与自定义图标菜单。
   @ViewBuilder private func titleControl(sessionCount: Int) -> some View {
-    let maxWidth: CGFloat = botAtWork == nil ? 238 : 184
+    let maxWidth: CGFloat = botsAtWork.isEmpty ? 238 : 184
     if hasTitleMenu {
       let choices = switcherChoices
       let duplicateNames = Set(
@@ -479,20 +498,25 @@ struct ProjectPage: View {
     }
   }
 
-  /// A Bot whose work session runs in this project now, the latest, with the computer it lives on.
-  private var botAtWork: (bot: BotView, home: HostModel)? {
-    guard let activePath else { return nil }
-    let work = host.summaries.values
+  /// 当前项目下正在运行或待审批的 Bot 工作会话清单（按最近更新时间倒序），供右上角只读活跃任务浮层展示。
+  private var botsAtWork: [ProjectBotWorkItem] {
+    guard let activePath else { return [] }
+    let activeSummaries = host.summaries.values
       .filter {
-        $0.origin == .botWork && $0.archivedAt == nil && $0.working && !$0.scratch && $0.projectPath == activePath
+        $0.origin == .botWork && $0.archivedAt == nil && ($0.working || $0.waits) && !$0.scratch
+          && $0.projectPath == activePath
       }
-      .max { $0.updatedAt < $1.updatedAt }
-    guard let ref = work?.bot else { return nil }
-    let homes = ([ref.homeHostId.flatMap(app.host)].compactMap { $0 }) + [host] + app.hosts
-    for home in homes {
-      if let bot = home.bot(ref.botId) { return (bot: bot, home: home) }
+      .sorted { $0.updatedAt > $1.updatedAt }
+    return activeSummaries.compactMap { summary -> ProjectBotWorkItem? in
+      guard let ref = summary.bot else { return nil }
+      let homes = ([ref.homeHostId.flatMap(app.host)].compactMap { $0 }) + [host] + app.hosts
+      for home in homes {
+        if let bot = home.bot(ref.botId) {
+          return ProjectBotWorkItem(bot: bot, home: home, summary: summary)
+        }
+      }
+      return nil
     }
-    return nil
   }
 
   private var newSessionBar: some View {
@@ -691,5 +715,114 @@ private struct ProjectWorktreesPage: View {
       }
     }
     .formPage(Text("Worktrees"))
+  }
+}
+
+/// 项目内活跃 Bot 工作会话条目。
+private struct ProjectBotWorkItem: Identifiable {
+  let bot: BotView
+  let home: HostModel
+  let summary: SessionSummary
+
+  var id: String { summary.id }
+}
+
+/// 项目右上角活跃 Bot 头像点开的只读活跃任务浮层：列出正在此项目干活的 Bot，
+/// 可进入只读工作会话查看进展，或一键打开对应 Bot 主页。
+private struct ProjectBotsAtWorkSheet: View {
+  let host: HostModel
+  let projectName: String
+  let items: [ProjectBotWorkItem]
+
+  @Environment(AppModel.self) private var app
+  @Environment(\.dismiss) private var dismiss
+  @Environment(\.inSplitLayout) private var inSplitLayout
+
+  var body: some View {
+    NavigationStack {
+      List {
+        if items.isEmpty {
+          ContentUnavailableView(
+            "No Bots working here",
+            image: .taskDaily,
+            description: Text("Active Bot tasks in \(projectName) appear here.")
+          )
+          .listRowBackground(Color.clear)
+        } else {
+          Section {
+            ForEach(items) { item in
+              VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 11) {
+                  BotAvatarView(
+                    avatar: item.bot.avatar,
+                    size: 40,
+                    status: item.summary.waits ? .needsYou : .running,
+                    isPrivate: item.bot.isPrivate,
+                    host: item.home,
+                    botId: item.bot.id,
+                    fallbackName: item.bot.name,
+                    ground: Palette.card
+                  )
+                  VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                      Text(verbatim: item.bot.name)
+                        .font(Typography.scaled(15, .semibold, relativeTo: .callout))
+                        .foregroundStyle(Palette.ink)
+                        .lineLimit(1)
+                      if item.summary.waits {
+                        Text("Needs you")
+                          .font(Typography.scaled(10.5, .semibold, relativeTo: .caption2))
+                          .foregroundStyle(Palette.att)
+                          .padding(.horizontal, 6)
+                          .padding(.vertical, 2)
+                          .background(Palette.attTint, in: Capsule())
+                      } else {
+                        DotMatrix(phase: .chase, size: 12)
+                      }
+                    }
+                    Text(verbatim: item.summary.shownTitle)
+                      .font(Typography.scaled(13.5, relativeTo: .footnote))
+                      .foregroundStyle(Palette.ink2)
+                      .lineLimit(2)
+                  }
+                  Spacer(minLength: 4)
+                }
+
+                HStack(spacing: 8) {
+                  Button {
+                    dismiss()
+                    app.open(SessionRef(hostId: host.id, sessionId: item.summary.id), regular: inSplitLayout)
+                  } label: {
+                    Label("View work session", image: .external)
+                  }
+                  .buttonStyle(.secondary(.small))
+
+                  Button {
+                    dismiss()
+                    app.open(BotRef(hostId: item.home.id, botId: item.bot.id))
+                  } label: {
+                    Text("Open \(item.bot.name)")
+                  }
+                  .buttonStyle(.quiet(.small))
+                }
+              }
+              .padding(.vertical, 4)
+            }
+          } header: {
+            Text("Bots active in \(projectName)")
+          } footer: {
+            Text("Bot work sessions are read-only. Tell the Bot from its page or the session footer to steer.")
+          }
+        }
+      }
+      .navigationTitle("Active Bots")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .cancellationAction) {
+          Button("Done") { dismiss() }
+        }
+      }
+    }
+    .presentationDetents([.medium, .large])
   }
 }

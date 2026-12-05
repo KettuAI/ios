@@ -97,6 +97,10 @@ struct RequestCard: View {
       case .delete: return wants(Text("delete a Bot"))
       case .roleEdit: return wants(Text("update a Bot role"))
       }
+    case .botTargetAccess(let e):
+      return wants(Text("access \(e.requestedProjectName ?? e.hostName)"))
+    case .botSshAccess(let e):
+      return wants(Text("use SSH server \(e.alias.isEmpty ? e.endpoint : e.alias)"))
     case .routineChange(let e):
       switch e.action {
       case .create: return wants(Text("create a routine"))
@@ -214,6 +218,22 @@ struct RequestCard: View {
       RequestResource(icon: .bot, name: "\(e.bot.name) (@\(e.bot.handle))")
       if !e.bot.description.isEmpty {
         RequestWhy(text: Text(verbatim: e.bot.description), lines: 2)
+      }
+    case .botTargetAccess(let e):
+      RequestResource(
+        icon: e.requestedProjectPath == nil ? .computer : .folder,
+        name: e.requestedProjectName ?? e.hostName,
+        note: Text(verbatim: "\(e.hostName) · \(BotV2Labels.grantLevelTitle(e.requestedLevel))"))
+      if !e.reason.isEmpty {
+        RequestWhy(text: Text(verbatim: e.reason), lines: 2)
+      }
+    case .botSshAccess(let e):
+      RequestResource(
+        icon: .server,
+        name: e.alias.isEmpty ? e.endpoint : e.alias,
+        note: Text(verbatim: "\(e.endpoint) · \(BotV2Labels.sshLevelTitle(e.level))"))
+      if !e.reason.isEmpty {
+        RequestWhy(text: Text(verbatim: e.reason), lines: 2)
       }
     case .routineChange(let e):
       RequestResource(

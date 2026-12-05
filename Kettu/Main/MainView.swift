@@ -33,8 +33,16 @@ enum AppRoute: Hashable {
   case sessionPanel(SessionRef, SessionPanel)
   /// A workflow task's page.
   case task(TaskRef)
-  /// A Bot's main coordinator conversation.
+  /// A Bot's home page (Plan C: metric strip + multi-chat list).
   case bot(BotRef)
+  /// A specific chat (main, parallel, or channel) of a Bot.
+  case botChat(BotChatRoute)
+  /// A Bot's three-tab work panel (Tasks / Memory / Space).
+  case botPanel(BotPanelRoute)
+  /// A Bot's five-tab settings page.
+  case botSettings(BotSettingsRoute)
+  /// Push-style full-page New Bot flow (with optional proposal prefill).
+  case newBot(NewBotRoute)
   /// All Bots across connected computers (pushed from `You → Bots` or a host page).
   case bots(hostId: String?)
   /// The document a task's round handed in, to read and review over the task's page.
@@ -376,7 +384,21 @@ struct RouteView: View {
     case .task(let ref):
       if let host = app.host(ref.hostId) { TaskScreen(host: host, taskId: ref.taskId) }
     case .bot(let ref):
-      if let host = app.host(ref.hostId) { BotChatView(host: host, botId: ref.botId) }
+      if let host = app.host(ref.hostId) { BotPage(host: host, botId: ref.botId) }
+    case .botChat(let route):
+      if let host = app.host(route.hostId) {
+        BotChatView(host: host, botId: route.botId, chatId: route.chatId, draftQuote: route.draftQuote)
+      }
+    case .botPanel(let route):
+      if let host = app.host(route.hostId) {
+        BotPanelView(host: host, botId: route.botId, initialTab: route.tab)
+      }
+    case .botSettings(let route):
+      if let host = app.host(route.hostId) {
+        BotSettingsView(host: host, botId: route.botId, initialTab: route.tab)
+      }
+    case .newBot(let route):
+      NewBotPage(hostId: route.hostId, prefill: route.prefill)
     case .bots(let hostId):
       BotsListView(hostId: hostId)
     case .taskDocument(let ref, let roundId):

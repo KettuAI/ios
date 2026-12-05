@@ -480,14 +480,14 @@ struct ComposerArea: View {
       )
       .layoutPriority(3)
       .offline(!connected)
-      if isBotMainComposer, let onQuickDispatch = botContext?.onQuickDispatch {
-        Button(action: onQuickDispatch) {
-          BotQuickDispatchChip()
-        }
-        .buttonStyle(ComposerChipStyle(filled: true))
+      if isBotMainComposer, let botContext {
+        BotChatLevelChip(
+          level: botContext.chatLevel,
+          ceiling: botContext.chatCeiling,
+          disabled: !connected,
+          onSelect: botContext.onSetChatLevel
+        )
         .layoutPriority(1)
-        .offline(!connected)
-        .accessibilityLabel(Text("Quick dispatch"))
       } else if let mode {
         Button {
           toggle(.mode)

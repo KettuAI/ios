@@ -132,4 +132,33 @@ extension HostClient {
     let settings = try await channel.request("settings.get", .null)
     return settings["cloud"]?["enabled"] != .bool(false)
   }
+
+  /// 回答会话内 Bot 就地放行项目/文件夹/整台电脑的请求（`sessions.answerBotTargetAccess`）。
+  public func answerBotTargetAccess(
+    _ sessionId: String, entryId: String, decision: BotTargetAccessDecision,
+    projectMode: BotHostProjectMode? = nil, projectPaths: [String]? = nil, level: BotGrantLevel? = nil
+  ) async throws {
+    var params: JSONObject = [
+      "sessionId": .string(sessionId),
+      "entryId": .string(entryId),
+      "decision": .string(decision.rawValue),
+    ]
+    if let projectMode { params["projectMode"] = .string(projectMode.rawValue) }
+    if let projectPaths { params["projectPaths"] = .array(projectPaths.map(JSONValue.string)) }
+    if let level { params["level"] = .string(level.rawValue) }
+    try await send("sessions.answerBotTargetAccess", .object(params))
+  }
+
+  /// 回答会话内 Bot 就地放行托管 SSH 服务器的请求（`sessions.answerBotSshAccess`）。
+  public func answerBotSshAccess(
+    _ sessionId: String, entryId: String, decision: BotSshAccessDecision, level: BotSshGrantLevel? = nil
+  ) async throws {
+    var params: JSONObject = [
+      "sessionId": .string(sessionId),
+      "entryId": .string(entryId),
+      "decision": .string(decision.rawValue),
+    ]
+    if let level { params["level"] = .string(level.rawValue) }
+    try await send("sessions.answerBotSshAccess", .object(params))
+  }
 }
