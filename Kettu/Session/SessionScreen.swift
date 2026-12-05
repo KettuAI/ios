@@ -417,11 +417,13 @@ struct SessionScreen: View {
           outlineAnchor: outlineAnchor,
           drawnLive: drawnLive,
           isStep: isStep,
-          planIsNil: plan == nil,
+          plan: plan,
+          phase: phase,
           reduceMotion: reduceMotion,
           outlineHeld: $outlineHeld,
           outlineOpen: $outlineOpen,
           backOnline: $backOnline,
+          planOpen: $planOpen,
           jump: jump,
           messageTime: messageTime,
           scrub: scrub,
@@ -432,14 +434,13 @@ struct SessionScreen: View {
           }
         )
       )
-      // Use iOS 26+ native safeAreaBar so PlanStrip and FindBar coordinate cleanly with the liquid
-      // glass navigation bar without overlapping the title.
+      // Reserve native safeAreaBar for FindBar and workflow task crumbs; PlanStrip floats inside
+      // the conversation overlay so the top scroll-edge backdrop never masks thread content behind it.
       .kettuSafeAreaBar(edge: .top) { threadTopBar }
       .task(id: model.finding ? finder.query : nil) {
         guard model.finding else { return }
         await finder.search(model)
       }
-      .animation(.easeOut(duration: 0.2), value: plan == nil)
       .safeAreaInset(edge: .bottom, spacing: 0) { threadBottomInset(thread) }
   }
 
@@ -451,8 +452,11 @@ struct SessionScreen: View {
     // Only the blocks that can be on screen at the end rise, top to bottom, 20 ms apart.
     let firstRising = max(0, items.count - 14)
     let shown = entered || reduceMotion
+    let showsFloatingPlan = !model.finding && plan != nil
     let topMargin: CGFloat =
-      !model.host.state.isConnected && model.host.signal == .failed && step?.summary == nil ? 44 : 8
+      8
+      + (showsConnectionCapsule ? 40 : 0)
+      + (showsFloatingPlan ? 42 : 0)
     // A List, whose cells size themselves: a LazyVStack in a ScrollView livelocked its layout at
     // full CPU when scrolled, its estimates for rows taller than the screen never settling.
     // Scrolling is driven through `ThreadListScroller` rather than `ScrollViewReader` so every
@@ -586,11 +590,16 @@ struct SessionScreen: View {
     step?.summary != nil || suggestions.startedTask != nil
   }
 
+  private var showsConnectionCapsule: Bool {
+    (!model.host.state.isConnected && (model.host.signal == .failed || (isStep && model.host.signal != .offline)))
+      || (backOnline && isStep)
+  }
+
   @ViewBuilder
   private var threadTopBar: some View {
     if model.finding {
       FindBar(finder: finder, move: {}) {
-        // 先释放搜索框焦点并触发键盘对账，防止第三方输入法（如微信输入法）关闭搜索后残留底部空白。
+        // Release focus and schedule a keyboard reconcile so third-party IMEs do not leave a stale bottom gap.
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         withAnimation(.easeOut(duration: 0.18)) { model.finding = false }
         finder.query = ""
@@ -598,17 +607,11 @@ struct SessionScreen: View {
       }
       .padding(.top, 6)
       .transition(.opacity)
-    } else if hasTaskCrumb || plan != nil {
-      VStack(spacing: 6) {
-        taskCrumb
-        if let plan {
-          PlanStrip(plan: plan, phase: phase, open: $planOpen)
-            .transition(.opacity)
-        }
-      }
-      .frame(maxWidth: .infinity)
-      .padding(.top, 6)
-      .padding(.bottom, 6)
+    } else if hasTaskCrumb {
+      taskCrumb
+        .frame(maxWidth: .infinity)
+        .padding(.top, 6)
+        .padding(.bottom, 6)
     }
   }
 
@@ -719,9 +722,7 @@ struct SessionScreen: View {
   /// The crumb under the title to the task: a step's own, or the one this session's card started,
   /// with how far it got or how it ended. It keeps its room while the connection capsule covers it.
   @ViewBuilder private var taskCrumb: some View {
-    let covered =
-      (!model.host.state.isConnected
-        && (model.host.signal == .failed || (isStep && model.host.signal != .offline))) || (backOnline && isStep)
+    let covered = showsConnectionCapsule
     Group {
       if let step, let task = step.summary {
         StepTaskCapsule(
@@ -2148,7 +2149,7 @@ private struct SessionPresentationAndPresenceModifier: ViewModifier {
   }
 }
 
-/// Thread-level overlays (jump chip, loading indicator, outline scrubber/list, connection banner).
+/// Thread-level overlays (jump chip, floating plan/connection capsules, loading indicator, outline scrubber/list).
 private struct SessionConversationOverlaysModifier: ViewModifier {
   let thread: ThreadState
   let model: SessionModel
@@ -2163,16 +2164,27 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
   let outlineAnchor: CGFloat
   let drawnLive: String?
   let isStep: Bool
-  let planIsNil: Bool
+  let plan: PlanEntry?
+  let phase: PlanPhase
   let reduceMotion: Bool
   @Binding var outlineHeld: Bool
   @Binding var outlineOpen: Bool
   @Binding var backOnline: Bool
+  @Binding var planOpen: Bool
   let jump: () -> Void
   let messageTime: (String) -> Double?
   let scrub: (String) -> Void
   let reveal: (String, Int?) -> Void
   let openOutlineList: (CGFloat) -> Void
+
+  private var showsConnectionCapsule: Bool {
+    (!model.host.state.isConnected && (model.host.signal == .failed || (isStep && model.host.signal != .offline)))
+      || (backOnline && isStep)
+  }
+
+  private var showsFloatingPlan: Bool {
+    !model.finding && plan != nil
+  }
 
   func body(content: Content) -> some View {
     content
@@ -2194,12 +2206,7 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
         .animation(.easeOut(duration: 0.18), value: farFromEnd)
       }
       .overlay(alignment: .top) {
-        Group {
-          if model.loadingOlder {
-            ProgressView().padding(.top, 12).transition(.opacity)
-          }
-        }
-        .animation(.easeOut(duration: 0.15), value: model.loadingOlder)
+        topFloatingStack
       }
       .overlay {
         // The thread fades behind the outline's card, so the card never mixes with its text.
@@ -2240,33 +2247,50 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
         await outline.refresh(model)
         track.setRows(outline.rows)
       }
-      .overlay(alignment: .top) {
-        Group {
-          if !model.host.state.isConnected, model.host.signal == .failed || (isStep && model.host.signal != .offline) {
-            ConnectionCapsule(host: model.host).transition(.opacity)
-          } else if backOnline, isStep {
-            ConnectionCapsule(host: model.host, back: true).transition(.opacity)
-          }
+      .onChange(of: model.host.state.isConnected) { was, now in
+        guard now, !was else { return }
+        backOnline = true
+        Task {
+          // Once the session is live again, what was written meanwhile goes in order.
+          try? await Task.sleep(for: .seconds(1))
+          model.sendHeld()
         }
-        .padding(.top, 6)
-        .animation(.easeOut(duration: 0.2), value: planIsNil)
-        .animation(.easeOut(duration: 0.2), value: offline)
-        .animation(.easeOut(duration: 0.2), value: model.host.signal)
-        .animation(.easeOut(duration: 0.2), value: backOnline)
-        .onChange(of: model.host.state.isConnected) { was, now in
-          guard now, !was else { return }
-          backOnline = true
-          Task {
-            // Once the session is live again, what was written meanwhile goes in order.
-            try? await Task.sleep(for: .seconds(1))
-            model.sendHeld()
-          }
-          Task {
-            try? await Task.sleep(for: .seconds(2.5))
-            backOnline = false
-          }
+        Task {
+          try? await Task.sleep(for: .seconds(2.5))
+          backOnline = false
         }
       }
+  }
+
+  /// Top-anchored floating stack over the scrolling thread so capsules never extend the top scroll-edge mask.
+  private var topFloatingStack: some View {
+    let hasTopCapsule = showsConnectionCapsule || showsFloatingPlan
+    return VStack(spacing: 6) {
+      if !model.host.state.isConnected,
+        model.host.signal == .failed || (isStep && model.host.signal != .offline)
+      {
+        ConnectionCapsule(host: model.host).transition(.opacity)
+      } else if backOnline, isStep {
+        ConnectionCapsule(host: model.host, back: true).transition(.opacity)
+      }
+      if !model.finding, let plan {
+        PlanStrip(plan: plan, phase: phase, open: $planOpen)
+          .transition(.opacity)
+      }
+      if model.loadingOlder {
+        ProgressView()
+          .padding(.top, hasTopCapsule ? 2 : 4)
+          .allowsHitTesting(false)
+          .transition(.opacity)
+      }
+    }
+    .padding(.top, 8)
+    .animation(.easeOut(duration: 0.2), value: plan == nil)
+    .animation(.easeOut(duration: 0.2), value: model.finding)
+    .animation(.easeOut(duration: 0.2), value: offline)
+    .animation(.easeOut(duration: 0.2), value: model.host.signal)
+    .animation(.easeOut(duration: 0.2), value: backOnline)
+    .animation(.easeOut(duration: 0.15), value: model.loadingOlder)
   }
 }
 
