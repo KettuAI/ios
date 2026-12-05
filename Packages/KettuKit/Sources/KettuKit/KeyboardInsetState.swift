@@ -395,9 +395,10 @@ public struct KeyboardInsetState: Equatable, Sendable {
       return commit(inset: 0, visible: false, animation: .immediate)
     }
 
-    // While a valid show/resize notification animation is still running for an active responder,
-    // wait for it to settle before trusting a guide snapshot.
-    if let lockUntil = notificationLockUntil, now < lockUntil {
+    // 仅当当前处于有效键盘展示/高度调整动画的锁定期内，才暂缓用过渡期 guide 覆盖目标高度；
+    // 若当前底部垫高仍为 0（例如模态选择器刚关闭、此前隐藏动画锁尚未过期），则立即按实时 guide 抬起输入框，
+    // 避免输入框隐藏在输入法下方。
+    if isKeyboardVisible, let lockUntil = notificationLockUntil, now < lockUntil {
       return noChange()
     }
 

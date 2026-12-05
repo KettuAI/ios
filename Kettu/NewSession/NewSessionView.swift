@@ -320,9 +320,25 @@ struct NewSessionView: View {
     .measureMenuSafeTop($safeTop)
     .navigationDestination(item: $route) { RouteView(route: $0) }
     .onChange(of: route) { _, next in if next != nil { card = nil } }
-    .onChange(of: openingFolder) { _, open in if open { card = nil } }
-    .onChange(of: choosingWorktree) { _, open in if open { card = nil } }
-    .onChange(of: choosingWorkflow) { _, open in if open { card = nil } }
+    .onChange(of: openingFolder) { wasOpen, open in
+      if open { card = nil } else if wasOpen { keyboard.scheduleReconcileAfterModalDismiss() }
+    }
+    .onChange(of: choosingWorktree) { wasOpen, open in
+      if open { card = nil } else if wasOpen { keyboard.scheduleReconcileAfterModalDismiss() }
+    }
+    .onChange(of: choosingWorkflow) { wasOpen, open in
+      if open { card = nil } else if wasOpen { keyboard.scheduleReconcileAfterModalDismiss() }
+    }
+    // 系统相册、相机或文件选择器关闭后立即对账键盘高度，防止上传附件后输入框被输入法遮挡
+    .onChange(of: choosingPhotos) { wasOpen, open in
+      if wasOpen && !open { keyboard.scheduleReconcileAfterModalDismiss() }
+    }
+    .onChange(of: takingPhoto) { wasOpen, open in
+      if wasOpen && !open { keyboard.scheduleReconcileAfterModalDismiss() }
+    }
+    .onChange(of: choosingFiles) { wasOpen, open in
+      if wasOpen && !open { keyboard.scheduleReconcileAfterModalDismiss() }
+    }
     .onDisappear { card = nil }
     .animation(.easeOut(duration: 0.2), value: prompt.isEmpty)
     .task { if app.star.shown(app) { await app.star.refresh(app) } }

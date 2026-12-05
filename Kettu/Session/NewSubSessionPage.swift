@@ -107,6 +107,16 @@ struct NewSubSessionPage: View {
       Text(failure ?? "")
     }
     .attachmentPickers(drafts, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
+    // 系统附件选择器关闭后立即对账键盘高度，避免输入框藏在输入法下方
+    .onChange(of: choosingPhotos) { wasOpen, open in
+      if wasOpen && !open { keyboard.scheduleReconcileAfterModalDismiss() }
+    }
+    .onChange(of: takingPhoto) { wasOpen, open in
+      if wasOpen && !open { keyboard.scheduleReconcileAfterModalDismiss() }
+    }
+    .onChange(of: choosingFiles) { wasOpen, open in
+      if wasOpen && !open { keyboard.scheduleReconcileAfterModalDismiss() }
+    }
     .onAppear {
       if drafts == nil { drafts = DraftAttachments(host: host) }
     }

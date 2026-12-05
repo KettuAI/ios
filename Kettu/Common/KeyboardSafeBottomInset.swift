@@ -26,6 +26,8 @@ final class KeyboardInsetObserver {
   @ObservationIgnored private var hasPendingPublish = false
   @ObservationIgnored private var pendingPublishAnimation: KeyboardInsetAnimation = .immediate
   @ObservationIgnored private var deferredReconcileTask: Task<Void, Never>?
+  /// 已挂接完成回调的模态转场协调器标识，避免重复注册同一个关闭动画回调。
+  @ObservationIgnored private var observedDismissCoordinatorID: ObjectIdentifier?
 
   init() {
     bridge.owner = self
@@ -86,6 +88,18 @@ final class KeyboardInsetObserver {
     )
     center.addObserver(
       bridge,
+      selector: #selector(NotificationBridge.textDidBeginEditing(_:)),
+      name: UITextView.textDidBeginEditingNotification,
+      object: nil
+    )
+    center.addObserver(
+      bridge,
+      selector: #selector(NotificationBridge.textDidBeginEditing(_:)),
+      name: UITextField.textDidBeginEditingNotification,
+      object: nil
+    )
+    center.addObserver(
+      bridge,
       selector: #selector(NotificationBridge.textDidEndEditing(_:)),
       name: UITextView.textDidEndEditingNotification,
       object: nil
@@ -106,31 +120,35 @@ final class KeyboardInsetObserver {
 
   func attach(to view: KeyboardInsetAnchorView) {
     guard anchorView !== view else { return }
+    // 先解绑旧锚点，防止旧视图退场时的 willMove(toWindow: nil) 误把当前状态置为未挂载。
+    anchorView?.observer = nil
     anchorView = view
     view.observer = self
     if view.window != nil {
-      handleWindowAttachmentChanged(attached: true)
+      handleWindowAttachmentChanged(attached: true, from: view)
       scheduleReconcileAfterWindowAttach()
     }
   }
 
-  /// Fast-path reconciliation safe to call from scroll-phase idle callbacks without subscribing
-  /// the caller to `@Observable` properties.
+  /// 供滚动空闲回调调用的轻量对账：既有未归零垫高时防残余空白，也在输入框已聚焦但垫高卡在 0 时补救。
   func reconcileIfNeeded() {
-    guard state.bottomInset > 0 || state.isKeyboardVisible || publishedInset > 0 || publishedVisible else { return }
+    let hasInset = state.bottomInset > 0 || state.isKeyboardVisible || publishedInset > 0 || publishedVisible
+    let hasActiveResponder = anchorView?.window.map(UIResponder.hasActiveTextInputFirstResponder(in:)) ?? false
+    guard hasInset || hasActiveResponder else { return }
     reconcileNow()
   }
 
-  /// Immediately reconciles the tracked inset against window attachment, modal coverage,
-  /// active text-input responder, and live `UIKeyboardLayoutGuide` overlap.
+  /// 立即根据窗口挂载、模态遮挡、当前可编辑第一响应者与实时 `UIKeyboardLayoutGuide` 对账底部垫高。
   func reconcileNow() {
     guard let view = anchorView, let window = view.window else {
       let update = state.windowAttachmentChanged(attached: false)
       apply(update)
       return
     }
+    ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
-    let covered = Self.isCoveredByPresentedModal(from: view)
+    let covered = Self.coveringPresentedModal(from: view) != nil
+    observeModalDismissalIfNeeded(from: view)
     let hasResponder = UIResponder.hasActiveTextInputFirstResponder(in: window)
     let guideInset = additionalInset(fromGuideFrame: view.currentGuideFrame, view: view, window: window)
     let update = state.reconcile(
@@ -142,22 +160,34 @@ final class KeyboardInsetObserver {
     apply(update)
   }
 
-  /// Schedules a deferred reconciliation pass (e.g. after returning to a window or foreground).
-  func scheduleReconcile(delayMilliseconds: Int = 180) {
+  /// 安排延迟对账；当 `retryIfStillHidden` 开启且首拍后仍未抬起时，会在转场结束后再复核一次。
+  func scheduleReconcile(delayMilliseconds: Int = 180, retryIfStillHidden: Bool = false) {
     deferredReconcileTask?.cancel()
     deferredReconcileTask = Task { @MainActor [weak self] in
       if delayMilliseconds > 0 {
         try? await Task.sleep(for: .milliseconds(delayMilliseconds))
       }
+      guard !Task.isCancelled, let self else { return }
+      self.reconcileNow()
+      guard retryIfStillHidden, !self.state.isKeyboardVisible else { return }
+      try? await Task.sleep(for: .milliseconds(240))
       guard !Task.isCancelled else { return }
-      self?.reconcileNow()
+      self.reconcileNow()
     }
+  }
+
+  /// 系统图片/文件/相机选择器或弹窗关闭后调用，清除遮挡期残留的 guide 缓存并安排两拍兜底对账。
+  func scheduleReconcileAfterModalDismiss() {
+    anchorView?.invalidateReportedGuideFrame()
+    reconcileNow()
+    scheduleReconcile(delayMilliseconds: 150, retryIfStillHidden: true)
   }
 
   // MARK: Anchor Callbacks
 
-  fileprivate func handleWindowAttachmentChanged(attached: Bool) {
-    if let window = anchorView?.window, attached {
+  fileprivate func handleWindowAttachmentChanged(attached: Bool, from view: KeyboardInsetAnchorView) {
+    guard anchorView === view else { return }
+    if let window = view.window, attached {
       syncSceneFlags(from: window)
     }
     let update = state.windowAttachmentChanged(attached: attached)
@@ -168,16 +198,22 @@ final class KeyboardInsetObserver {
     DispatchQueue.main.async { [weak self] in
       self?.reconcileNow()
     }
-    scheduleReconcile(delayMilliseconds: 180)
+    scheduleReconcile(delayMilliseconds: 180, retryIfStillHidden: true)
   }
 
-  fileprivate func handleGuideFrameChanged(_ guideFrame: KeyboardRect) {
-    guard let view = anchorView, let window = view.window else { return }
+  /// 处理 `UIKeyboardLayoutGuide` 实时变化；返回 true 表示已采纳该帧，false 表示因模态遮挡被暂缓
+  /// （此时调用方不应更新去重缓存，以免遮挡解除后漏掉恢复事件）。
+  fileprivate func handleGuideFrameChanged(_ guideFrame: KeyboardRect, from view: KeyboardInsetAnchorView) -> Bool {
+    guard anchorView === view, let window = view.window else { return false }
+    ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
-    let covered = Self.isCoveredByPresentedModal(from: view)
+    let covered = Self.coveringPresentedModal(from: view) != nil
+    observeModalDismissalIfNeeded(from: view)
     if covered != state.isCoveredByModal {
       apply(state.modalCoverageChanged(covered: covered))
-      if covered { return }
+    }
+    if covered {
+      return false
     }
     let inset = additionalInset(fromGuideFrame: guideFrame, view: view, window: window)
     let hasResponder = UIResponder.hasActiveTextInputFirstResponder(in: window)
@@ -187,6 +223,7 @@ final class KeyboardInsetObserver {
       now: ProcessInfo.processInfo.systemUptime
     )
     apply(update)
+    return true
   }
 
   /// Reconciles the bottom inset whenever container bounds, window size, or hardware safe area
@@ -203,11 +240,13 @@ final class KeyboardInsetObserver {
       apply(state.windowAttachmentChanged(attached: false))
       return
     }
+    ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
-    let covered = Self.isCoveredByPresentedModal(from: view)
+    let covered = Self.coveringPresentedModal(from: view) != nil
     if covered != state.isCoveredByModal {
       apply(state.modalCoverageChanged(covered: covered))
     }
+    observeModalDismissalIfNeeded(from: view)
     let animation = Self.animation(from: notification)
     let isLocal = (notification.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? NSNumber)?.boolValue
     let inset = additionalInset(from: notification, view: view, window: window)
@@ -218,6 +257,10 @@ final class KeyboardInsetObserver {
       now: ProcessInfo.processInfo.systemUptime
     )
     apply(update)
+    if inset > 0 && !state.isKeyboardVisible {
+      // 若非零键盘通知因模态退场竞态或跨进程转场被暂缓，在转场结束后自动补账
+      scheduleReconcile(delayMilliseconds: 150, retryIfStillHidden: true)
+    }
   }
 
   fileprivate func handleKeyboardDidChange(_ notification: Notification) {
@@ -225,15 +268,20 @@ final class KeyboardInsetObserver {
       apply(state.windowAttachmentChanged(attached: false))
       return
     }
+    ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
-    let covered = Self.isCoveredByPresentedModal(from: view)
+    let covered = Self.coveringPresentedModal(from: view) != nil
     if covered != state.isCoveredByModal {
       apply(state.modalCoverageChanged(covered: covered))
     }
+    observeModalDismissalIfNeeded(from: view)
     let isLocal = (notification.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? NSNumber)?.boolValue
     let inset = additionalInset(from: notification, view: view, window: window)
     let update = state.keyboardDidChange(inset: inset, isLocal: isLocal)
     apply(update)
+    if inset > 0 && !state.isKeyboardVisible {
+      scheduleReconcile(delayMilliseconds: 150, retryIfStillHidden: true)
+    }
   }
 
   fileprivate func handleKeyboardWillHide(_ notification: Notification) {
@@ -255,7 +303,7 @@ final class KeyboardInsetObserver {
       hasTextInputFirstResponder: hasResponder
     )
     apply(update)
-    scheduleReconcile(delayMilliseconds: 180)
+    scheduleReconcile(delayMilliseconds: 180, retryIfStillHidden: true)
   }
 
   fileprivate func handleSceneBackground() {
@@ -266,6 +314,17 @@ final class KeyboardInsetObserver {
       hasTextInputFirstResponder: hasResponder
     )
     apply(update)
+  }
+
+  fileprivate func handleTextDidBeginEditing(_ notification: Notification) {
+    guard let view = anchorView, let window = view.window else { return }
+    if let editedView = notification.object as? UIView, editedView.window !== window {
+      return
+    }
+    ensureWindowAttached(view: view, window: window)
+    observeModalDismissalIfNeeded(from: view)
+    // 输入框重新获得焦点时补一次对账，避免模态刚退场期间丢失键盘通知导致输入框藏在键盘下方。
+    scheduleReconcile(delayMilliseconds: 120, retryIfStillHidden: true)
   }
 
   fileprivate func handleTextDidEndEditing(_ notification: Notification) {
@@ -279,6 +338,36 @@ final class KeyboardInsetObserver {
   }
 
   // MARK: Geometry & Publishing Helpers
+
+  /// 若当前锚点确实已在 window 内但状态机仍记录为未挂载，自动同步为已挂载。
+  private func ensureWindowAttached(view: KeyboardInsetAnchorView, window: UIWindow) {
+    guard anchorView === view, view.window === window, !state.isAttachedToWindow else { return }
+    apply(state.windowAttachmentChanged(attached: true))
+  }
+
+  /// 若祖先控制器链上有正在转场（尤其是退场）的模态控制器，挂接其完成回调，
+  /// 转场结束瞬间清除 guide 缓存并重新对账。
+  private func observeModalDismissalIfNeeded(from view: UIView) {
+    guard
+      let coordinator = Self.presentedExternalModals(from: view)
+        .compactMap(\.transitionCoordinator)
+        .first
+    else {
+      return
+    }
+    let coordinatorID = ObjectIdentifier(coordinator as AnyObject)
+    guard observedDismissCoordinatorID != coordinatorID else { return }
+    observedDismissCoordinatorID = coordinatorID
+    _ = coordinator.animate(alongsideTransition: nil) { [weak self] _ in
+      DispatchQueue.main.async { [weak self] in
+        guard let self else { return }
+        if self.observedDismissCoordinatorID == coordinatorID {
+          self.observedDismissCoordinatorID = nil
+        }
+        self.scheduleReconcileAfterModalDismiss()
+      }
+    }
+  }
 
   private func syncSceneFlags(from window: UIWindow) {
     let activation = window.windowScene?.activationState
@@ -404,9 +493,8 @@ final class KeyboardInsetObserver {
     }
   }
 
-  /// Returns true when any ancestor view controller of `view` is presenting another modal view
-  /// controller on top of it (such as a sheet, full-screen cover, or system picker).
-  private static func isCoveredByPresentedModal(from view: UIView) -> Bool {
+  /// 查找当前视图祖先控制器链上所有覆盖在外的模态控制器（包含正在退场中的实例）。
+  private static func presentedExternalModals(from view: UIView) -> [UIViewController] {
     var ancestors: [UIViewController] = []
     var current: UIResponder? = view.next
     while let responder = current {
@@ -415,14 +503,22 @@ final class KeyboardInsetObserver {
       }
       current = responder.next
     }
+    var modals: [UIViewController] = []
     for controller in ancestors {
       if let presented = controller.presentedViewController,
-        !ancestors.contains(where: { $0 === presented })
+        !ancestors.contains(where: { $0 === presented }),
+        !modals.contains(where: { $0 === presented })
       {
-        return true
+        modals.append(presented)
       }
     }
-    return false
+    return modals
+  }
+
+  /// 返回当前仍在有效遮挡底层的模态控制器；正在退场（`isBeingDismissed`）的模态不视为遮挡，
+  /// 避免相册/文件/相机选择器关闭过渡期间拦截底层输入框的键盘弹出通知。
+  private static func coveringPresentedModal(from view: UIView) -> UIViewController? {
+    presentedExternalModals(from: view).first { !$0.isBeingDismissed }
   }
 
   /// Selector-based `NotificationCenter` receiver isolated on `MainActor` to avoid non-Sendable
@@ -464,6 +560,10 @@ final class KeyboardInsetObserver {
 
     @objc func didEnterBackground(_ notification: Notification) {
       owner?.handleSceneBackground()
+    }
+
+    @objc func textDidBeginEditing(_ notification: Notification) {
+      owner?.handleTextDidBeginEditing(notification)
     }
 
     @objc func textDidEndEditing(_ notification: Notification) {
@@ -532,18 +632,23 @@ final class KeyboardInsetAnchorView: UIView {
     super.willMove(toWindow: newWindow)
     if newWindow == nil {
       resetTrackedGeometry()
-      observer?.handleWindowAttachmentChanged(attached: false)
+      observer?.handleWindowAttachmentChanged(attached: false, from: self)
     }
   }
 
   override func didMoveToWindow() {
     super.didMoveToWindow()
     let attached = window != nil
-    observer?.handleWindowAttachmentChanged(attached: attached)
+    observer?.handleWindowAttachmentChanged(attached: attached, from: self)
     if attached {
       resetTrackedGeometry()
       observer?.scheduleReconcileAfterWindowAttach()
     }
+  }
+
+  /// 清除已上报的 guide 缓存，确保模态退场或重新对账后下一次布局变化必能重新上报。
+  func invalidateReportedGuideFrame() {
+    lastReportedGuideFrame = nil
   }
 
   override func safeAreaInsetsDidChange() {
@@ -578,7 +683,7 @@ final class KeyboardInsetAnchorView: UIView {
       lastBoundsSize = bounds.size
       lastWindowSize = windowSize
       lastWindowSafeAreaBottom = windowBottomSafeArea
-      lastReportedGuideFrame = currentGuideFrame
+      lastReportedGuideFrame = nil
       observer?.handleContainerGeometryChanged()
       return
     }
@@ -586,8 +691,9 @@ final class KeyboardInsetAnchorView: UIView {
     guard reportGuideDelta else { return }
     let guideFrame = currentGuideFrame
     if Self.guideFrameChanged(lastReportedGuideFrame, guideFrame) {
-      lastReportedGuideFrame = guideFrame
-      observer?.handleGuideFrameChanged(guideFrame)
+      if observer?.handleGuideFrameChanged(guideFrame, from: self) == true {
+        lastReportedGuideFrame = guideFrame
+      }
     }
   }
 
