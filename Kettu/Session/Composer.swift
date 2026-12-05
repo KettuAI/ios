@@ -11,6 +11,8 @@ struct ComposerArea: View {
   let session: SessionView
   /// Bot coordinator context forwarded by `BotChatView` when presenting a Bot main session.
   var botContext: BotChatHeaderContext? = nil
+  /// 真实底部停靠键盘观察器，用于控制托盘底行与排队栈的折叠态，避免无键盘时因焦点滞留误隐藏主机与项目信息。
+  var keyboard: KeyboardInsetObserver? = nil
   @State private var focused = false
   @State private var highlighted = 0
   @State private var choosingPhotos = false
@@ -46,6 +48,10 @@ struct ComposerArea: View {
   private var connected: Bool { model.host.state.isConnected }
   private var reconnecting: Bool { model.host.state == .reconnecting || model.host.state == .connecting }
   private var offline: Bool { !connected && !reconnecting }
+  /// 底部是否存在真实停靠软键盘；优先跟随键盘观察器，未传入时回退到输入焦点态。
+  private var isKeyboardDocked: Bool {
+    ComposerTrayPlaceLayout.shouldFoldTray(keyboardVisible: keyboard?.isVisible, focused: focused)
+  }
 
   /// Whether this composer belongs to a Bot coordinator main session.
   private var isBotMainComposer: Bool {
@@ -283,7 +289,7 @@ struct ComposerArea: View {
           running: running,
           open: $queueOpen,
           composerTopY: trayTop,
-          keyboardFocused: focused,
+          keyboardFocused: isKeyboardDocked,
           tuckedUnderTray: canTuckUnderTray
         )
         .zIndex(0)
@@ -299,7 +305,7 @@ struct ComposerArea: View {
         .padding(.bottom, 7)
         .transition(.move(edge: .bottom).combined(with: .opacity))
       }
-      ComposerTray(dimmed: !connected && !reconnecting, folded: focused) {
+      ComposerTray(dimmed: !connected && !reconnecting, folded: isKeyboardDocked) {
         if historyOpen {
           HistoryList(
             project: isBotMainComposer

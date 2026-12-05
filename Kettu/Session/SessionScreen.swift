@@ -641,7 +641,7 @@ struct SessionScreen: View {
           botApprovalDock
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else {
-          ComposerArea(model: model, session: thread.session, botContext: botHeader)
+          ComposerArea(model: model, session: thread.session, botContext: botHeader, keyboard: keyboard)
         }
       }
       .animation(.easeOut(duration: 0.22), value: model.dockRequest?.id)

@@ -689,7 +689,11 @@ struct BotChatView: View {
     let options = firstOptions(for: bot)
     let modeOption = options.first { $0.category == .mode }
 
-    return ComposerTray(dimmed: !connected, folded: firstFocused) {
+    let trayFolded = ComposerTrayPlaceLayout.shouldFoldTray(
+      keyboardVisible: firstKeyboard.isVisible,
+      focused: firstFocused
+    )
+    return ComposerTray(dimmed: !connected, folded: trayFolded) {
       VStack(alignment: .leading, spacing: 10) {
         Group {
           if connected {

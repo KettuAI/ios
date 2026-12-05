@@ -40,6 +40,12 @@ public enum ComposerTrayPlaceLayout {
       return ""
     }
   }
+
+  /// 判断输入托盘底部栏（主机名、项目、上下文等）是否应当折叠隐藏。
+  /// 接入键盘观察器时，仅在底部真实存在停靠软键盘时折叠，避免 Face ID 认证弹窗或外接键盘下焦点滞留导致无键盘却误隐藏底栏。
+  public static func shouldFoldTray(keyboardVisible: Bool?, focused: Bool) -> Bool {
+    keyboardVisible ?? focused
+  }
 }
 
 /// Resolved full workspace location details displayed in the Session info sheet.
