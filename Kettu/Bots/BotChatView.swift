@@ -363,7 +363,13 @@ struct BotChatView: View {
           guard let target = resolvedChat else { return }
           deleteTarget = target
         }
-        : nil
+        : nil,
+      onOpenMemory: {
+        app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .memory)))
+      },
+      onOpenSpace: {
+        app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .space)))
+      }
     )
   }
 
@@ -1097,6 +1103,8 @@ struct BotChatHeaderContext {
   var onSetDefaultChat: (() -> Void)? = nil
   var onArchiveChat: (() -> Void)? = nil
   var onDeleteChat: (() -> Void)? = nil
+  var onOpenMemory: (() -> Void)? = nil
+  var onOpenSpace: (() -> Void)? = nil
 }
 
 /// 兼容旧引用的快捷派发标签（保留以免旧文件失效）。
@@ -1236,12 +1244,22 @@ struct BotNavTrailingActions: View {
             }
           }
       }
-      .accessibilityLabel(Text("Tasks, Memory & Space"))
+      .accessibilityLabel(Text("Tasks"))
 
       Menu {
         Section {
           Button(action: context.onOpenInfo) {
-            Label("Tasks, Memory & Space", image: .taskDaily)
+            Label("Tasks", image: .taskDaily)
+          }
+          if let onOpenMemory = context.onOpenMemory {
+            Button(action: onOpenMemory) {
+              Label("Memory", image: .brain)
+            }
+          }
+          if let onOpenSpace = context.onOpenSpace {
+            Button(action: onOpenSpace) {
+              Label("Space", image: .folder)
+            }
           }
           Button(action: context.onOpenProjects) {
             Label("Resources & grants", image: .shieldCheck)
