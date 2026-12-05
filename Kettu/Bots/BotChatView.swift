@@ -277,15 +277,11 @@ struct BotChatView: View {
         didApplyQuote = true
         firstFocused = true
       }
-      host.showBot(botId, chatSessionId: resolvedSessionId)
     }
     .onChange(of: resolvedSessionId) { _, sid in
       if sid != nil { firstCard = nil }
-      host.showBot(botId, chatSessionId: sid)
     }
-    .onDisappear {
-      host.showBot(nil)
-    }
+    .trackBotVisibility(host: host, botId: botId, chatSessionId: resolvedSessionId)
     .onChange(of: waitingWorkItems.map(\.id)) { old, new in
       if new.contains(where: { !old.contains($0) }) || new.isEmpty {
         messageInstead = false

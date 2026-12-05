@@ -70,12 +70,7 @@ struct BotPage: View {
       }
       _ = await proposals
     }
-    .onAppear {
-      host.showBot(botId)
-    }
-    .onDisappear {
-      host.showBot(nil)
-    }
+    .trackBotVisibility(host: host, botId: botId)
   }
 
   private func content(_ bot: BotView) -> some View {
@@ -267,7 +262,7 @@ struct BotPage: View {
           avatar: bot.avatar,
           size: 28,
           status: bot.status,
-          unread: bot.unread,
+          unread: false,
           isPrivate: bot.isPrivate,
           offline: !online,
           host: host,
@@ -891,5 +886,60 @@ struct BotPausedCallsSheet: View {
       }
     }
     .presentationDetents([.medium, .large])
+  }
+}
+
+/// 在页面生命周期内按独立 token 向 `HostModel` 登记当前正在查看的 Bot 与对话：
+/// - 出现时入栈，离开时仅撤销自身 token，避免导航推入/返回时旧页面的 `onDisappear` 误清前景状态；
+/// - 同一页面切换宿主机、`botId` 或 `chatSessionId`（如空白对话发出首条消息）时，自动迁移或原地更新声明。
+private struct BotVisibilityModifier: ViewModifier {
+  let host: HostModel
+  let botId: String
+  let chatSessionId: String?
+
+  @State private var screen = UUID()
+  @State private var isVisible = false
+  @State private var claimedHost: HostModel?
+
+  private struct ClaimKey: Equatable {
+    let hostIdentity: ObjectIdentifier
+    let botId: String
+    let chatSessionId: String?
+  }
+
+  private var claimKey: ClaimKey {
+    ClaimKey(hostIdentity: ObjectIdentifier(host), botId: botId, chatSessionId: chatSessionId)
+  }
+
+  func body(content: Content) -> some View {
+    content
+      .onAppear {
+        isVisible = true
+        applyClaim()
+      }
+      .onChange(of: claimKey) { _, _ in
+        guard isVisible else { return }
+        applyClaim()
+      }
+      .onDisappear {
+        isVisible = false
+        claimedHost?.botDisappear(screen)
+        claimedHost = nil
+      }
+  }
+
+  private func applyClaim() {
+    if let previous = claimedHost, previous !== host {
+      previous.botDisappear(screen)
+    }
+    claimedHost = host
+    host.botAppear(screen, botId: botId, chatSessionId: chatSessionId)
+  }
+}
+
+extension View {
+  /// 按独立页面 token 上报当前前台可见的 Bot（以及可选的具体对话会话），用于同步主机已读与未读状态。
+  func trackBotVisibility(host: HostModel, botId: String, chatSessionId: String? = nil) -> some View {
+    modifier(BotVisibilityModifier(host: host, botId: botId, chatSessionId: chatSessionId))
   }
 }

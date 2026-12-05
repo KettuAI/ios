@@ -185,6 +185,16 @@ public struct HostCache: Sendable {
     botChannels = list.channels
   }
 
+  /// 本地乐观清除指定 Bot 的未读标记（在 `bots.show` 回推到达前先消除红/蓝点延迟）。
+  /// 仅当该 Bot 当前确实处于未读态时执行更新并返回 `true`。
+  @discardableResult
+  public mutating func clearBotUnread(_ botId: String) -> Bool {
+    guard var bot = bots[botId], bot.unread else { return false }
+    bot.unread = false
+    bots[botId] = bot
+    return true
+  }
+
   /// Replaces the installed plugin Bot channel snapshots with `channels`.
   public mutating func load(botChannels channels: [BotChannelView]) {
     botChannels = channels
