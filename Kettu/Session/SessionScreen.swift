@@ -219,6 +219,7 @@ struct SessionScreen: View {
       }
     }
     .toolbarVisibility(.hidden, for: .tabBar)
+    .toolbarVisibility(.visible, for: .navigationBar)
     .navigationBarBackButtonHidden(showsBadgedBackButton)
     .background {
       InteractivePopEnabler(enabled: showsBadgedBackButton, allowPop: menu == nil && !planOpen)
@@ -469,6 +470,13 @@ struct SessionScreen: View {
     .sheet(item: Binding(get: { model.pendingEditFacts }, set: { model.pendingEditFacts = $0 })) { facts in
       EditFromHereSheet(model: model, facts: facts)
     }
+    .sheet(isPresented: $planOpen) {
+      if let plan {
+        PlanListSheet(plan: plan, phase: phase) { planOpen = false }
+          .presentationDetents([.medium, .large])
+          .presentationDragIndicator(.visible)
+      }
+    }
     .environment(
       \.openPullRequest,
       OpenPullRequestAction { url in
@@ -595,13 +603,13 @@ struct SessionScreen: View {
         track.setRows(outline.rows)
       }
       .overlay(alignment: .top) { connectionOverlay(offline: offline) }
-      .safeAreaInset(edge: .top, spacing: 0) { threadTopInset }
+      // 使用 iOS 26+ 原生 safeAreaBar 与液态玻璃导航栏协同排版，避免 PlanStrip / FindBar 侵入标题栏。
+      .kettuSafeAreaBar(edge: .top) { threadTopBar }
       .task(id: model.finding ? finder.query : nil) {
         guard model.finding else { return }
         await finder.search(model)
       }
       .animation(.easeOut(duration: 0.2), value: plan == nil)
-      .overlay(alignment: .top) { planList }
       .safeAreaInset(edge: .bottom, spacing: 0) { threadBottomInset(thread) }
   }
 
@@ -708,124 +716,124 @@ struct SessionScreen: View {
     .defaultScrollAnchor(.bottom)
     .scrollDismissesKeyboard(.interactively)
 
-    return baseList
-    // One rounded reading for both the distance to the end and the outline: to 2 pt within 160 pt of
-    // the end, to 12 pt further up, so most scrolling changes nothing.
-    .onScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
-      ThreadOutlineScroll.quantized(
-        contentOffsetY: Double(geometry.contentOffset.y),
-        contentHeight: Double(geometry.contentSize.height),
-        containerHeight: Double(geometry.containerSize.height),
-        topInset: Double(geometry.contentInsets.top),
-        bottomInset: Double(geometry.contentInsets.bottom)
-      )
-    } action: { old, scroll in
-      let new = CGFloat(scroll.toEnd)
-      let oldToEnd = CGFloat(old.toEnd)
-      if (new > 120) != farFromEnd { farFromEnd = new > 120 }
-      // Following stops on the user's own drag up, never on new output.
-      if scrollState.dragging && new > oldToEnd + 2 && following {
-        following = false
-      } else if following && !scrollState.dragging && scrollState.phase == .idle && new > oldToEnd + 2 {
-        // A row that grew once drawn, as a card that reads its state, keeps the end in view.
-        scrollToEnd(animated: false, requireIdle: true)
+    return
+      baseList
+      // One rounded reading for both the distance to the end and the outline: to 2 pt within 160 pt of
+      // the end, to 12 pt further up, so most scrolling changes nothing.
+      .onScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
+        ThreadOutlineScroll.quantized(
+          contentOffsetY: Double(geometry.contentOffset.y),
+          contentHeight: Double(geometry.contentSize.height),
+          containerHeight: Double(geometry.containerSize.height),
+          topInset: Double(geometry.contentInsets.top),
+          bottomInset: Double(geometry.contentInsets.bottom)
+        )
+      } action: { old, scroll in
+        let new = CGFloat(scroll.toEnd)
+        let oldToEnd = CGFloat(old.toEnd)
+        if (new > 120) != farFromEnd { farFromEnd = new > 120 }
+        // Following stops on the user's own drag up, never on new output.
+        if scrollState.dragging && new > oldToEnd + 2 && following {
+          following = false
+        } else if following && !scrollState.dragging && scrollState.phase == .idle && new > oldToEnd + 2 {
+          // A row that grew once drawn, as a card that reads its state, keeps the end in view.
+          scrollToEnd(animated: false, requireIdle: true)
+        }
+        if new < 40 && (!following || newBelow) {
+          following = true
+          newBelow = false
+        }
+        track.setFollowing(following)
+        track.apply(scroll)
       }
-      if new < 40 && (!following || newBelow) {
-        following = true
-        newBelow = false
+      .onChange(of: following, initial: true) { _, now in
+        track.setFollowing(now)
       }
-      track.setFollowing(following)
-      track.apply(scroll)
-    }
-    .onChange(of: following, initial: true) { _, now in
-      track.setFollowing(now)
-    }
-    .onScrollGeometryChange(for: Bool.self) {
-      $0.contentOffset.y + $0.contentInsets.top > 4
-    } action: { _, now in
-      underBar = now
-    }
-    .overlay(alignment: .top) { TopBarGround(shown: underBar) }
-    .onScrollPhaseChange { _, phase in
-      scrollState.dragging = phase == .interacting
-      track.setScrolling(phase == .interacting || phase == .decelerating)
-      if phase == .interacting {
-        followPace.cancel()
-        listScroller.cancel()
-        if planOpen { closePlan() }
+      .onScrollGeometryChange(for: Bool.self) {
+        $0.contentOffset.y + $0.contentInsets.top > 4
+      } action: { _, now in
+        underBar = now
       }
-      scrollState.phase = phase
-      if phase == .idle {
-        keyboard.reconcileIfNeeded()
-        if wantsEarlier { drawEarlier() }
-      }
-    }
-    #if DEBUG
-      // The scroll bench moves the list as a finger would, so following lets go of the end.
-      .onChange(of: SessionBench.shared.driving) { _, driving in
-        scrollState.dragging = driving
-        track.setScrolling(driving)
-      }
-    #endif
-    .onChange(of: items.dropFirst(start).first?.id) {
-      // Drawn above the item that was on top, which stays where it was, or below the end
-      // while the thread follows it.
-      track.invalidateOffscreen()
-      guard let top = keptTop else { return }
-      keptTop = nil
-      if following {
-        scrollToEnd(animated: false)
-      } else {
-        scrollToEntry(top, animated: false)
-      }
-    }
-    .onAppear {
-      if following { scrollToEnd(animated: false) }
-    }
-    .onChange(of: finder.current) { _, target in
-      guard model.finding, let target else { return }
-      following = false
-      reveal(target, at: finder.position(of: target))
-    }
-    .task(id: drawnLive == model.id ? model.revealOnOpen?.entryId : nil) {
-      // A search hit opened the session on one of its messages, once its live thread is drawn.
-      guard drawnLive == model.id, let target = model.revealOnOpen else { return }
-      model.revealOnOpen = nil
-      following = false
-      try? await Task.sleep(for: .milliseconds(120))
-      reveal(target.entryId, at: target.pos)
-    }
-    .onChange(of: model.mark) { old, new in
-      keepWindow(old, new)
-      if following || Self.sentByUser(old, new) {
-        following = true
-        follow()
-      } else if new.count >= old.count && !newBelow && !Self.olderOnly(old, new) {
-        newBelow = true
-      }
-    }
-    .onChange(of: thread.session.status) {
-      if following { follow() }
-    }
-    // The dock, the reply box or the queue can take the composer's place after the thread first
-    // lands at its end, and the end has to stay above whatever is there.
-    .onChange(of: bottomHeight) {
-      guard following else { return }
-      // On the next turn, once the list has the new inset.
-      scrollToEnd(animated: false)
-    }
-    .background {
-      KeyboardShowFollow(observer: keyboard) {
-        guard following, !scrollState.dragging else { return }
-        scrollToEnd(animated: false)
-        // 键盘垫高动画落定后再补滚一次，确保最新消息完整露在输入托盘上方不被遮住半截。
-        Task { @MainActor in
-          try? await Task.sleep(for: .milliseconds(280))
-          guard following, !scrollState.dragging else { return }
-          scrollToEnd(animated: false)
+      .overlay(alignment: .top) { legacyTopBarGround }
+      .onScrollPhaseChange { _, phase in
+        scrollState.dragging = phase == .interacting
+        track.setScrolling(phase == .interacting || phase == .decelerating)
+        if phase == .interacting {
+          followPace.cancel()
+          listScroller.cancel()
+        }
+        scrollState.phase = phase
+        if phase == .idle {
+          keyboard.reconcileIfNeeded()
+          if wantsEarlier { drawEarlier() }
         }
       }
-    }
+      #if DEBUG
+        // The scroll bench moves the list as a finger would, so following lets go of the end.
+        .onChange(of: SessionBench.shared.driving) { _, driving in
+          scrollState.dragging = driving
+          track.setScrolling(driving)
+        }
+      #endif
+      .onChange(of: items.dropFirst(start).first?.id) {
+        // Drawn above the item that was on top, which stays where it was, or below the end
+        // while the thread follows it.
+        track.invalidateOffscreen()
+        guard let top = keptTop else { return }
+        keptTop = nil
+        if following {
+          scrollToEnd(animated: false)
+        } else {
+          scrollToEntry(top, animated: false)
+        }
+      }
+      .onAppear {
+        if following { scrollToEnd(animated: false) }
+      }
+      .onChange(of: finder.current) { _, target in
+        guard model.finding, let target else { return }
+        following = false
+        reveal(target, at: finder.position(of: target))
+      }
+      .task(id: drawnLive == model.id ? model.revealOnOpen?.entryId : nil) {
+        // A search hit opened the session on one of its messages, once its live thread is drawn.
+        guard drawnLive == model.id, let target = model.revealOnOpen else { return }
+        model.revealOnOpen = nil
+        following = false
+        try? await Task.sleep(for: .milliseconds(120))
+        reveal(target.entryId, at: target.pos)
+      }
+      .onChange(of: model.mark) { old, new in
+        keepWindow(old, new)
+        if following || Self.sentByUser(old, new) {
+          following = true
+          follow()
+        } else if new.count >= old.count && !newBelow && !Self.olderOnly(old, new) {
+          newBelow = true
+        }
+      }
+      .onChange(of: thread.session.status) {
+        if following { follow() }
+      }
+      // The dock, the reply box or the queue can take the composer's place after the thread first
+      // lands at its end, and the end has to stay above whatever is there.
+      .onChange(of: bottomHeight) {
+        guard following else { return }
+        // On the next turn, once the list has the new inset.
+        scrollToEnd(animated: false)
+      }
+      .background {
+        KeyboardShowFollow(observer: keyboard) {
+          guard following, !scrollState.dragging else { return }
+          scrollToEnd(animated: false)
+          // 键盘垫高动画落定后再补滚一次，确保最新消息完整露在输入托盘上方不被遮住半截。
+          Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(280))
+            guard following, !scrollState.dragging else { return }
+            scrollToEnd(animated: false)
+          }
+        }
+      }
   }
 
   @ViewBuilder
@@ -914,8 +922,20 @@ struct SessionScreen: View {
     }
   }
 
+  /// 仅在 iOS 18 回退绘制顶部白底渐隐层；iOS 26+ 由系统 safeAreaBar 与液态玻璃导航栏统一承接滚边过渡。
   @ViewBuilder
-  private var threadTopInset: some View {
+  private var legacyTopBarGround: some View {
+    if #unavailable(iOS 26.0) {
+      TopBarGround(shown: underBar)
+    }
+  }
+
+  private var hasTaskCrumb: Bool {
+    step?.summary != nil || suggestions.startedTask != nil
+  }
+
+  @ViewBuilder
+  private var threadTopBar: some View {
     if model.finding {
       FindBar(finder: finder, move: {}) {
         // 先释放搜索框焦点并触发键盘对账，防止第三方输入法（如微信输入法）关闭搜索后残留底部空白。
@@ -924,16 +944,19 @@ struct SessionScreen: View {
         finder.query = ""
         keyboard.scheduleReconcile(delayMilliseconds: 120)
       }
-      .background(Palette.app.ignoresSafeArea(edges: .top))
+      .padding(.top, 6)
       .transition(.opacity)
-    } else {
-      VStack(spacing: 0) {
+    } else if hasTaskCrumb || plan != nil {
+      VStack(spacing: 6) {
         taskCrumb
         if let plan {
           PlanStrip(plan: plan, phase: phase, open: $planOpen)
             .transition(.opacity)
         }
       }
+      .frame(maxWidth: .infinity)
+      .padding(.top, 6)
+      .padding(.bottom, 6)
     }
   }
 
@@ -1202,33 +1225,6 @@ struct SessionScreen: View {
   private static func endsInError(_ entries: [ThreadEntry]) -> Bool {
     guard case .notice(let notice) = entries.last else { return false }
     return notice.severity == .error
-  }
-
-  @ViewBuilder private var planList: some View {
-    ZStack(alignment: .top) {
-      if planOpen {
-        // A tap or a drag outside closes the list and does not reach what is under it.
-        Color.clear
-          .contentShape(Rectangle())
-          .onTapGesture { closePlan() }
-          .simultaneousGesture(DragGesture(minimumDistance: 6).onChanged { _ in closePlan() })
-      }
-      if planOpen, let plan {
-        GeometryReader { geometry in
-          let maxHeight = FloatingMenuLayout.maxHeightBelow(
-            containerHeight: geometry.size.height,
-            topOffset: 0
-          )
-          PlanListCard(plan: plan, phase: phase, maxHeight: maxHeight, close: closePlan)
-            .frame(maxWidth: .infinity, alignment: .top)
-        }
-        .transition(reduceMotion ? .opacity : .scale(scale: 0.9, anchor: .top).combined(with: .opacity))
-      }
-    }
-  }
-
-  private func closePlan() {
-    withAnimation(.easeOut(duration: 0.15)) { planOpen = false }
   }
 
   /// The connection just came back, which the capsule says for a moment.
@@ -1570,7 +1566,17 @@ struct SessionScreen: View {
     sessionTitle(summary: summary, session: model.session) ?? String(localized: "New session")
   }
 
+  /// 无分支/PR 时用于双行标题副行的项目名与图标（过滤 scratch 临时目录）。
+  private var titleProject: (name: String, icon: ProjectIcon?)? {
+    guard summary?.scratch != true, let path = projectPath, !path.isEmpty else { return nil }
+    let name = model.host.projectName(path)
+    guard !name.isEmpty else { return nil }
+    return (name: name, icon: model.host.projectIcon(path))
+  }
+
   @ViewBuilder private var titleItem: some View {
+    let project = titleProject
+    let hostName = model.host.displayName.isEmpty ? nil : model.host.displayName
     if renaming {
       TextField("Title", text: $newTitle)
         .font(.headline)
@@ -1592,9 +1598,16 @@ struct SessionScreen: View {
       Button {
         toggle(.session)
       } label: {
-        StepTitleLabel(title: step?.stepName ?? displayTitle, branch: step?.summary?.branch ?? summary?.branch)
-          .frame(maxWidth: titleWidth)
-          .contentShape(Rectangle())
+        StepTitleLabel(
+          title: step?.stepName ?? displayTitle,
+          branch: step?.summary?.branch ?? summary?.branch,
+          projectName: project?.name,
+          projectIcon: project?.icon,
+          hostName: hostName,
+          hostInfo: model.host.info
+        )
+        .frame(maxWidth: titleWidth)
+        .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .accessibilityHint("Opens the session menu")
@@ -1610,7 +1623,10 @@ struct SessionScreen: View {
         toggle(.session)
       } label: {
         SessionTitleLabel(
-          title: displayTitle, branch: summary?.branch, pr: summary?.pr, subSessionOf: parent?.shownTitle,
+          title: displayTitle, branch: summary?.branch, pr: summary?.pr,
+          projectName: project?.name, projectIcon: project?.icon,
+          hostName: hostName, hostInfo: model.host.info,
+          subSessionOf: parent?.shownTitle,
           connecting: model.host.signal.isBusy || backOnline ? model.host : nil, back: backOnline,
           openOn: (viewers?.count ?? 0) + 1, showViewers: { toggle(.viewers) }
         )

@@ -29,132 +29,110 @@ struct Breathing: ViewModifier {
   }
 }
 
-/// The plan's strip, fixed under the title so it never covers the thread: the ring, which step
-/// it is, 3/5, and the step itself. A tap opens the whole plan over it.
+/// 导航栏下方居中贴合内容的原生液态玻璃计划胶囊（P1）：按步骤文字自然撑宽避免通栏大空白，
+/// 轻点弹出系统原生半高 Sheet 展示完整步骤清单。
 struct PlanStrip: View {
   let plan: PlanEntry
   let phase: PlanPhase
   @Binding var open: Bool
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     let current = plan.currentIndex.map { plan.items[$0] } ?? plan.items.last
     Button {
-      withAnimation(reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.3, dampingFraction: 0.82)) {
-        open.toggle()
-      }
+      open = true
     } label: {
-      HStack(spacing: 8) {
-        PlanProgressRing(items: plan.items, phase: phase, size: 16)
-        Text(verbatim: "\(plan.stepNumber)/\(plan.items.count)").monospacedDigit().foregroundStyle(Palette.ink3)
+      HStack(spacing: 7) {
+        PlanProgressRing(items: plan.items, phase: phase, size: 15)
+        Text(verbatim: "\(plan.stepNumber)/\(plan.items.count)")
+          .monospacedDigit()
+          .foregroundStyle(Palette.ink3)
+          .fixedSize()
         if let current {
+          Text(verbatim: "·")
+            .foregroundStyle(Palette.faint)
+            .fixedSize()
           Text(current.content)
             .fontWeight(.medium)
             .foregroundStyle(Palette.ink)
             .lineLimit(1)
             .contentTransition(.opacity)
         }
-        Spacer(minLength: 0)
-        Image(icon: .chevronDown).font(Typography.icon(13)).foregroundStyle(Palette.ink3)
+        Image(icon: .chevronDown)
+          .font(Typography.icon(13))
+          .foregroundStyle(Palette.ink3)
+          .fixedSize()
       }
-      .font(.system(size: 14))
-      .padding(.leading, 9)
-      .padding(.trailing, 10)
-      .frame(height: 36)
-      .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-      .contentShape(Rectangle())
+      .font(.system(size: 13.5))
+      .padding(.leading, 10)
+      .padding(.trailing, 11)
+      .frame(height: 34)
+      .contentShape(Capsule())
     }
     .buttonStyle(.plain)
+    .kettuGlass(in: Capsule(), interactive: true)
     .padding(.horizontal, 16)
-    .padding(.bottom, 6)
-    // The thread passes under the bar, not around the strip.
-    .background(Palette.app.ignoresSafeArea(edges: .top))
     .animation(.easeOut(duration: 0.2), value: plan.currentIndex)
     .accessibilityLabel(
       Text("Plan, step \(plan.stepNumber) of \(plan.items.count), \(current?.content ?? "")")
     )
-    .accessibilityHint(open ? "Hides the plan" : "Shows the whole plan")
+    .accessibilityHint("Shows the whole plan")
   }
 }
 
-/// The whole plan, opened over the strip: done steps checked in green and faint, the current one
-/// with a blue ring, the rest open circles. A tap on its head or a swipe up closes it.
-struct PlanListCard: View {
+/// 点击计划胶囊后唤起的系统原生半高 Sheet：采用 iOS 26 原生 Inset Grouped 列表展示全部步骤，
+/// 自动定位到当前进行中步骤，无自定义外投影与遮罩冲突。
+struct PlanListSheet: View {
   let plan: PlanEntry
   let phase: PlanPhase
-  var maxHeight: CGFloat? = nil
   let close: () -> Void
-  @State private var drag: CGFloat = 0
-
-  init(plan: PlanEntry, phase: PlanPhase, maxHeight: CGFloat? = nil, close: @escaping () -> Void) {
-    self.plan = plan
-    self.phase = phase
-    self.maxHeight = maxHeight
-    self.close = close
-  }
 
   var body: some View {
-    MenuCard(maxHeight: maxHeight, scrollToID: plan.currentIndex) {
-      ForEach(Array(plan.items.enumerated()), id: \.offset) { index, item in
-        let current = index == plan.currentIndex
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
-          StepMark(status: item.status, current: current, phase: phase)
-            .frame(width: 18)
-            .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-          Text(item.content)
-            .font(.system(size: 15, weight: current ? .medium : .regular))
-            .foregroundStyle(
-              item.status == .completed ? Palette.ink3 : current ? Palette.ink : Palette.ink2
-            )
-            .lineLimit(3)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 8)
-        .frame(minHeight: 36)
-        .id(index)
-        .accessibilityElement(children: .combine)
-        .accessibilityValue(Text(stepState(item.status, current: current)))
-      }
-    } header: {
-      Button(action: close) {
-        HStack(spacing: 8) {
-          PlanProgressRing(items: plan.items, phase: phase, size: 16)
-          Text(verbatim: "\(plan.stepNumber)/\(plan.items.count)").monospacedDigit().foregroundStyle(Palette.ink3)
-          Text("Plan").fontWeight(.medium).foregroundStyle(Palette.ink)
-          Spacer(minLength: 0)
-          Image(icon: .chevronUp).font(Typography.icon(13)).foregroundStyle(Palette.ink3)
-        }
-        .font(.system(size: 14))
-        .padding(.horizontal, 8)
-        .frame(height: 36)
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Hide the plan")
-      Divider().padding(.horizontal, 8).padding(.bottom, 4)
-    }
-    .padding(.horizontal, 16)
-    .offset(y: drag)
-    .gesture(
-      DragGesture(minimumDistance: 6)
-        .onChanged { value in
-          let y = value.translation.height
-          // Up follows the finger; down meets resistance.
-          drag = y < 0 ? y : y * 0.25
-        }
-        .onEnded { value in
-          if value.translation.height < -36 || value.predictedEndTranslation.height < -90 {
-            close()
-          } else {
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.78)) { drag = 0 }
+    NavigationStack {
+      ScrollViewReader { proxy in
+        List {
+          Section {
+            ForEach(Array(plan.items.enumerated()), id: \.offset) { index, item in
+              let current = index == plan.currentIndex
+              HStack(alignment: .firstTextBaseline, spacing: 11) {
+                StepMark(status: item.status, current: current, phase: phase)
+                  .frame(width: 18)
+                  .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+                Text(item.content)
+                  .font(.system(size: 15, weight: current ? .medium : .regular))
+                  .foregroundStyle(
+                    item.status == .completed ? Palette.ink3 : current ? Palette.ink : Palette.ink2
+                  )
+                  .lineLimit(4)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
+              .padding(.vertical, 3)
+              .id(index)
+              .accessibilityElement(children: .combine)
+              .accessibilityValue(Text(stepState(item.status, current: current)))
+            }
           }
         }
-    )
-    .accessibilityElement(children: .contain)
+        .listStyle(.insetGrouped)
+        .onAppear {
+          if let current = plan.currentIndex {
+            proxy.scrollTo(current, anchor: .center)
+          }
+        }
+      }
+      .kettuNavigationTitle(Text("Plan"), subtitle: "\(plan.stepNumber)/\(plan.items.count)")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .topBarLeading) {
+          PlanProgressRing(items: plan.items, phase: phase, size: 18)
+        }
+        .kettuSharedBackgroundHidden()
+        ToolbarItem(placement: .topBarTrailing) {
+          Button("Close", image: .close, action: close)
+        }
+      }
+    }
     .accessibilityLabel("Plan")
-    .accessibilityAction(.escape, close)
   }
 
   private func stepState(_ status: PlanItem.Status, current: Bool) -> String {
