@@ -941,7 +941,7 @@ struct SessionScreen: View {
         if thread.session.origin == .subagent {
           SubagentBar(model: model, session: thread.session)
         } else if model.host.isArchived(model.id) {
-          ArchivedBar(model: model)
+          ArchivedBar(model: model) { deleting = true }
         } else if let summary, summary.worktree?.state == "gone" {
           WorktreeGoneBar(model: model, summary: summary)
         } else if thread.session.status == .authRequired {
