@@ -60,19 +60,20 @@ struct BotTasksView: View {
       || !current.running.isEmpty || !runningHandoffs.isEmpty
       || !current.queued.isEmpty || !current.waitingHost.isEmpty
       || !current.todayDone.isEmpty
-    let showHistory = hasActiveOrToday || current.weekCount > 0 || !current.notDone.isEmpty
+    let hasAnyTasks = hasActiveOrToday || current.weekCount > 0 || !current.notDone.isEmpty
+    let showHistory = current.weekCount > 0
 
-    List {
-      // Top usage meter and optional chat filter bar.
+    Form {
+      // Top slot/daily usage card and optional chat filter bar.
       Section {
         slotUsageCard
-        if bot.allChats.count > 1 {
+          .formRowInsets(EdgeInsets(top: 13, leading: 15, bottom: 13, trailing: 15))
+        if bot.allChats.count > 1 && hasAnyTasks {
           chatFilterBar
+            .padding(.top, 10)
+            .formBareRow()
         }
       }
-      .listRowBackground(Color.clear)
-      .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 4, trailing: 16))
-      .listRowSeparator(.hidden)
 
       // 1. Needs you (approvals, channel replies, grant requests, pending deliveries).
       if !current.needsYou.isEmpty || !replyWaits.isEmpty || !grantAsks.isEmpty {
@@ -88,7 +89,7 @@ struct BotTasksView: View {
           }
         } header: {
           HStack(spacing: 6) {
-            Circle().fill(Palette.attDot).frame(width: 7, height: 7)
+            Circle().fill(Palette.attDot).frame(width: 6.5, height: 6.5)
             Text("Needs you")
               .foregroundStyle(Palette.att)
           }
@@ -97,31 +98,37 @@ struct BotTasksView: View {
 
       // 2. Running
       if !current.running.isEmpty || !runningHandoffs.isEmpty {
-        Section("Running") {
+        Section {
           ForEach(current.running) { req in
             requestRow(req)
           }
           ForEach(runningHandoffs) { handoff in
             handoffRow(handoff)
           }
+        } header: {
+          CountedHeader(title: Text("Running"), count: current.running.count + runningHandoffs.count)
         }
       }
 
       // 3. Queued
       if !current.queued.isEmpty {
-        Section("Queued") {
+        Section {
           ForEach(Array(current.queued.enumerated()), id: \.element.id) { index, req in
             queuedRow(req, isFirst: index == 0)
           }
+        } header: {
+          CountedHeader(title: Text("Queued"), count: current.queued.count)
         }
       }
 
       // 4. Waiting for computer
       if !current.waitingHost.isEmpty {
-        Section("Waiting for computer") {
+        Section {
           ForEach(current.waitingHost) { req in
             waitingHostRow(req)
           }
+        } header: {
+          CountedHeader(title: Text("Waiting for computer"), count: current.waitingHost.count)
         }
       }
 
@@ -143,7 +150,7 @@ struct BotTasksView: View {
           }
         } header: {
           HStack {
-            Text("Done today")
+            CountedHeader(title: Text("Done today"), count: current.todayDone.count)
             Spacer()
             if current.weekCount > 0 {
               Button {
@@ -163,39 +170,38 @@ struct BotTasksView: View {
         }
       }
 
-      // Empty state inline when no active or today-done tasks exist (never overlaps top usage card).
+      // Clean inline empty stage when no active or today-done tasks exist (never overlaps top usage card).
       if !hasActiveOrToday {
         Section {
           if current.notDone.isEmpty {
-            ContentUnavailableView(
-              "No active tasks",
-              image: .taskDaily,
+            BotDetailEmptyStage(
+              icon: .taskDaily,
+              title: Text("No tasks yet"),
               description: Text("Tasks \(bot.name) dispatches across your computers show up here.")
             )
-            .padding(.vertical, 20)
+            .formBareRow()
           } else {
-            ContentUnavailableView(
-              "No active work",
-              image: .taskDaily,
+            BotDetailEmptyStage(
+              icon: .taskDaily,
+              title: Text("No active work"),
               description: Text("\(current.notDone.count) not done below")
             )
-            .padding(.vertical, 20)
+            .formBareRow()
           }
         }
-        .listRowBackground(Color.clear)
-        .listRowSeparator(.hidden)
       }
 
-      // 6. History links (Last 7 days + All work record).
+      // 6. History links (only shown when recent 7-day history exists; toolbar clock always opens Work record).
       if showHistory {
         Section("History") {
           Button {
             showDoneIssues = true
           } label: {
-            HStack(spacing: 10) {
+            HStack(spacing: 11) {
               Image(icon: .checkCircle)
-                .font(Typography.icon(17))
-                .foregroundStyle(Palette.ink2)
+                .font(Typography.icon(18))
+                .foregroundStyle(Palette.iconInk)
+                .frame(width: 22, height: 22)
               VStack(alignment: .leading, spacing: 2) {
                 Text("Last 7 days")
                   .font(Typography.scaled(15, .medium, relativeTo: .body))
@@ -207,28 +213,31 @@ struct BotTasksView: View {
               Spacer(minLength: 8)
               Image(icon: .chevronRight).font(Typography.icon(12)).foregroundStyle(.tertiary)
             }
+            .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
 
           Button {
             showWorkRecord = true
           } label: {
-            HStack(spacing: 10) {
-              Image(icon: .history).font(Typography.icon(17)).foregroundStyle(Palette.ink2)
+            HStack(spacing: 11) {
+              Image(icon: .history)
+                .font(Typography.icon(18))
+                .foregroundStyle(Palette.iconInk)
+                .frame(width: 22, height: 22)
               Text("All work record")
                 .font(Typography.scaled(15, .medium, relativeTo: .body))
                 .foregroundStyle(Palette.ink)
               Spacer(minLength: 8)
               Image(icon: .chevronRight).font(Typography.icon(12)).foregroundStyle(.tertiary)
             }
+            .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
         }
       }
     }
-    .listStyle(.insetGrouped)
-    .scrollContentBackground(.hidden)
-    .background(Palette.app)
+    .deskForm()
     .kettuSafeAreaBar(edge: .bottom) {
       if !current.notDone.isEmpty {
         notDoneBottomDock(current.notDone)
@@ -434,10 +443,10 @@ struct BotTasksView: View {
   private var slotUsageCard: some View {
     let maxConc = max(1, bot.limits.maxConcurrent)
     let ratio = min(1.0, Double(activeSlots) / Double(maxConc))
-    return VStack(alignment: .leading, spacing: 8) {
+    return VStack(alignment: .leading, spacing: 9) {
       HStack {
         Text("Slots \(activeSlots)/\(maxConc)")
-          .font(Typography.scaled(13, .semibold, relativeTo: .footnote))
+          .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
           .foregroundStyle(Palette.ink)
           .monospacedDigit()
         Spacer()
@@ -455,11 +464,6 @@ struct BotTasksView: View {
         }
       }
       .frame(height: 6)
-    }
-    .padding(12)
-    .background(Palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-    .overlay {
-      RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5)
     }
   }
 
@@ -881,7 +885,7 @@ private struct BotNotDoneSheet: View {
   var body: some View {
     let archivable = requests.filter(\.canArchive)
     NavigationStack {
-      List {
+      Form {
         Section {
           ForEach(requests) { req in
             BotNotDoneListRow(
@@ -913,12 +917,11 @@ private struct BotNotDoneSheet: View {
           }
         } header: {
           Text("Swipe left to dismiss · Work record stays intact")
-            .textCase(nil)
             .font(Typography.scaled(12, relativeTo: .caption))
             .foregroundStyle(Palette.ink3)
         }
       }
-      .listStyle(.insetGrouped)
+      .deskForm()
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .principal) {
@@ -1052,7 +1055,7 @@ struct BotTaskDetailView: View {
     Group {
       if let req = request {
         let badge = BotV2Labels.requestStatusLabel(req.status)
-        List {
+        Form {
           Section {
             VStack(alignment: .leading, spacing: 8) {
               HStack {
@@ -1127,8 +1130,8 @@ struct BotTaskDetailView: View {
             }
           }
         }
-        .listStyle(.insetGrouped)
-        .navigationTitle("Task details")
+        .deskForm()
+        .kettuNavigationTitle(Text("Task details"), subtitle: bot.name)
         .navigationBarTitleDisplayMode(.inline)
         .kettuSafeAreaBar(edge: .bottom) {
           bottomActionBar(req)
@@ -1641,23 +1644,24 @@ struct BotDoneIssuesView: View {
     let archivableIssues = issues.filter(\.canArchive)
     let isEmpty = onlyIssues ? issues.isEmpty : recentGrouped.isEmpty
 
-    List {
+    Form {
       Section {
         Picker("Filter", selection: $onlyIssues) {
           Text("All").tag(false)
           Text("Not done").tag(true)
         }
         .pickerStyle(.segmented)
+        .formBareRow()
       }
-      .listRowBackground(Color.clear)
-      .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 4, trailing: 16))
 
       if isEmpty {
-        ContentUnavailableView(
-          onlyIssues ? "No unfinished issues" : "Nothing in the last 7 days",
-          image: .checkCircle
-        )
-        .listRowBackground(Color.clear)
+        Section {
+          BotDetailEmptyStage(
+            icon: .checkCircle,
+            title: Text(onlyIssues ? "No unfinished issues" : "Nothing in the last 7 days")
+          )
+          .formBareRow()
+        }
       } else {
         if !issues.isEmpty {
           Section {
@@ -1697,10 +1701,7 @@ struct BotDoneIssuesView: View {
                   ? .failed
                   : (issues.contains { $0.status == .approvalTimeout } ? .approvalTimeout : .expired)
               )
-              Text("Not done")
-              Text(verbatim: "\(issues.count)")
-                .fontWeight(.regular)
-                .monospacedDigit()
+              CountedHeader(title: Text("Not done"), count: issues.count)
             }
           }
         }
@@ -1714,12 +1715,10 @@ struct BotDoneIssuesView: View {
                   deliveredRow(req)
                 }
               } header: {
-                HStack(spacing: 6) {
-                  Text(verbatim: BotV2Labels.doneDayTitle(section.dayStartMs))
-                  Text(verbatim: "\(section.requests.count)")
-                    .fontWeight(.regular)
-                    .monospacedDigit()
-                }
+                CountedHeader(
+                  title: Text(verbatim: BotV2Labels.doneDayTitle(section.dayStartMs)),
+                  count: section.requests.count
+                )
               }
             }
           } else {
@@ -1732,20 +1731,15 @@ struct BotDoneIssuesView: View {
                   deliveredRow(req)
                 }
               } header: {
-                HStack(spacing: 6) {
-                  Text(verbatim: section.title)
-                  Text(verbatim: "\(section.requests.count)")
-                    .fontWeight(.regular)
-                    .monospacedDigit()
-                }
+                CountedHeader(title: Text(verbatim: section.title), count: section.requests.count)
               }
             }
           }
         }
       }
     }
-    .listStyle(.insetGrouped)
-    .navigationTitle("Last 7 days")
+    .deskForm()
+    .kettuNavigationTitle(Text("Last 7 days"), subtitle: bot.name)
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
