@@ -340,6 +340,8 @@ enum ConversationItem: Identifiable, Equatable {
   static func trimMemory() {
     split.removeAllObjects()
     FileChange.trimMemory()
+    ToolCallDetails.trimMemory()
+    CompactDiff.trimMemory()
   }
 
   private static func parts(of entry: AgentEntry, after earlier: [ConversationItem]) -> [ConversationItem] {

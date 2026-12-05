@@ -79,12 +79,9 @@ final class SessionModel {
   /// Steps whose whole entry is being read, and those whose read failed.
   private(set) var readingWhole: Set<String> = []
   private(set) var wholeFailed: Set<String> = []
-  /// 用户手动展开的工具调用 entryId 集合（收起/展开状态按 entryId 持久记忆，不受后续增量补丁丢失）。
-  private(set) var expandedToolIds: Set<String> = []
-  /// 用户手动收起的默认展开工具调用（如失败工具）entryId 集合。
-  private(set) var collapsedToolIds: Set<String> = []
-  /// 用户手动展开的多步骤工作组 ID 集合。
-  private(set) var expandedWorkIds: Set<String> = []
+  /// Per-row expand/collapse overrides for tool steps and multi-step work groups; kept
+  /// `@ObservationIgnored` at the container level so toggling one row invalidates only that row.
+  @ObservationIgnored private let disclosures = SessionDisclosureStore()
   var draft = "" {
     didSet { if draft != oldValue { keepDraft() } }
   }
@@ -767,37 +764,24 @@ final class SessionModel {
   /// 当前设备在主机上的配对标识，用于区分本机回声与跨设备消息。
   private var ownDeviceId: String? { host.app?.deviceId }
 
-  /// 查询工具/思考步骤是否处于展开状态（按 entryId 持久记忆，增量补丁不丢失状态）。
+  /// 查询工具/思考步骤是否处于展开状态（按 entryId 持久记忆且仅订阅当前行状态）。
   func isToolExpanded(_ entryId: String, defaultOpen: Bool) -> Bool {
-    if expandedToolIds.contains(entryId) { return true }
-    if collapsedToolIds.contains(entryId) { return false }
-    return defaultOpen
+    disclosures.isToolExpanded(entryId, defaultOpen: defaultOpen)
   }
 
   /// 切换指定工具/思考步骤的展开与折叠状态并按 entryId 记住。
   func toggleToolExpanded(_ entryId: String, defaultOpen: Bool) {
-    let next = !isToolExpanded(entryId, defaultOpen: defaultOpen)
-    if next {
-      expandedToolIds.insert(entryId)
-      collapsedToolIds.remove(entryId)
-    } else {
-      collapsedToolIds.insert(entryId)
-      expandedToolIds.remove(entryId)
-    }
+    disclosures.toggleToolExpanded(entryId, defaultOpen: defaultOpen)
   }
 
-  /// 查询多步骤工作组是否展开（按组 ID 持久记忆）。
+  /// 查询多步骤工作组是否展开（按组 ID 持久记忆且仅订阅当前组状态）。
   func isWorkExpanded(_ workId: String) -> Bool {
-    expandedWorkIds.contains(workId)
+    disclosures.isWorkExpanded(workId)
   }
 
   /// 切换多步骤工作组展开与折叠状态。
   func toggleWorkExpanded(_ workId: String) {
-    if expandedWorkIds.contains(workId) {
-      expandedWorkIds.remove(workId)
-    } else {
-      expandedWorkIds.insert(workId)
-    }
+    disclosures.toggleWorkExpanded(workId)
   }
 
   /// 立即在当前线程末尾追加一条本地乐观发送气泡，返回其唯一本地 ID。
