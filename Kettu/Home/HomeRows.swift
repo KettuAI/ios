@@ -26,7 +26,7 @@ struct HomeSessionRow<Label: View>: View {
           host: host, summary: summary, hasKids: hasKids, rename: { renaming = true },
           archive: archiveAll, delete: { deleting = true })
       }
-      .deleteSessionAlert(isPresented: $deleting, host: host, summary: summary)
+      .deleteSessionAlert(isPresented: $deleting, host: host, summary: summary, dust: true)
       .renameSessionAlert(isPresented: $renaming, host: host, summary: summary)
       .sheet(item: $archiving) { ask in ArchiveSheet(ask: ask) }
       .swipeActions(edge: .trailing) {
@@ -472,6 +472,7 @@ struct SessionNodeRow: View, Equatable {
     .foldChevron(open: parent ? open : nil, toggle: toggle)
     .treeStub(parent && open)
     .opacity(host.isOffline ? 0.45 : 1)
+    .dustAnchor(key: DustKey.session(hostId: host.id, sessionId: summary.id), background: Palette.app)
   }
 
   private var mark: some View {
