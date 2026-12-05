@@ -761,21 +761,47 @@ public struct AgentOptions: Codable, Hashable, Sendable {
   public var config: [ConfigOption]
   /// The level option each model offered when last seen, by the model's value.
   public var levels: [String: ConfigOption]?
+  /// 已观测到不提供 `thought_level` 选项的模型值列表，避免回退显示默认模型的思考等级。
+  public var noLevels: [String]?
   public var remembered: [String: ConfigValue]
   public var observedAt: Double
   /// The permission mode its new sessions start in, as the host's settings name it.
   public var startMode: String?
 
+  /// 判断指定模型是否已被观测为不提供思考等级选项。
+  public func hasNoLevels(for model: String?) -> Bool {
+    guard let model else { return false }
+    return noLevels?.contains(model) == true
+  }
+
+  /// 解析指定模型对应的思考等级选项；若该模型已知无思考等级则返回 `nil`，否则优先返回模型专属缓存或默认配置中的思考等级。
+  public func effortOption(for model: String?) -> ConfigOption? {
+    if hasNoLevels(for: model) { return nil }
+    let own = model.flatMap { levels?[$0] }
+    let option = own ?? config.first { $0.category == .thoughtLevel && !$0.isBoolean }
+    return option?.choices?.isEmpty == false ? option : nil
+  }
+
+  /// 该 Agent 在默认配置和各模型缓存中出现过的所有思考等级选项 ID。
+  public var thoughtLevelIds: Set<String> {
+    let fromConfig = config.filter { $0.category == .thoughtLevel }.map(\.id)
+    let fromLevels = levels?.values.filter { $0.category == .thoughtLevel }.map(\.id) ?? []
+    return Set(fromConfig).union(fromLevels)
+  }
+
   /// The options a session with the agent starts with before the agent has answered for it: its
   /// own defaults, then the values remembered from earlier sessions, then the picks. The mode is
   /// the start mode, which only a pick of the mode overrides.
   public func startConfig(picks: [String: ConfigValue]) -> [ConfigOption] {
-    let carried = config.filter { [.model, .modelConfig, .thoughtLevel].contains($0.category) }
-    var values = remembered.filter { id, _ in carried.contains { $0.id == id } }
+    let carried = Set(
+      config.filter { [.model, .modelConfig, .thoughtLevel].contains($0.category) }.map(\.id)
+    ).union(thoughtLevelIds)
+    var values = remembered.filter { id, _ in carried.contains(id) }
     if let startMode, let mode = config.first(where: { $0.category == .mode && !$0.isBoolean }) {
       values[mode.id] = .string(startMode)
     }
-    return config.showing(picks: values.merging(picks) { $1 }, levels: levels ?? [:])
+    return config.showing(
+      picks: values.merging(picks) { $1 }, levels: levels ?? [:], noLevels: noLevels ?? [])
   }
 }
 
