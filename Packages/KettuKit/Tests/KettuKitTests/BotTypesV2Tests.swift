@@ -125,4 +125,87 @@ struct BotTypesV2Tests {
     #expect(needsPick.awaitsChoice)
     #expect(!needsPick.isUnfinished)
   }
+
+  @Test func resolvesDynamicDefaultChatAndExcludesChannelChats() throws {
+    let channelChat = BotChat(
+      id: "c-tg", kind: .channel, sessionId: "s-tg", title: "Telegram DM", archived: false,
+      createdAt: 1, updatedAt: 99,
+      channel: BotChatChannel(channelKey: "plugin:telegram:bot", chatId: "123", direct: true)
+    )
+    let userA = BotChat(
+      id: "c-a", kind: .user, sessionId: "s-a", title: "Release", archived: false,
+      createdAt: 1, updatedAt: 10
+    )
+    let userB = BotChat(
+      id: "c-b", kind: .user, sessionId: "s-b", title: "CI", archived: false,
+      createdAt: 2, updatedAt: 20
+    )
+    let archivedOld = BotChat(
+      id: "main", kind: .user, sessionId: "s-old", title: "Old", archived: true,
+      createdAt: 0, updatedAt: 5
+    )
+
+    // 显式 defaultChatId 优先并排到 allChats 首位。
+    let bot = BotView(
+      id: "b1", name: "Dev", handle: "dev",
+      mainSessionId: "s-a",
+      defaultChatId: "c-a",
+      chats: [channelChat, userB, userA, archivedOld]
+    )
+    #expect(bot.defaultChat?.id == "c-a")
+    #expect(bot.isDefaultChat(userA))
+    #expect(!bot.isDefaultChat(userB))
+    #expect(!channelChat.isDefaultCandidate)
+    #expect(bot.allChats.first?.id == "c-a")
+
+    // 无 defaultChatId 且 mainSessionId 为空时，由最近活跃个人对话接任，渠道对话永不抢占。
+    let fallbackBot = BotView(
+      id: "b1", name: "Dev", handle: "dev",
+      mainSessionId: nil,
+      defaultChatId: nil,
+      chats: [channelChat, userA, userB]
+    )
+    #expect(fallbackBot.defaultChat?.id == "c-b")
+
+    // 所有对话都已归档时，allChats 自动补齐未使用的空白默认槽位。
+    let allArchivedBot = BotView(
+      id: "b1", name: "Dev", handle: "dev",
+      mainSessionId: nil,
+      chats: [archivedOld]
+    )
+    #expect(allArchivedBot.allChats.count == 2)
+    #expect(allArchivedBot.allChats.first?.archived == false)
+    #expect(allArchivedBot.allChats.first?.sessionId == nil)
+    #expect(allArchivedBot.allChats.first?.id != "main")
+  }
+
+  @Test func validatesNativePermissionModesAgainstEntryCeilingsAndEncodesStartMode() throws {
+    #expect(BotPermissionMode.isAllowed(agentId: "antigravity", mode: "full-access", ceiling: .full))
+    #expect(!BotPermissionMode.isAllowed(agentId: "antigravity", mode: "full-access", ceiling: .commands))
+    #expect(BotPermissionMode.isAllowed(agentId: "antigravity", mode: "auto", ceiling: .commands))
+    #expect(!BotPermissionMode.isAllowed(agentId: "antigravity", mode: "auto", ceiling: .write))
+    #expect(BotPermissionMode.isAllowed(agentId: "antigravity", mode: "accept-edits", ceiling: .write))
+    #expect(!BotPermissionMode.isAllowed(agentId: "antigravity", mode: "accept-edits", ceiling: .read))
+    #expect(BotPermissionMode.isAllowed(agentId: "antigravity", mode: "default", ceiling: .read))
+    #expect(BotPermissionMode.isAllowed(agentId: "claude-code~work", mode: "acceptEdits", ceiling: .write))
+    #expect(!BotPermissionMode.isAllowed(agentId: "claude-code~work", mode: "bypassPermissions", ceiling: .commands))
+    #expect(BotPermissionMode.isAllowed(agentId: "codex", mode: "agent", ceiling: .commands))
+    #expect(!BotPermissionMode.isAllowed(agentId: "codex", mode: "agent-full-access", ceiling: .commands))
+
+    let choices: [ConfigOption.Choice] = [
+      .init(value: "default", name: "Default", description: nil),
+      .init(value: "accept-edits", name: "Accept edits", description: nil),
+      .init(value: "auto", name: "Auto", description: nil),
+      .init(value: "full-access", name: "Full access", description: nil),
+    ]
+    #expect(BotPermissionMode.defaultMode(choices: choices, level: .commands) == "auto")
+    #expect(BotPermissionMode.defaultMode(choices: choices, level: .write) == "accept-edits")
+    #expect(BotPermissionMode.defaultMode(choices: choices, level: .read) == "default")
+    #expect(BotPermissionMode.defaultMode(choices: choices, level: .full) == "full-access")
+
+    let start = BotChatStart(agentId: "antigravity", model: "gemini-4-neon", effort: "high", mode: "full-access")
+    let data = try JSONEncoder().encode(start)
+    let decoded = try JSONDecoder().decode(BotChatStart.self, from: data)
+    #expect(decoded == start)
+  }
 }

@@ -7,16 +7,22 @@ struct BotRef: Hashable, Codable {
   var botId: String
 }
 
-/// Bot 单条对话页（支持主对话、用户并行对话、外部渠道私聊/群对话与新建空白对话）：
-/// - 干净顶栏：直接显示当前对话标题与 `<Bot> · <Host>`，无下拉切换菜单，右滑边缘返回 `BotPage`。
+/// Bot 单条对话页（平权对话 + 动态 Default，支持并行对话、外部渠道私聊/群对话与新建空白对话）：
+/// - 干净顶栏：直接显示当前对话真实标题与 `<Bot> · <Host>`，右侧菜单支持重命名 / 设为默认 / 归档 / 永久删除，右滑边缘返回 `BotPage`。
 /// - 顶部状态条：主电脑离线提示 / Bot 暂停横幅（带一键恢复与查看拦下来电）。
-/// - 托盘支持对话级权限切换（最高 `Full access`，群聊封顶至渠道 `maxLevel`）与 Agent/模型/推理选择器。
+/// - 托盘复用原生 Permission Mode 权限选择器（外部群聊按入口上限置灰锁定）与 Agent/模型/推理选择器。
 /// - 底部浮现待审批工作停靠栏（`BotWorkApprovalDock`）。
 struct BotChatView: View {
   private struct PendingBotModel: Equatable {
     var agentId: String
     var model: String?
     var effort: String?
+    var mode: String? = nil
+  }
+
+  private enum FirstCard: Equatable {
+    case model
+    case mode
   }
 
   let host: HostModel
@@ -38,40 +44,70 @@ struct BotChatView: View {
   @State private var sendError: String?
   @State private var activeSessionId: String?
   @State private var firstFocused = false
-  @State private var firstModelMenuOpen = false
+  @State private var firstCard: FirstCard?
   @State private var firstComposerArea: CGRect = .zero
   @State private var firstControlTop: CGFloat = 0
   @State private var firstSafeTop: CGFloat?
   @State private var firstKeyboard = KeyboardInsetObserver()
   @State private var pendingModel: PendingBotModel?
-  @State private var modelSaveGeneration = 0
-  @State private var modelSaveTask: Task<Void, Never>?
   @State private var showPausedCalls = false
   @State private var didApplyQuote = false
+  @State private var renameTarget: BotChat?
+  @State private var renameDraft = ""
+  @State private var deleteTarget: BotChat?
 
   private var bot: BotView? { host.bot(botId) }
 
   private var chat: BotChat? {
     guard let bot else { return nil }
-    return bot.chat(id: chatId) ?? bot.allChats.first
+    return bot.chat(id: chatId) ?? bot.defaultChat ?? bot.allChats.first
   }
 
-  private var isMainChat: Bool {
-    chat?.kind == .main || chatId == "main"
+  private var isDefaultChat: Bool {
+    guard let bot else { return false }
+    if let chat { return bot.isDefaultChat(chat) }
+    return chatId == (bot.defaultChat?.id ?? "main")
   }
 
   private var resolvedSessionId: String? {
     if let sid = chat?.sessionId, !sid.isEmpty { return sid }
-    if isMainChat, let mainId = bot?.mainSessionId, !mainId.isEmpty { return mainId }
+    if isDefaultChat, let mainId = bot?.mainSessionId, !mainId.isEmpty { return mainId }
     return activeSessionId
+  }
+
+  /// 是否是全 Bot 唯一一条尚未发送任何消息的空白默认槽位。
+  private var isSoleEmptyChat: Bool {
+    guard let bot else { return false }
+    let openCount = bot.allChats.filter { !$0.archived }.count
+    return openCount <= 1 && resolvedSessionId == nil
+  }
+
+  /// 当前对话是否可归档/关闭（仅有消息，或存在其他未归档对话时允许）。
+  private var canDismissCurrentChat: Bool {
+    guard let chat, !chat.archived else { return false }
+    return !isSoleEmptyChat
+  }
+
+  /// 当前对话是否可永久删除（除全 Bot 唯一一条空白默认槽位外皆可永久删除）。
+  private var canDeleteCurrentChat: Bool {
+    guard let chat else { return false }
+    return chat.archived || !isSoleEmptyChat
+  }
+
+  private func displayTitle(for chat: BotChat, bot: BotView) -> String {
+    if let chTitle = chat.channel?.chatTitle, !chTitle.isEmpty {
+      return chTitle
+    }
+    if !chat.title.isEmpty { return chat.title }
+    if let sid = chat.sessionId, let t = host.summary(sid)?.title, !t.isEmpty {
+      return t
+    }
+    return String(localized: "New chat")
   }
 
   private var chatTitle: String {
     guard let bot else { return String(localized: "Chat") }
     if let chat {
-      if chat.kind == .main {
-        return chat.title.isEmpty ? String(localized: "Main chat") : chat.title
-      }
       if let chTitle = chat.channel?.chatTitle, !chTitle.isEmpty {
         return chTitle
       }
@@ -80,7 +116,7 @@ struct BotChatView: View {
     if let sid = resolvedSessionId, let t = host.summary(sid)?.title, !t.isEmpty {
       return t
     }
-    return isMainChat ? bot.name : String(localized: "New chat")
+    return isSoleEmptyChat ? bot.name : String(localized: "New chat")
   }
 
   private var activeWorkRequest: BotRequest? {
@@ -193,6 +229,45 @@ struct BotChatView: View {
     .sheet(isPresented: $showPausedCalls) {
       if let bot { BotPausedCallsSheet(bot: bot) }
     }
+    .alert(
+      "Rename chat",
+      isPresented: Binding(get: { renameTarget != nil }, set: { if !$0 { renameTarget = nil } })
+    ) {
+      TextField("Chat title", text: $renameDraft)
+      Button("Cancel", role: .cancel) { renameTarget = nil }
+      Button("Save") {
+        if let target = renameTarget, let bot {
+          let title = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+          renameTarget = nil
+          if !title.isEmpty { renameCurrentChat(target, bot: bot, title: title) }
+        }
+      }
+    }
+    .alert(
+      deleteTarget.flatMap { target in
+        bot.map { String(localized: "Delete “\(displayTitle(for: target, bot: $0))”?") }
+      } ?? "",
+      isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
+      presenting: deleteTarget
+    ) { target in
+      Button("Delete permanently", role: .destructive) {
+        deleteTarget = nil
+        if let bot { deleteCurrentChat(target, bot: bot) }
+      }
+      if !target.archived && canDismissCurrentChat {
+        Button("Archive instead") {
+          deleteTarget = nil
+          if let bot { archiveCurrentChat(target, bot: bot) }
+        }
+      }
+      Button("Cancel", role: .cancel) { deleteTarget = nil }
+    } message: { _ in
+      if let bot {
+        Text(
+          "This permanently deletes all messages in this chat and cannot be undone. \(bot.name)'s memory, space, grants and running work sessions are not affected."
+        )
+      }
+    }
     .task(id: asks.key(askSources)) {
       await asks.refresh(askSources)
     }
@@ -205,7 +280,7 @@ struct BotChatView: View {
       host.showBot(botId, chatSessionId: resolvedSessionId)
     }
     .onChange(of: resolvedSessionId) { _, sid in
-      if sid != nil { firstModelMenuOpen = false }
+      if sid != nil { firstCard = nil }
       host.showBot(botId, chatSessionId: sid)
     }
     .onDisappear {
@@ -217,14 +292,14 @@ struct BotChatView: View {
       }
     }
     .onChange(of: host.state.isConnected) { _, isConnected in
-      if !isConnected { firstModelMenuOpen = false }
+      if !isConnected { firstCard = nil }
     }
     .onChange(of: shouldShowApprovalDock) { _, shown in
-      if shown { firstModelMenuOpen = false }
+      if shown { firstCard = nil }
     }
     .onChange(of: botId) {
       pendingModel = nil
-      firstModelMenuOpen = false
+      firstCard = nil
     }
   }
 
@@ -232,6 +307,8 @@ struct BotChatView: View {
     let resolvedChat = chat
     let level = bot.effectiveChatLevel(for: resolvedChat)
     let ceiling = bot.chatCeiling(for: resolvedChat)
+    let isOutside = resolvedChat?.isOutsideGroup == true
+    let canSetDefault = resolvedChat.map { $0.isDefaultCandidate && !bot.isDefaultChat($0) } ?? false
     return BotChatHeaderContext(
       bot: bot,
       host: host,
@@ -239,6 +316,10 @@ struct BotChatView: View {
       chatTitle: chatTitle,
       chatLevel: level,
       chatCeiling: ceiling,
+      isDefaultChat: isDefaultChat,
+      isOutsideGroup: isOutside,
+      isEmptyChat: resolvedSessionId == nil,
+      canSetDefault: canSetDefault,
       channels: BotDisplay.activeChannels(for: bot, allChannels: host.botChannels),
       activeBadgeCount: max(
         bot.activeCount, waitingWorkItems.count + (bot.channelReplies?.count ?? 0) + (bot.grantAsks?.count ?? 0)),
@@ -253,36 +334,114 @@ struct BotChatView: View {
       onOpenProjects: {
         app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .resources)))
       },
+      onOpenEntries: {
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .entries)))
+      },
       onOpenActiveWork: { openActiveWork() },
       onTogglePause: { host.setBotPaused(bot.id, paused: !bot.paused) },
       onArchiveDone: { Task { await host.archiveDoneBotRequests(bot.id) } },
       onEditBot: {
         app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .role)))
       },
-      onSetChatLevel: { newLevel in
-        let targetChatId = resolvedChat?.id ?? chatId
-        Task {
-          do {
-            _ = try await host.setBotChatLevel(botId: bot.id, chatId: targetChatId, level: newLevel)
-          } catch {
-            host.actionError = host.words(for: error)
-          }
+      onRenameChat: (resolvedChat != nil && !isSoleEmptyChat)
+        ? {
+          guard let target = resolvedChat else { return }
+          renameDraft = displayTitle(for: target, bot: bot)
+          renameTarget = target
         }
-      },
-      onArchiveChat: isMainChat
-        ? nil
-        : {
-          let targetChatId = resolvedChat?.id ?? chatId
-          Task {
-            do {
-              _ = try await host.archiveBotChat(botId: bot.id, chatId: targetChatId)
-              dismiss()
-            } catch {
-              host.actionError = host.words(for: error)
-            }
-          }
+        : nil,
+      onSetDefaultChat: canSetDefault
+        ? {
+          guard let target = resolvedChat else { return }
+          setCurrentChatAsDefault(target, bot: bot)
         }
+        : nil,
+      onArchiveChat: canDismissCurrentChat
+        ? {
+          guard let target = resolvedChat else { return }
+          archiveCurrentChat(target, bot: bot)
+        }
+        : nil,
+      onDeleteChat: canDeleteCurrentChat
+        ? {
+          guard let target = resolvedChat else { return }
+          deleteTarget = target
+        }
+        : nil
     )
+  }
+
+  private func renameCurrentChat(_ target: BotChat, bot: BotView, title: String) {
+    Task {
+      do {
+        _ = try await host.renameBotChat(botId: bot.id, chatId: target.id, title: title)
+      } catch {
+        host.actionError = host.words(for: error)
+      }
+    }
+  }
+
+  private func setCurrentChatAsDefault(_ target: BotChat, bot: BotView) {
+    let title = displayTitle(for: target, bot: bot)
+    Task {
+      do {
+        _ = try await host.setBotDefaultChat(botId: bot.id, chatId: target.id)
+        app.toast = Toast(
+          message: String(localized: "“\(title)” is now the default chat"),
+          action: String(localized: "OK")
+        ) {}
+      } catch {
+        host.actionError = host.words(for: error)
+      }
+    }
+  }
+
+  private func archiveCurrentChat(_ target: BotChat, bot: BotView) {
+    let wasDefault = bot.isDefaultChat(target)
+    let isEmpty = target.sessionId == nil && resolvedSessionId == nil
+    let title = displayTitle(for: target, bot: bot)
+    Task {
+      do {
+        let updated = try await host.archiveBotChat(botId: bot.id, chatId: target.id)
+        dismiss()
+        guard !isEmpty else { return }
+        let nextDefault = wasDefault ? updated.defaultChat : nil
+        let message: String =
+          if wasDefault, let nextDefault, nextDefault.sessionId != nil {
+            String(
+              localized: "Archived “\(title)”; “\(displayTitle(for: nextDefault, bot: updated))” is now default")
+          } else {
+            String(localized: "Archived “\(title)”")
+          }
+        app.toast = Toast(message: message) {
+          Task { _ = try? await host.restoreBotChat(botId: bot.id, chatId: target.id) }
+        }
+      } catch {
+        host.actionError = host.words(for: error)
+      }
+    }
+  }
+
+  private func deleteCurrentChat(_ target: BotChat, bot: BotView) {
+    let wasDefault = !target.archived && bot.isDefaultChat(target)
+    let title = displayTitle(for: target, bot: bot)
+    Task {
+      do {
+        let updated = try await host.deleteBotChat(botId: bot.id, chatId: target.id)
+        dismiss()
+        let nextDefault = wasDefault ? updated.defaultChat : nil
+        let message: String =
+          if wasDefault, let nextDefault, nextDefault.sessionId != nil {
+            String(
+              localized: "Deleted “\(title)”; “\(displayTitle(for: nextDefault, bot: updated))” is now default")
+          } else {
+            String(localized: "Deleted “\(title)”")
+          }
+        app.toast = Toast(message: message, action: String(localized: "OK")) {}
+      } catch {
+        host.actionError = host.words(for: error)
+      }
+    }
   }
 
   private func applyQuoteIfNeeded(sessionId: String) {
@@ -370,7 +529,7 @@ struct BotChatView: View {
     let headerCtx = makeHeaderContext(bot: bot)
     let channels = BotDisplay.activeChannels(for: bot, allChannels: host.botChannels)
     let suggestions: [(icon: ImageResource, text: String)] =
-      isMainChat
+      isDefaultChat
       ? BotDisplay.starterSuggestions(for: bot, host: host, channels: channels)
       : [
         (icon: .taskDaily, text: String(localized: "Summarize open work across my projects")),
@@ -394,7 +553,7 @@ struct BotChatView: View {
         )
         .shadow(color: .black.opacity(0.08), radius: 8, y: 3)
 
-        Text(verbatim: isMainChat ? bot.name : String(localized: "New chat with \(bot.name)"))
+        Text(verbatim: isSoleEmptyChat ? bot.name : String(localized: "New chat with \(bot.name)"))
           .font(Typography.scaled(20, .semibold, relativeTo: .title3))
           .foregroundStyle(Palette.ink)
           .padding(.top, 14)
@@ -512,8 +671,8 @@ struct BotChatView: View {
         firstComposerArea = frame
       }
     }
-    .overlay(alignment: .bottom) { firstCardLayer(bot) }
-    .keyboardAway(while: firstModelMenuOpen, focused: $firstFocused)
+    .overlay(alignment: .bottom) { firstCardLayer(bot, header: header) }
+    .keyboardAway(while: firstCard == .model, focused: $firstFocused)
   }
 
   private func firstMessageComposer(_ bot: BotView, header: BotChatHeaderContext) -> some View {
@@ -526,6 +685,7 @@ struct BotChatView: View {
       : "Message \(bot.name) (@\(bot.handle))…"
     let agentId = firstAgentId(for: bot)
     let options = firstOptions(for: bot)
+    let modeOption = options.first { $0.category == .mode }
 
     return ComposerTray(dimmed: !connected, folded: firstFocused) {
       VStack(alignment: .leading, spacing: 10) {
@@ -552,18 +712,26 @@ struct BotChatView: View {
         .padding(.horizontal, 8)
 
         HStack(spacing: 6) {
-          BotChatLevelChip(
-            level: header.chatLevel,
-            ceiling: header.chatCeiling,
-            disabled: !connected,
-            onSelect: header.onSetChatLevel
-          )
-          .layoutPriority(1)
+          if let modeOption {
+            Button {
+              toggleFirstCard(.mode, for: bot)
+            } label: {
+              ViewThatFits(in: .horizontal) {
+                ModeChipLabel(mode: modeOption)
+                ModeChipLabel(mode: modeOption, compact: true)
+              }
+            }
+            .buttonStyle(ComposerChipStyle(filled: true, open: firstCard == .mode))
+            .layoutPriority(1)
+            .disabled(!connected)
+            .opacity(connected ? 1 : 0.38)
+            .accessibilityLabel(Text("Mode, \(modeOption.valueName)"))
+          }
 
           Spacer(minLength: 0)
 
           Button {
-            toggleFirstModelMenu(for: bot)
+            toggleFirstCard(.model, for: bot)
           } label: {
             ModelChipLabel(
               agentId: agentId,
@@ -572,7 +740,7 @@ struct BotChatView: View {
               online: connected
             )
           }
-          .buttonStyle(ComposerChipStyle(open: firstModelMenuOpen, inset: 10))
+          .buttonStyle(ComposerChipStyle(open: firstCard == .model, inset: 10))
           .layoutPriority(2)
           .disabled(!connected)
           .opacity(connected ? 1 : 0.38)
@@ -639,23 +807,40 @@ struct BotChatView: View {
     }
   }
 
-  private func firstCardLayer(_ bot: BotView) -> some View {
+  private func firstCardLayer(_ bot: BotView, header: BotChatHeaderContext) -> some View {
     let bounds = GeometrySafety.overlayVerticalBounds(area: firstComposerArea, controlTop: firstControlTop)
     let above = bounds.above
     let bottom = bounds.bottom
     let room = FloatingMenuLayout.maxHeightAbove(anchorY: bounds.anchorY, containerTop: firstSafeTop)
+    let areaWidth = GeometrySafety.isValidRect(firstComposerArea) ? firstComposerArea.width : 0
+    let modelMenuMaxWidth = CGFloat(
+      SessionViewportLayout.floatingCardWidth(
+        preferred: Double(ModelMenuScrim.cardWidth),
+        containerWidth: Double(areaWidth),
+        horizontalMargin: 12
+      )
+    )
+    let modeMenuLeading = CGFloat(
+      SessionViewportLayout.modeMenuLeadingPadding(
+        containerWidth: Double(areaWidth)
+      )
+    )
     let agentId = firstAgentId(for: bot)
     let options = firstOptions(for: bot)
-    return ZStack(alignment: .bottomTrailing) {
-      if firstModelMenuOpen {
+    return ZStack(alignment: firstCard == .mode ? .bottomLeading : .bottomTrailing) {
+      if firstCard == .model {
         ModelMenuScrim()
           .frame(height: above)
           .frame(maxHeight: .infinity, alignment: .top)
           .transition(.opacity)
+      }
+      if firstCard != nil {
         Color.clear
           .contentShape(Rectangle())
-          .onTapGesture(perform: closeFirstModelMenu)
+          .onTapGesture(perform: closeFirstCard)
           .accessibilityHidden(true)
+      }
+      if firstCard == .model {
         ModelMenu(
           agentId: agentId,
           host: host,
@@ -669,21 +854,62 @@ struct BotChatView: View {
           },
           agentTitle: "Agent",
           agentNote: nil,
-          close: closeFirstModelMenu,
+          close: closeFirstCard,
           maxHeight: room
         )
-        .frame(maxWidth: ModelMenuScrim.cardWidth)
+        .frame(maxWidth: modelMenuMaxWidth)
         .padding(.horizontal, 12)
         .padding(.bottom, bottom)
-        .transition(firstCardTransition)
+        .transition(firstCardTransition(anchor: .bottomTrailing, scale: 0.96))
+      } else if firstCard == .mode, let mode = options.first(where: { $0.category == .mode }) {
+        let ceiling = header.chatCeiling
+        let isOutside = header.isOutsideGroup
+        let modeDisabled: ((String) -> Bool)? =
+          ceiling != .full
+          ? { !BotPermissionMode.isAllowed(agentId: agentId, mode: $0, ceiling: ceiling) }
+          : nil
+        let footerNote =
+          isOutside
+          ? String(
+            localized:
+              "Outside group chats are capped at \(BotV2Labels.grantLevelTitle(ceiling)); higher modes are locked.")
+          : String(
+            localized:
+              "Applies to this Bot's chat in its own space; work sessions dispatched to projects stay within Resources."
+          )
+        let footerActionTitle =
+          isOutside ? String(localized: "Settings › Entries") : String(localized: "Settings › Resources")
+        ModeMenu(
+          option: mode,
+          running: false,
+          maxHeight: room,
+          isDisabled: modeDisabled,
+          footerNote: footerNote,
+          footerActionTitle: footerActionTitle,
+          onFooterAction: {
+            closeFirstCard()
+            if isOutside {
+              header.onOpenEntries()
+            } else {
+              header.onOpenProjects()
+            }
+          }
+        ) { value in
+          setFirstModelOption(mode.id, value: .string(value), for: bot)
+          closeFirstCard()
+        }
+        .padding(.leading, modeMenuLeading)
+        .padding(.trailing, 12)
+        .padding(.bottom, bottom)
+        .transition(firstCardTransition(anchor: .bottomLeading))
       }
     }
     .frame(height: bounds.totalHeight, alignment: .bottom)
     .frame(maxWidth: .infinity)
   }
 
-  private var firstCardTransition: AnyTransition {
-    reduceMotion ? .opacity : .scale(scale: 0.96, anchor: .bottomTrailing).combined(with: .opacity)
+  private func firstCardTransition(anchor: UnitPoint, scale: CGFloat = 0.9) -> AnyTransition {
+    reduceMotion ? .opacity : .scale(scale: scale, anchor: anchor).combined(with: .opacity)
   }
 
   private func firstCardAnimation(opening: Bool) -> Animation {
@@ -691,8 +917,8 @@ struct BotChatView: View {
     return opening ? .spring(response: 0.3, dampingFraction: 0.82) : .easeOut(duration: 0.15)
   }
 
-  private func toggleFirstModelMenu(for bot: BotView) {
-    let opening = !firstModelMenuOpen
+  private func toggleFirstCard(_ next: FirstCard, for bot: BotView) {
+    let opening = firstCard != next
     if opening {
       let agentId = firstAgentId(for: bot)
       if host.agentOptions.first(where: { $0.agentId == agentId }) == nil {
@@ -700,18 +926,18 @@ struct BotChatView: View {
       }
     }
     withAnimation(firstCardAnimation(opening: opening)) {
-      firstModelMenuOpen = opening
+      firstCard = opening ? next : nil
     }
   }
 
-  private func closeFirstModelMenu() {
+  private func closeFirstCard() {
     withAnimation(firstCardAnimation(opening: false)) {
-      firstModelMenuOpen = false
+      firstCard = nil
     }
   }
 
   private func activeBotModel(for bot: BotView) -> PendingBotModel {
-    pendingModel ?? PendingBotModel(agentId: bot.agentId, model: bot.model, effort: bot.effort)
+    pendingModel ?? PendingBotModel(agentId: bot.agentId, model: bot.model, effort: bot.effort, mode: nil)
   }
 
   private func firstAgentId(for bot: BotView) -> String {
@@ -736,8 +962,26 @@ struct BotChatView: View {
         picks[baseEffort.id] = .string(effort)
       }
     }
+    if let modeOption = entry.config.first(where: { $0.category == .mode && !$0.isBoolean }) {
+      let choices = modeOption.choices ?? []
+      let ceiling = bot.chatCeiling(for: chat)
+      let pickedMode: String? = {
+        if let m = active.mode, !m.isEmpty,
+          choices.contains(where: { $0.value == m }),
+          BotPermissionMode.isAllowed(agentId: active.agentId, mode: m, ceiling: ceiling)
+        {
+          return m
+        }
+        return BotPermissionMode.defaultMode(choices: choices, level: bot.effectiveChatLevel(for: chat))
+      }()
+      if let pickedMode {
+        picks[modeOption.id] = .string(pickedMode)
+      }
+    }
     return entry.startConfig(picks: picks).filter { option in
-      option.category == .model || (option.category == .thoughtLevel && !option.isBoolean)
+      option.category == .mode
+        || option.category == .model
+        || (option.category == .thoughtLevel && !option.isBoolean)
     }
   }
 
@@ -747,6 +991,13 @@ struct BotChatView: View {
     guard let option = options.first(where: { $0.id == optionId }) else { return }
     let active = activeBotModel(for: bot)
     switch option.category {
+    case .mode:
+      let ceiling = bot.chatCeiling(for: chat)
+      guard BotPermissionMode.isAllowed(agentId: active.agentId, mode: stringValue, ceiling: ceiling) else {
+        return
+      }
+      pendingModel = PendingBotModel(
+        agentId: active.agentId, model: active.model, effort: active.effort, mode: stringValue)
     case .model:
       guard active.model != stringValue else { return }
       let entry = host.agentOptions.first { $0.agentId == active.agentId }
@@ -761,24 +1012,12 @@ struct BotChatView: View {
         keepEffort = true
       }
       let nextEffort = keepEffort ? active.effort : nil
-      let next = PendingBotModel(agentId: active.agentId, model: stringValue, effort: nextEffort)
-      if isMainChat {
-        applyBotModelChange(
-          for: bot,
-          next: next,
-          changes: BotChanges(model: stringValue, clearEffort: !keepEffort)
-        )
-      } else {
-        pendingModel = next
-      }
+      pendingModel = PendingBotModel(
+        agentId: active.agentId, model: stringValue, effort: nextEffort, mode: active.mode)
     case .thoughtLevel:
       guard active.effort != stringValue else { return }
-      let next = PendingBotModel(agentId: active.agentId, model: active.model, effort: stringValue)
-      if isMainChat {
-        applyBotModelChange(for: bot, next: next, changes: BotChanges(effort: stringValue))
-      } else {
-        pendingModel = next
-      }
+      pendingModel = PendingBotModel(
+        agentId: active.agentId, model: active.model, effort: stringValue, mode: active.mode)
     default:
       break
     }
@@ -790,33 +1029,7 @@ struct BotChatView: View {
     if host.agentOptions.first(where: { $0.agentId == picked }) == nil {
       Task { await host.refreshAgentOptions() }
     }
-    let next = PendingBotModel(agentId: picked, model: nil, effort: nil)
-    if isMainChat {
-      applyBotModelChange(
-        for: bot, next: next, changes: BotChanges(agentId: picked, clearModel: true, clearEffort: true))
-    } else {
-      pendingModel = next
-    }
-  }
-
-  private func applyBotModelChange(for bot: BotView, next: PendingBotModel, changes: BotChanges) {
-    pendingModel = next
-    sendError = nil
-    modelSaveGeneration += 1
-    let generation = modelSaveGeneration
-    let previousTask = modelSaveTask
-    modelSaveTask = Task {
-      await previousTask?.value
-      do {
-        _ = try await host.updateBot(bot.id, changes: changes)
-        if modelSaveGeneration == generation { pendingModel = nil }
-      } catch {
-        if modelSaveGeneration == generation {
-          pendingModel = nil
-          sendError = host.words(for: error)
-        }
-      }
-    }
+    pendingModel = PendingBotModel(agentId: picked, model: nil, effort: nil, mode: nil)
   }
 
   private func openActiveWork() {
@@ -835,17 +1048,18 @@ struct BotChatView: View {
     sendingFirst = true
     sendError = nil
     firstDraft = ""
-    let pendingSave = modelSaveTask
-    let chosenStart = pendingModel.map { BotChatStart(agentId: $0.agentId, model: $0.model, effort: $0.effort) }
+    let chosenStart = pendingModel.map {
+      BotChatStart(agentId: $0.agentId, model: $0.model, effort: $0.effort, mode: $0.mode)
+    }
+    let targetChatId = chat?.id ?? chatId
     Task {
-      await pendingSave?.value
       do {
         let result: BotSendMainResult
-        if isMainChat {
+        if chosenStart == nil && isDefaultChat && targetChatId == "main" {
           result = try await host.sendBotMain(botId: bot.id, text: text)
         } else {
           result = try await host.sendBotChat(
-            botId: bot.id, chatId: chat?.id ?? chatId, text: text, start: chosenStart)
+            botId: bot.id, chatId: targetChatId, text: text, start: chosenStart)
         }
         activeSessionId = result.sessionId
       } catch {
@@ -857,7 +1071,7 @@ struct BotChatView: View {
   }
 }
 
-// MARK: - 共享 Bot 对话头部上下文、权限芯片与停靠栏组件
+// MARK: - 共享 Bot 对话头部上下文与停靠栏组件
 
 /// 透传给 `SessionScreen` 与 `ComposerArea` 的 Bot 对话上下文。
 struct BotChatHeaderContext {
@@ -867,6 +1081,10 @@ struct BotChatHeaderContext {
   var chatTitle: String = ""
   var chatLevel: BotGrantLevel = .commands
   var chatCeiling: BotGrantLevel = .full
+  var isDefaultChat: Bool = false
+  var isOutsideGroup: Bool = false
+  var isEmptyChat: Bool = false
+  var canSetDefault: Bool = false
   let channels: [BotChannelView]
   let activeBadgeCount: Int
   let waitingCount: Int
@@ -874,72 +1092,15 @@ struct BotChatHeaderContext {
   let onOpenInfo: () -> Void
   let onQuickDispatch: () -> Void
   let onOpenProjects: () -> Void
+  var onOpenEntries: () -> Void = {}
   let onOpenActiveWork: () -> Void
   let onTogglePause: () -> Void
   let onArchiveDone: () -> Void
   let onEditBot: () -> Void
-  var onSetChatLevel: (BotGrantLevel) -> Void = { _ in }
+  var onRenameChat: (() -> Void)? = nil
+  var onSetDefaultChat: (() -> Void)? = nil
   var onArchiveChat: (() -> Void)? = nil
-}
-
-/// 托盘左下角的 Bot 对话权限级别选择菜单按钮（支持最高 Full access，外部群自动封顶）。
-struct BotChatLevelChip: View {
-  let level: BotGrantLevel
-  let ceiling: BotGrantLevel
-  var disabled: Bool = false
-  let onSelect: (BotGrantLevel) -> Void
-
-  var body: some View {
-    let style = BotV2Labels.grantLevelColor(level)
-    Menu {
-      Section("Chat permission level") {
-        ForEach(BotGrantLevel.upTo(ceiling), id: \.self) { option in
-          Button {
-            onSelect(option)
-          } label: {
-            if option == level {
-              Label(BotV2Labels.grantLevelTitle(option), image: .check)
-            } else {
-              Text(verbatim: BotV2Labels.grantLevelTitle(option))
-            }
-          }
-        }
-      }
-      if ceiling != .full {
-        Section {
-          Text("Group chats are capped at \(BotV2Labels.grantLevelTitle(ceiling)).")
-        }
-      }
-    } label: {
-      HStack(spacing: 4.5) {
-        Image(icon: level == .full ? .alert : .shield)
-          .font(Typography.icon(13.5, .medium))
-          .foregroundStyle(level == .full ? Palette.att : style.ink)
-        Text(verbatim: BotV2Labels.grantLevelShort(level))
-          .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
-          .foregroundStyle(level == .full ? Palette.att : Palette.ink)
-          .lineLimit(1)
-        Image(icon: .chevronDown)
-          .font(Typography.icon(10, .semibold))
-          .foregroundStyle(Palette.ink3)
-      }
-      .padding(.horizontal, 10)
-      .frame(height: 32)
-      .background(
-        level == .full ? Palette.attTint : Palette.subtle,
-        in: Capsule()
-      )
-      .overlay {
-        if level == .full {
-          Capsule().strokeBorder(Palette.attRing, lineWidth: 0.5)
-        }
-      }
-    }
-    .menuOrder(.fixed)
-    .disabled(disabled)
-    .opacity(disabled ? 0.38 : 1)
-    .accessibilityLabel(Text("Permission level, \(BotV2Labels.grantLevelTitle(level))"))
-  }
+  var onDeleteChat: (() -> Void)? = nil
 }
 
 /// 兼容旧引用的快捷派发标签（保留以免旧文件失效）。
@@ -1098,11 +1259,38 @@ struct BotNavTrailingActions: View {
             Label(context.bot.paused ? "Resume Bot" : "Pause Bot", image: context.bot.paused ? .play : .pause)
           }
           .disabled(!context.host.state.isConnected)
-          if let onArchiveChat = context.onArchiveChat {
-            Button(action: onArchiveChat) {
-              Label("Archive this chat", image: .archive)
+        }
+        if context.onRenameChat != nil || context.onSetDefaultChat != nil || context.onArchiveChat != nil
+          || context.onDeleteChat != nil
+        {
+          Section {
+            if let onRenameChat = context.onRenameChat {
+              Button(action: onRenameChat) {
+                Label("Rename", image: .edit)
+              }
+              .disabled(!context.host.state.isConnected)
             }
-            .disabled(!context.host.state.isConnected)
+            if let onSetDefaultChat = context.onSetDefaultChat {
+              Button(action: onSetDefaultChat) {
+                Label("Set as default chat", image: .home)
+              }
+              .disabled(!context.host.state.isConnected)
+            }
+            if let onArchiveChat = context.onArchiveChat {
+              Button(action: onArchiveChat) {
+                Label(
+                  context.isEmptyChat ? "Close empty chat" : "Archive this chat",
+                  image: context.isEmptyChat ? .close : .archive
+                )
+              }
+              .disabled(!context.host.state.isConnected)
+            }
+            if let onDeleteChat = context.onDeleteChat {
+              Button(role: .destructive, action: onDeleteChat) {
+                Label("Delete this chat…", image: .trash)
+              }
+              .disabled(!context.host.state.isConnected)
+            }
           }
         }
       } label: {

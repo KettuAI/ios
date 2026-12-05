@@ -388,6 +388,11 @@ public struct BotChat: Codable, Hashable, Sendable, Identifiable {
   public var level: BotGrantLevel?
   public var channel: BotChatChannel?
 
+  /// 是否可作为 Bot 默认对话候选（未归档且非外部渠道对话）。
+  public var isDefaultCandidate: Bool {
+    !archived && (kind == .main || kind == .user)
+  }
+
   /// 是否为外部群聊（其他人可见/可说话，受渠道上限约束，不向其他 Bot 交活，记忆写需审批）。
   public var isOutsideGroup: Bool {
     kind == .channel && channel?.direct != true
@@ -423,16 +428,109 @@ public struct BotChat: Codable, Hashable, Sendable, Identifiable {
   }
 }
 
-/// 新对话或外部入口启动时指定的 Agent、模型与推理强度。
+/// 新对话或外部入口启动时指定的 Agent、模型、推理强度与原生权限模式。
 public struct BotChatStart: Codable, Hashable, Sendable {
   public var agentId: String?
   public var model: String?
   public var effort: String?
+  /// 首条消息显式选定的原生权限模式（例如 `auto`、`accept-edits`、`full-access`）。
+  public var mode: String?
 
-  public init(agentId: String? = nil, model: String? = nil, effort: String? = nil) {
+  public init(
+    agentId: String? = nil, model: String? = nil, effort: String? = nil, mode: String? = nil
+  ) {
     self.agentId = agentId
     self.model = model
     self.effort = effort
+    self.mode = mode
+  }
+}
+
+/// Bot 原生权限模式上限校验与默认模式映射（与桌面端 `permission-modes.ts` 保持一致）。
+public enum BotPermissionMode {
+  private static let rankedModes: [String: [String: Int]] = [
+    "claude-code": [
+      "plan": 1,
+      "default": 1,
+      "dontAsk": 1,
+      "acceptEdits": 2,
+      "auto": 3,
+      "bypassPermissions": 4,
+    ],
+    "codex": [
+      "read-only": 1,
+      "workspace-write": 2,
+      "agent": 3,
+      "agent-full-access": 4,
+    ],
+    "deepseek": [
+      "plan": 1,
+      "read-only": 1,
+      "workspace-write": 2,
+      "danger-full-access": 4,
+    ],
+    "antigravity": [
+      "default": 1,
+      "plan": 1,
+      "accept-edits": 2,
+      "auto": 3,
+      "full-access": 4,
+    ],
+  ]
+
+  /// 剥离账号后缀（如 `claude-code~work` -> `claude-code`）。
+  public static func harness(of agentId: String) -> String {
+    let base = agentId.split(separator: "~", maxSplits: 1).first.map(String.init) ?? agentId
+    return base.lowercased()
+  }
+
+  /// 是否属于无确认完全访问模式。
+  public static func isFullAccess(_ mode: String) -> Bool {
+    let lower = mode.lowercased()
+    return lower == "bypasspermissions" || lower == "agent-full-access"
+      || lower == "danger-full-access" || lower == "full-access"
+      || ["bypass", "full", "yolo", "danger"].contains { lower.contains($0) }
+  }
+
+  /// 校验指定原生权限模式是否在入口权限上限（`read` / `write` / `commands` / `full`）允许范围内。
+  public static func isAllowed(agentId: String, mode: String, ceiling: BotGrantLevel) -> Bool {
+    if ceiling == .full { return true }
+    if isFullAccess(mode) { return false }
+    let harnessId = harness(of: agentId)
+    if let table = rankedModes[harnessId] {
+      let maxRank: Int =
+        switch ceiling {
+        case .read: 1
+        case .write: 2
+        case .commands: 3
+        case .full: 4
+        }
+      if let rank = table[mode] { return rank <= maxRank }
+      return ceiling != .read
+    }
+    if ceiling == .read {
+      let lower = mode.lowercased()
+      return lower == "plan" || lower == "read" || lower == "read-only" || lower == "ask"
+        || lower == "default"
+    }
+    return true
+  }
+
+  /// 根据 Bot 对话预设级别，为尚未启动的空白对话挑选与后端一致的默认原生模式值。
+  public static func defaultMode(choices: [ConfigOption.Choice], level: BotGrantLevel) -> String? {
+    func firstMatching(_ predicate: (String) -> Bool) -> String? {
+      choices.first(where: { predicate($0.value) })?.value
+    }
+    switch level {
+    case .full:
+      return firstMatching { isFullAccess($0) }
+    case .commands:
+      return firstMatching { $0 == "auto" || $0 == "agent" }
+    case .write:
+      return firstMatching { $0 == "accept-edits" || $0 == "acceptEdits" || $0 == "workspace-write" }
+    case .read:
+      return firstMatching { $0 == "default" || $0 == "read-only" || $0 == "ask" }
+    }
   }
 }
 

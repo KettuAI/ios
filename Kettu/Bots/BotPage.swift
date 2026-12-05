@@ -18,6 +18,9 @@ struct BotPage: View {
   @State private var creatingChat = false
   @State private var showArchived = false
   @State private var showPausedCalls = false
+  @State private var renameTarget: BotChat?
+  @State private var renameDraft = ""
+  @State private var deleteTarget: BotChat?
   @State private var actionFailure: String?
 
   private var bot: BotView? { host.bot(botId) }
@@ -77,6 +80,7 @@ struct BotPage: View {
 
   private func content(_ bot: BotView) -> some View {
     let chats = bot.allChats
+    let openChats = chats.filter { !$0.archived }
     let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
     func matches(_ chat: BotChat) -> Bool {
@@ -86,10 +90,10 @@ struct BotPage: View {
       return title.contains(trimmed) || channelName.contains(trimmed)
     }
 
-    let mainChat = chats.first { $0.kind == .main }
+    let defaultChat = bot.defaultChat
     let userChats =
       chats
-      .filter { $0.kind == .user && !$0.archived && matches($0) }
+      .filter { $0.kind != .channel && !$0.archived && $0.id != defaultChat?.id && matches($0) }
       .sorted { $0.updatedAt > $1.updatedAt }
     let channelChats =
       chats
@@ -97,10 +101,13 @@ struct BotPage: View {
       .sorted { $0.updatedAt > $1.updatedAt }
     let archivedChats =
       chats
-      .filter { $0.kind != .main && $0.archived && matches($0) }
+      .filter { $0.archived && matches($0) }
       .sorted { $0.updatedAt > $1.updatedAt }
 
-    let activeCount = (mainChat != nil ? 1 : 0) + chats.count { $0.kind != .main && !$0.archived }
+    let activeCount = openChats.count
+    let canDismiss: (BotChat) -> Bool = { chat in
+      chat.sessionId != nil || openChats.count > 1
+    }
 
     return List {
       Group {
@@ -123,24 +130,42 @@ struct BotPage: View {
             .padding(.bottom, 6)
         }
 
-        // Pinned（主对话始终置顶）
-        if let mainChat, matches(mainChat) {
-          SectionTitle(text: Text("Pinned"), count: 1) { EmptyView() }
-          chatRow(mainChat, bot: bot, isPinned: true)
+        // Default（当前默认对话，接收 @handle 与后台任务回报，支持平权归档/重命名/删除）
+        if let defaultChat, matches(defaultChat) {
+          let dismissable = canDismiss(defaultChat)
+          SectionTitle(text: Text("Default"), count: 1) { EmptyView() }
+          chatRow(defaultChat, bot: bot, isDefault: true, canDismiss: dismissable)
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+              if dismissable {
+                Button {
+                  archiveChat(defaultChat, bot: bot)
+                } label: {
+                  Label(
+                    defaultChat.sessionId == nil ? "Close" : "Archive",
+                    image: defaultChat.sessionId == nil ? .close : .archive)
+                }
+                .tint(Palette.ink3)
+              }
+            }
         }
 
         // Your chats（用户并行对话）
         if !userChats.isEmpty {
           SectionTitle(text: Text("Your chats"), count: userChats.count) { EmptyView() }
           ForEach(userChats) { chat in
-            chatRow(chat, bot: bot, isPinned: false)
+            let dismissable = canDismiss(chat)
+            chatRow(chat, bot: bot, isDefault: false, canDismiss: dismissable)
               .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                Button {
-                  archiveChat(chat, bot: bot)
-                } label: {
-                  Label("Archive", image: .archive)
+                if dismissable {
+                  Button {
+                    archiveChat(chat, bot: bot)
+                  } label: {
+                    Label(
+                      chat.sessionId == nil ? "Close" : "Archive",
+                      image: chat.sessionId == nil ? .close : .archive)
+                  }
+                  .tint(Palette.ink3)
                 }
-                .tint(Palette.ink3)
               }
           }
         }
@@ -149,7 +174,7 @@ struct BotPage: View {
         if !channelChats.isEmpty {
           SectionTitle(text: Text("Channels"), count: channelChats.count) { EmptyView() }
           ForEach(channelChats) { chat in
-            chatRow(chat, bot: bot, isPinned: false)
+            chatRow(chat, bot: bot, isDefault: false, canDismiss: true)
               .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                 Button {
                   archiveChat(chat, bot: bot)
@@ -161,12 +186,12 @@ struct BotPage: View {
           }
         }
 
-        // Archived chats 末尾入口（与 ProjectPage Archived sessions 同构）
+        // Archived chats 末尾入口（包含前默认对话在内的一切已归档对话）
         if !archivedChats.isEmpty {
           archivedSectionRow(count: archivedChats.count)
           if showArchived || !trimmed.isEmpty {
             ForEach(archivedChats) { chat in
-              chatRow(chat, bot: bot, isPinned: false, archived: true)
+              chatRow(chat, bot: bot, isDefault: false, canDismiss: false, archived: true)
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                   Button {
                     restoreChat(chat, bot: bot)
@@ -194,6 +219,41 @@ struct BotPage: View {
     .kettuSafeAreaBar(edge: .bottom) { newChatBar(bot) }
     .sheet(isPresented: $showPausedCalls) {
       BotPausedCallsSheet(bot: bot)
+    }
+    .alert(
+      "Rename chat",
+      isPresented: Binding(get: { renameTarget != nil }, set: { if !$0 { renameTarget = nil } })
+    ) {
+      TextField("Chat title", text: $renameDraft)
+      Button("Cancel", role: .cancel) { renameTarget = nil }
+      Button("Save") {
+        if let target = renameTarget {
+          let title = renameDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+          renameTarget = nil
+          if !title.isEmpty { renameChat(target, bot: bot, title: title) }
+        }
+      }
+    }
+    .alert(
+      deleteTarget.map { String(localized: "Delete “\(chatTitle($0, bot: bot))”?") } ?? "",
+      isPresented: Binding(get: { deleteTarget != nil }, set: { if !$0 { deleteTarget = nil } }),
+      presenting: deleteTarget
+    ) { target in
+      Button("Delete permanently", role: .destructive) {
+        deleteTarget = nil
+        deleteChat(target, bot: bot)
+      }
+      if !target.archived {
+        Button("Archive instead") {
+          deleteTarget = nil
+          archiveChat(target, bot: bot)
+        }
+      }
+      Button("Cancel", role: .cancel) { deleteTarget = nil }
+    } message: { _ in
+      Text(
+        "This permanently deletes all messages in this chat and cannot be undone. \(bot.name)'s memory, space, grants and running work sessions are not affected."
+      )
     }
   }
 
@@ -438,20 +498,22 @@ struct BotPage: View {
 
   // MARK: - 对话列表行（与 ProjectPage 行质感对齐）
 
-  private func chatRow(_ chat: BotChat, bot: BotView, isPinned: Bool, archived: Bool = false) -> some View {
+  private func chatRow(
+    _ chat: BotChat, bot: BotView, isDefault: Bool, canDismiss: Bool, archived: Bool = false
+  ) -> some View {
     let summary = chat.sessionId.flatMap { host.summary($0) }
     let isRunning = summary?.status == .running || summary?.status == .starting
     let replyWaits = (bot.channelReplies ?? []).count { $0.chatId == chat.id }
     let askWaits = (bot.grantAsks ?? []).count { $0.sessionId == chat.sessionId }
     let needsYou = replyWaits > 0 || askWaits > 0 || (summary?.waits == true)
-    let level = bot.effectiveChatLevel(for: chat)
+    let ceiling = bot.chatCeiling(for: chat)
     let channelMeta = chat.channel.flatMap { ch in host.botChannels.first { $0.channelKey == ch.channelKey } }
 
     return Button {
       app.open(.botChat(BotChatRoute(hostId: host.id, botId: bot.id, chatId: chat.id)))
     } label: {
       HStack(alignment: .top, spacing: 12) {
-        // 左侧对话图标或状态点阵
+        // 左侧对话图标或状态点阵：默认对话使用低调 Home 图标，运行/待审批优先显示状态。
         ZStack {
           if isRunning {
             DotMatrix(phase: .chase, size: 15, tint: Palette.online)
@@ -461,9 +523,9 @@ struct BotPage: View {
             Image(icon: chat.channel?.direct == true ? .chat : .users)
               .font(Typography.icon(17))
               .foregroundStyle(Palette.iconInk)
-          } else if isPinned {
-            Image(icon: .bot)
-              .font(Typography.icon(17))
+          } else if isDefault {
+            Image(icon: .home)
+              .font(Typography.icon(16.5))
               .foregroundStyle(Palette.primaryInk)
           } else {
             Image(icon: .chat)
@@ -477,7 +539,7 @@ struct BotPage: View {
         VStack(alignment: .leading, spacing: 4) {
           HStack(alignment: .firstTextBaseline, spacing: 6) {
             Text(verbatim: chatTitle(chat, bot: bot))
-              .font(Typography.scaled(15.5, isPinned || needsYou ? .semibold : .medium, relativeTo: .body))
+              .font(Typography.scaled(15.5, isDefault || needsYou ? .semibold : .medium, relativeTo: .body))
               .foregroundStyle(archived ? Palette.ink2 : Palette.ink)
               .lineLimit(1)
 
@@ -518,11 +580,15 @@ struct BotPage: View {
                 .font(Typography.scaled(13, relativeTo: .footnote))
                 .foregroundStyle(Palette.ink2)
                 .lineLimit(1)
-            } else if chat.kind == .main {
-              Text(bot.description.isEmpty ? String(localized: "Primary thread for this Bot") : bot.description)
-                .font(Typography.scaled(13, relativeTo: .footnote))
-                .foregroundStyle(Palette.ink3)
-                .lineLimit(1)
+            } else if isDefault {
+              Text(
+                bot.handle.isEmpty
+                  ? String(localized: "Default chat · task reports land here")
+                  : String(localized: "Default chat · @\(bot.handle) and task reports land here")
+              )
+              .font(Typography.scaled(13, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink3)
+              .lineLimit(1)
             } else {
               Text(chat.sessionId == nil ? String(localized: "No messages yet") : String(localized: "Ready"))
                 .font(Typography.scaled(13, relativeTo: .footnote))
@@ -532,8 +598,8 @@ struct BotPage: View {
 
             Spacer(minLength: 4)
 
-            if level != .commands || chat.isOutsideGroup {
-              BotGrantLevelPill(level: level, compact: true)
+            if chat.isOutsideGroup {
+              BotGrantLevelPill(level: ceiling, compact: true)
             }
           }
         }
@@ -544,43 +610,56 @@ struct BotPage: View {
     }
     .buttonStyle(RowPressStyle())
     .contextMenu {
-      Menu {
-        let ceiling = bot.chatCeiling(for: chat)
-        ForEach(BotGrantLevel.upTo(ceiling), id: \.self) { option in
-          Button {
-            Task {
-              do {
-                _ = try await host.setBotChatLevel(botId: bot.id, chatId: chat.id, level: option)
-              } catch {
-                actionFailure = host.words(for: error)
-              }
-            }
-          } label: {
-            if level == option {
-              Label(BotV2Labels.grantLevelTitle(option), image: .check)
-            } else {
-              Text(verbatim: BotV2Labels.grantLevelTitle(option))
-            }
-          }
+      if archived {
+        Button {
+          restoreChat(chat, bot: bot)
+        } label: {
+          Label("Restore chat", image: .undo)
         }
-      } label: {
-        Label("Chat permission level", image: .shield)
-      }
-      .disabled(!online)
+        .disabled(!online)
 
-      if chat.kind != .main {
-        if archived {
+        Button(role: .destructive) {
+          deleteTarget = chat
+        } label: {
+          Label("Delete chat…", image: .trash)
+        }
+        .disabled(!online)
+      } else {
+        if chat.sessionId != nil {
           Button {
-            restoreChat(chat, bot: bot)
+            renameDraft = chatTitle(chat, bot: bot)
+            renameTarget = chat
           } label: {
-            Label("Restore chat", image: .undo)
+            Label("Rename", image: .edit)
           }
           .disabled(!online)
-        } else {
+        }
+
+        if !isDefault && chat.isDefaultCandidate {
+          Button {
+            setDefaultChat(chat, bot: bot)
+          } label: {
+            Label("Set as default chat", image: .home)
+          }
+          .disabled(!online)
+        }
+
+        if canDismiss {
           Button {
             archiveChat(chat, bot: bot)
           } label: {
-            Label("Archive chat", image: .archive)
+            Label(
+              chat.sessionId == nil ? "Close empty chat" : "Archive chat",
+              image: chat.sessionId == nil ? .close : .archive)
+          }
+          .disabled(!online)
+        }
+
+        if chat.sessionId != nil {
+          Button(role: .destructive) {
+            deleteTarget = chat
+          } label: {
+            Label("Delete chat…", image: .trash)
           }
           .disabled(!online)
         }
@@ -658,9 +737,6 @@ struct BotPage: View {
   // MARK: - 辅助操作
 
   private func chatTitle(_ chat: BotChat, bot: BotView) -> String {
-    if chat.kind == .main {
-      return chat.title.isEmpty ? String(localized: "Main chat") : chat.title
-    }
     if let chTitle = chat.channel?.chatTitle, !chTitle.isEmpty {
       return chTitle
     }
@@ -686,9 +762,23 @@ struct BotPage: View {
   }
 
   private func archiveChat(_ chat: BotChat, bot: BotView) {
+    let wasDefault = bot.isDefaultChat(chat)
+    let isEmpty = chat.sessionId == nil
+    let title = chatTitle(chat, bot: bot)
     Task {
       do {
-        _ = try await host.archiveBotChat(botId: bot.id, chatId: chat.id)
+        let updated = try await host.archiveBotChat(botId: bot.id, chatId: chat.id)
+        guard !isEmpty else { return }
+        let nextDefault = wasDefault ? updated.defaultChat : nil
+        let message: String =
+          if wasDefault, let nextDefault, nextDefault.sessionId != nil {
+            String(localized: "Archived “\(title)”; “\(chatTitle(nextDefault, bot: updated))” is now default")
+          } else {
+            String(localized: "Archived “\(title)”")
+          }
+        app.toast = Toast(message: message) {
+          Task { _ = try? await host.restoreBotChat(botId: bot.id, chatId: chat.id) }
+        }
       } catch {
         actionFailure = host.words(for: error)
       }
@@ -699,6 +789,51 @@ struct BotPage: View {
     Task {
       do {
         _ = try await host.restoreBotChat(botId: bot.id, chatId: chat.id)
+      } catch {
+        actionFailure = host.words(for: error)
+      }
+    }
+  }
+
+  private func renameChat(_ chat: BotChat, bot: BotView, title: String) {
+    Task {
+      do {
+        _ = try await host.renameBotChat(botId: bot.id, chatId: chat.id, title: title)
+      } catch {
+        actionFailure = host.words(for: error)
+      }
+    }
+  }
+
+  private func setDefaultChat(_ chat: BotChat, bot: BotView) {
+    let title = chatTitle(chat, bot: bot)
+    Task {
+      do {
+        _ = try await host.setBotDefaultChat(botId: bot.id, chatId: chat.id)
+        app.toast = Toast(
+          message: String(localized: "“\(title)” is now the default chat"),
+          action: String(localized: "OK")
+        ) {}
+      } catch {
+        actionFailure = host.words(for: error)
+      }
+    }
+  }
+
+  private func deleteChat(_ chat: BotChat, bot: BotView) {
+    let wasDefault = !chat.archived && bot.isDefaultChat(chat)
+    let title = chatTitle(chat, bot: bot)
+    Task {
+      do {
+        let updated = try await host.deleteBotChat(botId: bot.id, chatId: chat.id)
+        let nextDefault = wasDefault ? updated.defaultChat : nil
+        let message: String =
+          if wasDefault, let nextDefault, nextDefault.sessionId != nil {
+            String(localized: "Deleted “\(title)”; “\(chatTitle(nextDefault, bot: updated))” is now default")
+          } else {
+            String(localized: "Deleted “\(title)”")
+          }
+        app.toast = Toast(message: message, action: String(localized: "OK")) {}
       } catch {
         actionFailure = host.words(for: error)
       }

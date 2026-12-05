@@ -818,7 +818,9 @@ public struct BotView: Codable, Hashable, Sendable, Identifiable {
   public var webhooks: [BotWebhook]?
   public var paused: Bool
   public var mainSessionId: String?
-  /// Bot 下的全部持久对话（主对话排在首位）。
+  /// 当前默认对话 ID（接收 `@handle` 与后台任务回报；镜像同步到 `mainSessionId`）。
+  public var defaultChatId: String?
+  /// Bot 下的全部持久对话（平权动态默认，当前默认对话排在首位）。
   public var chats: [BotChat]?
   /// 新建对话的默认权限级别。
   public var chatLevel: BotGrantLevel?
@@ -868,7 +870,8 @@ public struct BotView: Codable, Hashable, Sendable, Identifiable {
     targets: [BotTargetRef] = [],
     scope: PermissionScope = .standard, ownerPermissionMode: String? = nil,
     limits: BotLimits = .standard, channels: BotChannelsConfig? = nil, webhooks: [BotWebhook]? = nil,
-    paused: Bool = false, mainSessionId: String? = nil, chats: [BotChat]? = nil,
+    paused: Bool = false, mainSessionId: String? = nil, defaultChatId: String? = nil,
+    chats: [BotChat]? = nil,
     chatLevel: BotGrantLevel? = nil, notify: BotNotify? = nil, collab: BotCollab? = nil,
     roleChangedAt: Double? = nil, createdBy: BotCreatedBy? = nil, lastWorkAt: Double? = nil,
     idleDismissedAt: Double? = nil, createdAt: Double = 0, updatedAt: Double = 0,
@@ -899,6 +902,7 @@ public struct BotView: Codable, Hashable, Sendable, Identifiable {
     self.webhooks = webhooks
     self.paused = paused
     self.mainSessionId = mainSessionId
+    self.defaultChatId = defaultChatId
     self.chats = chats
     self.chatLevel = chatLevel
     self.notify = notify
@@ -959,6 +963,7 @@ public struct BotView: Codable, Hashable, Sendable, Identifiable {
     webhooks = try? c.decodeIfPresent([BotWebhook].self, forKey: .webhooks)
     paused = try c.decodeIfPresent(Bool.self, forKey: .paused) ?? false
     mainSessionId = try c.decodeIfPresent(String.self, forKey: .mainSessionId)
+    defaultChatId = try c.decodeIfPresent(String.self, forKey: .defaultChatId)
     chats = try? c.decodeIfPresent([BotChat].self, forKey: .chats)
     chatLevel = try? c.decodeIfPresent(BotGrantLevel.self, forKey: .chatLevel)
     notify = try? c.decodeIfPresent(BotNotify.self, forKey: .notify)
@@ -1024,24 +1029,85 @@ public struct BotView: Codable, Hashable, Sendable, Identifiable {
     return derived
   }
 
-  /// 返回该 Bot 的全部对话，主对话始终位于首位并同步 `mainSessionId`。
+  /// 解析 Bot 当前默认对话（优先 `defaultChatId`，其次匹配 `mainSessionId` / 历史 `main` / 最近活跃个人对话）。
+  /// 外部渠道对话（`kind == .channel`）永不成为默认对话。
+  public var defaultChat: BotChat? {
+    let raw = chats ?? []
+    let candidates = raw.filter(\.isDefaultCandidate)
+    if let defaultChatId, let found = candidates.first(where: { $0.id == defaultChatId }) {
+      return found
+    }
+    if let mainSessionId, !mainSessionId.isEmpty,
+      let bySession = candidates.first(where: { $0.sessionId == mainSessionId })
+    {
+      return bySession
+    }
+    if let legacyMain = candidates.first(where: { $0.kind == .main }) {
+      return legacyMain
+    }
+    if let latest = candidates.max(by: { $0.updatedAt < $1.updatedAt }) {
+      return latest
+    }
+    // 没有任何未归档对话时，由 `allChats` 补齐空白默认槽位；若只有外部渠道对话则无默认个人对话。
+    if !raw.contains(where: { !$0.archived }) {
+      return BotChat(
+        id: Self.unusedMainChatId(in: raw), kind: .main, sessionId: mainSessionId, title: "",
+        archived: false, createdAt: createdAt, updatedAt: lastActivityAt ?? updatedAt)
+    }
+    return nil
+  }
+
+  /// 判断指定对话是否为当前默认对话。
+  public func isDefaultChat(_ chat: BotChat?) -> Bool {
+    guard let chat, let current = defaultChat else { return false }
+    return current.id == chat.id
+  }
+
+  private static func unusedMainChatId(in chats: [BotChat]) -> String {
+    let ids = Set(chats.map(\.id))
+    if !ids.contains("main") { return "main" }
+    var index = ids.count
+    while ids.contains("main-\(index)") { index += 1 }
+    return "main-\(index)"
+  }
+
+  /// 返回该 Bot 的全部对话（模型 X 平权对话）：当前默认对话排在首位；
+  /// 仅在没有任何未归档对话时提供一个空白默认槽位。
   public var allChats: [BotChat] {
     let raw = chats ?? []
-    let main = raw.first { $0.kind == .main }
-    let rest = raw.filter { $0.kind != .main }
-    let head: BotChat =
-      if var existing = main {
-        {
-          existing.sessionId = mainSessionId
-          existing.archived = false
-          return existing
-        }()
-      } else {
+    if raw.isEmpty {
+      return [
         BotChat(
           id: "main", kind: .main, sessionId: mainSessionId, title: "",
           archived: false, createdAt: createdAt, updatedAt: lastActivityAt ?? updatedAt)
+      ]
+    }
+    var list = raw
+    if !list.contains(where: { !$0.archived }) {
+      let blank = BotChat(
+        id: Self.unusedMainChatId(in: list), kind: .main, sessionId: mainSessionId, title: "",
+        archived: false, createdAt: createdAt, updatedAt: lastActivityAt ?? updatedAt)
+      return [blank] + list
+    }
+    // 兼容旧主机：若 `mainSessionId` 非空但未出现在任何未归档对话中，对齐到未归档 `main` 或补首项。
+    if let mainSessionId, !mainSessionId.isEmpty,
+      !list.contains(where: { !$0.archived && $0.sessionId == mainSessionId })
+    {
+      if let idx = list.firstIndex(where: { !$0.archived && $0.kind == .main }) {
+        list[idx].sessionId = mainSessionId
+      } else {
+        list.insert(
+          BotChat(
+            id: Self.unusedMainChatId(in: list), kind: .main, sessionId: mainSessionId, title: "",
+            archived: false, createdAt: createdAt, updatedAt: lastActivityAt ?? updatedAt),
+          at: 0)
       }
-    return [head] + rest
+    }
+    if let def = defaultChat, let idx = list.firstIndex(where: { $0.id == def.id }), idx > 0 {
+      let head = list.remove(at: idx)
+      list.insert(head, at: 0)
+    }
+    return list
   }
 
   /// 按 `chatId` 查找对话。
