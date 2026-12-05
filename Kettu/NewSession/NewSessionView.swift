@@ -290,7 +290,7 @@ struct NewSessionView: View {
     .listGround()
     .allowsHitTesting(card == nil)
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      VStack(spacing: 0) {
+      KeyboardSafeBottomBar(observer: keyboard) {
         VStack(spacing: 10) {
           if let host, noAgent {
             AgentGuide(host: host) { route = $0 }
@@ -301,16 +301,6 @@ struct NewSessionView: View {
           }
           composer
         }
-        .background {
-          let ground = Palette.app
-          LinearGradient(
-            stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground, location: 0.3)],
-            startPoint: .top, endPoint: .bottom
-          )
-          .padding(.top, -24)
-          .ignoresSafeArea(edges: .bottom)
-        }
-        KeyboardInsetSpacer(observer: keyboard)
       }
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)

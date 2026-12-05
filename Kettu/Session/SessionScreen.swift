@@ -617,7 +617,7 @@ struct SessionScreen: View {
 
   @ViewBuilder
   private func threadBottomInset(_ thread: ThreadState) -> some View {
-    VStack(spacing: 0) {
+    KeyboardSafeBottomBar(observer: keyboard) {
       Group {
         // A sub-agent takes no messages; its requests are answered on their cards.
         if thread.session.origin == .subagent {
@@ -655,19 +655,6 @@ struct SessionScreen: View {
       } action: {
         if GeometrySafety.valueChangedMeaningfully(from: bottomHeight, to: $0) { bottomHeight = $0 }
       }
-      // The thread fades out behind the composer, so nothing shows beside or below it.
-      .background {
-        LinearGradient(
-          stops: [
-            .init(color: Palette.app.opacity(0), location: 0),
-            .init(color: Palette.app, location: 0.3),
-          ], startPoint: .top, endPoint: .bottom
-        )
-        .padding(.top, -24)
-        .ignoresSafeArea(edges: .bottom)
-        .allowsHitTesting(false)
-      }
-      KeyboardInsetSpacer(observer: keyboard)
     }
     .frame(maxWidth: .infinity)
   }
