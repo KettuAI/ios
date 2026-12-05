@@ -58805,6 +58805,186 @@
           }
         }
       }
+    },
+    "Archived · read-only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已归档 · 只读"
+          }
+        }
+      }
+    },
+    "Search ^[%lld archived](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索 %lld 条已归档"
+          }
+        }
+      }
+    },
+    "Delete ^[%lld archived session](inflect: true)?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除 %lld 个已归档会话？"
+          }
+        }
+      }
+    },
+    "The conversation is deleted from %@. This can’t be undone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该对话将从 %@ 永久删除，且无法撤销。"
+          }
+        }
+      }
+    },
+    "These conversations are permanently deleted from %@. This can’t be undone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这些对话将从 %@ 永久删除，且无法撤销。"
+          }
+        }
+      }
+    },
+    "%lld selected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选 %lld 项"
+          }
+        }
+      }
+    },
+    "Select sessions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择会话"
+          }
+        }
+      }
+    },
+    "All projects (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部项目 (%lld)"
+          }
+        }
+      }
+    },
+    "All agents (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部 Agent (%lld)"
+          }
+        }
+      }
+    },
+    "Select group": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全选此组"
+          }
+        }
+      }
+    },
+    "Deselect group": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消此组"
+          }
+        }
+      }
+    },
+    "Open read-only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只读打开"
+          }
+        }
+      }
+    },
+    "No matching archived sessions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的已归档会话"
+          }
+        }
+      }
+    },
+    "Try clearing the search or filter to see more archived sessions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尝试清除搜索或筛选条件以查看全部已归档会话。"
+          }
+        }
+      }
+    },
+    "Restored “%@”": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已恢复“%@”"
+          }
+        }
+      }
+    },
+    "Restored ^[%lld session](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已恢复 %lld 个会话"
+          }
+        }
+      }
+    },
+    "^[%lld match](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条匹配"
+          }
+        }
+      }
+    },
+    "Select": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
