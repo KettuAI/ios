@@ -678,14 +678,15 @@ struct SessionScreen: View {
         }
         .modifier(EntranceRise(entered: shown, delay: 0.02 * Double(max(0, items.count - firstRising))))
         .listRowInsets(Self.rowInsets)
-        Color.clear.frame(height: 0)
+        // 底部哨兵行保留 1pt 非零高度（总底距仍为 6pt），避免 0pt 行导致探测视图未挂载。
+        Color.clear.frame(height: 1)
           .background {
             ThreadListProbe(scroller: listScroller)
               .frame(width: 1, height: 1)
               .allowsHitTesting(false)
               .accessibilityHidden(true)
           }
-          .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 6, trailing: 16))
+          .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 5, trailing: 16))
       }
       .listRowSeparator(.hidden)
       .listRowBackground(Color.clear)
@@ -715,6 +716,12 @@ struct SessionScreen: View {
     )
     .defaultScrollAnchor(.bottom)
     .scrollDismissesKeyboard(.interactively)
+    // 常驻容器级探测视图：哨兵行离屏或 List 重建时仍可精准定位本会话的 UICollectionView。
+    .background {
+      ThreadListContainerProbe(scroller: listScroller)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
 
     return
       baseList
@@ -1205,10 +1212,13 @@ struct SessionScreen: View {
   private func jump() {
     following = true
     newBelow = false
-    followPace.cancel()
+    revealTask?.cancel()
+    // 暂缓流式自动跟随，避免运行态输出在跳底动画刚起步时抢占打断滚动收敛。
+    followPace.pause(for: .milliseconds(450))
     listScroller.scrollToBottom(
       animated: !reduceMotion,
       stopIfUserDragging: false,
+      settle: true,
       onlyIf: { following },
       resolveTarget: { bottomScrollTarget() }
     )
@@ -1856,6 +1866,12 @@ private final class FollowPace {
     pendingStep = nil
     task?.cancel()
     task = nil
+  }
+
+  /// 取消当前待发跟随并将下一次允许触发的时间推迟指定时长，避免流式输出打断主动跳底动画。
+  func pause(for duration: Duration) {
+    cancel()
+    until = ContinuousClock.now + duration
   }
 }
 
