@@ -71,6 +71,8 @@ public struct SessionView: Codable, Hashable, Sendable {
   /// The commands and monitors the agent left running and those that ended since, oldest first;
   /// nil for an agent that reports none.
   public var background: [BackgroundTask]?
+  /// 临时态：主回复已收尾，会话仅在空闲等待后台任务、子代理或定时器（旧主机为 nil）。
+  public var waitingBackground: Bool?
   /// Set while the session holds the computer, with the app it last used.
   public var computer: ComputerUse?
   /// How fast the model writes, for an agent whose stream times its requests; hosts before 0.1.3
@@ -96,6 +98,21 @@ public struct SessionView: Codable, Hashable, Sendable {
   /// True when the agent reported this conversation cannot be cut (for example legacy Codex
   /// threads); nil otherwise and from older hosts.
   public var noRewind: Bool?
+
+  /// 会话当前处于后台任务空闲等待态（底层 prompt 未关，但主回复已暂停）。
+  public var isWaitingBackground: Bool { status == .running && waitingBackground == true }
+
+  /// 主回合正在活跃执行或等待审批（排除空闲等待后台任务的 `waitingBackground` 态，与桌面端一致）。
+  public var isActivelyRunning: Bool {
+    (status == .running && waitingBackground != true) || status == .awaitingPermission
+  }
+
+  /// 供回合渲染使用的运行状态，用于控制中途 `turn_end` 是否允许提前展示收尾块。
+  public var turnRunState: TurnRunState {
+    if isActivelyRunning { return .running }
+    if isWaitingBackground { return .waitingBackground }
+    return .idle
+  }
 }
 
 /// A command or monitor an agent runs beside its turn.

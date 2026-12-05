@@ -17,8 +17,8 @@ final class SessionModel {
       // A card's answer draws no message, so it starts no turn of rows.
       if case .user(let user) = entry { user.approval != true } else { false }
     },
-    make: { entries in
-      let items = ConversationItem.build(entries)
+    make: { entries, runState in
+      let items = ConversationItem.build(entries, runState: runState)
       return (items, TurnFacts(entries))
     },
     facts: { TurnFacts($0) })
@@ -307,11 +307,14 @@ final class SessionModel {
   private func threadChanged(_ change: ThreadChange) {
     if let thread { toolTimes.observe(thread) } else { toolTimes = ToolTimes() }
     let interval = Signposts.session.beginInterval("Build rows", id: Signposts.session.makeSignpostID())
+    let lastRunState = thread?.session.turnRunState ?? .idle
     let changed =
       switch (change, thread) {
-      case (.entries(let ids), let thread?): !ids.isEmpty && turns.update(thread, changed: ids)
-      case (.saved, let thread?): readSaved(thread)
-      default: turns.read(thread)
+      case (.entries(let ids), let thread?):
+        (!ids.isEmpty || lastRunState != turns.lastTurnRunState)
+          && turns.update(thread, changed: ids, lastTurnRunState: lastRunState)
+      case (.saved, let thread?): readSaved(thread, lastTurnRunState: lastRunState)
+      default: turns.read(thread, lastTurnRunState: lastRunState)
       }
     Signposts.session.endInterval("Build rows", interval)
     if changed {
@@ -445,8 +448,8 @@ final class SessionModel {
   /// Reads a saved thread with the rows of the turns of its latest entries, and of earlier turns
   /// until there are more rows than the screen first draws, so it draws what the whole thread's
   /// rows would make it draw.
-  private func readSaved(_ thread: ThreadState) -> Bool {
-    let changed = turns.read(thread, rowsForLast: Self.entriesAtOnce)
+  private func readSaved(_ thread: ThreadState, lastTurnRunState: TurnRunState) -> Bool {
+    let changed = turns.read(thread, rowsForLast: Self.entriesAtOnce, lastTurnRunState: lastTurnRunState)
     while turns.waiting > 0, turns.rows.count <= SessionScreen.firstDrawn { turns.makeRows(turns: 1) }
     return changed
   }
@@ -1035,7 +1038,7 @@ final class SessionModel {
     if !commented.isEmpty, switchingTo == nil {
       let marker = QueuedComments(
         count: commented.count, text: String((text.isEmpty ? commented[0].note : text).prefix(QueuedComments.maxText)))
-      if session.status.isRunning {
+      if session.isActivelyRunning {
         let effectiveMode = (runningMode ?? RunningSendMode.current()).effectiveMode(supportsSteering: supportsSteering)
         if effectiveMode == .steer {
           queueAndSteer(taken, content: content, comments: marker)
@@ -1054,12 +1057,24 @@ final class SessionModel {
           }
         }
       }
-    } else if session.status.isRunning {
+    } else if session.isActivelyRunning {
       let effectiveMode = (runningMode ?? RunningSendMode.current()).effectiveMode(supportsSteering: supportsSteering)
       if effectiveMode == .steer {
         queueAndSteer(taken, content: content)
       } else {
         send(taken) { _ = try await self.host.client.queue(self.id, content: content) }
+      }
+    } else if session.isWaitingBackground {
+      // 后台任务空闲等待态下，追问直接通过 `sessions.queue` 投递为新回合（与桌面端一致）。
+      let optimisticId = appendOptimistic(content: content)
+      Task {
+        do {
+          let queuedId = try await self.host.client.queue(self.id, content: content)
+          if queuedId != nil { self.rollbackOptimistic(optimisticId) }
+        } catch {
+          self.rollbackOptimistic(optimisticId)
+          self.putBack(taken, because: error)
+        }
       }
     } else if let agent = switchingTo {
       let options = switchOptions

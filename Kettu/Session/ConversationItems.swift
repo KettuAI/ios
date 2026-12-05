@@ -114,7 +114,8 @@ enum ConversationItem: Identifiable, Equatable {
 
   /// The rows of entries in order. A turn's rows come from its entries alone, so the rows of a
   /// thread are those of its turns, each from a message of the user's to the next, one after another.
-  static func build(_ entries: ArraySlice<ThreadEntry>) -> [ConversationItem] {
+  static func build(_ entries: ArraySlice<ThreadEntry>, runState: TurnRunState = .idle) -> [ConversationItem] {
+    let allowsClosing = TurnSettlement.allowsClosingItems(in: entries, runState: runState)
     var items: [ConversationItem] = []
     var work: [WorkStep] = []
     func flush() {
@@ -161,7 +162,14 @@ enum ConversationItem: Identifiable, Equatable {
       case .agent(let e): items.append(contentsOf: reply(e))
       case .subagent(let e): items.append(.subagent(e))
       case .notice(let e): items.append(.notice(e))
-      case .turnEnd(let e): endTurn(e, &items)
+      case .turnEnd(let e):
+        if allowsClosing {
+          endTurn(e, &items)
+        } else if e.stopReason != .endTurn {
+          // 异常停止（如取消、触达上限）仍保留事件行，但整轮任务结束前不提前展示文件改动卡片。
+          let afterUser = if case .user = items.last { true } else { false }
+          items.append(.turnEnd(e, afterUser: afterUser))
+        }
       case .git(let e):
         if GitLine.draws(e) { items.append(.git(e)) }
       case .artifact(let e): items.append(.artifact(e))
@@ -224,7 +232,7 @@ enum ConversationItem: Identifiable, Equatable {
       var at = items.count
       if let lastStep = items[start...].lastIndex(where: \.isStep) {
         let after = lastStep + 1
-        if let reply = items[after...].firstIndex(where: \.isReply) { at = reply + 1 }
+        if let reply = items[after...].lastIndex(where: \.isReply) { at = reply + 1 }
         if let git = items[after..<at].firstIndex(where: \.isGit) { at = git }
       }
       items.insert(.changes(id: "changes:" + end.id, files: files), at: at)
