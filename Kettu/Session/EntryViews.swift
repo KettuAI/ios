@@ -1047,7 +1047,8 @@ struct QuietLine: View {
 struct TakeoverLine: View {
   let entry: TakeoverEntry
   let host: HostModel
-  @State private var open = true
+  /// 默认折叠交接上下文，点击分隔条后再展开（与桌面端保持一致）
+  @State private var open = false
   @State private var whole = false
 
   var body: some View {
