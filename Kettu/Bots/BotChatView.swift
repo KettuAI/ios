@@ -618,7 +618,7 @@ struct BotChatView: View {
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      VStack(spacing: 0) {
+      KeyboardSafeBottomBar(observer: firstKeyboard) {
         Group {
           if shouldShowApprovalDock {
             approvalDock
@@ -627,18 +627,6 @@ struct BotChatView: View {
             firstComposerStack(bot, header: headerCtx)
           }
         }
-        .background {
-          LinearGradient(
-            stops: [
-              .init(color: Palette.app.opacity(0), location: 0),
-              .init(color: Palette.app, location: 0.3),
-            ], startPoint: .top, endPoint: .bottom
-          )
-          .padding(.top, -24)
-          .ignoresSafeArea(edges: .bottom)
-          .allowsHitTesting(false)
-        }
-        KeyboardInsetSpacer(observer: firstKeyboard)
       }
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)

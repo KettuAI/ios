@@ -823,11 +823,73 @@ struct KeyboardInsetSpacer: View {
   var fill: Color = Palette.app
 
   var body: some View {
+    let height = observer.bottomInset
     Color.clear
-      .frame(height: observer.bottomInset)
-      .background(fill.ignoresSafeArea(edges: .bottom))
+      .frame(height: height)
+      .background {
+        // 仅在键盘实际抬起且需要独立背板时铺色，避免键盘收起（height == 0）时在底部安全区上沿
+        // 覆盖一层纯色矩形、硬切上方液态玻璃托盘向下扩散的阴影。
+        if height > 0, fill != .clear {
+          fill.ignoresSafeArea(edges: .bottom)
+        }
+      }
       .allowsHitTesting(false)
       .accessibilityHidden(true)
+  }
+}
+
+/// 包裹底部 `.safeAreaInset(edge: .bottom)` 的输入/操作栏与 `KeyboardInsetSpacer`，将顶部渐隐遮罩与
+/// 底部背板统一绘制在最底层，保证悬浮液态玻璃托盘及其阴影始终位于背景之上，不被键盘占位视图
+/// 在托盘底边硬切出纯色横线。
+///
+/// 本视图本身不读取 `KeyboardInsetObserver.bottomInset`，键盘高度变化仍隔离在叶节点
+/// `KeyboardInsetSpacer` 中，交互拖拽键盘时不会触发宿主页面或输入区重算 `body`。
+struct KeyboardSafeBottomBar<Content: View>: View {
+  let observer: KeyboardInsetObserver
+  var fill: Color? = Palette.app
+  var topFadeOverhang: CGFloat = 24
+  var topFadeHeight: CGFloat = 48
+  @ViewBuilder let content: () -> Content
+
+  init(
+    observer: KeyboardInsetObserver,
+    fill: Color? = Palette.app,
+    topFadeOverhang: CGFloat = 24,
+    topFadeHeight: CGFloat = 48,
+    @ViewBuilder content: @escaping () -> Content
+  ) {
+    self.observer = observer
+    self.fill = fill
+    self.topFadeOverhang = topFadeOverhang
+    self.topFadeHeight = topFadeHeight
+    self.content = content
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      content()
+      KeyboardInsetSpacer(observer: observer, fill: .clear)
+    }
+    .background {
+      if let fill {
+        VStack(spacing: 0) {
+          LinearGradient(
+            stops: [
+              .init(color: fill.opacity(0), location: 0),
+              .init(color: fill, location: 0.92),
+              .init(color: fill, location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+          )
+          .frame(height: topFadeHeight)
+          fill
+        }
+        .padding(.top, -topFadeOverhang)
+        .ignoresSafeArea(edges: .bottom)
+        .allowsHitTesting(false)
+      }
+    }
   }
 }
 

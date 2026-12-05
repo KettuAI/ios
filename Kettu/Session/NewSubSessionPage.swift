@@ -79,18 +79,8 @@ struct NewSubSessionPage: View {
     }
     .listGround()
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      VStack(spacing: 0) {
+      KeyboardSafeBottomBar(observer: keyboard) {
         composer
-          .background {
-            let ground = Palette.app
-            LinearGradient(
-              stops: [.init(color: ground.opacity(0), location: 0), .init(color: ground, location: 0.3)],
-              startPoint: .top, endPoint: .bottom
-            )
-            .padding(.top, -24)
-            .ignoresSafeArea(edges: .bottom)
-          }
-        KeyboardInsetSpacer(observer: keyboard)
       }
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)
