@@ -58,6 +58,8 @@ struct ModeMenu: View {
   /// 点击底部护栏链接的回调。
   var onFooterAction: (() -> Void)? = nil
   let pick: (String) -> Void
+  /// 防止面容 ID 验证过程中连续点击重复拉起系统认证弹窗。
+  @State private var confirmingFullAccess = false
 
   init(
     option: ConfigOption,
@@ -153,7 +155,12 @@ struct ModeMenu: View {
       guard !locked else { return }
       guard !selected else { return pick(choice.value) }
       if full {
-        Task { if await AppLock.mayChooseFullAccess() { pick(choice.value) } }
+        guard !confirmingFullAccess else { return }
+        confirmingFullAccess = true
+        Task {
+          defer { confirmingFullAccess = false }
+          if await AppLock.mayChooseFullAccess() { pick(choice.value) }
+        }
       } else {
         pick(choice.value)
       }

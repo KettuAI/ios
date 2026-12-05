@@ -551,22 +551,24 @@ final class KeyboardInsetObserver {
     let targetInset = CGFloat(state.bottomInset)
     let targetVisible = state.isKeyboardVisible
     let insetDiffers = abs(publishedInset - targetInset) > 0.25 || (targetInset == 0 && publishedInset != 0)
-    guard insetDiffers || publishedVisible != targetVisible else { return }
+    let visibleDiffers = publishedVisible != targetVisible
+    guard insetDiffers || visibleDiffers else { return }
 
     publishedInset = targetInset
     publishedVisible = targetVisible
 
+    // 仅在对应字段实际变化时写入可观察属性，避免交互拖拽键盘高度时重复唤醒仅订阅 isVisible 的视图。
     if let swiftUIAnimation = Self.swiftUIAnimation(for: animation) {
       withAnimation(swiftUIAnimation) {
-        bottomInset = targetInset
-        isVisible = targetVisible
+        if insetDiffers { bottomInset = targetInset }
+        if visibleDiffers { isVisible = targetVisible }
       }
     } else {
       var transaction = Transaction()
       transaction.disablesAnimations = true
       withTransaction(transaction) {
-        bottomInset = targetInset
-        isVisible = targetVisible
+        if insetDiffers { bottomInset = targetInset }
+        if visibleDiffers { isVisible = targetVisible }
       }
     }
   }
