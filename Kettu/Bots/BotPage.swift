@@ -4,7 +4,7 @@ import SwiftUI
 /// Bot 主页（方案 C 定稿）：
 /// - 点击 Home 上任一 Bot 头像固定推入此主页（无论只有主对话还是多对话均不跳变路径）。
 /// - 顶部：一行 3 枚紧凑指标概览卡（Tasks / Memory / Space），点击推入三段式面板对应页。
-/// - 主体：与 `ProjectPage` 1:1 同构的完整 Chats 列表（搜索框 + Pinned 主对话 + Your chats 并行对话 + Channels 渠道对话 + 末尾 Archived chats + 左滑归档）。
+/// - 主体：与 `ProjectPage` 1:1 同构的完整 Chats 列表（搜索框 + Default 默认对话 + Your chats 并行对话 + Channels 渠道对话 + 末尾 Archived chats + 左滑归档与右键菜单）。
 /// - 底部：悬浮液态玻璃新建栏 `New chat with <Bot>` + 默认模型胶囊。
 struct BotPage: View {
   let host: HostModel

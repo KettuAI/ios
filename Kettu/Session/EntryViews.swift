@@ -130,7 +130,9 @@ struct ConversationItemView: View, Equatable {
         HostRequestLine(entry: entry, model: model)
       }
     case .memory(let entry):
-      if entry.status == .proposed {
+      if entry.status == .written || entry.status == .undone {
+        MemoryStepLine(entry: entry, model: model)
+      } else if entry.status == .proposed {
         MemoryProposalCard(entry: entry, model: model)
       } else {
         MemoryProposalLine(entry: entry, model: model)

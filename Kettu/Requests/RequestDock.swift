@@ -156,6 +156,17 @@ struct RequestDock: View {
       }
     case .routineChange(let entry):
       DockScroll { RoutineChangeDock(entry: entry, host: answerer.host) }
+    case .memory(let entry) where entry.layer == .global:
+      HStack {
+        Text("Global memory always asks")
+          .font(Typography.scaled(11, .medium, relativeTo: .caption2))
+          .foregroundStyle(Palette.ink3)
+          .padding(.horizontal, 7)
+          .padding(.vertical, 2.5)
+          .background(Palette.subtle, in: Capsule())
+        Spacer(minLength: 0)
+      }
+      .padding(.top, 2)
     default:
       EmptyView()
     }

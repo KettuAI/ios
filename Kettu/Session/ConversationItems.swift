@@ -163,7 +163,7 @@ enum ConversationItem: Identifiable, Equatable {
       case .thought(let thought):
         work.append(.thought(thought))
         continue
-      case .memory(let memory) where memory.layer == .project:
+      case .memory(let memory) where memory.status == .written || memory.status == .undone:
         work.append(.memory(memory))
         continue
       case .plan:
