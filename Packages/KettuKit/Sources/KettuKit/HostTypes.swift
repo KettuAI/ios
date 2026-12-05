@@ -577,6 +577,8 @@ public struct AgentStatus: Codable, Hashable, Sendable, Identifiable {
     public var rewind: Bool?
     /// That cut also takes back the files the agent changed since.
     public var rewindFiles: Bool?
+    /// 是否支持 HTTP MCP（Bot 协调器工具所必需）。
+    public var mcpHttp: Bool?
 
     public init(
       reports: Bool? = nil,
@@ -585,7 +587,8 @@ public struct AgentStatus: Codable, Hashable, Sendable, Identifiable {
       forkAtMessage: Bool? = nil,
       steering: Bool? = nil,
       rewind: Bool? = nil,
-      rewindFiles: Bool? = nil
+      rewindFiles: Bool? = nil,
+      mcpHttp: Bool? = nil
     ) {
       self.reports = reports
       self.listSessions = listSessions
@@ -594,6 +597,7 @@ public struct AgentStatus: Codable, Hashable, Sendable, Identifiable {
       self.steering = steering
       self.rewind = rewind
       self.rewindFiles = rewindFiles
+      self.mcpHttp = mcpHttp
     }
   }
 
@@ -859,8 +863,12 @@ public enum HostEvent: Sendable {
   case botRemoved(botId: String)
   /// A dispatched Bot work request or offline pending item changed.
   case botRequest(BotRequest)
+  /// Bot 外部会话提出的待确认记忆提议列表变更。
+  case botMemoryProposals(botId: String, proposals: [BotMemoryProposal])
   /// Installed plugin Bot channel states or shared configuration changed.
   case botChannelsChanged([BotChannelView])
+  /// 本机目标电脑元数据（如显示名称）变更。
+  case botTargetsChanged
   /// A target computer reconnected with pending Bot dispatches.
   case botHostOnline(hostId: String, hostName: String, pendingCount: Int, botIds: [String])
   /// An event the app's other parts read themselves, such as `artifacts.changed`.
@@ -884,7 +892,12 @@ public enum HostEvent: Sendable {
     case "bot.changed": self = .botChanged(try (json["bot"] ?? .null).decode())
     case "bot.removed": self = .botRemoved(botId: json["botId"]?.stringValue ?? "")
     case "bot.request": self = .botRequest(try (json["request"] ?? .null).decode())
+    case "bot.memoryProposals":
+      let botId = json["botId"]?.stringValue ?? ""
+      let proposals: [BotMemoryProposal] = (try? (json["proposals"] ?? .array([])).decode()) ?? []
+      self = .botMemoryProposals(botId: botId, proposals: proposals)
     case "bot.channelsChanged": self = .botChannelsChanged(try (json["channels"] ?? .array([])).decode())
+    case "bot.targetsChanged": self = .botTargetsChanged
     case "bot.hostOnline":
       let botIds: [String] = (try? (json["botIds"] ?? .array([])).decode()) ?? []
       self = .botHostOnline(

@@ -15,6 +15,8 @@ public struct HostCache: Sendable {
   public private(set) var bots: [String: BotView] = [:]
   public private(set) var botRequests: [String: BotRequest] = [:]
   public private(set) var botChannels: [BotChannelView] = []
+  /// 按 Bot ID 索引的外部会话待确认记忆提议列表。
+  public private(set) var botMemoryProposals: [String: [BotMemoryProposal]] = [:]
   /// This connection's prepared session, which the host sends to this device alone.
   public private(set) var prepared: SessionSummary?
   /// The lists have been read at least once, from the host or from what this device saved of it.
@@ -197,6 +199,11 @@ public struct HostCache: Sendable {
     }
   }
 
+  /// 更新指定 Bot 的待确认记忆提议缓存。
+  public mutating func load(botMemoryProposals proposals: [BotMemoryProposal], for botId: String) {
+    botMemoryProposals[botId] = proposals
+  }
+
   /// Inserts or replaces a single project entry in place without reordering existing items.
   /// The projects as the host just listed them, in its order.
   public mutating func load(projects: [Project]) {
@@ -311,11 +318,14 @@ public struct HostCache: Sendable {
     case .botRemoved(let id):
       bots[id] = nil
       botRequests = botRequests.filter { $0.value.botId != id }
+      botMemoryProposals[id] = nil
     case .botRequest(let request):
       botRequests[request.id] = request
+    case .botMemoryProposals(let botId, let proposals):
+      botMemoryProposals[botId] = proposals
     case .botChannelsChanged(let channels):
       botChannels = channels
-    case .botHostOnline, .sessionPatches, .other: break
+    case .botTargetsChanged, .botHostOnline, .sessionPatches, .other: break
     }
   }
 

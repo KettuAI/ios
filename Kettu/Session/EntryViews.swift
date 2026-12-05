@@ -80,6 +80,34 @@ struct ConversationItemView: View, Equatable {
       } else {
         BotChangeLine(entry: entry, model: model)
       }
+    case .botTargetAccess(let entry):
+      if entry.outcome == nil {
+        BotTargetAccessCard(entry: entry, model: model)
+      } else {
+        BotTargetAccessLine(entry: entry)
+      }
+    case .botSshAccess(let entry):
+      if entry.outcome == nil {
+        BotSshAccessCard(entry: entry, model: model)
+      } else {
+        BotSshAccessLine(entry: entry)
+      }
+    case .botWorkRequest(let entry):
+      BotWorkRequestCard(entry: entry, model: model)
+    case .botChannelReply(let entry):
+      if entry.state == .waiting {
+        BotChannelReplyCard(entry: entry, model: model)
+      } else {
+        BotChannelReplyLine(entry: entry)
+      }
+    case .botReceipt(let entry):
+      BotReceiptCard(entry: entry, model: model)
+    case .botNotice(let entry):
+      BotNoticeCard(entry: entry, model: model)
+    case .botEvent(let entry):
+      BotEventLine(entry: entry)
+    case .botDelivery(let entry):
+      BotDeliveryCard(entry: entry, model: model)
     case .routineChange(let entry):
       if entry.outcome == nil {
         RoutineChangeCard(entry: entry, model: model)
@@ -1650,6 +1678,10 @@ struct RunActivity: Equatable {
       case .deviceAccess(let access) where access.decision == nil: return .answer
       case .mcpChange(let change) where change.outcome == nil: return .approval
       case .botChange(let change) where change.outcome == nil: return .approval
+      case .botTargetAccess(let ask) where ask.outcome == nil: return .approval
+      case .botSshAccess(let ask) where ask.outcome == nil: return .approval
+      case .botChannelReply(let reply) where reply.state == .waiting: return .approval
+      case .botWorkRequest(let req) where req.waits: return .approval
       case .routineChange(let change) where change.outcome == nil: return .approval
       case .projectHooks(let hooks) where hooks.decision == nil: return .answer
       case .marketPublish(let publish) where publish.outcome == nil: return .answer

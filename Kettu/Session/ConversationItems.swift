@@ -34,6 +34,14 @@ enum ConversationItem: Identifiable, Equatable {
   case botDispatch(BotDispatchEntry)
   case botHandoff(BotHandoffEntry)
   case botChange(BotChangeEntry)
+  case botTargetAccess(BotTargetAccessEntry)
+  case botSshAccess(BotSshAccessEntry)
+  case botWorkRequest(BotWorkRequestEntry)
+  case botChannelReply(BotChannelReplyEntry)
+  case botReceipt(BotReceiptEntry)
+  case botNotice(BotNoticeEntry)
+  case botEvent(BotEventEntry)
+  case botDelivery(BotDeliveryEntry)
   /// An agent's card that creates, updates, deletes, or runs a routine, then its line.
   case routineChange(RoutineChangeEntry)
   case genui(GenUiEntry)
@@ -90,6 +98,14 @@ enum ConversationItem: Identifiable, Equatable {
     case .botDispatch(let e): e.id
     case .botHandoff(let e): e.id
     case .botChange(let e): e.id
+    case .botTargetAccess(let e): e.id
+    case .botSshAccess(let e): e.id
+    case .botWorkRequest(let e): e.id
+    case .botChannelReply(let e): e.id
+    case .botReceipt(let e): e.id
+    case .botNotice(let e): e.id
+    case .botEvent(let e): e.id
+    case .botDelivery(let e): e.id
     case .routineChange(let e): e.id
     case .genui(let e): e.id
     case .takeover(let e): e.id
@@ -198,6 +214,14 @@ enum ConversationItem: Identifiable, Equatable {
       case .botDispatch(let e): items.append(.botDispatch(e))
       case .botHandoff(let e): items.append(.botHandoff(e))
       case .botChange(let e): items.append(.botChange(e))
+      case .botTargetAccess(let e): items.append(.botTargetAccess(e))
+      case .botSshAccess(let e): items.append(.botSshAccess(e))
+      case .botWorkRequest(let e): items.append(.botWorkRequest(e))
+      case .botChannelReply(let e): items.append(.botChannelReply(e))
+      case .botReceipt(let e): items.append(.botReceipt(e))
+      case .botNotice(let e): items.append(.botNotice(e))
+      case .botEvent(let e): items.append(.botEvent(e))
+      case .botDelivery(let e): items.append(.botDelivery(e))
       case .routineChange(let e): items.append(.routineChange(e))
       case .genui(let e): items.append(.genui(e))
       case .unsupported(let id, let kind): items.append(.unsupported(id: id, kind: kind))

@@ -219,14 +219,15 @@ import Testing
       (.sentinel, "penguin"),
       (.scribe, "bear"),
       (.courier, "rabbit"),
-      (.compass, "shiba"),
-      (.anvil, "cat"),
-      (.spark, "koala"),
+      (.compass, "lion"),
+      (.anvil, "elephant"),
+      (.spark, "whale"),
     ]
     for (preset, animal) in expected {
       #expect(preset.animalName == animal)
       #expect(preset.assetName == "BotAvatar-\(animal)")
     }
+    #expect(BotAvatarPreset.allPresets.count == 12)
   }
 
   @Test func requestSourceBadgeFallsBackToChannelTitle() {

@@ -113,11 +113,16 @@ struct MemoryEntryPage: View {
     }
   }
 
-  /// Which layer the entry is in: its project's name, or Global.
+  /// Which layer the entry is in: its project's name, Bot's name, or Global.
   private var layerTag: some View {
-    KindTag(
-      scope.project.map { Text(verbatim: host.projectName($0)) } ?? Text("Global"),
-      icon: scope.project == nil ? .globe : .folder)
+    switch scope {
+    case .global:
+      KindTag(Text("Global"), icon: .globe)
+    case .project(let path):
+      KindTag(Text(verbatim: host.projectName(path)), icon: .folder)
+    case .bot(let botId):
+      KindTag(Text(verbatim: host.bot(botId)?.name ?? String(localized: "Bot")), icon: .bot)
+    }
   }
 
   /// Who wrote it last and when: "Claude Code · Written 30 minutes ago".

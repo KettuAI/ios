@@ -281,27 +281,15 @@ struct SessionScreen: View {
       }
       ToolbarItem(placement: .principal) {
         if let botHeader {
-          BotNavTitleView(host: model.host, bot: botHeader.bot, waitingCount: botHeader.waitingCount) {
-            botHeader.onOpenInfo()
-          }
-          .frame(maxWidth: titleWidth)
+          BotNavTitleView(context: botHeader)
+            .frame(maxWidth: titleWidth)
         } else {
           titleItem
         }
       }
       ToolbarItem(placement: .topBarTrailing) {
         if let botHeader {
-          BotNavTrailingActions(
-            bot: botHeader.bot,
-            host: model.host,
-            activeBadgeCount: botHeader.activeBadgeCount,
-            onOpenInfo: botHeader.onOpenInfo,
-            onQuickDispatch: botHeader.onQuickDispatch,
-            onOpenProjects: botHeader.onOpenProjects,
-            onEditBot: botHeader.onEditBot,
-            onTogglePause: botHeader.onTogglePause,
-            onArchiveDone: botHeader.onArchiveDone
-          )
+          BotNavTrailingActions(context: botHeader)
         } else {
           panelButton
         }
@@ -1032,6 +1020,8 @@ struct SessionScreen: View {
         } else if let request = model.dockRequest, !model.replyingInstead {
           dock(request)
             .transition(.move(edge: .bottom).combined(with: .opacity))
+        } else if thread.session.origin == .botWork {
+          BotWorkReadOnlyBar(model: model, session: thread.session)
         } else if let botApprovalDock {
           botApprovalDock
             .transition(.move(edge: .bottom).combined(with: .opacity))

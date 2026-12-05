@@ -16,6 +16,10 @@ enum OpenRequest: Identifiable, Hashable {
   case mcpChange(McpChangeEntry)
   /// An agent's card that proposes creating, updating, deleting, or editing a Bot's role.
   case botChange(BotChangeEntry)
+  /// Bot 就地放行项目、文件夹或整台电脑的授权申请。
+  case botTargetAccess(BotTargetAccessEntry)
+  /// Bot 就地放行托管 SSH 服务器的授权申请。
+  case botSshAccess(BotSshAccessEntry)
   /// An agent's card that proposes creating, updating, deleting, or running a routine.
   case routineChange(RoutineChangeEntry)
   case projectHooks(ProjectHooksEntry)
@@ -42,6 +46,8 @@ enum OpenRequest: Identifiable, Hashable {
     case .projectMcp(let e): e.id
     case .mcpChange(let e): e.id
     case .botChange(let e): e.id
+    case .botTargetAccess(let e): e.id
+    case .botSshAccess(let e): e.id
     case .routineChange(let e): e.id
     case .projectHooks(let e): e.id
     case .memory(let e): e.id
@@ -61,6 +67,8 @@ enum OpenRequest: Identifiable, Hashable {
     case .hostRequest(let e): e.expiresAt
     case .mcpChange(let e): e.expiresAt
     case .botChange(let e): e.expiresAt > 0 ? e.expiresAt : nil
+    case .botTargetAccess(let e): e.expiresAt > 0 ? e.expiresAt : nil
+    case .botSshAccess(let e): e.expiresAt > 0 ? e.expiresAt : nil
     case .routineChange(let e): e.expiresAt > 0 ? e.expiresAt : nil
     default: nil
     }
@@ -88,9 +96,11 @@ enum OpenRequest: Identifiable, Hashable {
     case .projectMcp(let e) where e.waits: self = .projectMcp(e)
     case .mcpChange(let e) where e.outcome == nil: self = .mcpChange(e)
     case .botChange(let e) where e.outcome == nil: self = .botChange(e)
+    case .botTargetAccess(let e) where e.outcome == nil: self = .botTargetAccess(e)
+    case .botSshAccess(let e) where e.outcome == nil: self = .botSshAccess(e)
     case .routineChange(let e) where e.outcome == nil: self = .routineChange(e)
     case .projectHooks(let e) where e.decision == nil: self = .projectHooks(e)
-    case .memory(let e) where e.layer == .global && e.status == .proposed: self = .memory(e)
+    case .memory(let e) where (e.layer == .global || e.layer == .bot) && e.status == .proposed: self = .memory(e)
     case .controlAsk(let e) where e.outcome == nil: self = .control(e)
     case .hostRequest(let e) where e.answer == nil: self = .hostRequest(e)
     case .marketPublish(let e) where e.outcome == nil: self = .publish(e)

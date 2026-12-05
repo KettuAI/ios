@@ -1,0 +1,760 @@
+import KettuKit
+import SwiftUI
+
+/// Bot 主页（方案 C 定稿）：
+/// - 点击 Home 上任一 Bot 头像固定推入此主页（无论只有主对话还是多对话均不跳变路径）。
+/// - 顶部：一行 3 枚紧凑指标概览卡（Tasks / Memory / Space），点击推入三段式面板对应页。
+/// - 主体：与 `ProjectPage` 1:1 同构的完整 Chats 列表（搜索框 + Pinned 主对话 + Your chats 并行对话 + Channels 渠道对话 + 末尾 Archived chats + 左滑归档）。
+/// - 底部：悬浮液态玻璃新建栏 `New chat with <Bot>` + 默认模型胶囊。
+struct BotPage: View {
+  let host: HostModel
+  let botId: String
+
+  @Environment(AppModel.self) private var app
+  @Environment(\.dismiss) private var dismiss
+
+  @State private var query = ""
+  @State private var spaceCount: Int?
+  @State private var creatingChat = false
+  @State private var showArchived = false
+  @State private var showPausedCalls = false
+  @State private var actionFailure: String?
+
+  private var bot: BotView? { host.bot(botId) }
+  private var online: Bool { host.state.isConnected }
+
+  private var allRequests: [BotRequest] {
+    host.requests(forBot: botId).filter { $0.archivedAt == nil }
+  }
+
+  private var waitingTasksCount: Int {
+    guard let bot else { return 0 }
+    let reqWait = allRequests.count { $0.status == .waitingUser || $0.status == .approvalTimeout }
+    return max(bot.needsYouCount, reqWait) + (bot.channelReplies?.count ?? 0) + (bot.grantAsks?.count ?? 0)
+  }
+
+  private var activeTasksCount: Int {
+    guard let bot else { return 0 }
+    let reqRun = allRequests.count { $0.status == .running || $0.status == .queued || $0.status == .received }
+    return max(bot.activeCount, reqRun)
+  }
+
+  private var memoryProposalCount: Int {
+    host.botMemoryProposals[botId]?.count ?? 0
+  }
+
+  var body: some View {
+    Group {
+      if let bot {
+        content(bot)
+      } else {
+        ContentUnavailableView(
+          "Bot not found",
+          image: .bot,
+          description: Text("This Bot was removed or its computer is not available.")
+        )
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Palette.app)
+      }
+    }
+    .failureAlert($actionFailure)
+    .task(id: "\(host.id)/\(botId)/\(online)") {
+      guard online else { return }
+      async let space = try? host.botSpaceList(botId)
+      async let proposals: Void = host.refreshBotMemoryProposals(botId)
+      if let list = await space {
+        spaceCount = list.totalFileCount
+      }
+      _ = await proposals
+    }
+    .onAppear {
+      host.showBot(botId)
+    }
+    .onDisappear {
+      host.showBot(nil)
+    }
+  }
+
+  private func content(_ bot: BotView) -> some View {
+    let chats = bot.allChats
+    let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+    func matches(_ chat: BotChat) -> Bool {
+      guard !trimmed.isEmpty else { return true }
+      let title = chatTitle(chat, bot: bot).lowercased()
+      let channelName = (chat.channel?.chatTitle ?? "").lowercased()
+      return title.contains(trimmed) || channelName.contains(trimmed)
+    }
+
+    let mainChat = chats.first { $0.kind == .main }
+    let userChats =
+      chats
+      .filter { $0.kind == .user && !$0.archived && matches($0) }
+      .sorted { $0.updatedAt > $1.updatedAt }
+    let channelChats =
+      chats
+      .filter { $0.kind == .channel && !$0.archived && matches($0) }
+      .sorted { $0.updatedAt > $1.updatedAt }
+    let archivedChats =
+      chats
+      .filter { $0.kind != .main && $0.archived && matches($0) }
+      .sorted { $0.updatedAt > $1.updatedAt }
+
+    let activeCount = (mainChat != nil ? 1 : 0) + chats.count { $0.kind != .main && !$0.archived }
+
+    return List {
+      Group {
+        // 状态横幅（离线或暂停）
+        if !online {
+          offlineBanner
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+        } else if bot.paused {
+          pausedBanner(bot)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+        }
+
+        // 顶部 3 枚紧凑指标概览卡（Tasks / Memory / Space）
+        if trimmed.isEmpty {
+          overviewCards(bot)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 6)
+        }
+
+        // Pinned（主对话始终置顶）
+        if let mainChat, matches(mainChat) {
+          SectionTitle(text: Text("Pinned"), count: 1) { EmptyView() }
+          chatRow(mainChat, bot: bot, isPinned: true)
+        }
+
+        // Your chats（用户并行对话）
+        if !userChats.isEmpty {
+          SectionTitle(text: Text("Your chats"), count: userChats.count) { EmptyView() }
+          ForEach(userChats) { chat in
+            chatRow(chat, bot: bot, isPinned: false)
+              .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button {
+                  archiveChat(chat, bot: bot)
+                } label: {
+                  Label("Archive", image: .archive)
+                }
+                .tint(Palette.ink3)
+              }
+          }
+        }
+
+        // Channels（外部渠道私聊/群对话）
+        if !channelChats.isEmpty {
+          SectionTitle(text: Text("Channels"), count: channelChats.count) { EmptyView() }
+          ForEach(channelChats) { chat in
+            chatRow(chat, bot: bot, isPinned: false)
+              .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                Button {
+                  archiveChat(chat, bot: bot)
+                } label: {
+                  Label("Archive", image: .archive)
+                }
+                .tint(Palette.ink3)
+              }
+          }
+        }
+
+        // Archived chats 末尾入口（与 ProjectPage Archived sessions 同构）
+        if !archivedChats.isEmpty {
+          archivedSectionRow(count: archivedChats.count)
+          if showArchived || !trimmed.isEmpty {
+            ForEach(archivedChats) { chat in
+              chatRow(chat, bot: bot, isPinned: false, archived: true)
+                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                  Button {
+                    restoreChat(chat, bot: bot)
+                  } label: {
+                    Label("Restore", image: .undo)
+                  }
+                  .tint(Palette.control)
+                }
+            }
+          }
+        }
+      }
+      .plainRow()
+    }
+    .environment(\.defaultMinListRowHeight, 0)
+    .plainList()
+    .contentMargins(.bottom, 24, for: .scrollContent)
+    .searchable(
+      text: $query,
+      placement: .navigationBarDrawer(displayMode: .always),
+      prompt: Text("Search ^[\(activeCount) chat](inflect: true)")
+    )
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar { toolbar(bot) }
+    .kettuSafeAreaBar(edge: .bottom) { newChatBar(bot) }
+    .sheet(isPresented: $showPausedCalls) {
+      BotPausedCallsSheet(bot: bot)
+    }
+  }
+
+  // MARK: - 导航栏
+
+  @ToolbarContentBuilder
+  private func toolbar(_ bot: BotView) -> some ToolbarContent {
+    ToolbarItem(placement: .principal) {
+      HStack(spacing: 8) {
+        BotAvatarView(
+          avatar: bot.avatar,
+          size: 28,
+          status: bot.status,
+          unread: bot.unread,
+          isPrivate: bot.isPrivate,
+          offline: !online,
+          host: host,
+          botId: bot.id,
+          fallbackName: bot.name,
+          ground: Palette.app
+        )
+        VStack(alignment: .leading, spacing: 1) {
+          Text(verbatim: bot.name)
+            .font(Typography.scaled(15, .semibold, relativeTo: .headline))
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+          HStack(spacing: 4) {
+            HostIcon(host.info, size: 11)
+            Text(verbatim: bot.handle.isEmpty ? host.displayName : "@\(bot.handle) · \(host.displayName)")
+              .lineLimit(1)
+          }
+          .font(Typography.scaled(11.5, relativeTo: .caption2))
+          .foregroundStyle(Palette.ink3)
+        }
+      }
+    }
+
+    ToolbarItem(placement: .topBarTrailing) {
+      Menu {
+        Section {
+          Button {
+            startNewChat(bot)
+          } label: {
+            Label("New chat", image: .chatAdd)
+          }
+          .disabled(!online || creatingChat)
+
+          Button {
+            app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .tasks)))
+          } label: {
+            Label("Tasks & Space", image: .taskDaily)
+          }
+        }
+        Section {
+          Button {
+            host.setBotPaused(bot.id, paused: !bot.paused)
+          } label: {
+            Label(bot.paused ? "Resume Bot" : "Pause Bot", image: bot.paused ? .play : .pause)
+          }
+          .disabled(!online)
+
+          Button {
+            app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .role)))
+          } label: {
+            Label("Bot settings", image: .settings)
+          }
+        }
+      } label: {
+        Image(icon: .more)
+      }
+      .menuOrder(.fixed)
+      .accessibilityLabel("Bot options")
+    }
+
+    ToolbarItem(placement: .topBarTrailing) {
+      Button {
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .role)))
+      } label: {
+        Image(icon: .settings)
+      }
+      .accessibilityLabel("Bot settings")
+    }
+  }
+
+  // MARK: - 顶部 3 枚指标概览卡（Tasks / Memory / Space）
+
+  private func overviewCards(_ bot: BotView) -> some View {
+    HStack(spacing: 8) {
+      metricCard(
+        icon: .taskDaily,
+        title: Text("Tasks"),
+        value: tasksMetricValue,
+        highlight: waitingTasksCount > 0,
+        running: waitingTasksCount == 0 && activeTasksCount > 0
+      ) {
+        app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .tasks)))
+      }
+
+      metricCard(
+        icon: .brain,
+        title: Text("Memory"),
+        value: memoryProposalCount > 0
+          ? "\(bot.memoryCount) · +\(memoryProposalCount)"
+          : "\(bot.memoryCount)",
+        highlight: memoryProposalCount > 0,
+        running: false
+      ) {
+        app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .memory)))
+      }
+
+      metricCard(
+        icon: .folder,
+        title: Text("Space"),
+        value: spaceCount.map { "\($0)" } ?? "—",
+        highlight: false,
+        running: false
+      ) {
+        app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .space)))
+      }
+    }
+  }
+
+  private var tasksMetricValue: String {
+    if waitingTasksCount > 0 { return String(localized: "\(waitingTasksCount) waiting") }
+    if activeTasksCount > 0 { return String(localized: "\(activeTasksCount) active") }
+    return String(localized: "Idle")
+  }
+
+  private func metricCard(
+    icon: ImageResource,
+    title: Text,
+    value: String,
+    highlight: Bool,
+    running: Bool,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      VStack(alignment: .leading, spacing: 6) {
+        HStack(spacing: 5) {
+          Image(icon: icon)
+            .font(Typography.icon(14, .medium))
+            .foregroundStyle(highlight ? Palette.att : Palette.ink2)
+          title
+            .font(Typography.scaled(12, .medium, relativeTo: .caption))
+            .foregroundStyle(Palette.ink2)
+            .lineLimit(1)
+          Spacer(minLength: 0)
+          if highlight {
+            Circle().fill(Palette.attDot).frame(width: 6.5, height: 6.5)
+          } else if running {
+            DotMatrix(phase: .chase, size: 10, tint: Palette.online)
+          }
+        }
+        Text(verbatim: value)
+          .font(Typography.scaled(14, .semibold, relativeTo: .subheadline))
+          .foregroundStyle(highlight ? Palette.att : Palette.ink)
+          .lineLimit(1)
+          .monospacedDigit()
+      }
+      .padding(.horizontal, 11)
+      .padding(.vertical, 10)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(
+        highlight ? Palette.attTint.opacity(0.65) : Palette.card,
+        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+      )
+      .overlay {
+        RoundedRectangle(cornerRadius: 14, style: .continuous)
+          .strokeBorder(highlight ? Palette.attRing : Palette.line, lineWidth: 0.5)
+      }
+      .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+    .buttonStyle(RowPressStyle())
+  }
+
+  // MARK: - 横幅
+
+  private var offlineBanner: some View {
+    HStack(spacing: 10) {
+      Image(icon: .wifiOff)
+        .font(Typography.icon(16))
+        .foregroundStyle(Palette.warning)
+      VStack(alignment: .leading, spacing: 2) {
+        Text("\(host.displayName) is offline")
+          .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink)
+        Text("Cached chats are shown read-only until it reconnects.")
+          .font(Typography.scaled(12, relativeTo: .caption))
+          .foregroundStyle(Palette.ink2)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(12)
+    .background(Palette.warningTint, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .overlay {
+      RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.warning.opacity(0.25), lineWidth: 0.5)
+    }
+  }
+
+  private func pausedBanner(_ bot: BotView) -> some View {
+    let callsCount = bot.pausedCalls?.count ?? 0
+    return HStack(spacing: 10) {
+      Image(icon: .pause)
+        .font(Typography.icon(15, .semibold))
+        .foregroundStyle(Palette.ink2)
+      VStack(alignment: .leading, spacing: 2) {
+        Text("Paused")
+          .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink)
+        if callsCount > 0 {
+          Button {
+            showPausedCalls = true
+          } label: {
+            Text("^[\(callsCount) external call](inflect: true) turned away while paused ›")
+              .font(Typography.scaled(12, .medium, relativeTo: .caption))
+              .foregroundStyle(Palette.primaryInk)
+          }
+          .buttonStyle(.plain)
+        } else {
+          Text("New tasks and external calls wait until resumed.")
+            .font(Typography.scaled(12, relativeTo: .caption))
+            .foregroundStyle(Palette.ink2)
+        }
+      }
+      Spacer(minLength: 8)
+      Button("Resume") {
+        host.setBotPaused(bot.id, paused: false)
+      }
+      .font(Typography.scaled(13, .semibold, relativeTo: .footnote))
+      .foregroundStyle(Palette.primaryInk)
+      .padding(.horizontal, 10)
+      .padding(.vertical, 6)
+      .background(Palette.primaryBg, in: Capsule())
+      .buttonStyle(.plain)
+    }
+    .padding(12)
+    .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .overlay {
+      RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5)
+    }
+  }
+
+  // MARK: - 对话列表行（与 ProjectPage 行质感对齐）
+
+  private func chatRow(_ chat: BotChat, bot: BotView, isPinned: Bool, archived: Bool = false) -> some View {
+    let summary = chat.sessionId.flatMap { host.summary($0) }
+    let isRunning = summary?.status == .running || summary?.status == .starting
+    let replyWaits = (bot.channelReplies ?? []).count { $0.chatId == chat.id }
+    let askWaits = (bot.grantAsks ?? []).count { $0.sessionId == chat.sessionId }
+    let needsYou = replyWaits > 0 || askWaits > 0 || (summary?.waits == true)
+    let level = bot.effectiveChatLevel(for: chat)
+    let channelMeta = chat.channel.flatMap { ch in host.botChannels.first { $0.channelKey == ch.channelKey } }
+
+    return Button {
+      app.open(.botChat(BotChatRoute(hostId: host.id, botId: bot.id, chatId: chat.id)))
+    } label: {
+      HStack(alignment: .top, spacing: 12) {
+        // 左侧对话图标或状态点阵
+        ZStack {
+          if isRunning {
+            DotMatrix(phase: .chase, size: 15, tint: Palette.online)
+          } else if needsYou {
+            Circle().fill(Palette.attDot).frame(width: 9, height: 9)
+          } else if chat.kind == .channel {
+            Image(icon: chat.channel?.direct == true ? .chat : .users)
+              .font(Typography.icon(17))
+              .foregroundStyle(Palette.iconInk)
+          } else if isPinned {
+            Image(icon: .bot)
+              .font(Typography.icon(17))
+              .foregroundStyle(Palette.primaryInk)
+          } else {
+            Image(icon: .chat)
+              .font(Typography.icon(17))
+              .foregroundStyle(Palette.iconInk)
+          }
+        }
+        .frame(width: 28, height: 24)
+        .padding(.top, 1)
+
+        VStack(alignment: .leading, spacing: 4) {
+          HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(verbatim: chatTitle(chat, bot: bot))
+              .font(Typography.scaled(15.5, isPinned || needsYou ? .semibold : .medium, relativeTo: .body))
+              .foregroundStyle(archived ? Palette.ink2 : Palette.ink)
+              .lineLimit(1)
+
+            if let channelMeta {
+              BotChannelMicroTag(channel: channelMeta)
+            } else if chat.kind == .channel {
+              BotMiniTag(chat.channel?.direct == true ? "DM" : "Group")
+            }
+
+            Spacer(minLength: 4)
+
+            let ts = max(chat.updatedAt, summary?.updatedAt ?? 0)
+            if ts > 0 {
+              Text(verbatim: BotV2Labels.relativeTime(ts))
+                .font(Typography.scaled(12, relativeTo: .caption))
+                .foregroundStyle(Palette.ink3)
+                .lineLimit(1)
+            }
+          }
+
+          HStack(spacing: 6) {
+            if needsYou {
+              Text(
+                replyWaits > 0
+                  ? String(localized: "\(replyWaits) reply awaiting review")
+                  : String(localized: "Waiting for your approval")
+              )
+              .font(Typography.scaled(13, .medium, relativeTo: .footnote))
+              .foregroundStyle(Palette.att)
+              .lineLimit(1)
+            } else if let line = summary?.lastTurn?.summary, !line.isEmpty {
+              Text(verbatim: line)
+                .font(Typography.scaled(13, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink2)
+                .lineLimit(1)
+            } else if isRunning {
+              Text(summary?.activity?.displayText ?? String(localized: "Working…"))
+                .font(Typography.scaled(13, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink2)
+                .lineLimit(1)
+            } else if chat.kind == .main {
+              Text(bot.description.isEmpty ? String(localized: "Primary thread for this Bot") : bot.description)
+                .font(Typography.scaled(13, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink3)
+                .lineLimit(1)
+            } else {
+              Text(chat.sessionId == nil ? String(localized: "No messages yet") : String(localized: "Ready"))
+                .font(Typography.scaled(13, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink3)
+                .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            if level != .commands || chat.isOutsideGroup {
+              BotGrantLevelPill(level: level, compact: true)
+            }
+          }
+        }
+      }
+      .padding(.horizontal, 20)
+      .padding(.vertical, 11)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(RowPressStyle())
+    .contextMenu {
+      Menu {
+        let ceiling = bot.chatCeiling(for: chat)
+        ForEach(BotGrantLevel.upTo(ceiling), id: \.self) { option in
+          Button {
+            Task {
+              do {
+                _ = try await host.setBotChatLevel(botId: bot.id, chatId: chat.id, level: option)
+              } catch {
+                actionFailure = host.words(for: error)
+              }
+            }
+          } label: {
+            if level == option {
+              Label(BotV2Labels.grantLevelTitle(option), image: .check)
+            } else {
+              Text(verbatim: BotV2Labels.grantLevelTitle(option))
+            }
+          }
+        }
+      } label: {
+        Label("Chat permission level", image: .shield)
+      }
+      .disabled(!online)
+
+      if chat.kind != .main {
+        if archived {
+          Button {
+            restoreChat(chat, bot: bot)
+          } label: {
+            Label("Restore chat", image: .undo)
+          }
+          .disabled(!online)
+        } else {
+          Button {
+            archiveChat(chat, bot: bot)
+          } label: {
+            Label("Archive chat", image: .archive)
+          }
+          .disabled(!online)
+        }
+      }
+    }
+  }
+
+  private func archivedSectionRow(count: Int) -> some View {
+    Button {
+      withAnimation(.snappy(duration: 0.22)) { showArchived.toggle() }
+    } label: {
+      HStack(spacing: 12) {
+        Image(icon: .archive).font(Typography.icon(18)).foregroundStyle(Palette.iconInk).frame(width: 28)
+        Text("Archived chats").font(Typography.body).foregroundStyle(Palette.ink)
+        Spacer(minLength: 8)
+        Text(count, format: .number).font(Typography.facts).foregroundStyle(Palette.ink3).monospacedDigit()
+        Image(icon: showArchived ? .chevronDown : .chevronRight)
+          .font(Typography.icon(12))
+          .foregroundStyle(.tertiary)
+      }
+      .padding(.horizontal, 20)
+      .padding(.vertical, 13)
+      .overlay(alignment: .top) {
+        Rectangle().fill(Palette.line).frame(height: 0.5).padding(.horizontal, 20)
+      }
+      .padding(.top, 12)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(RowPressStyle())
+  }
+
+  // MARK: - 底部悬浮液态玻璃新建栏（与 ProjectPage 1:1 同构）
+
+  private func newChatBar(_ bot: BotView) -> some View {
+    let modelName = bot.model ?? host.agentName(bot.agentId)
+    return Button {
+      startNewChat(bot)
+    } label: {
+      HStack(spacing: 10) {
+        if creatingChat {
+          DotMatrix(phase: .chase, size: 15, tint: Palette.primaryInk)
+        } else {
+          Image(icon: .chatAdd)
+            .font(Typography.icon(18, .medium))
+            .foregroundStyle(Palette.primaryInk)
+        }
+        Text("New chat with \(bot.name)")
+          .font(Typography.scaled(15, .semibold, relativeTo: .callout))
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
+        Spacer(minLength: 6)
+        HStack(spacing: 5) {
+          AgentMark(bot.agentId, size: 13)
+          Text(verbatim: modelName)
+            .font(Typography.scaled(12, .medium, relativeTo: .caption))
+            .foregroundStyle(Palette.ink2)
+            .lineLimit(1)
+        }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(Palette.subtle, in: Capsule())
+      }
+      .padding(.horizontal, 16)
+      .padding(.vertical, 12)
+      .kettuGlass(in: Capsule(), interactive: true, fallback: .tray)
+      .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .disabled(!online || creatingChat)
+    .opacity(online ? 1 : 0.45)
+    .padding(.horizontal, 16)
+    .padding(.bottom, 8)
+  }
+
+  // MARK: - 辅助操作
+
+  private func chatTitle(_ chat: BotChat, bot: BotView) -> String {
+    if chat.kind == .main {
+      return chat.title.isEmpty ? String(localized: "Main chat") : chat.title
+    }
+    if let chTitle = chat.channel?.chatTitle, !chTitle.isEmpty {
+      return chTitle
+    }
+    if !chat.title.isEmpty { return chat.title }
+    if let sid = chat.sessionId, let summaryTitle = host.summary(sid)?.title, !summaryTitle.isEmpty {
+      return summaryTitle
+    }
+    return String(localized: "New chat")
+  }
+
+  private func startNewChat(_ bot: BotView) {
+    guard !creatingChat else { return }
+    creatingChat = true
+    Task {
+      defer { creatingChat = false }
+      do {
+        let result = try await host.newBotChat(bot.id)
+        app.open(.botChat(BotChatRoute(hostId: host.id, botId: bot.id, chatId: result.chatId)))
+      } catch {
+        actionFailure = host.words(for: error)
+      }
+    }
+  }
+
+  private func archiveChat(_ chat: BotChat, bot: BotView) {
+    Task {
+      do {
+        _ = try await host.archiveBotChat(botId: bot.id, chatId: chat.id)
+      } catch {
+        actionFailure = host.words(for: error)
+      }
+    }
+  }
+
+  private func restoreChat(_ chat: BotChat, bot: BotView) {
+    Task {
+      do {
+        _ = try await host.restoreBotChat(botId: bot.id, chatId: chat.id)
+      } catch {
+        actionFailure = host.words(for: error)
+      }
+    }
+  }
+}
+
+/// 暂停期间被拦下的外部来电记录清单 Sheet。
+struct BotPausedCallsSheet: View {
+  let bot: BotView
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    NavigationStack {
+      List {
+        let calls = bot.pausedCalls ?? []
+        if calls.isEmpty {
+          ContentUnavailableView("No paused calls", image: .pause)
+        } else {
+          ForEach(calls) { call in
+            VStack(alignment: .leading, spacing: 4) {
+              HStack(spacing: 6) {
+                Image(icon: call.source == .webhook ? .link : .plug)
+                  .font(Typography.icon(13))
+                  .foregroundStyle(Palette.ink2)
+                Text(verbatim: call.title)
+                  .font(Typography.scaled(14.5, .semibold, relativeTo: .callout))
+                if let chatTitle = call.chatTitle, !chatTitle.isEmpty {
+                  Text(verbatim: "· \(chatTitle)")
+                    .font(Typography.scaled(13, relativeTo: .footnote))
+                    .foregroundStyle(Palette.ink2)
+                }
+                Spacer(minLength: 4)
+                Text(verbatim: BotV2Labels.relativeTime(call.at))
+                  .font(Typography.scaled(12, relativeTo: .caption))
+                  .foregroundStyle(Palette.ink3)
+              }
+              if !call.text.isEmpty {
+                Text(verbatim: call.text)
+                  .font(Typography.scaled(13.5, relativeTo: .footnote))
+                  .foregroundStyle(Palette.ink2)
+                  .lineLimit(3)
+              }
+            }
+            .padding(.vertical, 3)
+          }
+        }
+      }
+      .navigationTitle("Turned away while paused")
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .confirmationAction) {
+          Button("Done") { dismiss() }
+        }
+      }
+    }
+    .presentationDetents([.medium, .large])
+  }
+}
