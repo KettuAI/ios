@@ -1,5 +1,6 @@
 import KettuKit
 import SwiftUI
+import UIKit
 
 /// The session's title in the middle of the bar: the title and the chevron that says it opens the
 /// session menu; under it the branch and the pull request in GitHub's state colors, or for a
@@ -153,6 +154,254 @@ struct PanelButtonLabel: View {
       .overlay(alignment: .topTrailing) {
         if dot { Circle().fill(Palette.control).frame(width: 7, height: 7).offset(x: 6, y: -7) }
       }
+  }
+}
+
+/// 方案 C：44pt 正圆液态玻璃返回按钮 + 右上角带底色切口环的狐狸橙待处理计数角标。
+/// 恒定占用 44pt 栏宽，与右侧面板圆钮左右对称，不压缩中间标题空间。
+struct SessionBackButton: View {
+  /// 其他会话等待处理的计数（> 0 时展示角标，超过 99 折算为 99+）。
+  let count: Int
+  let action: () -> Void
+
+  /// 角标文案：两位数以内显示精确数字，超过 99 显示 99+。
+  private var badgeText: String {
+    count > 99 ? "99+" : count.formatted()
+  }
+
+  /// 按位数微调右上角水平偏移（已计入 2pt 切口外环尺寸），避免压住返回箭头。
+  private var badgeOffsetX: CGFloat {
+    if count > 99 { return 12 }
+    if count >= 10 { return 9 }
+    return 6
+  }
+
+  var body: some View {
+    GlassButton(action: action) {
+      Image(icon: .back)
+        .font(Typography.icon(21, .medium))
+        .offset(x: -1)
+        .frame(width: 44, height: 44)
+    }
+    .overlay(alignment: .topTrailing) {
+      if count > 0 {
+        Text(verbatim: badgeText)
+          .font(Typography.scaled(11.5, .semibold, relativeTo: .caption2))
+          .monospacedDigit()
+          .foregroundStyle(.white)
+          .padding(.horizontal, 5.5)
+          .frame(minWidth: 19, minHeight: 19)
+          .background(Palette.attDot, in: Capsule())
+          .padding(2)
+          .background(Palette.app, in: Capsule())
+          .shadow(color: Palette.attDot.opacity(0.24), radius: 2, y: 1)
+          .offset(x: badgeOffsetX, y: -4)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+    }
+    .accessibilityLabel(Text("Back"))
+    .accessibilityValue(count > 0 ? Text("\(count) waiting for you") : Text(""))
+  }
+}
+
+/// 隐藏系统返回按钮时，保活 `UINavigationController` 原生边缘侧滑与 iOS 26 全屏侧滑返回手势。
+/// 仅在当前页面位于导航栈非根层且未展开遮罩浮层时放行，离页或关闭时无损还原原 delegate。
+struct InteractivePopEnabler: UIViewControllerRepresentable {
+  /// 是否需要接管并保活侧滑返回（仅当隐藏了系统返回按钮时开启）。
+  let enabled: Bool
+  /// 当前界面交互状态是否允许触发侧滑返回（展开顶部菜单或计划浮卡时暂禁）。
+  let allowPop: Bool
+
+  func makeCoordinator() -> Coordinator {
+    Coordinator()
+  }
+
+  func makeUIViewController(context: Context) -> HostController {
+    let controller = HostController()
+    controller.coordinator = context.coordinator
+    context.coordinator.update(enabled: enabled, allowPop: allowPop, host: controller)
+    return controller
+  }
+
+  func updateUIViewController(_ uiViewController: HostController, context: Context) {
+    uiViewController.coordinator = context.coordinator
+    context.coordinator.update(enabled: enabled, allowPop: allowPop, host: uiViewController)
+  }
+
+  static func dismantleUIViewController(_ uiViewController: HostController, coordinator: Coordinator) {
+    coordinator.restore()
+  }
+
+  /// 零视觉透明宿主控制器，用于定位所属的 `UINavigationController` 并监听进出栈生命周期。
+  final class HostController: UIViewController {
+    weak var coordinator: Coordinator?
+
+    override func viewDidLoad() {
+      super.viewDidLoad()
+      view.isUserInteractionEnabled = false
+      view.backgroundColor = .clear
+    }
+
+    override func didMove(toParent parent: UIViewController?) {
+      super.didMove(toParent: parent)
+      coordinator?.sync(host: self)
+    }
+
+    override func viewDidAppear(_ animated: Bool) {
+      super.viewDidAppear(animated)
+      coordinator?.setVisible(true, host: self)
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+      super.viewDidDisappear(animated)
+      coordinator?.setVisible(false, host: self)
+    }
+  }
+
+  /// 弱持有原始手势代理的拦截器，确保多级进出栈互不干扰且绝不在根页面误触发侧滑。
+  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    private struct SavedRecognizer {
+      weak var recognizer: UIGestureRecognizer?
+      weak var originalDelegate: (any UIGestureRecognizerDelegate)?
+    }
+
+    private var enabled = false
+    private var allowPop = true
+    private var disappeared = false
+    private weak var host: UIViewController?
+    private weak var navigationController: UINavigationController?
+    private var saved: [SavedRecognizer] = []
+
+    func update(enabled: Bool, allowPop: Bool, host: UIViewController) {
+      self.enabled = enabled
+      self.allowPop = allowPop
+      self.host = host
+      sync(host: host)
+    }
+
+    func setVisible(_ visible: Bool, host: UIViewController) {
+      disappeared = !visible
+      self.host = host
+      if visible {
+        sync(host: host)
+      } else {
+        restore()
+      }
+    }
+
+    func sync(host: UIViewController) {
+      self.host = host
+      guard enabled, !disappeared, let nav = host.navigationController, isInTopController(of: nav, host: host) else {
+        restore()
+        return
+      }
+      if navigationController !== nav {
+        restore()
+        navigationController = nav
+      }
+      for recognizer in popRecognizers(of: nav) {
+        attach(recognizer)
+      }
+    }
+
+    func restore() {
+      for entry in saved {
+        if let recognizer = entry.recognizer, recognizer.delegate === self {
+          recognizer.delegate = entry.originalDelegate
+        }
+      }
+      saved.removeAll()
+      navigationController = nil
+    }
+
+    isolated deinit {
+      restore()
+    }
+
+    /// 收集当前导航控制器支持的返回手势（含边缘侧滑与 iOS 26+ 全屏内容侧滑）。
+    private func popRecognizers(of nav: UINavigationController) -> [UIGestureRecognizer] {
+      var list: [UIGestureRecognizer] = []
+      if let edge = nav.interactivePopGestureRecognizer {
+        list.append(edge)
+      }
+      if #available(iOS 26.0, *), let content = nav.interactiveContentPopGestureRecognizer {
+        list.append(content)
+      }
+      return list
+    }
+
+    /// 首次接管某个手势时记录其原始 delegate，随后切换为当前协调器并启用手势。
+    private func attach(_ recognizer: UIGestureRecognizer) {
+      if !saved.contains(where: { $0.recognizer === recognizer }) {
+        let original = recognizer.delegate === self ? nil : recognizer.delegate
+        saved.append(SavedRecognizer(recognizer: recognizer, originalDelegate: original))
+      }
+      recognizer.isEnabled = true
+      recognizer.delegate = self
+    }
+
+    /// 判断宿主控制器是否隶属于导航栈顶页面，防止压入下级子页后错误接管手势。
+    private func isInTopController(of nav: UINavigationController, host: UIViewController) -> Bool {
+      guard let top = nav.topViewController else { return false }
+      var cursor: UIViewController? = host
+      while let current = cursor {
+        if current === top { return true }
+        cursor = current.parent
+      }
+      return false
+    }
+
+    /// 查找指定手势对应的原始代理，用于转发除 `shouldBegin` 外的系统手势冲突仲裁规则。
+    private func originalDelegate(for gestureRecognizer: UIGestureRecognizer) -> (any UIGestureRecognizerDelegate)? {
+      saved.first(where: { $0.recognizer === gestureRecognizer })?.originalDelegate
+    }
+
+    func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+      guard enabled, allowPop, !disappeared,
+        let host,
+        let nav = navigationController,
+        nav.viewControllers.count > 1,
+        isInTopController(of: nav, host: host)
+      else {
+        return false
+      }
+      return true
+    }
+
+    func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+      originalDelegate(for: gestureRecognizer)?.gestureRecognizer?(gestureRecognizer, shouldReceive: touch) ?? true
+    }
+
+    func gestureRecognizer(
+      _ gestureRecognizer: UIGestureRecognizer,
+      shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+      originalDelegate(for: gestureRecognizer)?.gestureRecognizer?(
+        gestureRecognizer,
+        shouldRecognizeSimultaneouslyWith: otherGestureRecognizer
+      ) ?? false
+    }
+
+    func gestureRecognizer(
+      _ gestureRecognizer: UIGestureRecognizer,
+      shouldRequireFailureOf otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+      originalDelegate(for: gestureRecognizer)?.gestureRecognizer?(
+        gestureRecognizer,
+        shouldRequireFailureOf: otherGestureRecognizer
+      ) ?? false
+    }
+
+    func gestureRecognizer(
+      _ gestureRecognizer: UIGestureRecognizer,
+      shouldBeRequiredToFailBy otherGestureRecognizer: UIGestureRecognizer
+    ) -> Bool {
+      originalDelegate(for: gestureRecognizer)?.gestureRecognizer?(
+        gestureRecognizer,
+        shouldBeRequiredToFailBy: otherGestureRecognizer
+      ) ?? false
+    }
   }
 }
 

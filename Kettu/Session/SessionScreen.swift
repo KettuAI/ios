@@ -164,6 +164,9 @@ struct SessionScreen: View {
     return max(0, app.hosts.reduce(0) { $0 + $1.cachedPermissionCount } - selfWaiting)
   }
 
+  /// 存在返回入口且外部有其他会话待处理时，使用带右上角角标的 44pt 液态玻璃返回按钮替代系统返回钮。
+  private var showsBadgedBackButton: Bool { hasBackButton && waitingElsewhere > 0 }
+
   /// The latest plan while it has steps to go or its turn runs; no plan, no chip.
   private var plan: PlanEntry? {
     guard let plan = model.latestPlan, let session = model.session else { return nil }
@@ -216,16 +219,17 @@ struct SessionScreen: View {
       }
     }
     .toolbarVisibility(.hidden, for: .tabBar)
+    .navigationBarBackButtonHidden(showsBadgedBackButton)
+    .background {
+      InteractivePopEnabler(enabled: showsBadgedBackButton, allowPop: menu == nil && !planOpen)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
+    }
     .toolbar {
-      // The system back button can't carry a badge, and replacing it loses the swipe back, so the
-      // count sits right after the arrow.
-      if hasBackButton && waitingElsewhere > 0 {
+      // 方案 C：角标附着在 44pt 正圆液态玻璃返回钮右上角，隐藏共享玻璃底防止溢出角标被裁切。
+      if showsBadgedBackButton {
         ToolbarItem(placement: .topBarLeading) {
-          Button(action: goBack) {
-            BackCount(count: waitingElsewhere)
-          }
-          .buttonStyle(.plain)
-          .accessibilityLabel(Text("\(waitingElsewhere) waiting for you"))
+          SessionBackButton(count: waitingElsewhere, action: goBack)
         }
         .kettuSharedBackgroundHidden()
       } else if !hasBackButton && !splitSidebarVisible {
@@ -1836,17 +1840,6 @@ private final class FollowPace {
     pendingStep = nil
     task?.cancel()
     task = nil
-  }
-}
-
-/// The count of other sessions waiting, in the fox orange, beside the back arrow.
-private struct BackCount: View {
-  let count: Int
-
-  var body: some View {
-    CountBadge(count: count)
-      .frame(minHeight: 44)
-      .contentShape(Rectangle())
   }
 }
 
