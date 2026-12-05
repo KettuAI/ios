@@ -59385,6 +59385,136 @@
           }
         }
       }
+    },
+    "Waiting for you · %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待你确认 · %lld"
+          }
+        }
+      }
+    },
+    "Proposed by external channel or group chats. Nothing enters %@’s memory until you approve.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自外部渠道或群聊的提议，需你确认后才会写入 %@ 的记忆。"
+          }
+        }
+      }
+    },
+    "Shared memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享记忆"
+          }
+        }
+      }
+    },
+    "No shared memories yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有共享记忆"
+          }
+        }
+      }
+    },
+    "No matching memories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的记忆"
+          }
+        }
+      }
+    },
+    "Notes you save here are handed to %@ in every chat.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里记下的规则与偏好，会在与 %@ 的所有对话中生效。"
+          }
+        }
+      }
+    },
+    "Clear search": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清空搜索"
+          }
+        }
+      }
+    },
+    "Copy Markdown": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制 Markdown"
+          }
+        }
+      }
+    },
+    "Copied memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制记忆内容"
+          }
+        }
+      }
+    },
+    "Add details": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "补充内容"
+          }
+        }
+      }
+    },
+    "It is removed from %@’s memory, and won’t be used in future chats.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除后，%@ 在后续对话中将不再参考这条记忆。"
+          }
+        }
+      }
+    },
+    "Manage all in Settings › Memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在「设置 › 记忆」中管理全部"
+          }
+        }
+      }
+    },
+    "Priority: Project › %@ › Global. Higher-priority memory wins when layers disagree.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生效优先级：项目 › %@ › 全局。不同层级冲突时，优先级更高的记忆生效。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
