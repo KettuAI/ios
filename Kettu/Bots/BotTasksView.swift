@@ -1,28 +1,31 @@
 import KettuKit
 import SwiftUI
+import UIKit
 
-/// Bot 面板 · Tasks 标签页：
-/// - 对话筛选器（All chats / 按具体对话过滤）与槽位/今日用量条；
-/// - 5 分组：Needs you / Running（含转交工单）/ Queued（支持提到前面）/ Waiting for computer（支持离线改派）/ Done & issues (7d)；
-/// - 点击任一任务推入 `BotTaskDetailView`，点击近 7 天汇总推入 `BotDoneIssuesView`。
+/// Bot panel Tasks tab:
+/// - Chat filter chips and slot/daily usage bar at the top;
+/// - Forward-flow groups only: Needs you / Running (with handoffs) / Queued / Waiting for computer / Done today;
+/// - Bottom iOS 26 Liquid Glass dock for not-done tasks (1 item direct, 2+ collapsed bar -> native sheet),
+///   with swipe-to-dismiss and native Toast undo backed by `bots.archiveRequests` / `bots.unarchiveRequests`.
 struct BotTasksView: View {
   let host: HostModel
   let bot: BotView
 
   @Environment(AppModel.self) private var app
-  @Environment(\.horizontalSizeClass) private var sizeClass
 
   @State private var selectedChatId: String? = nil
   @State private var selectedRequest: BotRequest?
   @State private var moveTargetRequest: BotRequest?
+  @State private var showNotDoneSheet = false
   @State private var showDoneIssues = false
   @State private var showWorkRecord = false
+  @State private var busyArchive = false
   @State private var actionFailure: String?
 
   private var online: Bool { host.state.isConnected }
 
-  private var allRequests: [BotRequest] {
-    let raw = host.requests(forBot: bot.id).filter { $0.archivedAt == nil }
+  private var chatFilteredRequests: [BotRequest] {
+    let raw = host.requests(forBot: bot.id)
     guard let selectedChatId else { return raw }
     let chat = bot.chat(id: selectedChatId)
     let sessionId = chat?.sessionId
@@ -34,46 +37,33 @@ struct BotTasksView: View {
     }
   }
 
-  private var needsYouRequests: [BotRequest] {
-    allRequests.filter { req in
-      req.status == .waitingUser || req.status == .approvalTimeout
-        || (req.delivery?.awaitsChoice == true) || (req.delivery?.isUnfinished == true)
-    }
-    .sorted { $0.updatedAt > $1.updatedAt }
-  }
-
-  private var runningRequests: [BotRequest] {
-    allRequests.filter { $0.status == .running }
-      .sorted { $0.updatedAt > $1.updatedAt }
+  private var sections: BotTaskSections {
+    BotTaskSections.build(from: chatFilteredRequests)
   }
 
   private var runningHandoffs: [BotHandoffView] {
     (bot.handoffs ?? []).filter { $0.status == .running }
   }
 
-  private var queuedRequests: [BotRequest] {
-    allRequests.filter { $0.status == .queued || $0.status == .received }
-      .sorted { $0.queueOrderKey < $1.queueOrderKey }
-  }
-
-  private var waitingHostRequests: [BotRequest] {
-    allRequests.filter { $0.status == .waitingHost }
-      .sorted { $0.createdAt > $1.createdAt }
-  }
-
-  private var recent7dTerminal: [BotRequest] {
-    let cutoff = Date().timeIntervalSince1970 * 1000 - 7 * 24 * 60 * 60 * 1000
-    return allRequests.filter { $0.status.isTerminal && $0.updatedAt >= cutoff }
-      .sorted { $0.updatedAt > $1.updatedAt }
-  }
-
   private var activeSlots: Int {
-    host.requests(forBot: bot.id).count { $0.archivedAt == nil && $0.status.holdsSlot }
+    BotRequest.groupedAttempts(host.requests(forBot: bot.id)).rows.count {
+      $0.archivedAt == nil && $0.status.holdsSlot
+    }
   }
 
   var body: some View {
+    let current = sections
+    let replyWaits = bot.channelReplies ?? []
+    let grantAsks = bot.grantAsks ?? []
+    let hasActiveOrToday =
+      !current.needsYou.isEmpty || !replyWaits.isEmpty || !grantAsks.isEmpty
+      || !current.running.isEmpty || !runningHandoffs.isEmpty
+      || !current.queued.isEmpty || !current.waitingHost.isEmpty
+      || !current.todayDone.isEmpty
+    let showHistory = hasActiveOrToday || current.weekCount > 0 || !current.notDone.isEmpty
+
     List {
-      // 顶部：槽位条 + 对话筛选器
+      // Top usage meter and optional chat filter bar.
       Section {
         slotUsageCard
         if bot.allChats.count > 1 {
@@ -84,10 +74,8 @@ struct BotTasksView: View {
       .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 4, trailing: 16))
       .listRowSeparator(.hidden)
 
-      // 1. Needs you
-      let replyWaits = bot.channelReplies ?? []
-      let grantAsks = bot.grantAsks ?? []
-      if !needsYouRequests.isEmpty || !replyWaits.isEmpty || !grantAsks.isEmpty {
+      // 1. Needs you (approvals, channel replies, grant requests, pending deliveries).
+      if !current.needsYou.isEmpty || !replyWaits.isEmpty || !grantAsks.isEmpty {
         Section {
           ForEach(grantAsks) { ask in
             grantAskRow(ask)
@@ -95,7 +83,7 @@ struct BotTasksView: View {
           ForEach(replyWaits) { wait in
             channelReplyWaitRow(wait)
           }
-          ForEach(needsYouRequests) { req in
+          ForEach(current.needsYou) { req in
             requestRow(req)
           }
         } header: {
@@ -108,9 +96,9 @@ struct BotTasksView: View {
       }
 
       // 2. Running
-      if !runningRequests.isEmpty || !runningHandoffs.isEmpty {
+      if !current.running.isEmpty || !runningHandoffs.isEmpty {
         Section("Running") {
-          ForEach(runningRequests) { req in
+          ForEach(current.running) { req in
             requestRow(req)
           }
           ForEach(runningHandoffs) { handoff in
@@ -120,77 +108,148 @@ struct BotTasksView: View {
       }
 
       // 3. Queued
-      if !queuedRequests.isEmpty {
+      if !current.queued.isEmpty {
         Section("Queued") {
-          ForEach(Array(queuedRequests.enumerated()), id: \.element.id) { index, req in
+          ForEach(Array(current.queued.enumerated()), id: \.element.id) { index, req in
             queuedRow(req, isFirst: index == 0)
           }
         }
       }
 
       // 4. Waiting for computer
-      if !waitingHostRequests.isEmpty {
+      if !current.waitingHost.isEmpty {
         Section("Waiting for computer") {
-          ForEach(waitingHostRequests) { req in
+          ForEach(current.waitingHost) { req in
             waitingHostRow(req)
           }
         }
       }
 
-      // 5. Done & issues (7 days) + Work record
-      Section("History") {
-        let issuesCount = recent7dTerminal.count { $0.status == .failed || $0.status == .expired }
-        Button {
-          showDoneIssues = true
-        } label: {
-          HStack(spacing: 10) {
-            Image(icon: issuesCount > 0 ? .alert : .checkCircle)
-              .font(Typography.icon(17))
-              .foregroundStyle(issuesCount > 0 ? Palette.att : Palette.ink2)
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Last 7 days")
+      // 5. Done today (supports native trailing swipe to dismiss with Toast undo).
+      if !current.todayDone.isEmpty {
+        Section {
+          ForEach(current.todayDone) { req in
+            doneTodayRow(req)
+              .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                if online && req.canArchive {
+                  Button {
+                    dismissRequests([req], isNotDone: false)
+                  } label: {
+                    Label("Dismiss", image: .close)
+                  }
+                  .tint(Palette.ink3)
+                }
+              }
+          }
+        } header: {
+          HStack {
+            Text("Done today")
+            Spacer()
+            if current.weekCount > 0 {
+              Button {
+                showDoneIssues = true
+              } label: {
+                HStack(spacing: 2) {
+                  Text("All \(current.weekCount)")
+                  Image(icon: .chevronRight).font(Typography.icon(11))
+                }
+                .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
+                .foregroundStyle(Palette.ink2)
+                .textCase(nil)
+              }
+              .buttonStyle(.plain)
+            }
+          }
+        }
+      }
+
+      // Empty state inline when no active or today-done tasks exist (never overlaps top usage card).
+      if !hasActiveOrToday {
+        Section {
+          if current.notDone.isEmpty {
+            ContentUnavailableView(
+              "No active tasks",
+              image: .taskDaily,
+              description: Text("Tasks \(bot.name) dispatches across your computers show up here.")
+            )
+            .padding(.vertical, 20)
+          } else {
+            ContentUnavailableView(
+              "No active work",
+              image: .taskDaily,
+              description: Text("\(current.notDone.count) not done below")
+            )
+            .padding(.vertical, 20)
+          }
+        }
+        .listRowBackground(Color.clear)
+        .listRowSeparator(.hidden)
+      }
+
+      // 6. History links (Last 7 days + All work record).
+      if showHistory {
+        Section("History") {
+          Button {
+            showDoneIssues = true
+          } label: {
+            HStack(spacing: 10) {
+              Image(icon: .checkCircle)
+                .font(Typography.icon(17))
+                .foregroundStyle(Palette.ink2)
+              VStack(alignment: .leading, spacing: 2) {
+                Text("Last 7 days")
+                  .font(Typography.scaled(15, .medium, relativeTo: .body))
+                  .foregroundStyle(Palette.ink)
+                Text("\(current.weekCount) ended · View by day or chat")
+                  .font(Typography.scaled(12.5, relativeTo: .caption))
+                  .foregroundStyle(Palette.ink3)
+              }
+              Spacer(minLength: 8)
+              Image(icon: .chevronRight).font(Typography.icon(12)).foregroundStyle(.tertiary)
+            }
+          }
+          .buttonStyle(.plain)
+
+          Button {
+            showWorkRecord = true
+          } label: {
+            HStack(spacing: 10) {
+              Image(icon: .history).font(Typography.icon(17)).foregroundStyle(Palette.ink2)
+              Text("All work record")
                 .font(Typography.scaled(15, .medium, relativeTo: .body))
                 .foregroundStyle(Palette.ink)
-              Text(
-                issuesCount > 0
-                  ? String(localized: "\(recent7dTerminal.count) finished · \(issuesCount) need attention")
-                  : String(localized: "\(recent7dTerminal.count) finished")
-              )
-              .font(Typography.scaled(12.5, relativeTo: .caption))
-              .foregroundStyle(issuesCount > 0 ? Palette.att : Palette.ink3)
+              Spacer(minLength: 8)
+              Image(icon: .chevronRight).font(Typography.icon(12)).foregroundStyle(.tertiary)
             }
-            Spacer(minLength: 8)
-            Image(icon: .chevronRight).font(Typography.icon(12)).foregroundStyle(.tertiary)
           }
+          .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
-
-        Button {
-          showWorkRecord = true
-        } label: {
-          HStack(spacing: 10) {
-            Image(icon: .history).font(Typography.icon(17)).foregroundStyle(Palette.ink2)
-            Text("All work record")
-              .font(Typography.scaled(15, .medium, relativeTo: .body))
-              .foregroundStyle(Palette.ink)
-            Spacer(minLength: 8)
-            Image(icon: .chevronRight).font(Typography.icon(12)).foregroundStyle(.tertiary)
-          }
-        }
-        .buttonStyle(.plain)
       }
     }
     .listStyle(.insetGrouped)
     .scrollContentBackground(.hidden)
     .background(Palette.app)
-    .overlay {
-      if allRequests.isEmpty && (bot.channelReplies?.isEmpty ?? true) && (bot.grantAsks?.isEmpty ?? true) {
-        ContentUnavailableView(
-          "No active tasks",
-          image: .taskDaily,
-          description: Text("Tasks \(bot.name) dispatches across your computers show up here.")
-        )
+    .kettuSafeAreaBar(edge: .bottom) {
+      if !current.notDone.isEmpty {
+        notDoneBottomDock(current.notDone)
       }
+    }
+    .sheet(isPresented: $showNotDoneSheet) {
+      BotNotDoneSheet(
+        requests: sections.notDone,
+        online: online,
+        busyArchive: busyArchive,
+        onSelect: { req in
+          showNotDoneSheet = false
+          selectedRequest = req
+        },
+        onRetry: { req in
+          Task { await host.retryPendingBotRequest(req.id) }
+        },
+        onDismiss: { items in
+          dismissRequests(items, isNotDone: true)
+        }
+      )
     }
     .navigationDestination(item: $selectedRequest) { req in
       BotTaskDetailView(host: host, bot: bot, requestId: req.id)
@@ -213,7 +272,164 @@ struct BotTasksView: View {
     }
   }
 
-  // MARK: - 槽位条与对话筛选器
+  // MARK: - Bottom F2 Not-Done Liquid Glass Dock
+
+  @ViewBuilder
+  private func notDoneBottomDock(_ items: [BotRequest]) -> some View {
+    if items.count == 1, let single = items.first {
+      HStack(spacing: 9) {
+        Button {
+          selectedRequest = single
+        } label: {
+          HStack(spacing: 9) {
+            BotNotDoneStatusDot(status: single.status)
+            VStack(alignment: .leading, spacing: 1.5) {
+              Text(verbatim: single.title.isEmpty ? single.projectName : single.title)
+                .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink)
+                .lineLimit(1)
+              Text(verbatim: BotV2Labels.notDoneSingleSubtitle(single))
+                .font(Typography.scaled(11.5, relativeTo: .caption2))
+                .foregroundStyle(Palette.ink3)
+                .lineLimit(1)
+            }
+            Spacer(minLength: 4)
+          }
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+
+        if online && (single.status == .failed || single.status == .approvalTimeout) {
+          Button {
+            Task { await host.retryPendingBotRequest(single.id) }
+          } label: {
+            Text(single.status == .approvalTimeout ? "Restart" : "Retry")
+              .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
+              .foregroundStyle(Palette.primaryInk)
+              .padding(.horizontal, 11)
+              .frame(height: 30)
+              .background(Palette.primaryBg, in: Capsule())
+          }
+          .buttonStyle(.plain)
+        }
+
+        if online && single.canArchive {
+          Button {
+            dismissRequests([single], isNotDone: true)
+          } label: {
+            Image(icon: .close)
+              .font(Typography.icon(13, .medium))
+              .foregroundStyle(Palette.ink3)
+              .frame(width: 30, height: 30)
+          }
+          .buttonStyle(.plain)
+          .disabled(busyArchive)
+          .accessibilityLabel("Dismiss")
+        }
+      }
+      .padding(.leading, 14)
+      .padding(.trailing, 10)
+      .padding(.vertical, 9)
+      .kettuGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous), interactive: true, fallback: .tray)
+      .padding(.horizontal, 12)
+      .padding(.bottom, 6)
+    } else {
+      let leadStatus = items.contains { $0.status == .failed }
+        ? BotRequestStatus.failed
+        : (items.contains { $0.status == .approvalTimeout } ? .approvalTimeout : .expired)
+      let summary = BotV2Labels.notDoneDockSummary(items)
+      let archivable = items.filter(\.canArchive)
+
+      HStack(spacing: 8) {
+        Button {
+          showNotDoneSheet = true
+        } label: {
+          HStack(spacing: 9) {
+            BotNotDoneStatusDot(status: leadStatus)
+            VStack(alignment: .leading, spacing: 1.5) {
+              Text("\(items.count) not done")
+                .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink)
+                .monospacedDigit()
+              if let summary, !summary.isEmpty {
+                Text(verbatim: summary)
+                  .font(Typography.scaled(11.5, relativeTo: .caption2))
+                  .foregroundStyle(Palette.ink3)
+                  .lineLimit(1)
+              }
+            }
+            Spacer(minLength: 4)
+          }
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+
+        Button {
+          showNotDoneSheet = true
+        } label: {
+          HStack(spacing: 3) {
+            Text("View")
+            Image(icon: .chevronUp).font(Typography.icon(11, .semibold))
+          }
+          .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
+          .foregroundStyle(Palette.ink)
+          .padding(.horizontal, 10)
+          .frame(height: 30)
+          .background(Palette.subtle, in: Capsule())
+        }
+        .buttonStyle(.plain)
+
+        if online && !archivable.isEmpty {
+          Button {
+            dismissRequests(archivable, isNotDone: true)
+          } label: {
+            Image(icon: .close)
+              .font(Typography.icon(13, .medium))
+              .foregroundStyle(Palette.ink3)
+              .frame(width: 30, height: 30)
+          }
+          .buttonStyle(.plain)
+          .disabled(busyArchive)
+          .accessibilityLabel("Dismiss all")
+        }
+      }
+      .padding(.leading, 14)
+      .padding(.trailing, 10)
+      .padding(.vertical, 9)
+      .kettuGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous), interactive: true, fallback: .tray)
+      .padding(.horizontal, 12)
+      .padding(.bottom, 6)
+    }
+  }
+
+  private func dismissRequests(_ items: [BotRequest], isNotDone: Bool) {
+    let ids = items.filter(\.canArchive).map(\.id)
+    guard !ids.isEmpty else { return }
+    busyArchive = true
+    Task {
+      defer { busyArchive = false }
+      do {
+        let archived = try await host.archiveBotRequests(ids)
+        guard !archived.isEmpty else { return }
+        let archivedIds = archived.map(\.id)
+        let message: String =
+          if isNotDone && archivedIds.count > 1 {
+            String(localized: "Dismissed \(archivedIds.count) not-done · kept in Work record")
+          } else {
+            String(localized: "Dismissed 1 task · kept in Work record")
+          }
+        app.toast = Toast(message: message) {
+          Task {
+            try? await host.unarchiveBotRequests(archivedIds)
+          }
+        }
+      } catch {
+        actionFailure = host.words(for: error)
+      }
+    }
+  }
+
+  // MARK: - Slot Usage Meter & Chat Filter Chips
 
   private var slotUsageCard: some View {
     let maxConc = max(1, bot.limits.maxConcurrent)
@@ -254,14 +470,7 @@ struct BotTasksView: View {
           selectedChatId = nil
         }
         ForEach(bot.allChats.filter { !$0.archived }) { chat in
-          let title: String = {
-            if let chTitle = chat.channel?.chatTitle, !chTitle.isEmpty { return chTitle }
-            if !chat.title.isEmpty { return chat.title }
-            if let sid = chat.sessionId, let summaryTitle = host.summary(sid)?.title, !summaryTitle.isEmpty {
-              return summaryTitle
-            }
-            return String(localized: "New chat")
-          }()
+          let title = botChatDisplayTitle(chat, host: host)
           filterChip(title: title, active: selectedChatId == chat.id) {
             selectedChatId = chat.id
           }
@@ -285,7 +494,67 @@ struct BotTasksView: View {
     .buttonStyle(.plain)
   }
 
-  // MARK: - 各类任务行
+  // MARK: - Task Rows
+
+  private func doneTodayRow(_ req: BotRequest) -> some View {
+    Button {
+      selectedRequest = req
+    } label: {
+      HStack(alignment: .top, spacing: 10) {
+        Image(icon: .check)
+          .font(Typography.icon(15, .medium))
+          .foregroundStyle(Palette.success)
+          .frame(width: 16, height: 20)
+        VStack(alignment: .leading, spacing: 2.5) {
+          HStack(spacing: 8) {
+            Text(verbatim: req.title.isEmpty ? req.projectName : req.title)
+              .font(Typography.scaled(15, .medium, relativeTo: .body))
+              .foregroundStyle(Palette.ink)
+              .lineLimit(1)
+            Spacer(minLength: 4)
+            Text(verbatim: BotV2Labels.shortRowTime(req.endTimestampMs))
+              .font(Typography.scaled(12, relativeTo: .caption))
+              .foregroundStyle(Palette.ink3)
+              .monospacedDigit()
+          }
+          Text(verbatim: doneSubtitle(req))
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+            .lineLimit(1)
+        }
+      }
+      .padding(.vertical, 2)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+
+  private func doneSubtitle(_ req: BotRequest) -> String {
+    var parts: [String] = []
+    if req.workspace == true {
+      parts.append(String(localized: "Bot space"))
+    } else if !req.projectName.isEmpty {
+      parts.append(req.projectName)
+    }
+    if let delivery = req.delivery, delivery.empty != true {
+      if delivery.choice == .discard {
+        parts.append(String(localized: "Changes discarded"))
+      } else if delivery.steps.contains(where: { $0.kind == .merge && $0.state == .done }) {
+        if let pr = delivery.steps.compactMap(\.pr).first {
+          parts.append(String(localized: "Merged #\(pr)"))
+        } else {
+          parts.append(String(localized: "Merged"))
+        }
+      } else if let pr = delivery.steps.compactMap(\.pr).first {
+        parts.append(String(localized: "PR #\(pr)"))
+      }
+    } else if req.source.repliedAt != nil, let ch = req.source.channelTitle, !ch.isEmpty {
+      parts.append(String(localized: "Sent back to \(ch)"))
+    } else if let branch = req.branch, !branch.isEmpty {
+      parts.append(branch)
+    }
+    return parts.isEmpty ? host.displayName : parts.joined(separator: " · ")
+  }
 
   private func grantAskRow(_ ask: BotGrantAsk) -> some View {
     Button {
@@ -357,8 +626,8 @@ struct BotTasksView: View {
       VStack(alignment: .leading, spacing: 5) {
         HStack(spacing: 7) {
           if req.status == .running {
-            DotMatrix(phase: .chase, size: 12, tint: Palette.online)
-          } else if req.status == .waitingUser || req.status == .approvalTimeout {
+            DotMatrix(phase: .chase, size: 12, tint: Palette.fox)
+          } else if req.status == .waitingUser {
             Circle().fill(Palette.attDot).frame(width: 7.5, height: 7.5)
           }
           Text(verbatim: req.title.isEmpty ? req.projectName : req.title)
@@ -440,7 +709,7 @@ struct BotTasksView: View {
   private func handoffRow(_ handoff: BotHandoffView) -> some View {
     let targetBot = host.bot(handoff.toBotId)
     return HStack(spacing: 10) {
-      DotMatrix(phase: .chase, size: 12, tint: Palette.info)
+      DotMatrix(phase: .chase, size: 12, tint: Palette.fox)
       VStack(alignment: .leading, spacing: 2) {
         Text(verbatim: handoff.title.isEmpty ? String(localized: "Handed-off task") : handoff.title)
           .font(Typography.scaled(14.5, .medium, relativeTo: .callout))
@@ -534,7 +803,232 @@ struct BotTasksView: View {
   }
 }
 
-// MARK: - 任务详情页
+// MARK: - Shared Status Dot & Chat Title Helpers
+
+private struct BotNotDoneStatusDot: View {
+  let status: BotRequestStatus
+
+  private var color: Color {
+    switch status {
+    case .failed: Palette.dangerStrong
+    case .approvalTimeout: Palette.warning
+    default: Palette.ink3
+    }
+  }
+
+  var body: some View {
+    Circle()
+      .fill(color)
+      .frame(width: 6.5, height: 6.5)
+  }
+}
+
+@MainActor
+private func botChatDisplayTitle(_ chat: BotChat, host: HostModel) -> String {
+  if let chTitle = chat.channel?.chatTitle, !chTitle.isEmpty { return chTitle }
+  if !chat.title.isEmpty { return chat.title }
+  if let sid = chat.sessionId, let summaryTitle = host.summary(sid)?.title, !summaryTitle.isEmpty {
+    return summaryTitle
+  }
+  return chat.kind == .main ? String(localized: "Main chat") : String(localized: "New chat")
+}
+
+@MainActor
+private func resolveDoneChatOrigin(for req: BotRequest, bot: BotView, host: HostModel) -> (id: String, title: String) {
+  let source = req.source
+  if source.kind == .channel {
+    if let chat = bot.allChats.first(where: {
+      $0.channel?.channelKey == source.channelKey && $0.channel?.chatId == source.chatId
+    }) {
+      return (chat.id, botChatDisplayTitle(chat, host: host))
+    }
+    let title = source.channelTitle?.isEmpty == false ? source.channelTitle! : String(localized: "Channel")
+    return ("channel:\(source.channelKey ?? title)", title)
+  }
+  if source.kind == .routine {
+    return ("routine", String(localized: "Routine"))
+  }
+  if source.kind == .webhook {
+    return ("webhook", String(localized: "Webhook"))
+  }
+  if source.kind == .handoff {
+    return ("handoff", String(localized: "Handoff"))
+  }
+  if source.kind == .mention {
+    return ("mention", String(localized: "Mentioned"))
+  }
+  if let sid = source.sessionId, let chat = bot.chat(forSessionId: sid) {
+    return (chat.id, botChatDisplayTitle(chat, host: host))
+  }
+  if let def = bot.defaultChat {
+    return (def.id, botChatDisplayTitle(def, host: host))
+  }
+  return ("main", String(localized: "Main chat"))
+}
+
+// MARK: - Native Not-Done Sheet (.medium / .large)
+
+private struct BotNotDoneSheet: View {
+  let requests: [BotRequest]
+  let online: Bool
+  let busyArchive: Bool
+  let onSelect: (BotRequest) -> Void
+  let onRetry: (BotRequest) -> Void
+  let onDismiss: ([BotRequest]) -> Void
+
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    let archivable = requests.filter(\.canArchive)
+    NavigationStack {
+      List {
+        Section {
+          ForEach(requests) { req in
+            BotNotDoneListRow(
+              request: req,
+              online: online,
+              onSelect: { onSelect(req) },
+              onRetry: { onRetry(req) }
+            )
+            .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+              if online && req.canArchive {
+                Button {
+                  onDismiss([req])
+                } label: {
+                  Label("Dismiss", image: .close)
+                }
+                .tint(Palette.ink3)
+              }
+            }
+            .swipeActions(edge: .leading, allowsFullSwipe: false) {
+              if online && (req.status == .failed || req.status == .approvalTimeout) {
+                Button {
+                  onRetry(req)
+                } label: {
+                  Label(req.status == .approvalTimeout ? "Restart" : "Retry", image: .refresh)
+                }
+                .tint(Palette.control)
+              }
+            }
+          }
+        } header: {
+          Text("Swipe left to dismiss · Work record stays intact")
+            .textCase(nil)
+            .font(Typography.scaled(12, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+        }
+      }
+      .listStyle(.insetGrouped)
+      .navigationBarTitleDisplayMode(.inline)
+      .toolbar {
+        ToolbarItem(placement: .principal) {
+          HStack(spacing: 6) {
+            BotNotDoneStatusDot(
+              status: requests.contains { $0.status == .failed }
+                ? .failed
+                : (requests.contains { $0.status == .approvalTimeout } ? .approvalTimeout : .expired)
+            )
+            Text("Not done")
+              .font(Typography.scaled(16, .semibold, relativeTo: .headline))
+              .foregroundStyle(Palette.ink)
+            Text(verbatim: "\(requests.count)")
+              .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink3)
+              .monospacedDigit()
+          }
+        }
+        ToolbarItem(placement: .topBarLeading) {
+          if online && !archivable.isEmpty {
+            Button("Dismiss all") {
+              onDismiss(archivable)
+              dismiss()
+            }
+            .disabled(busyArchive)
+          }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+          Button {
+            dismiss()
+          } label: {
+            Image(icon: .close)
+          }
+          .accessibilityLabel("Close")
+        }
+      }
+    }
+    .presentationDetents([.medium, .large])
+    .presentationDragIndicator(.visible)
+    .onChange(of: requests.count) { _, next in
+      if next == 0 { dismiss() }
+    }
+  }
+}
+
+/// Compact two-line not-done row shared between the native sheet and the Last 7 days list.
+private struct BotNotDoneListRow: View {
+  let request: BotRequest
+  let online: Bool
+  var showDismissedState: Bool = false
+  let onSelect: () -> Void
+  let onRetry: () -> Void
+
+  var body: some View {
+    let dismissed = showDismissedState && request.archivedAt != nil
+    let timeText = BotV2Labels.shortRowTime(request.releasedAt ?? request.endTimestampMs)
+    HStack(alignment: .center, spacing: 10) {
+      Button(action: onSelect) {
+        HStack(alignment: .top, spacing: 10) {
+          Group {
+            if dismissed {
+              Circle().fill(Palette.ink3).frame(width: 6.5, height: 6.5)
+            } else {
+              BotNotDoneStatusDot(status: request.status)
+            }
+          }
+          .frame(width: 14, height: 20)
+          VStack(alignment: .leading, spacing: 2.5) {
+            HStack(spacing: 6) {
+              Text(verbatim: request.title.isEmpty ? request.projectName : request.title)
+                .font(Typography.scaled(15, .medium, relativeTo: .body))
+                .foregroundStyle(dismissed ? Palette.ink2 : Palette.ink)
+                .lineLimit(1)
+              Spacer(minLength: 4)
+              if dismissed {
+                BotMiniTag("Dismissed")
+              }
+              Text(verbatim: timeText)
+                .font(Typography.scaled(12, relativeTo: .caption))
+                .foregroundStyle(Palette.ink3)
+                .monospacedDigit()
+            }
+            Text(verbatim: BotV2Labels.notDoneMetaLine(request))
+              .font(Typography.scaled(12.5, relativeTo: .caption))
+              .foregroundStyle(Palette.ink3)
+              .lineLimit(1)
+          }
+        }
+        .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+
+      if online && (request.status == .failed || request.status == .approvalTimeout) {
+        Button(action: onRetry) {
+          Image(icon: .refresh)
+            .font(Typography.icon(13.5, .medium))
+            .foregroundStyle(Palette.ink2)
+            .frame(width: 28, height: 28)
+            .background(Palette.subtle, in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(request.status == .approvalTimeout ? "Restart" : "Retry")
+      }
+    }
+    .opacity(dismissed ? 0.68 : 1)
+    .padding(.vertical, 2)
+  }
+}
+
+// MARK: - Task Detail View
 
 struct BotTaskDetailView: View {
   let host: HostModel
@@ -542,6 +1036,7 @@ struct BotTaskDetailView: View {
   let requestId: String
 
   @Environment(AppModel.self) private var app
+  @Environment(\.dismiss) private var dismiss
   @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var busyAction = false
   @State private var moveOpen = false
@@ -568,7 +1063,9 @@ struct BotTaskDetailView: View {
                   .padding(.vertical, 3)
                   .background(badge.tint, in: Capsule())
                 Spacer()
-                if let lvl = req.level {
+                if let attempt = req.attempt, attempt > 1 {
+                  BotMiniTag(verbatim: String(localized: "Attempt #\(attempt)"))
+                } else if let lvl = req.level {
                   BotGrantLevelPill(level: lvl)
                 }
               }
@@ -580,13 +1077,10 @@ struct BotTaskDetailView: View {
                   .font(Typography.scaled(14, relativeTo: .subheadline))
                   .foregroundStyle(Palette.ink2)
               }
-              if let err = req.error, !err.isEmpty {
-                Text(verbatim: err)
-                  .font(Typography.scaled(13.5, relativeTo: .footnote))
-                  .foregroundStyle(Palette.danger)
-                  .padding(10)
-                  .frame(maxWidth: .infinity, alignment: .leading)
-                  .background(Palette.dangerTint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+              if req.status == .failed || req.status == .expired || req.status == .approvalTimeout {
+                BotTaskErrorCard(request: req)
+              } else if let err = req.error, !err.isEmpty {
+                BotTaskErrorCard(request: req)
               }
             }
             .padding(.vertical, 4)
@@ -649,53 +1143,107 @@ struct BotTaskDetailView: View {
     .failureAlert($failure)
   }
 
+  @ViewBuilder
   private func bottomActionBar(_ req: BotRequest) -> some View {
-    HStack(spacing: 8) {
-      if let sid = req.sessionId {
-        let targetHost = req.targetHostId.flatMap { app.host($0) } ?? (req.targetHostId == nil ? host : nil)
-        if let targetHost {
+    let showNotDoneRetry = req.status == .failed || req.status == .approvalTimeout
+    let targetHost: HostModel? =
+      req.sessionId != nil
+      ? (req.targetHostId.flatMap { app.host($0) } ?? (req.targetHostId == nil ? host : nil))
+      : nil
+    let hasSession = req.sessionId != nil && targetHost != nil
+    let showWaitingHost = req.status == .waitingHost
+    let showDismiss = online && req.canArchive
+    let showCancel = !req.status.isTerminal && req.status != .approvalTimeout
+    let hasAnyAction = showNotDoneRetry || hasSession || showWaitingHost || showDismiss || showCancel
+
+    if hasAnyAction {
+      let openSessionStyle: KettuButtonStyle = showNotDoneRetry ? .card(.secondary) : .card(.primary)
+      let compactQuietStyle = KettuButtonStyle(kind: .quiet, size: .regular, fill: false, card: true)
+      let fillQuietStyle = KettuButtonStyle(kind: .quiet, size: .regular, fill: true, card: true)
+
+      HStack(spacing: 8) {
+        if showNotDoneRetry {
+          Button {
+            Task { await host.retryPendingBotRequest(req.id) }
+          } label: {
+            Label(req.status == .approvalTimeout ? "Restart" : "Try again", image: .refresh)
+              .frame(maxWidth: .infinity)
+          }
+          .buttonStyle(.card(.primary))
+          .disabled(!online || busyAction)
+        }
+
+        if let sid = req.sessionId, let targetHost {
           Button {
             app.open(SessionRef(hostId: targetHost.id, sessionId: sid), regular: sizeClass == .regular)
           } label: {
             Label("Open session", image: .external)
               .frame(maxWidth: .infinity)
           }
-          .buttonStyle(.dock(.primary))
+          .buttonStyle(openSessionStyle)
+        }
+
+        if showWaitingHost {
+          Button {
+            moveOpen = true
+          } label: {
+            Label("Move computer", image: .swap)
+          }
+          .buttonStyle(.card(.secondary))
+          .disabled(!online)
+
+          Button {
+            Task { await host.retryPendingBotRequest(req.id) }
+          } label: {
+            Label("Retry", image: .refresh)
+          }
+          .buttonStyle(.card(.secondary))
+          .disabled(!online)
+        }
+
+        if showDismiss {
+          Button("Dismiss") {
+            dismissSingleRequest(req)
+          }
+          .buttonStyle(compactQuietStyle)
+          .disabled(busyAction)
+        }
+
+        if showCancel {
+          Button {
+            Task { await host.cancelBotRequest(req.id) }
+          } label: {
+            Label("Cancel", image: .stop)
+          }
+          .buttonStyle(fillQuietStyle)
+          .disabled(!online)
         }
       }
-      if req.status == .waitingHost {
-        Button {
-          moveOpen = true
-        } label: {
-          Label("Move computer", image: .swap)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 10)
+      .kettuGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), fallback: .tray)
+      .padding(.horizontal, 12)
+      .padding(.bottom, 6)
+    }
+  }
+
+  private func dismissSingleRequest(_ req: BotRequest) {
+    busyAction = true
+    Task {
+      defer { busyAction = false }
+      do {
+        let archived = try await host.archiveBotRequests([req.id])
+        guard let first = archived.first else { return }
+        app.toast = Toast(message: String(localized: "Dismissed 1 task · kept in Work record")) {
+          Task {
+            try? await host.unarchiveBotRequests([first.id])
+          }
         }
-        .buttonStyle(.secondary(.regular, fill: true))
-        .disabled(!online)
-      }
-      if req.status == .failed || req.status == .approvalTimeout || req.status == .waitingHost {
-        Button {
-          Task { await host.retryPendingBotRequest(req.id) }
-        } label: {
-          Label("Retry", image: .refresh)
-        }
-        .buttonStyle(.secondary(.regular, fill: true))
-        .disabled(!online)
-      }
-      if !req.status.isTerminal {
-        Button {
-          Task { await host.cancelBotRequest(req.id) }
-        } label: {
-          Label("Cancel", image: .stop)
-        }
-        .buttonStyle(.quiet(.regular, fill: true))
-        .disabled(!online)
+        dismiss()
+      } catch {
+        failure = host.words(for: error)
       }
     }
-    .padding(.horizontal, 16)
-    .padding(.vertical, 10)
-    .kettuGlass(in: RoundedRectangle(cornerRadius: 24, style: .continuous), fallback: .tray)
-    .padding(.horizontal, 12)
-    .padding(.bottom, 6)
   }
 
   private func performDeliveryAction(_ req: BotRequest, action: BotDeliveryAction) {
@@ -711,7 +1259,100 @@ struct BotTaskDetailView: View {
   }
 }
 
-/// 代码交付卡片的可复用块（同时供 `BotTaskDetailView` 与会话流 `bot_delivery` 卡片复用）。
+/// Full error card on Task details with selectable monospace text and one-tap copy.
+private struct BotTaskErrorCard: View {
+  let request: BotRequest
+
+  @State private var copied = false
+  @State private var copyResetTask: Task<Void, Never>?
+
+  private var rawError: String {
+    (request.error ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  private var isTimeout: Bool {
+    request.status == .approvalTimeout
+  }
+
+  private var bodyText: String {
+    if !rawError.isEmpty { return rawError }
+    if isTimeout { return String(localized: "No answer in 30 min, so its slot was freed") }
+    return ""
+  }
+
+  private var headerLabel: String {
+    let category = request.notDoneCategory
+    if category == .failed {
+      return String(localized: "Error details")
+    }
+    return BotV2Labels.notDoneCategoryTitle(category)
+  }
+
+  var body: some View {
+    if !bodyText.isEmpty {
+      VStack(alignment: .leading, spacing: 7) {
+        HStack(spacing: 6) {
+          BotNotDoneStatusDot(status: request.status)
+          Text(verbatim: headerLabel)
+            .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
+            .foregroundStyle(isTimeout ? Palette.warning : Palette.danger)
+          Spacer(minLength: 6)
+          if !rawError.isEmpty {
+            Button {
+              UIPasteboard.general.string = rawError
+              copied = true
+              copyResetTask?.cancel()
+              copyResetTask = Task {
+                try? await Task.sleep(for: .seconds(1.8))
+                guard !Task.isCancelled else { return }
+                copied = false
+              }
+            } label: {
+              HStack(spacing: 4) {
+                Image(icon: copied ? .check : .copy)
+                  .font(Typography.icon(12, .medium))
+                Text(copied ? "Copied" : "Copy error")
+              }
+              .font(Typography.scaled(12, .medium, relativeTo: .caption))
+              .foregroundStyle(copied ? Palette.success : Palette.ink2)
+              .padding(.horizontal, 8)
+              .frame(height: 26)
+              .background(Palette.card, in: Capsule())
+              .overlay {
+                Capsule().strokeBorder(Palette.line, lineWidth: 0.5)
+              }
+            }
+            .buttonStyle(.plain)
+          }
+        }
+
+        Text(verbatim: bodyText)
+          .font(Typography.mono(12.5, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink)
+          .textSelection(.enabled)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(11)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(
+        isTimeout ? Palette.warningTint : Palette.dangerTint,
+        in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+      )
+      .overlay {
+        RoundedRectangle(cornerRadius: 12, style: .continuous)
+          .strokeBorder(
+            isTimeout ? Palette.warning.opacity(0.24) : Palette.dangerBorder,
+            lineWidth: 0.5
+          )
+      }
+      .onDisappear {
+        copyResetTask?.cancel()
+      }
+    }
+  }
+}
+
+/// Reusable code delivery block shared by `BotTaskDetailView` and `bot_delivery` thread cards.
 struct BotDeliveryDetailBlock: View {
   let delivery: BotDelivery
   var branch: String? = nil
@@ -727,7 +1368,6 @@ struct BotDeliveryDetailBlock: View {
           .foregroundStyle(Palette.ink)
       }
 
-      // Diff 变更统计 + 分支信息
       if let files = delivery.files, let added = delivery.added, let removed = delivery.removed {
         HStack(spacing: 8) {
           if let branch, !branch.isEmpty {
@@ -747,12 +1387,10 @@ struct BotDeliveryDetailBlock: View {
         .font(Typography.mono(12, relativeTo: .caption))
       }
 
-      // 自检结果
       if !delivery.checks.isEmpty {
         FlowChecksRow(checks: delivery.checks)
       }
 
-      // ROLE.md 规则步骤条
       if !delivery.steps.isEmpty {
         VStack(alignment: .leading, spacing: 6) {
           if let rule = delivery.rule, !rule.isEmpty {
@@ -774,7 +1412,6 @@ struct BotDeliveryDetailBlock: View {
         .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
       }
 
-      // 交付三态按钮区
       if delivery.empty == true {
         Text("No file changes to deliver.")
           .font(Typography.scaled(12.5, relativeTo: .caption))
@@ -878,7 +1515,7 @@ private struct FlowChecksRow: View {
   }
 }
 
-// MARK: - 离线任务改派电脑 Sheet
+// MARK: - Move Offline Request Sheet
 
 struct BotMoveRequestSheet: View {
   let host: HostModel
@@ -961,7 +1598,7 @@ struct BotMoveRequestSheet: View {
   }
 }
 
-// MARK: - 近 7 天已完成与异常（含超时重启/失败重试）
+// MARK: - Last 7 Days (Grouped by Day or Chat, Unified Not-Done Rows & Swipe Dismiss)
 
 struct BotDoneIssuesView: View {
   enum Grouping: String, CaseIterable {
@@ -972,117 +1609,235 @@ struct BotDoneIssuesView: View {
   let host: HostModel
   let bot: BotView
 
+  @Environment(AppModel.self) private var app
   @State private var onlyIssues = false
   @State private var grouping: Grouping = .byDay
   @State private var selectedRequest: BotRequest?
+  @State private var busyArchive = false
+  @State private var actionFailure: String?
 
-  private var recentItems: [BotRequest] {
+  private var online: Bool { host.state.isConnected }
+
+  private var recentGrouped: [BotRequest] {
     let cutoff = Date().timeIntervalSince1970 * 1000 - 7 * 24 * 60 * 60 * 1000
     let all = host.requests(forBot: bot.id).filter { req in
-      (req.status.isTerminal || req.status == .approvalTimeout) && req.updatedAt >= cutoff
+      (req.status.isTerminal || req.status == .approvalTimeout) && req.endTimestampMs >= cutoff
     }
-    .sorted { $0.updatedAt > $1.updatedAt }
-    let grouped = BotRequest.groupedAttempts(all).rows
-    if onlyIssues {
-      return grouped.filter { $0.status == .failed || $0.status == .approvalTimeout || $0.status == .expired }
-    }
-    return grouped
+    .sorted { $0.endTimestampMs > $1.endTimestampMs }
+    return BotRequest.groupedAttempts(all).rows
+  }
+
+  private var notDoneItems: [BotRequest] {
+    recentGrouped.filter { $0.status != .delivered }
+  }
+
+  private var deliveredItems: [BotRequest] {
+    recentGrouped.filter { $0.status == .delivered }
   }
 
   var body: some View {
+    let issues = notDoneItems
+    let done = deliveredItems
+    let archivableIssues = issues.filter(\.canArchive)
+    let isEmpty = onlyIssues ? issues.isEmpty : recentGrouped.isEmpty
+
     List {
       Section {
-        HStack {
-          Picker("Filter", selection: $onlyIssues) {
-            Text("All").tag(false)
-            Text("Not done").tag(true)
-          }
-          .pickerStyle(.segmented)
-
-          Menu {
-            Button {
-              grouping = .byDay
-            } label: {
-              grouping == .byDay ? Label("By day", image: .check) : Label("By day", image: .calendar)
-            }
-            Button {
-              grouping = .byChat
-            } label: {
-              grouping == .byChat ? Label("By chat", image: .check) : Label("By chat", image: .chat)
-            }
-          } label: {
-            Image(icon: .sort)
-              .font(Typography.icon(16))
-              .padding(7)
-              .background(Palette.subtle, in: Circle())
-          }
+        Picker("Filter", selection: $onlyIssues) {
+          Text("All").tag(false)
+          Text("Not done").tag(true)
         }
+        .pickerStyle(.segmented)
       }
       .listRowBackground(Color.clear)
       .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 4, trailing: 16))
 
-      if recentItems.isEmpty {
+      if isEmpty {
         ContentUnavailableView(
           onlyIssues ? "No unfinished issues" : "Nothing in the last 7 days",
           image: .checkCircle
         )
         .listRowBackground(Color.clear)
       } else {
-        ForEach(recentItems) { req in
-          let badge = BotV2Labels.requestStatusLabel(req.status)
-          VStack(alignment: .leading, spacing: 6) {
-            Button {
-              selectedRequest = req
-            } label: {
-              VStack(alignment: .leading, spacing: 4) {
-                HStack {
-                  Text(verbatim: req.title.isEmpty ? req.projectName : req.title)
-                    .font(Typography.scaled(15, .medium, relativeTo: .body))
-                    .foregroundStyle(Palette.ink)
-                    .lineLimit(1)
-                  Spacer()
-                  Text(verbatim: badge.text)
-                    .font(Typography.scaled(11, .semibold, relativeTo: .caption2))
-                    .foregroundStyle(badge.ink)
-                    .padding(.horizontal, 7)
-                    .padding(.vertical, 2)
-                    .background(badge.tint, in: Capsule())
+        if !issues.isEmpty {
+          Section {
+            ForEach(issues) { req in
+              BotNotDoneListRow(
+                request: req,
+                online: online,
+                showDismissedState: true,
+                onSelect: { selectedRequest = req },
+                onRetry: { Task { await host.retryPendingBotRequest(req.id) } }
+              )
+              .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                if online && req.canArchive {
+                  Button {
+                    dismissIssues([req])
+                  } label: {
+                    Label("Dismiss", image: .close)
+                  }
+                  .tint(Palette.ink3)
                 }
-                Text("\(req.projectName) · \(BotV2Labels.relativeTime(req.updatedAt))")
-                  .font(Typography.scaled(12.5, relativeTo: .caption))
-                  .foregroundStyle(Palette.ink3)
+              }
+              .swipeActions(edge: .leading, allowsFullSwipe: false) {
+                if online && (req.status == .failed || req.status == .approvalTimeout) {
+                  Button {
+                    Task { await host.retryPendingBotRequest(req.id) }
+                  } label: {
+                    Label(req.status == .approvalTimeout ? "Restart" : "Retry", image: .refresh)
+                  }
+                  .tint(Palette.control)
+                }
               }
             }
-            .buttonStyle(.plain)
+          } header: {
+            HStack(spacing: 6) {
+              BotNotDoneStatusDot(
+                status: issues.contains { $0.status == .failed }
+                  ? .failed
+                  : (issues.contains { $0.status == .approvalTimeout } ? .approvalTimeout : .expired)
+              )
+              Text("Not done")
+              Text(verbatim: "\(issues.count)")
+                .fontWeight(.regular)
+                .monospacedDigit()
+            }
+          }
+        }
 
-            if req.status == .failed || req.status == .approvalTimeout {
-              HStack {
-                if let err = req.error, !err.isEmpty {
-                  Text(verbatim: err)
-                    .font(Typography.scaled(12, relativeTo: .caption))
-                    .foregroundStyle(Palette.danger)
-                    .lineLimit(1)
+        if !onlyIssues && !done.isEmpty {
+          if grouping == .byDay {
+            let daySections = BotRequest.groupDoneByDay(done)
+            ForEach(daySections) { section in
+              Section {
+                ForEach(section.requests) { req in
+                  deliveredRow(req)
                 }
-                Spacer()
-                Button(req.status == .approvalTimeout ? "Restart" : "Retry") {
-                  Task { await host.retryPendingBotRequest(req.id) }
+              } header: {
+                HStack(spacing: 6) {
+                  Text(verbatim: BotV2Labels.doneDayTitle(section.dayStartMs))
+                  Text(verbatim: "\(section.requests.count)")
+                    .fontWeight(.regular)
+                    .monospacedDigit()
                 }
-                .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
-                .foregroundStyle(Palette.primaryInk)
-                .buttonStyle(.plain)
-                .disabled(!host.state.isConnected)
+              }
+            }
+          } else {
+            let chatSections = BotRequest.groupDoneByChat(done) { req in
+              resolveDoneChatOrigin(for: req, bot: bot, host: host)
+            }
+            ForEach(chatSections) { section in
+              Section {
+                ForEach(section.requests) { req in
+                  deliveredRow(req)
+                }
+              } header: {
+                HStack(spacing: 6) {
+                  Text(verbatim: section.title)
+                  Text(verbatim: "\(section.requests.count)")
+                    .fontWeight(.regular)
+                    .monospacedDigit()
+                }
               }
             }
           }
-          .padding(.vertical, 2)
         }
       }
     }
     .listStyle(.insetGrouped)
     .navigationTitle("Last 7 days")
     .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .topBarTrailing) {
+        Menu {
+          Button {
+            grouping = .byDay
+          } label: {
+            grouping == .byDay ? Label("By day", image: .check) : Label("By day", image: .calendar)
+          }
+          Button {
+            grouping = .byChat
+          } label: {
+            grouping == .byChat ? Label("By chat", image: .check) : Label("By chat", image: .chat)
+          }
+          if online && !archivableIssues.isEmpty {
+            Divider()
+            Button {
+              dismissIssues(archivableIssues)
+            } label: {
+              Label("Dismiss all issues", image: .close)
+            }
+            .disabled(busyArchive)
+          }
+        } label: {
+          Image(icon: .sort)
+        }
+        .accessibilityLabel("Sort and actions")
+      }
+    }
     .navigationDestination(item: $selectedRequest) { req in
       BotTaskDetailView(host: host, bot: bot, requestId: req.id)
+    }
+    .failureAlert($actionFailure)
+  }
+
+  private func deliveredRow(_ req: BotRequest) -> some View {
+    Button {
+      selectedRequest = req
+    } label: {
+      HStack(alignment: .top, spacing: 10) {
+        Image(icon: .check)
+          .font(Typography.icon(15, .medium))
+          .foregroundStyle(Palette.success)
+          .frame(width: 16, height: 20)
+        VStack(alignment: .leading, spacing: 2.5) {
+          HStack(spacing: 8) {
+            Text(verbatim: req.title.isEmpty ? req.projectName : req.title)
+              .font(Typography.scaled(15, .medium, relativeTo: .body))
+              .foregroundStyle(Palette.ink)
+              .lineLimit(1)
+            Spacer(minLength: 4)
+            Text(verbatim: BotV2Labels.shortRowTime(req.endTimestampMs))
+              .font(Typography.scaled(12, relativeTo: .caption))
+              .foregroundStyle(Palette.ink3)
+              .monospacedDigit()
+          }
+          Text(verbatim: "\(req.projectName.isEmpty ? host.displayName : req.projectName) · \(BotV2Labels.relativeTime(req.endTimestampMs))")
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+            .lineLimit(1)
+        }
+      }
+      .padding(.vertical, 2)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+
+  private func dismissIssues(_ items: [BotRequest]) {
+    let ids = items.filter(\.canArchive).map(\.id)
+    guard !ids.isEmpty else { return }
+    busyArchive = true
+    Task {
+      defer { busyArchive = false }
+      do {
+        let archived = try await host.archiveBotRequests(ids)
+        guard !archived.isEmpty else { return }
+        let archivedIds = archived.map(\.id)
+        let message: String =
+          if archivedIds.count > 1 {
+            String(localized: "Dismissed \(archivedIds.count) not-done · kept in Work record")
+          } else {
+            String(localized: "Dismissed 1 task · kept in Work record")
+          }
+        app.toast = Toast(message: message) {
+          Task {
+            try? await host.unarchiveBotRequests(archivedIds)
+          }
+        }
+      } catch {
+        actionFailure = host.words(for: error)
+      }
     }
   }
 }

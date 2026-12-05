@@ -214,6 +214,93 @@ enum BotV2Labels {
     return date.formatted(.relative(presentation: .named))
   }
 
+  /// Compact timestamp for task rows: clock time today, "Yesterday", or short date.
+  static func shortRowTime(_ ms: Double, now: Date = Date(), calendar: Calendar = .current) -> String {
+    guard ms > 0 else { return "" }
+    let date = Date(timeIntervalSince1970: ms / 1000)
+    if calendar.isDate(date, inSameDayAs: now) {
+      return date.formatted(date: .omitted, time: .shortened)
+    }
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+      calendar.isDate(date, inSameDayAs: yesterday)
+    {
+      return String(localized: "Yesterday")
+    }
+    return date.formatted(.dateTime.month(.abbreviated).day())
+  }
+
+  /// Localized section header for a grouped day in the Last 7 days list.
+  static func doneDayTitle(_ dayStartMs: Double, now: Date = Date(), calendar: Calendar = .current) -> String {
+    let date = Date(timeIntervalSince1970: dayStartMs / 1000)
+    if calendar.isDate(date, inSameDayAs: now) {
+      return String(localized: "Today")
+    }
+    if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+      calendar.isDate(date, inSameDayAs: yesterday)
+    {
+      return String(localized: "Yesterday")
+    }
+    return date.formatted(.dateTime.month(.abbreviated).day())
+  }
+
+  /// Short localized label for one not-done failure reason bucket.
+  static func notDoneCategoryTitle(_ category: BotNotDoneCategory) -> String {
+    switch category {
+    case .usageLimit: String(localized: "Usage limit")
+    case .worktree: String(localized: "Worktree")
+    case .auth: String(localized: "Auth")
+    case .api: String(localized: "API error")
+    case .timeout: String(localized: "Timed out")
+    case .expired: String(localized: "Expired")
+    case .failed: String(localized: "Failed")
+    }
+  }
+
+  /// Compact summary string for the collapsed bottom dock bar (e.g. "Usage limit 2 · Worktree 2 · Timed out 1").
+  static func notDoneDockSummary(_ requests: [BotRequest]) -> String? {
+    let buckets = BotRequest.notDoneBuckets(requests, maxBuckets: 3)
+    guard !buckets.isEmpty else { return nil }
+    if buckets.count == 1, buckets[0].category == .failed {
+      return requests.compactMap(\.oneLineError).first
+    }
+    return buckets
+      .map { "\(notDoneCategoryTitle($0.category)) \($0.count)" }
+      .joined(separator: " · ")
+  }
+
+  /// Concise single-line reason shown on not-done rows in the sheet and Last 7 days list.
+  static func notDoneMetaLine(_ request: BotRequest) -> String {
+    if request.status == .approvalTimeout {
+      return String(localized: "Approval timed out · No answer in 30 min, slot released")
+    }
+    let err = request.oneLineError
+    if request.status == .expired {
+      return [String(localized: "Expired"), err].compactMap { $0 }.joined(separator: " · ")
+    }
+    if request.status == .cancelled {
+      return [String(localized: "Stopped"), err].compactMap { $0 }.joined(separator: " · ")
+    }
+    var parts: [String] = [err ?? String(localized: "Failed")]
+    if let attempt = request.attempt, attempt > 1 {
+      let count = attempt - 1
+      parts.append(String(localized: "retried ^[\(count) time](inflect: true)"))
+    }
+    return parts.joined(separator: " · ")
+  }
+
+  /// Single-line subtitle for the 1-item direct dock strip.
+  static func notDoneSingleSubtitle(_ request: BotRequest) -> String {
+    let reason: String =
+      if request.status == .approvalTimeout {
+        String(localized: "Approval timed out")
+      } else if request.status == .expired {
+        String(localized: "Expired")
+      } else {
+        request.oneLineError ?? String(localized: "Failed")
+      }
+    return String(localized: "Not done · \(reason)")
+  }
+
   static func durationText(_ ms: Double?) -> String {
     guard let ms, ms > 0 else { return "" }
     let secs = Int(ms / 1000)

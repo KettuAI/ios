@@ -273,6 +273,26 @@ extension HostClient {
     return result["archived"]?.intValue ?? 0
   }
 
+  /// Dismisses specific finished or approval-timed-out requests from the Tasks panel (`bots.archiveRequests`).
+  public func archiveBotRequests(_ requestIds: [String]) async throws -> [BotRequest] {
+    guard !requestIds.isEmpty else { return [] }
+    let result = try await channel.request(
+      "bots.archiveRequests",
+      ["requestIds": .array(requestIds.map(JSONValue.string))]
+    )
+    return try (result["requests"] ?? .array([])).decode()
+  }
+
+  /// Restores previously dismissed requests back to the Tasks panel (`bots.unarchiveRequests`).
+  public func unarchiveBotRequests(_ requestIds: [String]) async throws -> [BotRequest] {
+    guard !requestIds.isEmpty else { return [] }
+    let result = try await channel.request(
+      "bots.unarchiveRequests",
+      ["requestIds": .array(requestIds.map(JSONValue.string))]
+    )
+    return try (result["requests"] ?? .array([])).decode()
+  }
+
   /// 停止指定只读工作会话并将其完整对话复制为当前用户的普通项目会话（`bots.copyAsMySession`）。
   public func copyBotWorkAsMySession(_ sessionId: String) async throws -> BotCopiedSessionResult {
     try await call("bots.copyAsMySession", ["sessionId": .string(sessionId)])

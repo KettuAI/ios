@@ -1400,6 +1400,30 @@ final class HostModel: Identifiable {
     }
   }
 
+  /// Dismisses specific finished or approval-timed-out requests from the Tasks panel and updates cache in place.
+  @discardableResult
+  func archiveBotRequests(_ requestIds: [String]) async throws -> [BotRequest] {
+    guard !requestIds.isEmpty else { return [] }
+    let updated = try await client.archiveBotRequests(requestIds)
+    for request in updated {
+      cache.apply(.botRequest(request))
+    }
+    if !updated.isEmpty { saveLists() }
+    return updated
+  }
+
+  /// Restores previously dismissed requests back to the Tasks panel (e.g. via Undo toast).
+  @discardableResult
+  func unarchiveBotRequests(_ requestIds: [String]) async throws -> [BotRequest] {
+    guard !requestIds.isEmpty else { return [] }
+    let updated = try await client.unarchiveBotRequests(requestIds)
+    for request in updated {
+      cache.apply(.botRequest(request))
+    }
+    if !updated.isEmpty { saveLists() }
+    return updated
+  }
+
   /// Loads and caches a custom uploaded Bot avatar image via `bots.readAvatar`.
   func botAvatarImage(_ botId: String) async -> UIImage? {
     if let cached = botAvatarImages[botId] { return cached }
