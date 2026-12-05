@@ -60325,6 +60325,946 @@
           }
         }
       }
+    },
+    "Discover": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发现"
+          }
+        }
+      }
+    },
+    "Marketplace spaces": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Marketplace 空间"
+          }
+        }
+      }
+    },
+    "Popular": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "热门"
+          }
+        }
+      }
+    },
+    "Sort directory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序目录"
+          }
+        }
+      }
+    },
+    "Official workflows": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方 Workflow"
+          }
+        }
+      }
+    },
+    "Popular MCP servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "热门 MCP 服务器"
+          }
+        }
+      }
+    },
+    "Needs attention": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待处理"
+          }
+        }
+      }
+    },
+    "Needs setup": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待配置"
+          }
+        }
+      }
+    },
+    "Ready · Every agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用 · 所有 Agent"
+          }
+        }
+      }
+    },
+    "^[%lld plugin](inflect: true) need setup": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个插件待配置"
+          }
+        }
+      }
+    },
+    "^[%lld plugin update](inflect: true) waiting": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个插件更新待确认"
+          }
+        }
+      }
+    },
+    "^[%lld plugin](inflect: true) stopped": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个插件已停止"
+          }
+        }
+      }
+    },
+    "^[%lld MCP server](inflect: true) need attention": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个 MCP 服务器需关注"
+          }
+        }
+      }
+    },
+    "^[%lld Workflow](inflect: true) need approval": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个 Workflow 待批准"
+          }
+        }
+      }
+    },
+    "Update asks for more": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新请求更多权限"
+          }
+        }
+      }
+    },
+    "Nothing is installed yet. Find plugins, Skills, MCP servers and Workflows under Discover.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未安装任何项目。前往「发现」浏览插件、Skill、MCP 服务器和 Workflow。"
+          }
+        }
+      }
+    },
+    "Nothing installed matches “%@”.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装项目中没有匹配“%@”的结果。"
+          }
+        }
+      }
+    },
+    "Native plugins": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生插件"
+          }
+        }
+      }
+    },
+    "Native plugins run full local services or channel bridges on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原生插件在 %@ 上运行完整的本地服务或渠道桥接。"
+          }
+        }
+      }
+    },
+    "No Kettu plugins installed yet. Find plugins under Discover or add one from GitHub with +.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未安装 Kettu 插件。前往「发现」浏览，或点击右上角 + 从 GitHub 添加。"
+          }
+        }
+      }
+    },
+    "No installed plugin matches “%@”.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装插件中没有匹配“%@”的结果。"
+          }
+        }
+      }
+    },
+    "Managed by agents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 Agent 管理"
+          }
+        }
+      }
+    },
+    "Kettu only lists these. Change them where the agent keeps them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 仅作只读展示，请在对应 Agent 中修改。"
+          }
+        }
+      }
+    },
+    "No installed MCP server matches “%@”.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装 MCP 服务器中没有匹配“%@”的结果。"
+          }
+        }
+      }
+    },
+    "Your skills": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "我的 Skill"
+          }
+        }
+      }
+    },
+    "Kettu built-in skills": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 内置 Skill"
+          }
+        }
+      }
+    },
+    "%lld of %lld on": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开启 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "Built-in Kettu skill": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 内置 Skill"
+          }
+        }
+      }
+    },
+    "No Skills installed yet. Browse Discover or add a SKILL.md folder with +.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未安装 Skill。前往「发现」浏览，或点击右上角 + 添加包含 SKILL.md 的文件夹。"
+          }
+        }
+      }
+    },
+    "No installed Skill matches “%@”.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装 Skill 中没有匹配“%@”的结果。"
+          }
+        }
+      }
+    },
+    "Discovered in agents’ own skill folders. Importing copies the skill into Kettu without removing the original.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发现自各 Agent 自身的 Skill 目录。导入会复制到 Kettu 统一库，不会删除原文件。"
+          }
+        }
+      }
+    },
+    "No Workflows installed yet. Browse Discover or add a shared workflow.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未安装 Workflow。前往「发现」浏览或添加他人分享的 Workflow。"
+          }
+        }
+      }
+    },
+    "No installed Workflow matches “%@”.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装 Workflow 中没有匹配“%@”的结果。"
+          }
+        }
+      }
+    },
+    "Bridge bot channels": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "桥接 Bot 渠道"
+          }
+        }
+      }
+    },
+    "Deliver messages from external chat apps to your Kettu Bots and relay replies back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将外部聊天软件的消息转发给你的 Kettu Bot，并将回复传回。"
+          }
+        }
+      }
+    },
+    "Connect to custom servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接自定义服务器"
+          }
+        }
+      }
+    },
+    "Connect over https to server addresses you configure in this plugin's settings.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 HTTPS 连接到你在该插件设置中填写的服务器地址。"
+          }
+        }
+      }
+    },
+    "Use Kettu connector": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 Kettu 连接器"
+          }
+        }
+      }
+    },
+    "Connect this plugin's bridge service with your Kettu account.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用你的 Kettu 账号连接该插件的桥接服务。"
+          }
+        }
+      }
+    },
+    "Reload from folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从文件夹重新加载"
+          }
+        }
+      }
+    },
+    "Reloaded %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已重新加载 %@。"
+          }
+        }
+      }
+    },
+    "Couldn't reload %@: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法重新加载 %1$@：%2$@"
+          }
+        }
+      }
+    },
+    "Couldn't update notifications for %@: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更新 %1$@ 的通知设置：%2$@"
+          }
+        }
+      }
+    },
+    "Couldn't update tool agents for %@: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法更新 %1$@ 的工具 Agent 分配：%2$@"
+          }
+        }
+      }
+    },
+    "Some skills were skipped": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部分 Skill 已跳过"
+          }
+        }
+      }
+    },
+    "Already installed on this computer: %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该电脑上已存在同名项：%@。"
+          }
+        }
+      }
+    },
+    "Fill in %@ so this plugin can finish starting.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请填写 %@，以便该插件完成启动。"
+          }
+        }
+      }
+    },
+    "Choose which Kettu notifications this channel delivers.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择该渠道需要推送的 Kettu 通知类型。"
+          }
+        }
+      }
+    },
+    "Permission requests": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权限请求"
+          }
+        }
+      }
+    },
+    "Turn completed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回合完成"
+          }
+        }
+      }
+    },
+    "Session errors": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话异常"
+          }
+        }
+      }
+    },
+    "Usage limits": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用量限额"
+          }
+        }
+      }
+    },
+    "Bot channels": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 渠道"
+          }
+        }
+      }
+    },
+    "Open Bots": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往 Bots"
+          }
+        }
+      }
+    },
+    "Connect and manage bots using these channels on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 的 Bots 页面绑定并管理使用这些渠道的机器人"
+          }
+        }
+      }
+    },
+    "Bind these channels to a Bot in Bots to chat with agents from external apps.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Bots 中将这些渠道绑定到机器人，即可从外部聊天软件与 Agent 对话。"
+          }
+        }
+      }
+    },
+    "Direct chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私聊"
+          }
+        }
+      }
+    },
+    "Group chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "群聊"
+          }
+        }
+      }
+    },
+    "Pairing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配对码"
+          }
+        }
+      }
+    },
+    "Shared app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享应用"
+          }
+        }
+      }
+    },
+    "Where it shows up": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件能力落点"
+          }
+        }
+      }
+    },
+    "Agent tools": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 工具"
+          }
+        }
+      }
+    },
+    "^[%lld tool](inflect: true) via Kettu MCP": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 Kettu MCP 提供 %lld 个工具"
+          }
+        }
+      }
+    },
+    "Plugin page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件独立页面"
+          }
+        }
+      }
+    },
+    "Session side panel": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话侧边面板"
+          }
+        }
+      }
+    },
+    "@ mentions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@ 引用来源"
+          }
+        }
+      }
+    },
+    "Link cards in replies": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复链接卡片"
+          }
+        }
+      }
+    },
+    "^[%lld pattern](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条匹配规则"
+          }
+        }
+      }
+    },
+    "Quick actions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷动作"
+          }
+        }
+      }
+    },
+    "%@ · Agent tools": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Agent 工具"
+          }
+        }
+      }
+    },
+    "Choose which agents receive this plugin's tools in new sessions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择哪些 Agent 在新会话中获得该插件提供的工具。"
+          }
+        }
+      }
+    },
+    "Everything in this plugin turns on, updates and uninstalls together with it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该插件包含的所有子项会随插件一起启停、更新与卸载。"
+          }
+        }
+      }
+    },
+    "Uninstall plugin…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卸载插件…"
+          }
+        }
+      }
+    },
+    "Browsing in read-only mode. Sign in to Kettu on %@ to install or publish.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前为只读浏览模式。在 %@ 上登录 Kettu 账号后即可安装或发布。"
+          }
+        }
+      }
+    },
+    "Sign in on %@ to install community listings or publish your own.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上登录 Kettu 账号以安装社区内容或发布自己的作品。"
+          }
+        }
+      }
+    },
+    "Install & approve": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装并批准"
+          }
+        }
+      }
+    },
+    "Add without approving": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅添加（稍后批准）"
+          }
+        }
+      }
+    },
+    "%@ updated and ready to use.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已更新并可直接使用。"
+          }
+        }
+      }
+    },
+    "Added %@. Ready to start tasks.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加 %@，可直接发起任务。"
+          }
+        }
+      }
+    },
+    "In review": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审核中"
+          }
+        }
+      }
+    },
+    "Public in the Marketplace. New submissions and updates go through review before going live.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公开发布到 Marketplace。新提交与新版本需通过后台审核后才会上架。"
+          }
+        }
+      }
+    },
+    "Submitted for Kettu review before going live in the public Marketplace.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交至 Kettu 后台审核，通过后将在公开 Marketplace 上架。"
+          }
+        }
+      }
+    },
+    "Not listed and skips public review. Installs on the computers signed in to your account.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不公开上架且无需公开审核，仅可安装在登录你账号的电脑上。"
+          }
+        }
+      }
+    },
+    "Sign in to publish": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录后发布"
+          }
+        }
+      }
+    },
+    "Sign in to Kettu on %@ to publish and manage your listings.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上登录 Kettu 账号，即可发布并管理你的作品。"
+          }
+        }
+      }
+    },
+    "Public or Only me": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公开或仅自己可见"
+          }
+        }
+      }
+    },
+    "Public listings go through Kettu review before listing. Only me syncs across your computers.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "公开作品需经 Kettu 审核后上架；「仅自己」仅同步到你的电脑。"
+          }
+        }
+      }
+    },
+    "Plugins, Skills, MCP and Workflows": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持插件、Skill、MCP 与 Workflow"
+          }
+        }
+      }
+    },
+    "Publish folders containing plugin.json, SKILL.md, workflow.yaml, or server.json.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持发布包含 plugin.json、SKILL.md、workflow.yaml 或 server.json 的文件夹。"
+          }
+        }
+      }
+    },
+    "Track versions and review status": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "追踪版本与审核状态"
+          }
+        }
+      }
+    },
+    "See Published, In review, Not approved, and Only me listings in one place.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "集中查看已发布、审核中、未通过与仅自己可见的全部状态。"
+          }
+        }
+      }
+    },
+    "Check sign-in status": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新登录状态"
+          }
+        }
+      }
+    },
+    "%@ is in review and isn't listed publicly yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 正在审核中，尚未公开上架。"
+          }
+        }
+      }
+    },
+    "Kettu publishes a folder with a plugin.json, a SKILL.md, a workflow.yaml, or a server.json.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 支持发布包含 plugin.json、SKILL.md、workflow.yaml 或 server.json 的文件夹。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
