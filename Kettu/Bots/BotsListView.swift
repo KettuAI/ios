@@ -58,7 +58,7 @@ struct BotsListView: View {
     }
   }
 
-  /// 聚合当前可见主机下所有待审批的 Bot 子会话，供顶部原生 `BotNeedsApprovalCard` 就地审批。
+  /// 聚合当前可见主机下所有已升级等待用户审批的 Bot 工作项（经由 Home Host 的 Bot 对话转发审批）。
   private var waitingItems: [WaitingBotWork] {
     var seen: Set<String> = []
     var out: [WaitingBotWork] = []
@@ -70,14 +70,21 @@ struct BotsListView: View {
 
       for req in requests where req.status == .waitingUser {
         let targetHost = req.targetHostId.flatMap { app.host($0) } ?? (req.targetHostId == nil ? homeHost : nil)
-        let key = req.sessionId ?? "req/\(req.id)"
+        let target = BotWorkApprovalTarget.resolve(bot: bot, request: req)
+        let key = target.entryId ?? req.sessionId ?? "req/\(req.id)"
         guard seen.insert(key).inserted else { continue }
         let summary = req.sessionId.flatMap { targetHost?.summary($0) }
+        let chatSummary = target.chatSessionId.flatMap { homeHost.summary($0) }
         out.append(
           WaitingBotWork(
             id: key,
+            botId: bot.id,
             botName: bot.name,
             request: req,
+            homeHost: homeHost,
+            approvalSessionId: target.chatSessionId,
+            approvalEntryId: target.entryId,
+            approvalChatId: target.chatId,
             targetHost: targetHost,
             sessionId: req.sessionId,
             summary: summary,
@@ -89,34 +96,9 @@ struct BotsListView: View {
               ? (targetHost?.displayName ?? homeHost.displayName) : req.targetHostName,
             sourceKind: req.source.kind,
             sourceLabel: req.source.badgeLabel,
-            updatedAt: max(req.updatedAt, summary?.updatedAt ?? 0)
+            updatedAt: max(req.updatedAt, max(summary?.updatedAt ?? 0, chatSummary?.updatedAt ?? 0))
           )
         )
-      }
-
-      for candidateHost in app.hosts {
-        for summary in candidateHost.summaries.values
-        where summary.archivedAt == nil && summary.origin == .botWork && summary.bot?.botId == bot.id && summary.waits {
-          guard seen.insert(summary.id).inserted else { continue }
-          let matchedReq = requests.first { $0.sessionId == summary.id || $0.id == summary.bot?.requestId }
-          out.append(
-            WaitingBotWork(
-              id: summary.id,
-              botName: bot.name,
-              request: matchedReq,
-              targetHost: candidateHost,
-              sessionId: summary.id,
-              summary: summary,
-              title: matchedReq?.title.isEmpty == false
-                ? (matchedReq?.title ?? summary.shownTitle) : summary.shownTitle,
-              projectName: candidateHost.projectName(summary.projectPath),
-              hostName: candidateHost.displayName,
-              sourceKind: matchedReq?.source.kind ?? summary.bot?.sourceKind ?? .main,
-              sourceLabel: matchedReq?.source.badgeLabel ?? candidateHost.botSourceLabel(for: summary),
-              updatedAt: summary.updatedAt
-            )
-          )
-        }
       }
     }
 
@@ -125,8 +107,13 @@ struct BotsListView: View {
 
   private var askSources: [AskSource] {
     waitingItems.compactMap { item in
-      guard let targetHost = item.targetHost, let sessionId = item.sessionId else { return nil }
-      return AskSource(host: targetHost, sessionId: sessionId, changedAt: item.updatedAt)
+      guard let approvalSessionId = item.approvalSessionId else { return nil }
+      let chatUpdated = item.homeHost.summary(approvalSessionId)?.updatedAt ?? 0
+      return AskSource(
+        host: item.homeHost,
+        sessionId: approvalSessionId,
+        changedAt: max(item.updatedAt, chatUpdated)
+      )
     }
   }
 
@@ -168,6 +155,9 @@ struct BotsListView: View {
               items: waitingItems,
               selectedId: $selectedWaitingId,
               asks: asks,
+              onOpenApprovalChat: { item in
+                app.open(.botChat(BotChatRoute(hostId: item.homeHost.id, botId: item.botId, chatId: item.approvalChatId)))
+              },
               onOpenSession: { targetHost, sessionId in
                 app.open(SessionRef(hostId: targetHost.id, sessionId: sessionId), regular: inSplitLayout)
               }
@@ -515,6 +505,7 @@ private struct BotNeedsApprovalCard: View {
   let items: [WaitingBotWork]
   @Binding var selectedId: String?
   let asks: PendingAsks
+  let onOpenApprovalChat: (WaitingBotWork) -> Void
   let onOpenSession: (HostModel, String) -> Void
 
   private var currentIndex: Int {
@@ -528,8 +519,15 @@ private struct BotNeedsApprovalCard: View {
 
   var body: some View {
     if let item = current {
-      let ask = item.targetHost.flatMap { host in item.sessionId.flatMap { asks.ask(host, $0) } }
-      let answerer = item.targetHost.flatMap { host in item.sessionId.map { asks.answerer(host, $0) } }
+      let ask = item.approvalSessionId.flatMap {
+        asks.ask(item.homeHost, $0, entryId: item.approvalEntryId)
+      }
+      let answerer = item.approvalSessionId.map {
+        asks.answerer(item.homeHost, $0, entryId: item.approvalEntryId)
+      }
+      let failure = item.approvalSessionId.flatMap {
+        asks.failure(item.homeHost, $0, entryId: item.approvalEntryId)
+      }
       let answers = (ask != nil && answerer != nil) ? (ask?.answers(answerer!) ?? []) : []
       let approve = answers.first { $0.role == .main }
       let deny = answers.first { $0.role == .decline }
@@ -579,16 +577,23 @@ private struct BotNeedsApprovalCard: View {
         .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
 
+        if let failure {
+          Banner(tone: .bad, icon: .alert) {
+            Text(verbatim: failure).fixedSize(horizontal: false, vertical: true)
+          }
+          .transition(.opacity)
+        }
+
         HStack(spacing: 8) {
           if let approve {
             Button(action: approve.action) {
               Label("Approve", image: .check)
             }
             .buttonStyle(.primary(.regular, fill: true))
-            .disabled(item.targetHost?.state.isConnected != true)
-          } else if let targetHost = item.targetHost, let sessionId = item.sessionId {
+            .disabled(!item.homeHost.state.isConnected)
+          } else if !item.botId.isEmpty {
             Button {
-              onOpenSession(targetHost, sessionId)
+              onOpenApprovalChat(item)
             } label: {
               Label("Review & approve", image: .external)
             }
@@ -600,7 +605,7 @@ private struct BotNeedsApprovalCard: View {
               Label("Deny", image: .close)
             }
             .buttonStyle(.secondary(.regular))
-            .disabled(item.targetHost?.state.isConnected != true)
+            .disabled(!item.homeHost.state.isConnected)
           }
 
           if let targetHost = item.targetHost, let sessionId = item.sessionId {
@@ -619,6 +624,7 @@ private struct BotNeedsApprovalCard: View {
       .background(Palette.card, in: shape)
       .shadow(color: .black.opacity(0.05), radius: 12, y: 3)
       .overlay(shape.strokeBorder(Palette.attRing, lineWidth: 1))
+      .animation(.easeOut(duration: 0.2), value: failure)
     }
   }
 

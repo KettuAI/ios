@@ -558,3 +558,53 @@ public enum BotSessionDetachPolicy {
     )
   }
 }
+
+/// Bot 工作会话上报请求在宿主机上的合法审批目标（必须经由 Home Host 上的 Bot 对话转发，绝不可传 `workSessionId`）。
+public struct BotWorkApprovalTarget: Equatable, Hashable, Sendable {
+  /// 实际承接 `bot_work_request` 并接收 `permissions.respond` / `sessions.requests` 的 Bot 对话会话 ID。
+  public var chatSessionId: String?
+  /// 该工作请求在 Bot 对话中对应的 `bot_work_request` 条目 ID（并发多条上报时用于精确匹配）。
+  public var entryId: String?
+  /// 承接审批的 Bot 对话路由 ID（用于导航回正确的 Bot 对话页）。
+  public var chatId: String
+
+  public init(chatSessionId: String?, entryId: String? = nil, chatId: String) {
+    self.chatSessionId = chatSessionId
+    self.entryId = entryId
+    self.chatId = chatId
+  }
+
+  /// 解析某个 Bot 请求对应的合法审批目标，与服务端 `escalateTrackedPermission` 路由规则保持一致。
+  public static func resolve(bot: BotView, request: BotRequest?) -> BotWorkApprovalTarget {
+    func nonEmpty(_ value: String?) -> String? {
+      guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+        return nil
+      }
+      return trimmed
+    }
+
+    // 优先使用服务端显式写入的 escalatedSessionId；若为旧端未写入，则回退到未归档的来源对话或主/默认对话。
+    let escalatedSid = nonEmpty(request?.escalatedSessionId)
+    let sourceSid = nonEmpty(request?.source.sessionId).flatMap { sid -> String? in
+      guard let chat = bot.chat(forSessionId: sid), !chat.archived else { return nil }
+      return sid
+    }
+    let fallbackSid = nonEmpty(bot.mainSessionId) ?? nonEmpty(bot.defaultChat?.sessionId)
+    let chatSessionId = escalatedSid ?? sourceSid ?? fallbackSid
+
+    let resolvedChatId =
+      bot.chat(forSessionId: chatSessionId)?.id
+      ?? nonEmpty(request?.source.sessionId).flatMap { sid -> String? in
+        guard let chat = bot.chat(forSessionId: sid), !chat.archived else { return nil }
+        return chat.id
+      }
+      ?? bot.defaultChat?.id
+      ?? "main"
+
+    return BotWorkApprovalTarget(
+      chatSessionId: chatSessionId,
+      entryId: nonEmpty(request?.escalatedEntryId),
+      chatId: resolvedChatId
+    )
+  }
+}

@@ -1791,6 +1791,34 @@ public struct BotWorkRequestEntry: Codable, Hashable, Sendable {
 
   public var waits: Bool { permission != nil && permissionResult == nil }
 
+  /// 将工作会话上报请求映射为标准 `ToolEntry`，以便直接复用原生权限、提问、计划与 MCP 表单组件。
+  public var syntheticToolEntry: ToolEntry {
+    let askedElicitation: AskedElicitation? =
+      switch permission?.elicitation {
+      case .form(let server, _, _): AskedElicitation(server: server, kind: "form", url: nil)
+      case .url(let server, _, let url): AskedElicitation(server: server, kind: "url", url: url)
+      default: nil
+      }
+    return ToolEntry(
+      id: id,
+      title: toolTitle,
+      toolKind: toolKind,
+      status: permission != nil ? .pending : .completed,
+      content: [],
+      locations: locations,
+      permission: permission,
+      permissionResult: permissionResult,
+      rawInput: rawInput,
+      rawInputDigest: nil,
+      description: reason,
+      label: nil,
+      question: nil,
+      planVersion: permission?.plan != nil ? 1 : nil,
+      structured: nil,
+      elicitation: askedElicitation
+    )
+  }
+
   public init(
     id: String, workSessionId: String, workSessionTitle: String = "", workAgentId: String = "claude-code",
     workHostId: String? = nil, workHostName: String? = nil, toolTitle: String = "",

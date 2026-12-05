@@ -30,7 +30,8 @@ final class RequestStore {
 
   private func all(in app: AppModel, on hosts: [HostModel]) -> [NeedItem] {
     let needsYou = hosts.flatMap(\.homeGroups.needsYou)
-    let botWaiting = hosts.flatMap { host in host.waitingBotWorkSessions.map { (host: host, summary: $0) } }
+    // Bot 工作会话只读不可直接审批，已升级请求统一通过宿主机上的 bot_main 对话承接与响应。
+    let botWaiting = hosts.flatMap { host in host.waitingBotMainSessions.map { (host: host, summary: $0) } }
     let runs = RoutineNeeds.items(waitingRuns(on: hosts), asks: asks) { [weak app] ref in
       app?.open(.routineRun(ref))
     }
