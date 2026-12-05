@@ -93,6 +93,8 @@ final class HostModel: Identifiable {
   /// Open desktop browser tabs reported to the host for watched sessions.
   @ObservationIgnored let browserTabs = SessionBrowserTabs()
   @ObservationIgnored let screens: SessionScreens
+  /// 按页面 token 管理前台 Bot 可见性声明与 `bots.show` 串行上报。
+  @ObservationIgnored let botScreens: BotScreens
   /// The app it belongs to, for what the other computers know, such as an account's newest limits.
   @ObservationIgnored weak var app: AppModel?
   /// 已创建的管理模型缓存，用于在不触发懒初始化的前提下同步连接状态变更。
@@ -366,6 +368,7 @@ final class HostModel: Identifiable {
     let artifactCache = ArtifactCache(diskFolder: deviceCache != nil ? ArtifactCache.diskFolder(for: info.id) : nil)
     client = HostClient(channel: channel, artifactCache: artifactCache)
     screens = SessionScreens(client: client)
+    botScreens = BotScreens(client: client)
     remote = channel as? RemoteChannel
     self.deviceName = deviceName
     self.deviceCache = deviceCache
@@ -953,15 +956,37 @@ final class HostModel: Identifiable {
     agents.menuAgents.filter { $0.capabilities?.mcpHttp != false }
   }
 
-  /// 上报当前前台打开的 Bot 或对话，用于清除未读完成角标。
-  func showBot(_ botId: String?, chatSessionId: String? = nil) {
+  /// 登记或更新某个页面正在查看的 Bot 与对话会话；已连接时同步本地乐观清除未读并有序上报 `bots.show`。
+  func botAppear(_ screen: UUID, botId: String, chatSessionId: String? = nil) {
+    if state.isConnected {
+      clearBotUnreadOptimistically(botId)
+    }
+    botScreens.appear(screen, botId: botId, chatSessionId: chatSessionId)
+  }
+
+  /// 撤销某个页面的 Bot 可见性声明；仅当不再有任何页面查看该 Bot 时才向主机上报切换或 `nil`。
+  func botDisappear(_ screen: UUID) {
+    botScreens.disappear(screen)
+  }
+
+  /// 对当前位于前台的全部 Bot 乐观清除本地未读态（避免在 `bots.show` 回推前或 `bots.list` 旧快照覆盖时闪烁）。
+  private func clearUnreadForVisibleBots() {
     guard state.isConnected else { return }
-    Task { try? await client.showBot(botId, chatSessionId: chatSessionId) }
+    for botId in botScreens.shownBotIds {
+      clearBotUnreadOptimistically(botId)
+    }
+  }
+
+  /// 仅当本地缓存中指定 Bot 确实处于未读态时才写入清除，避免触发多余的列表发布。
+  private func clearBotUnreadOptimistically(_ botId: String) {
+    guard cache.bots[botId]?.unread == true else { return }
+    cache.clearBotUnread(botId)
   }
 
   /// 刷新单个 Bot 最新视图。
   func refreshBot(_ botId: String) async {
-    guard state.isConnected, let fresh = try? await client.bot(botId) else { return }
+    guard state.isConnected, var fresh = try? await client.bot(botId) else { return }
+    if botScreens.isShowing(botId), fresh.unread { fresh.unread = false }
     cache.apply(.botChanged(fresh))
     saveLists()
   }
@@ -1444,6 +1469,7 @@ final class HostModel: Identifiable {
         reloadTask = nil
         viewers = [:]
         browserTabs.clear()
+        botScreens.disconnected()
         daemonBackfillTask?.cancel()
         daemonBackfillTask = nil
       }
@@ -1463,8 +1489,12 @@ final class HostModel: Identifiable {
         if !resuming {
           browserTabs.clear()
           client.invalidateArtifactLists()
+          botScreens.reconnected()
+          clearUnreadForVisibleBots()
           startReload()
         } else {
+          botScreens.resumed()
+          clearUnreadForVisibleBots()
           let visible = screens.sessionIds
           if !visible.isEmpty {
             Task { [weak self] in
@@ -1560,7 +1590,15 @@ final class HostModel: Identifiable {
         listeners.values.forEach { $0.yield(json) }
         followers.values.forEach { $0.yield(.event(json)) }
       default:
-        cache.apply(event)
+        let normalizedEvent: HostEvent
+        if case .botChanged(var bot) = event, state.isConnected, botScreens.isShowing(bot.id), bot.unread {
+          // 当前前台正在查看该 Bot 时，过滤在 `bots.show` 落盘前到达的过期 `unread == true` 事件，避免蓝点闪烁。
+          bot.unread = false
+          normalizedEvent = .botChanged(bot)
+        } else {
+          normalizedEvent = event
+        }
+        cache.apply(normalizedEvent)
         saveLists()
         // A task's page reads its whole view from the event, of which the list keeps the summary.
         switch event {
@@ -1666,7 +1704,10 @@ final class HostModel: Identifiable {
         return
       }
       if let tasks { cache.load(tasks: tasks) }
-      if let bots { cache.load(bots: bots) }
+      if let bots {
+        cache.load(bots: bots)
+        clearUnreadForVisibleBots()
+      }
       if let targets { botTargets = targets }
       if let cloud { setCloudEnabled(cloud) }
       if let noProject { cache.load(noProject: noProject) }
