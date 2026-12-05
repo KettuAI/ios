@@ -12,6 +12,7 @@ struct BotPage: View {
 
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.colorScheme) private var colorScheme
 
   @State private var query = ""
   @State private var spaceCount: Int?
@@ -335,93 +336,144 @@ struct BotPage: View {
     }
   }
 
-  // MARK: - 顶部 3 枚指标概览卡（Tasks / Memory / Space）
+  // MARK: - Top 3 Overview Tiles (Plan A: Soft Apple Reminders Tiles)
+
+  private enum TileTone {
+    case neutral
+    case ringOnly
+    case attention
+  }
 
   private func overviewCards(_ bot: BotView) -> some View {
-    HStack(spacing: 8) {
-      metricCard(
+    let tasksWaiting = waitingTasksCount > 0
+    let tasksRunning = !tasksWaiting && activeTasksCount > 0
+    let tasksFigure = tasksWaiting ? "\(waitingTasksCount)" : (tasksRunning ? "\(activeTasksCount)" : "0")
+    let tasksMuted = !tasksWaiting && !tasksRunning
+    let memoryHasProposals = memoryProposalCount > 0
+
+    return HStack(spacing: 9) {
+      metricTile(
         icon: .taskDaily,
+        iconTint: tasksRunning ? Palette.online : Palette.ink2,
         title: Text("Tasks"),
-        value: tasksMetricValue,
-        highlight: waitingTasksCount > 0,
-        running: waitingTasksCount == 0 && activeTasksCount > 0
+        figure: tasksFigure,
+        figureMuted: tasksMuted,
+        tone: tasksWaiting ? .attention : .neutral,
+        running: tasksRunning,
+        tag: tasksWaiting ? Text("waiting") : (tasksRunning ? nil : Text("Idle")),
+        tagAttention: tasksWaiting
       ) {
         app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .tasks)))
       }
 
-      metricCard(
+      metricTile(
         icon: .brain,
+        iconTint: Palette.primaryInk,
         title: Text("Memory"),
-        value: memoryProposalCount > 0
-          ? "\(bot.memoryCount) · +\(memoryProposalCount)"
-          : "\(bot.memoryCount)",
-        highlight: memoryProposalCount > 0,
-        running: false
+        figure: "\(bot.memoryCount)",
+        figureMuted: bot.memoryCount == 0,
+        tone: memoryHasProposals ? .ringOnly : .neutral,
+        running: false,
+        tag: memoryHasProposals ? Text(verbatim: "+\(memoryProposalCount)") : nil,
+        tagAttention: memoryHasProposals
       ) {
         app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .memory)))
       }
 
-      metricCard(
+      metricTile(
         icon: .folder,
+        iconTint: Palette.folder,
         title: Text("Space"),
-        value: spaceCount.map { "\($0)" } ?? "—",
-        highlight: false,
-        running: false
+        figure: spaceCount.map { "\($0)" } ?? "—",
+        figureMuted: (spaceCount ?? 0) == 0,
+        tone: .neutral,
+        running: false,
+        tag: nil,
+        tagAttention: false
       ) {
         app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .space)))
       }
     }
   }
 
-  private var tasksMetricValue: String {
-    if waitingTasksCount > 0 { return String(localized: "\(waitingTasksCount) waiting") }
-    if activeTasksCount > 0 { return String(localized: "\(activeTasksCount) active") }
-    return String(localized: "Idle")
-  }
-
-  private func metricCard(
+  private func metricTile(
     icon: ImageResource,
+    iconTint: Color,
     title: Text,
-    value: String,
-    highlight: Bool,
+    figure: String,
+    figureMuted: Bool,
+    tone: TileTone,
     running: Bool,
+    tag: Text?,
+    tagAttention: Bool,
     action: @escaping () -> Void
   ) -> some View {
-    Button(action: action) {
-      VStack(alignment: .leading, spacing: 6) {
-        HStack(spacing: 5) {
-          Image(icon: icon)
-            .font(Typography.icon(14, .medium))
-            .foregroundStyle(highlight ? Palette.att : Palette.ink2)
-          title
-            .font(Typography.scaled(12, .medium, relativeTo: .caption))
-            .foregroundStyle(Palette.ink2)
+    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    let isAttention = tone == .attention
+    let isDark = colorScheme == .dark
+
+    return Button(action: action) {
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(alignment: .center, spacing: 6) {
+          ZStack {
+            if isAttention {
+              Circle()
+                .fill(Palette.attDot)
+                .shadow(color: Palette.attDot.opacity(isDark ? 0.32 : 0.28), radius: 3, y: 1.5)
+            } else if isDark {
+              Circle()
+                .fill(Color.white.opacity(0.09))
+                .overlay {
+                  Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                }
+            } else {
+              Circle()
+                .fill(Palette.card)
+                .shadow(color: Color.black.opacity(0.05), radius: 2, y: 1)
+            }
+            Image(icon: icon)
+              .font(Typography.icon(14.5, .medium))
+              .foregroundStyle(isAttention ? Color.white : iconTint)
+          }
+          .frame(width: 28, height: 28)
+
+          Spacer(minLength: 4)
+
+          Text(verbatim: figure)
+            .font(Typography.scaled(20, figureMuted ? .semibold : .bold, relativeTo: .title3))
+            .foregroundStyle(isAttention ? Palette.att : (figureMuted ? Palette.ink3 : Palette.ink))
+            .monospacedDigit()
             .lineLimit(1)
-          Spacer(minLength: 0)
-          if highlight {
-            Circle().fill(Palette.attDot).frame(width: 6.5, height: 6.5)
-          } else if running {
-            DotMatrix(phase: .chase, size: 10, tint: Palette.online)
+            .minimumScaleFactor(0.8)
+        }
+
+        HStack(alignment: .firstTextBaseline, spacing: 4) {
+          title
+            .font(Typography.scaled(13, .semibold, relativeTo: .footnote))
+            .foregroundStyle(isAttention ? Palette.att : Palette.ink2)
+            .lineLimit(1)
+          Spacer(minLength: 2)
+          if running {
+            DotMatrix(phase: .chase, size: 9, tint: Palette.online)
+          } else if let tag {
+            tag
+              .font(Typography.scaled(10.5, tagAttention ? .semibold : .medium, relativeTo: .caption2))
+              .foregroundStyle(tagAttention ? Palette.att : Palette.faint)
+              .lineLimit(1)
           }
         }
-        Text(verbatim: value)
-          .font(Typography.scaled(14, .semibold, relativeTo: .subheadline))
-          .foregroundStyle(highlight ? Palette.att : Palette.ink)
-          .lineLimit(1)
-          .monospacedDigit()
       }
+      .padding(.top, 11)
+      .padding(.bottom, 10)
       .padding(.horizontal, 11)
-      .padding(.vertical, 10)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(
-        highlight ? Palette.attTint.opacity(0.65) : Palette.card,
-        in: RoundedRectangle(cornerRadius: 14, style: .continuous)
-      )
+      .background(isAttention ? Palette.attTint : Palette.subtle, in: shape)
       .overlay {
-        RoundedRectangle(cornerRadius: 14, style: .continuous)
-          .strokeBorder(highlight ? Palette.attRing : Palette.line, lineWidth: 0.5)
+        if tone == .attention || tone == .ringOnly {
+          shape.strokeBorder(Palette.attRing, lineWidth: 0.5)
+        }
       }
-      .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+      .contentShape(shape)
     }
     .buttonStyle(RowPressStyle())
   }
