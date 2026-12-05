@@ -35687,6 +35687,16 @@
         }
       }
     },
+    "Projects on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的项目"
+          }
+        }
+      }
+    },
     "Prompt": {
       "localizations": {
         "zh-Hans": {
@@ -44987,6 +44997,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "切换分支"
+          }
+        }
+      }
+    },
+    "Switch project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换项目"
           }
         }
       }
