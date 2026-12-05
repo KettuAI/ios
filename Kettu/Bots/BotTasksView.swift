@@ -536,7 +536,7 @@ struct BotTasksView: View {
   private func doneSubtitle(_ req: BotRequest) -> String {
     var parts: [String] = []
     if req.workspace == true {
-      parts.append(String(localized: "Bot space"))
+      parts.append(String(localized: "Bot workspace"))
     } else if !req.projectName.isEmpty {
       parts.append(req.projectName)
     }
@@ -800,7 +800,7 @@ struct BotTasksView: View {
   }
 
   private func placeText(_ req: BotRequest) -> String {
-    if req.workspace == true { return String(localized: "Bot space · \(host.displayName)") }
+    if req.workspace == true { return String(localized: "Bot workspace · \(host.displayName)") }
     let proj = req.projectName.isEmpty ? (req.projectPath as NSString).lastPathComponent : req.projectName
     let hostLabel = req.targetHostName.isEmpty ? host.displayName : req.targetHostName
     return proj.isEmpty ? hostLabel : "\(proj) · \(hostLabel)"
@@ -1104,7 +1104,7 @@ struct BotTaskDetailView: View {
           Section("Details") {
             LabeledContent("Computer", value: req.targetHostName.isEmpty ? host.displayName : req.targetHostName)
             if req.workspace == true {
-              LabeledContent("Folder", value: String(localized: "Bot space"))
+              LabeledContent("Folder", value: String(localized: "Bot workspace"))
             } else if !req.projectName.isEmpty {
               LabeledContent("Project", value: req.projectName)
             }

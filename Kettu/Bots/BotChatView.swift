@@ -264,7 +264,7 @@ struct BotChatView: View {
     } message: { _ in
       if let bot {
         Text(
-          "This permanently deletes all messages in this chat and cannot be undone. \(bot.name)'s memory, space, grants and running work sessions are not affected."
+          "This permanently deletes all messages in this chat and cannot be undone. \(bot.name)'s memory, workspace, grants and running work sessions are not affected."
         )
       }
     }
@@ -869,7 +869,7 @@ struct BotChatView: View {
               "Outside group chats are capped at \(BotV2Labels.grantLevelTitle(ceiling)); higher modes are locked.")
           : String(
             localized:
-              "Applies to this Bot's chat in its own space; work sessions dispatched to projects stay within Resources."
+              "Applies to this Bot's chat in its workspace; work sessions dispatched to projects stay within Resources."
           )
         let footerActionTitle =
           isOutside ? String(localized: "Settings › Entries") : String(localized: "Settings › Resources")
@@ -1250,7 +1250,7 @@ struct BotNavTrailingActions: View {
           }
           if let onOpenSpace = context.onOpenSpace {
             Button(action: onOpenSpace) {
-              Label("Space", image: .folder)
+              Label("Workspace", image: .folder)
             }
           }
           Button(action: context.onOpenProjects) {

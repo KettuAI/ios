@@ -205,7 +205,7 @@ struct BotChannelEntryPage: View {
                 }
               )
             ) {
-              Text("Bot space (default)").tag("")
+              Text("Bot workspace (default)").tag("")
               ForEach(grantedProjects, id: \.path) { proj in
                 Text(verbatim: proj.name).tag(proj.path)
               }
@@ -684,7 +684,7 @@ struct BotWebhookDetailPage: View {
               Text("Read, write & commands").tag(BotGrantLevel.commands)
             }
             Picker("Run in", selection: $selectedProjectPath) {
-              Text("Bot space (default)").tag("")
+              Text("Bot workspace (default)").tag("")
               ForEach(grantedProjects, id: \.path) { proj in
                 Text(verbatim: proj.name).tag(proj.path)
               }
@@ -886,7 +886,7 @@ struct BotNewWebhookSheet: View {
             Text("Read, write & commands").tag(BotGrantLevel.commands)
           }
           Picker("Run in", selection: $selectedProjectPath) {
-            Text("Bot space (default)").tag("")
+            Text("Bot workspace (default)").tag("")
             ForEach(grantedProjects, id: \.path) { proj in
               Text(verbatim: proj.name).tag(proj.path)
             }

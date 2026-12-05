@@ -130,7 +130,7 @@ struct BotSettingsView: View {
           Button("Cancel", role: .cancel) { moveHomeTarget = nil }
         } message: {
           Text(
-            "All chats, memory, space files, and configuration will move to \(moveHomeTarget?.name ?? "the other computer"). Make sure no active tasks are running."
+            "All chats, memory, workspace files, and configuration will move to \(moveHomeTarget?.name ?? "the other computer"). Make sure no active tasks are running."
           )
         }
         .failureAlert($failure)
@@ -628,7 +628,7 @@ struct BotSettingsView: View {
               VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: hook.name)
                   .font(Typography.scaled(15, .medium, relativeTo: .body))
-                Text(verbatim: hook.project?.name ?? String(localized: "Bot space"))
+                Text(verbatim: hook.project?.name ?? String(localized: "Bot workspace"))
                   .font(Typography.scaled(12, relativeTo: .caption))
                   .foregroundStyle(Palette.ink3)
               }

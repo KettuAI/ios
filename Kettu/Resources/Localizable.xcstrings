@@ -10657,12 +10657,12 @@
         }
       }
     },
-    "Applies to this Bot's chat in its own space; work sessions dispatched to projects stay within Resources.": {
+    "Applies to this Bot's chat in its workspace; work sessions dispatched to projects stay within Resources.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅作用于该 Bot 自身空间里的对话；派发到项目的工作会话仍受资源授权约束。"
+            "value": "仅作用于该 Bot 工作区里的对话；派发到项目的工作会话仍受资源授权约束。"
           }
         }
       }
@@ -48933,12 +48933,12 @@
         }
       }
     },
-    "This permanently deletes all messages in this chat and cannot be undone. %@'s memory, space, grants and running work sessions are not affected.": {
+    "This permanently deletes all messages in this chat and cannot be undone. %@'s memory, workspace, grants and running work sessions are not affected.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这将永久删除此对话中的所有消息且无法恢复。%@ 的记忆、空间、资源授权与运行中的工作会话不受影响。"
+            "value": "这将永久删除此对话中的所有消息且无法恢复。%@ 的记忆、工作区、资源授权与运行中的工作会话不受影响。"
           }
         }
       }
@@ -59956,12 +59956,82 @@
         }
       }
     },
-    "Bot space": {
+    "Bot workspace": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bot 空间"
+            "value": "Bot 工作区"
+          }
+        }
+      }
+    },
+    "Bot workspace (default)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 工作区（默认）"
+          }
+        }
+      }
+    },
+    "Bot workspace unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 工作区不可用"
+          }
+        }
+      }
+    },
+    "Bot workspace · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 工作区 · %@"
+          }
+        }
+      }
+    },
+    "All files in %@’s workspace and ROLE.md": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 工作区中的所有文件与 ROLE.md"
+          }
+        }
+      }
+    },
+    "Includes definition, ROLE.md, chats, memory, and workspace files.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含定义、ROLE.md、对话、记忆与工作区文件。"
+          }
+        }
+      }
+    },
+    "All chats, memory, workspace files, and configuration will move to %@. Make sure no active tasks are running.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有对话、记忆、工作区文件与配置都会迁移到 %@。请确认当前没有正在执行的任务。"
+          }
+        }
+      }
+    },
+    "Deleting removes the Bot and its workspace files while keeping historical work sessions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除会移除该 Bot 及其工作区文件，同时保留历史工作会话。"
           }
         }
       }
@@ -59986,12 +60056,12 @@
         }
       }
     },
-    "Space": {
+    "Workspace": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "空间"
+            "value": "工作区"
           }
         }
       }
