@@ -30,16 +30,18 @@ struct Breathing: ViewModifier {
 }
 
 /// 导航栏下方居中贴合内容的原生液态玻璃计划胶囊（P1）：按步骤文字自然撑宽避免通栏大空白，
-/// 轻点弹出系统原生半高 Sheet 展示完整步骤清单。
+/// 轻点在胶囊正下方以系统原生 Popover 展开完整步骤清单，保持胶囊原位可见。
 struct PlanStrip: View {
   let plan: PlanEntry
   let phase: PlanPhase
+  var popoverWidth: CGFloat = 326
   @Binding var open: Bool
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   var body: some View {
     let current = plan.currentIndex.map { plan.items[$0] } ?? plan.items.last
     Button {
-      open = true
+      open.toggle()
     } label: {
       HStack(spacing: 7) {
         PlanProgressRing(items: plan.items, phase: phase, size: 15)
@@ -60,6 +62,8 @@ struct PlanStrip: View {
         Image(icon: .chevronDown)
           .font(Typography.icon(13))
           .foregroundStyle(Palette.ink3)
+          .rotationEffect(.degrees(open ? 180 : 0))
+          .animation(reduceMotion ? .easeOut(duration: 0.15) : .easeOut(duration: 0.2), value: open)
           .fixedSize()
       }
       .font(.system(size: 13.5))
@@ -70,68 +74,65 @@ struct PlanStrip: View {
     }
     .buttonStyle(.plain)
     .kettuGlass(in: Capsule(), interactive: true)
+    // 直接锚定在液态玻璃胶囊本体，确保系统气泡尖角精准指向胶囊底边中央。
+    .popover(isPresented: $open, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+      PlanListPopover(plan: plan, phase: phase, width: popoverWidth)
+        .presentationCompactAdaptation(.popover)
+    }
     .padding(.horizontal, 16)
     .animation(.easeOut(duration: 0.2), value: plan.currentIndex)
     .accessibilityLabel(
       Text("Plan, step \(plan.stepNumber) of \(plan.items.count), \(current?.content ?? "")")
     )
-    .accessibilityHint("Shows the whole plan")
+    .accessibilityHint(open ? Text("Hides the plan") : Text("Shows the whole plan"))
   }
 }
 
-/// 点击计划胶囊后唤起的系统原生半高 Sheet：采用 iOS 26 原生 Inset Grouped 列表展示全部步骤，
-/// 自动定位到当前进行中步骤，无自定义外投影与遮罩冲突。
-struct PlanListSheet: View {
+/// 锚定在计划胶囊正下方的系统原生 Popover 步骤清单：
+/// 胶囊原位已展示进度与当前步骤，气泡内不再重复头部；短计划自然贴合内容高度，
+/// 长计划封顶内滚并自动定位到当前步骤。
+struct PlanListPopover: View {
   let plan: PlanEntry
   let phase: PlanPhase
-  let close: () -> Void
+  var width: CGFloat = 326
+  var maxHeight: CGFloat = 332
 
   var body: some View {
-    NavigationStack {
-      ScrollViewReader { proxy in
-        List {
-          Section {
-            ForEach(Array(plan.items.enumerated()), id: \.offset) { index, item in
-              let current = index == plan.currentIndex
-              HStack(alignment: .firstTextBaseline, spacing: 11) {
-                StepMark(status: item.status, current: current, phase: phase)
-                  .frame(width: 18)
-                  .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
-                Text(item.content)
-                  .font(.system(size: 15, weight: current ? .medium : .regular))
-                  .foregroundStyle(
-                    item.status == .completed ? Palette.ink3 : current ? Palette.ink : Palette.ink2
-                  )
-                  .lineLimit(4)
-                  .frame(maxWidth: .infinity, alignment: .leading)
-                  .fixedSize(horizontal: false, vertical: true)
-              }
-              .padding(.vertical, 3)
-              .id(index)
-              .accessibilityElement(children: .combine)
-              .accessibilityValue(Text(stepState(item.status, current: current)))
+    MenuMaxHeightCapLayout(maxHeight: maxHeight) {
+      VStack(alignment: .leading, spacing: 0) {
+        MenuAdaptiveScroll(scrollToID: plan.currentIndex) {
+          ForEach(Array(plan.items.enumerated()), id: \.offset) { index, item in
+            let current = index == plan.currentIndex
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+              StepMark(status: item.status, current: current, phase: phase)
+                .frame(width: 18)
+                .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 5 }
+              Text(item.content)
+                .font(.system(size: 15, weight: current ? .medium : .regular))
+                .foregroundStyle(
+                  item.status == .completed ? Palette.ink3 : current ? Palette.ink : Palette.ink2
+                )
+                .lineLimit(4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .fixedSize(horizontal: false, vertical: true)
             }
-          }
-        }
-        .listStyle(.insetGrouped)
-        .onAppear {
-          if let current = plan.currentIndex {
-            proxy.scrollTo(current, anchor: .center)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 8)
+            .frame(minHeight: 38)
+            .background(
+              current ? Palette.hover : Color.clear,
+              in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            )
+            .id(index)
+            .accessibilityElement(children: .combine)
+            .accessibilityValue(Text(stepState(item.status, current: current)))
           }
         }
       }
-      .kettuNavigationTitle(Text("Plan"), subtitle: "\(plan.stepNumber)/\(plan.items.count)")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
-          PlanProgressRing(items: plan.items, phase: phase, size: 18)
-        }
-        .kettuSharedBackgroundHidden()
-        ToolbarItem(placement: .topBarTrailing) {
-          Button("Close", image: .close, action: close)
-        }
-      }
+      .padding(6)
     }
+    .frame(width: width)
+    .accessibilityElement(children: .contain)
     .accessibilityLabel("Plan")
   }
 
