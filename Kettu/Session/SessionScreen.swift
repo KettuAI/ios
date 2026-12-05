@@ -171,7 +171,7 @@ struct SessionScreen: View {
   private var plan: PlanEntry? {
     guard let plan = model.latestPlan, let session = model.session else { return nil }
     let open = plan.items.contains { $0.status != .completed }
-    return !plan.items.isEmpty && (open || session.status.isRunning) ? plan : nil
+    return !plan.items.isEmpty && (open || session.isActivelyRunning) ? plan : nil
   }
 
   /// The other clients that have the session open, while the computer is connected.
@@ -180,7 +180,11 @@ struct SessionScreen: View {
     return list
   }
 
-  private var phase: PlanPhase { PlanPhase(model.session?.status ?? .ready) }
+  private var phase: PlanPhase {
+    guard let session = model.session else { return .ended }
+    if session.status == .awaitingPermission { return .waiting }
+    return session.isActivelyRunning ? .running : .ended
+  }
 
   var body: some View {
     Group {
@@ -644,7 +648,7 @@ struct SessionScreen: View {
         }
         ForEach(Array(items.enumerated().dropFirst(start)), id: \.element.id) { index, item in
           ConversationItemView(
-            item: item, model: model, latest: index == items.count - 1 && thread.session.status.isRunning
+            item: item, model: model, latest: index == items.count - 1 && thread.session.isActivelyRunning
           )
           // Only a row whose item changed is drawn again, not every row each time the screen is.
           .equatable()
@@ -665,7 +669,7 @@ struct SessionScreen: View {
         }
         .listRowInsets(Self.rowInsets)
         Group {
-          if thread.session.status.isRunning {
+          if thread.session.isActivelyRunning {
             RunStatusLine(session: thread.session, run: model.runActivity, host: model.host)
             // The phone has no live view of the computer, so it says where there is one.
             if thread.session.computer?.app != nil {
@@ -1228,7 +1232,7 @@ struct SessionScreen: View {
     let status = thread.session.status
     if status == .failed || Self.endsInError(model.entries) { return .failed }
     if status == .awaitingPermission { return .waiting }
-    if status.isRunning { return .running }
+    if thread.session.isActivelyRunning { return .running }
     return newBelow ? .newBelow : .idle
   }
 

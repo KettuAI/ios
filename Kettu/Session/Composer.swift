@@ -39,7 +39,7 @@ struct ComposerArea: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.menuSafeTop) private var menuSafeTop
 
-  private var running: Bool { session.status.isRunning }
+  private var running: Bool { session.isActivelyRunning }
   private var steersByDefault: Bool {
     runningSendMode.effectiveMode(supportsSteering: model.supportsSteering) == .steer
   }
@@ -544,6 +544,7 @@ struct ComposerArea: View {
     ComposerControlsState.resolve(
       ComposerControlsInput(
         status: session.status,
+        waitingBackground: session.waitingBackground == true,
         queue: session.queue,
         queuePaused: session.queuePaused,
         hasDraftContent: model.hasDraftContent,
