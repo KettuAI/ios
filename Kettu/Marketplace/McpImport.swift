@@ -465,7 +465,7 @@ struct McpAddSheet: View {
         } label: {
           ZStack {
             Text("Add and check").opacity(busy ? 0 : 1)
-            if busy { ProgressView() }
+            if busy { DotMatrix(phase: .chase, size: 16, tint: Palette.primaryInk) }
           }
           .frame(maxWidth: .infinity)
         }

@@ -25,7 +25,7 @@ struct McpServerRoute: View {
       if model.kept != nil {
         McpServerPage(model: model, serverId: serverId)
       } else {
-        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        DotMatrix(phase: .chase, size: 22, tint: Palette.ink3).frame(maxWidth: .infinity, maxHeight: .infinity)
           .formPage(Text("MCP server"), computer: host)
       }
     }
