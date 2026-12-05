@@ -1,5 +1,6 @@
 import KettuKit
 import SwiftUI
+import UIKit
 
 /// The bottom of a session, floating over the end of the thread: the slash menu or a tab on the
 /// upper edge, then the composer, a card inset in a glass tray. The card holds the field over +
@@ -423,19 +424,26 @@ struct ComposerArea: View {
       }
       Group {
         if connected || reconnecting {
-          // A hardware keyboard moves through the slash menu and picks with Return or Tab.
+          // A hardware keyboard moves through the slash menu, picks with Return or Tab, and accepts
+          // an empty-box next-message suggestion on Tab.
           PlainTextEditor(
             placeholder: placeholder, text: $model.draft, lines: 2...6, isFocused: $focused,
             onKey: { key in
               let matches = slashMatches
-              guard !matches.isEmpty else { return false }
-              switch key {
-              case .keyboardUpArrow: highlighted = max(0, min(highlighted, matches.count - 1) - 1)
-              case .keyboardDownArrow: highlighted = min(matches.count - 1, highlighted + 1)
-              case .keyboardReturnOrEnter, .keyboardTab: pick(matches[min(highlighted, matches.count - 1)])
-              default: return false
+              if !matches.isEmpty {
+                switch key {
+                case .keyboardUpArrow: highlighted = max(0, min(highlighted, matches.count - 1) - 1)
+                case .keyboardDownArrow: highlighted = min(matches.count - 1, highlighted + 1)
+                case .keyboardReturnOrEnter, .keyboardTab: pick(matches[min(highlighted, matches.count - 1)])
+                default: return false
+                }
+                return true
               }
-              return true
+              if key == .keyboardTab, model.draft.isEmpty, activeSuggestion != nil {
+                acceptSuggestion(focus: true)
+                return true
+              }
+              return false
             },
             style: .callout,
             references: leadingCommand, chips: model.attachments.mentionTokens,
@@ -449,7 +457,15 @@ struct ComposerArea: View {
             },
             returnToSend: returnToSend,
             canSubmit: canReturnSubmit,
-            onSubmit: submitFromReturn
+            onSubmit: submitFromReturn,
+            suggestion: activeSuggestion,
+            onAcceptSuggestion: { acceptSuggestion(focus: focused) },
+            onEditSuggestion: { acceptSuggestion(focus: true) },
+            onSendSuggestion: sendActiveSuggestion,
+            onDismissSuggestion: {
+              UIImpactFeedbackGenerator(style: .light).impactOccurred()
+              model.dismissSuggestion()
+            }
           )
           .onChange(of: model.draft) { highlighted = 0 }
         } else {
@@ -1114,6 +1130,48 @@ struct ComposerArea: View {
       return false
     }
     return expiry.phase(now: Date.now.timeIntervalSince1970 * 1000) == .expired
+  }
+
+  /// Next-message suggestion shown in the empty box when the session is idle and nothing else
+  /// owns the composer's placeholder.
+  private var activeSuggestion: String? {
+    guard let raw = model.activeSuggestion else { return nil }
+    let visible = PromptSuggestion.canDisplay(
+      PromptSuggestion.VisibilityInput(
+        isConnected: connected,
+        status: session.status,
+        isActivelyRunning: running,
+        origin: session.origin,
+        hasWaitingPermission: waiting != nil,
+        hasLimitReached: model.switchingTo == nil && LimitReachedNotice.limit(model, session)?.resetsAt != nil,
+        isSwitchingAgent: model.switchingTo != nil,
+        isRewound: session.rewound != nil,
+        hasRunningTask: SuggestionCards.of(model.host, session: model.id).runningTask != nil,
+        hasDraftText: !model.draft.isEmpty,
+        hasAttachments: AttachmentTray.shows(model.attachments),
+        hasComments: !model.comments.isEmpty,
+        isHistoryOpen: historyOpen,
+        isBrowsingHistory: history != nil,
+        isPickerOpen: !slashMatches.isEmpty || mention != nil
+      )
+    )
+    return visible ? raw : nil
+  }
+
+  /// Inserts the active next-message suggestion into the draft and places the caret at the end.
+  private func acceptSuggestion(focus: Bool) {
+    guard let text = activeSuggestion else { return }
+    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    model.draft = text
+    moveCaret = (text as NSString).length
+    if focus { focused = true }
+  }
+
+  /// Sends the active next-message suggestion immediately from the pill's long-press menu.
+  private func sendActiveSuggestion() {
+    guard let text = activeSuggestion else { return }
+    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    model.sendSuggestion(text, runningMode: runningSendMode)
   }
 
   private var placeholder: LocalizedStringResource {

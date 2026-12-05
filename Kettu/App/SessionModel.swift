@@ -92,6 +92,8 @@ final class SessionModel {
   let attachments: DraftAttachments
   /// 队列立即发送协调器，确保在途期间防止连点重复派发，并在失败时保留队列条目。
   let queueSend = QueueSendNowCoordinator()
+  /// Tracks dismissal and optimistic in-flight suppression for the composer's next-message guess.
+  private(set) var suggestionState = PromptSuggestionState()
   /// The values chosen for the agent picked to take over, such as its model, and whether it sums
   /// up the earlier conversation first.
   var switchOptions: [String: ConfigValue] = [:]
@@ -325,6 +327,7 @@ final class SessionModel {
     if agentId != session?.agentId { agentId = session?.agentId }
     if projectPath != session?.projectPath { projectPath = session?.projectPath }
     if status != session?.status { status = session?.status }
+    suggestionState.observe(suggestion: session?.suggestion, isActivelyRunning: session?.isActivelyRunning ?? false)
     mirrorSummary()
     // A value the host now holds needs no holding here.
     if !pendingOptions.isEmpty, let config = session?.config {
@@ -895,10 +898,35 @@ final class SessionModel {
     fail(error, notSent: true)
   }
 
+  /// Current next-message suggestion eligible to display, accounting for dismissal and in-flight
+  /// sends.
+  var activeSuggestion: String? {
+    suggestionState.visible(from: session?.suggestion)
+  }
+
+  /// Hides the current next-message suggestion on this device until the host emits a new one.
+  func dismissSuggestion() {
+    suggestionState.dismiss(current: session?.suggestion)
+  }
+
+  /// Fills the composer with `text` and sends it immediately via the standard send pipeline.
+  func sendSuggestion(_ text: String, runningMode: RunningSendMode? = nil) {
+    guard let accepted = PromptSuggestion.acceptedText(text) else { return }
+    draft = accepted
+    send(runningMode: runningMode)
+  }
+
   /// Runs what sends a message the box held; a failure puts the message back.
   private func send(_ taken: Taken, _ action: @escaping () async throws -> Void) {
+    let hold = suggestionState.beginSend(current: session?.suggestion)
     Task {
-      do { try await action() } catch { putBack(taken, because: error) }
+      do {
+        try await action()
+        suggestionState.endSend(hold, failed: false)
+      } catch {
+        suggestionState.endSend(hold, failed: true)
+        putBack(taken, because: error)
+      }
     }
   }
 
@@ -1047,11 +1075,14 @@ final class SessionModel {
         }
       } else {
         let optimisticId = appendOptimistic(content: content)
+        let hold = suggestionState.beginSend(current: session.suggestion)
         Task {
           do {
             let queuedId = try await self.host.client.queue(self.id, content: content, comments: marker)
+            self.suggestionState.endSend(hold, failed: false)
             if queuedId != nil { self.rollbackOptimistic(optimisticId) }
           } catch {
+            self.suggestionState.endSend(hold, failed: true)
             self.rollbackOptimistic(optimisticId)
             self.putBack(taken, because: error)
           }
@@ -1067,11 +1098,14 @@ final class SessionModel {
     } else if session.isWaitingBackground {
       // 后台任务空闲等待态下，追问直接通过 `sessions.queue` 投递为新回合（与桌面端一致）。
       let optimisticId = appendOptimistic(content: content)
+      let hold = suggestionState.beginSend(current: session.suggestion)
       Task {
         do {
           let queuedId = try await self.host.client.queue(self.id, content: content)
+          self.suggestionState.endSend(hold, failed: false)
           if queuedId != nil { self.rollbackOptimistic(optimisticId) }
         } catch {
+          self.suggestionState.endSend(hold, failed: true)
           self.rollbackOptimistic(optimisticId)
           self.putBack(taken, because: error)
         }
@@ -1087,10 +1121,13 @@ final class SessionModel {
       }
     } else {
       let optimisticId = appendOptimistic(content: content)
+      let hold = suggestionState.beginSend(current: session.suggestion)
       Task {
         do {
           try await self.host.client.prompt(self.id, content: content)
+          self.suggestionState.endSend(hold, failed: false)
         } catch {
+          self.suggestionState.endSend(hold, failed: true)
           self.rollbackOptimistic(optimisticId)
           self.putBack(taken, because: error)
         }

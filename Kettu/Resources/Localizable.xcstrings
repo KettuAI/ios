@@ -60005,6 +60005,86 @@
           }
         }
       }
+    },
+    "Edit this": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑这句"
+          }
+        }
+      }
+    },
+    "Put it in the box to edit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作为草稿放进输入框，方便修改"
+          }
+        }
+      }
+    },
+    "Send this suggestion straight away": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过编辑，立即发出这条建议"
+          }
+        }
+      }
+    },
+    "Dismiss suggestion": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略这条建议"
+          }
+        }
+      }
+    },
+    "Use suggested message": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用建议的下一条消息"
+          }
+        }
+      }
+    },
+    "Tap to put in the box, or hold for more options": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点放进输入框，长按查看更多操作"
+          }
+        }
+      }
+    },
+    "Suggest the next message": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "建议下一条消息"
+          }
+        }
+      }
+    },
+    "After a turn, the empty box shows what you might say next. Tap the end button or swipe right to use it; press Tab on a hardware keyboard.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "一轮结束后，空输入框显示你可能要说的下一句话，轻点句尾按钮或右滑即可采用；连接外接键盘时也可按 Tab。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

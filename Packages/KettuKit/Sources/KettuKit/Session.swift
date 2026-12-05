@@ -92,6 +92,9 @@ public struct SessionView: Codable, Hashable, Sendable {
   public var mcpChanged: [String]?
   /// Ephemeral prompt cache hit drop observed after the latest completed turn; nil when none occurred.
   public var cacheDrop: PromptCacheDrop?
+  /// Ephemeral next-message guess from the agent after a completed turn; nil once the next turn
+  /// starts or from hosts that do not send suggestions.
+  public var suggestion: String?
   /// Set while an edit from a message holds set-aside turns until the next send or Put back;
   /// nil otherwise and from older hosts.
   public var rewound: RewoundView?
