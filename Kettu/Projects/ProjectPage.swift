@@ -1,18 +1,18 @@
 import KettuKit
 import SwiftUI
+import UIKit
 
-/// A project's sessions, or a computer's No project ones, pushed from Home: every row of it in the
-/// order the computer keeps for it, as the desktop sidebar lists them. The pinned ones lead, the
-/// rest follow by day while they are ordered by activity or creation; rows keep their places as
-/// their state changes, and one that waits says what in its own second line. The nav bar names the
-/// computer and holds the project's menu, with the avatar of a Bot at work there; the archived
-/// sessions end the list, and the bar at the foot starts a session in it.
+/// 项目会话页（含无项目会话页）：按桌面侧栏排序展示该项目的全部置顶与分组会话；
+/// 顶栏采用居中项目标志与下拉切换菜单（方案 D），可原地切换同电脑其他项目或自定义项目图标。
 struct ProjectPage: View {
   let host: HostModel
-  /// Nil for No project.
+  /// 初始路由传入的项目路径；无项目页为 nil。
   let path: String?
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.colorScheme) private var colorScheme
+  /// 当前展示的项目路径，支持通过顶栏菜单原地切换同电脑的其他项目而不堆叠导航栈。
+  @State private var activePath: String?
   @State private var runs = RunLines()
   @State private var views = TaskViews()
   @State private var asks = PendingAsks()
@@ -31,9 +31,15 @@ struct ProjectPage: View {
   @State private var failure: String?
   @State private var pushed: Pushed?
 
+  init(host: HostModel, path: String?) {
+    self.host = host
+    self.path = path
+    _activePath = State(initialValue: path)
+  }
+
   private enum Pushed: Hashable { case terminal, worktreeSettings, worktrees, archived }
 
-  private var project: Project? { path.flatMap { path in host.projects.first { $0.path == path } } }
+  private var project: Project? { activePath.flatMap { path in host.projects.first { $0.path == path } } }
   private var online: Bool { host.state.isConnected }
   private var repo: Bool { status?.repo != nil || project?.isRepository == true }
   private var name: Text { project.map { Text(verbatim: $0.name) } ?? Text("No project") }
@@ -41,26 +47,41 @@ struct ProjectPage: View {
   /// 当前项目之外（含其他项目与其余电脑）仍在等待审批的会话数。
   private var waitingElsewhere: Int {
     let total = app.hosts.reduce(0) { $0 + $1.cachedPermissionCount }
-    let local = host.cachedPermissionCount(inProject: path)
+    let local = host.cachedPermissionCount(inProject: activePath)
     return ExternalNavigationPlanner.waitingPermissionCountElsewhere(totalCount: total, excludedCount: local)
   }
 
   /// 外部仍有其他会话等待审批时，用带狐狸橙角标的液态玻璃返回按钮透传全局提醒。
   private var showsBadgedBackButton: Bool { waitingElsewhere > 0 }
 
-  /// Its row on Home, which groups the computer's parents by project.
+  /// 当前项目在 Home 列表对应的聚合项。
   private var item: HomeProject {
-    HomeProject.rows([host]).first { $0.project?.path == path }
+    HomeProject.rows([host]).first { $0.project?.path == activePath }
       ?? HomeProject(host: host, project: project, nodes: [])
   }
 
+  /// 顶栏快捷切换菜单列出的同电脑项目列表，保持与 Home / 桌面侧栏一致的顺序。
+  private var switcherChoices: [HomeProject] {
+    var rows = HomeProject.rows([host])
+    if !rows.contains(where: { $0.project?.path == activePath }) {
+      rows.insert(item, at: 0)
+    }
+    return rows
+  }
+
+  /// 存在可切换项目或当前为真实项目（支持自定义图标）时展示标题切换菜单。
+  private var hasTitleMenu: Bool { switcherChoices.count > 1 || project != nil }
+
   var body: some View {
     Group {
-      if path != nil && project == nil {
+      if activePath != nil && project == nil {
         ContentUnavailableView("This project is gone", image: .folderSearch)
       } else {
         page(covered ?? item.nodes)
       }
+    }
+    .onChange(of: path) { _, next in
+      switchProject(to: next)
     }
     .failureAlert($failure, title: "Couldn't remove the project")
   }
@@ -100,7 +121,7 @@ struct ProjectPage: View {
       text: $query, placement: .navigationBarDrawer(displayMode: .always),
       prompt: Text("Search ^[\(nodes.count) session](inflect: true)")
     )
-    .kettuNavigationTitle(name, subtitle: subtitle(count: nodes.count))
+    .navigationTitle(name)
     .navigationBarTitleDisplayMode(.inline)
     .navigationBarBackButtonHidden(showsBadgedBackButton)
     .background {
@@ -108,7 +129,7 @@ struct ProjectPage: View {
         .frame(width: 0, height: 0)
         .accessibilityHidden(true)
     }
-    .toolbar { toolbar }
+    .toolbar { toolbar(sessionCount: nodes.count) }
     .kettuSafeAreaBar(edge: .bottom) { newSessionBar }
     .navigationDestination(item: $pushed) { page in destination(page) }
     .sheet(isPresented: $importing) {
@@ -138,13 +159,16 @@ struct ProjectPage: View {
     .task(id: onScreen ? missingSteps(nodes) : nil) {
       if onScreen { await loadSteps(nodes) }
     }
-    .task(id: online) { await readStatus() }
+    .task(id: "\(online):\(activePath ?? "")") { await readStatus() }
   }
 
-  /// "MacBook Pro · 9 sessions", after the computer's system mark.
-  private func subtitle(count: Int) -> Text {
-    let computer = Text("\(Image(host: host.info, size: 12)) \(host.displayName)")
-    return Text("\(computer) · \(Text("^[\(count) session](inflect: true)"))")
+  /// 原地切换到同电脑的另一个项目（或无项目页），清空临时搜索词并触发新项目 Git 状态刷新。
+  private func switchProject(to nextPath: String?) {
+    guard nextPath != activePath else { return }
+    activePath = nextPath
+    query = ""
+    status = nil
+    covered = nil
   }
 
   private var emptyNote: Text {
@@ -202,7 +226,7 @@ struct ProjectPage: View {
 
   private var archivedCount: Int {
     host.archivedSessions.count { summary in
-      if let path { return !summary.scratch && summary.projectPath == path }
+      if let activePath { return !summary.scratch && summary.projectPath == activePath }
       return summary.scratch
     }
   }
@@ -231,12 +255,15 @@ struct ProjectPage: View {
 
   // MARK: Bars
 
-  @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+  @ToolbarContentBuilder private func toolbar(sessionCount: Int) -> some ToolbarContent {
     if showsBadgedBackButton {
       ToolbarItem(placement: .topBarLeading) {
         SessionBackButton(count: waitingElsewhere) { dismiss() }
       }
       .kettuSharedBackgroundHidden()
+    }
+    ToolbarItem(placement: .principal) {
+      titleControl(sessionCount: sessionCount)
     }
     if let work = botAtWork {
       ToolbarItem(placement: .topBarTrailing) {
@@ -259,6 +286,120 @@ struct ProjectPage: View {
         menu(project)
       }
     }
+  }
+
+  /// 方案 D 顶栏中部控件：居中项目标志 + 名称 + 下拉箭，点击弹出原生系统项目切换与自定义图标菜单。
+  @ViewBuilder private func titleControl(sessionCount: Int) -> some View {
+    let maxWidth: CGFloat = botAtWork == nil ? 238 : 184
+    if hasTitleMenu {
+      let choices = switcherChoices
+      let duplicateNames = Set(
+        Dictionary(grouping: choices.compactMap(\.project), by: \.name)
+          .filter { $0.value.count > 1 }
+          .keys
+      )
+      let menuInk = UIColor(Palette.ink).resolvedColor(
+        with: UITraitCollection(userInterfaceStyle: colorScheme == .dark ? .dark : .light)
+      )
+      let selection = Binding<String?>(
+        get: { activePath },
+        set: { switchProject(to: $0) }
+      )
+      Menu {
+        Picker("Projects on \(host.displayName)", selection: selection) {
+          ForEach(choices) { choice in
+            let sessionLine = Text("^[\(choice.nodes.count) session](inflect: true)")
+            let subtitleText: Text =
+              if let itemProject = choice.project, duplicateNames.contains(itemProject.name) {
+                Text("\(Text(verbatim: NewSessionView.shortPath(itemProject.path))) · \(sessionLine)")
+              } else {
+                sessionLine
+              }
+            Label {
+              choice.name
+              subtitleText
+            } icon: {
+              Image(
+                projectIcon: choice.project?.icon,
+                repo: choice.project?.isRepository == true,
+                dashed: choice.project == nil,
+                colorScheme: colorScheme
+              )
+            }
+            .tag(choice.project?.path as String?)
+          }
+        }
+        .pickerStyle(.inline)
+        if project != nil {
+          Section {
+            Button {
+              pickingIcon = true
+            } label: {
+              Label {
+                Text("Customize icon…")
+              } icon: {
+                Image(icon: .paint, tint: menuInk)
+              }
+            }
+            .disabled(!online)
+          }
+        }
+      } label: {
+        titleLabel(sessionCount: sessionCount, showsCaret: true)
+          .frame(maxWidth: maxWidth)
+          .contentShape(Rectangle())
+      }
+      .menuOrder(.fixed)
+      .menuIndicator(.hidden)
+      .buttonStyle(.plain)
+      .tint(Palette.ink)
+      .accessibilityHint(Text("Switch project"))
+    } else {
+      titleLabel(sessionCount: sessionCount, showsCaret: false)
+        .frame(maxWidth: maxWidth)
+    }
+  }
+
+  /// 居中双行项目标题视图：主行项目图标 + 项目名 + 可选下拉箭，副行恢复宿主机 OS 图标 + 会话数。
+  private func titleLabel(sessionCount: Int, showsCaret: Bool) -> some View {
+    VStack(spacing: 1) {
+      HStack(spacing: 6) {
+        if let project {
+          ProjectIconMark(
+            icon: project.icon,
+            size: 17,
+            fallback: .folder(repo: repo),
+            dynamicType: false
+          )
+          .fixedSize()
+        } else {
+          DashedFolder(size: 17)
+            .fixedSize()
+        }
+        name
+          .font(.headline)
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
+          .truncationMode(.tail)
+        if showsCaret {
+          Image(icon: .chevronDown)
+            .font(Typography.icon(13))
+            .foregroundStyle(.secondary)
+            .frame(width: Typography.iconSpace(17), height: Typography.iconSpace(17))
+            .background(Palette.selected, in: Circle())
+            .fixedSize()
+        }
+      }
+      HStack(spacing: 4) {
+        HostIcon(host.info, size: 11, relativeTo: .caption)
+        Text("\(Text(verbatim: host.displayName)) · \(Text("^[\(sessionCount) session](inflect: true)"))")
+          .lineLimit(1)
+          .truncationMode(.middle)
+      }
+      .font(.caption)
+      .foregroundStyle(.secondary)
+    }
+    .accessibilityElement(children: .combine)
   }
 
   /// The project's panels, opened on its latest session in its own folder, and what the desktop's
@@ -328,21 +469,23 @@ struct ProjectPage: View {
   @ViewBuilder private func destination(_ page: Pushed) -> some View {
     switch page {
     case .terminal:
-      if let path { TerminalPage(host: host, cwd: path, repo: repo) }
+      if let activePath { TerminalPage(host: host, cwd: activePath, repo: repo) }
     case .worktreeSettings:
       if let project { WorktreeSettingsPage(host: host, project: project) }
     case .worktrees:
       ProjectWorktreesPage(host: host, worktrees: worktrees)
     case .archived:
-      ArchivedSessionsView(host: host, project: path, repo: repo, noProject: path == nil)
+      ArchivedSessionsView(host: host, project: activePath, repo: repo, noProject: activePath == nil)
     }
   }
 
   /// A Bot whose work session runs in this project now, the latest, with the computer it lives on.
   private var botAtWork: (bot: BotView, home: HostModel)? {
-    guard let path else { return nil }
+    guard let activePath else { return nil }
     let work = host.summaries.values
-      .filter { $0.origin == .botWork && $0.archivedAt == nil && $0.working && !$0.scratch && $0.projectPath == path }
+      .filter {
+        $0.origin == .botWork && $0.archivedAt == nil && $0.working && !$0.scratch && $0.projectPath == activePath
+      }
       .max { $0.updatedAt < $1.updatedAt }
     guard let ref = work?.bot else { return nil }
     let homes = ([ref.homeHostId.flatMap(app.host)].compactMap { $0 }) + [host] + app.hosts
@@ -358,7 +501,7 @@ struct ProjectPage: View {
       agent: startAgent,
       enabled: online && project?.missing != true
     ) {
-      app.startNewSession(NewSessionTarget(hostId: host.id, projectPath: path, noProject: path == nil))
+      app.startNewSession(NewSessionTarget(hostId: host.id, projectPath: activePath, noProject: activePath == nil))
     }
   }
 
@@ -437,8 +580,8 @@ struct ProjectPage: View {
 
   /// The worktrees Kettu made for its sessions here, by folder.
   private var worktrees: [String: [SessionWorktree]] {
-    guard let path else { return [:] }
-    let live = ProjectRemoval.sessions(host, path).filter { !host.isArchived($0.id) }
+    guard let activePath else { return [:] }
+    let live = ProjectRemoval.sessions(host, activePath).filter { !host.isArchived($0.id) }
     return Dictionary(grouping: live.compactMap(\.worktree), by: \.path)
   }
 
@@ -456,13 +599,15 @@ struct ProjectPage: View {
     }
   }
 
-  /// Whether the folder is a Git repository, and the branch template Worktree settings shows.
+  /// 读取当前项目是否为 Git 仓库以及 Worktree 分支模板；切换项目时忽略已取消或过期的回调。
   private func readStatus() async {
-    guard online, let path else { return }
-    let watch = GitWatch(client: host.client, projectPath: path)
+    guard online, let targetPath = activePath else { return }
+    let watch = GitWatch(client: host.client, projectPath: targetPath)
     defer { Task { try? await watch.stop() } }
-    status = try? await watch.status()
-    if repo { await WorktreeChoice.shared.readTemplate(host.client, host: host.id, project: path) }
+    let nextStatus = try? await watch.status()
+    guard !Task.isCancelled, activePath == targetPath else { return }
+    status = nextStatus
+    if repo { await WorktreeChoice.shared.readTemplate(host.client, host: host.id, project: targetPath) }
   }
 }
 
