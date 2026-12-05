@@ -301,7 +301,7 @@ struct BotPage: View {
           Button {
             app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .tasks)))
           } label: {
-            Label("Tasks & Space", image: .taskDaily)
+            Label("Tasks", image: .taskDaily)
           }
         }
         Section {
