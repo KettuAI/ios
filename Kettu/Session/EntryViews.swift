@@ -28,7 +28,10 @@ struct ConversationItemView: View, Equatable {
     case .replyPart(let part): AgentMessage(part: part, model: model)
     case .work(let id, let steps): WorkLine(id: id, steps: steps, model: model, latest: latest)
     case .permission(let tool):
-      if case .form(let server, let message, let fields) = tool.permission?.elicitation,
+      if model.origin == .botWork {
+        // 只读工作会话禁止就地审批，展示只读提示并引导回到 Bot 对话处理。
+        BotWorkReadOnlyPermissionCard(tool: tool, model: model)
+      } else if case .form(let server, let message, let fields) = tool.permission?.elicitation,
         ElicitationFormCard.draws(fields)
       {
         ElicitationFormCard(tool: tool, server: server, message: message, fields: fields, model: model)

@@ -736,14 +736,81 @@ struct BotWorkRequestCard: View {
 
   @Environment(AppModel.self) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
-  @State private var busy = false
-  @State private var failure: String?
+  @Environment(\.answersInDock) private var answersInDock
+  @State private var answered = 0
 
   private var targetHost: HostModel {
     entry.workHostId.flatMap { app.host($0) } ?? model.host
   }
 
+  /// 来源副标题：工作会话标题 + 所在主机名。
+  private var sourceSubtitle: String {
+    [entry.workSessionTitle, entry.workHostName]
+      .compactMap { $0 }
+      .filter { !$0.isEmpty }
+      .joined(separator: " · ")
+  }
+
+  /// 展示在代码块中的摘要：优先使用原始命令/参数，缺失时回退到首个目标路径。
+  private var subjectPreview: String? {
+    if let raw = entry.rawInput, !raw.isEmpty { return raw }
+    if let path = entry.locations.first?.path, !path.isEmpty { return path }
+    return nil
+  }
+
+  private func openWorkSession() {
+    app.open(
+      SessionRef(hostId: targetHost.id, sessionId: entry.workSessionId),
+      regular: sizeClass == .regular
+    )
+  }
+
   var body: some View {
+    if entry.waits, let perm = entry.permission, usesNativeCompoundCard(perm) {
+      let tool = entry.syntheticToolEntry
+      VStack(alignment: .leading, spacing: 6) {
+        escalatedSourceHeader
+        if case .form(let server, let message, let fields) = perm.elicitation, ElicitationFormCard.draws(fields) {
+          ElicitationFormCard(tool: tool, server: server, message: message, fields: fields, model: model)
+        } else if case .url(let server, let message, let url) = perm.elicitation {
+          ElicitationLinkCard(tool: tool, server: server, message: message, url: url, model: model)
+        } else if perm.questions?.isEmpty == false {
+          QuestionCard(tool: tool, model: model)
+        } else if perm.plan != nil {
+          PlanApprovalCard(tool: tool, model: model)
+        }
+      }
+    } else {
+      permissionSummaryCard
+    }
+  }
+
+  /// 提问、计划与 MCP 表单/链接审批统一复用原生复合卡片，经由当前 Bot 对话的 `model.id` 提交。
+  private func usesNativeCompoundCard(_ permission: PendingPermission) -> Bool {
+    if case .form(_, _, let fields) = permission.elicitation, ElicitationFormCard.draws(fields) { return true }
+    if case .url = permission.elicitation { return true }
+    if permission.questions?.isEmpty == false { return true }
+    if permission.plan != nil { return true }
+    return false
+  }
+
+  private var escalatedSourceHeader: some View {
+    HStack(spacing: 6) {
+      AgentMark(entry.workAgentId, size: 14)
+      Text(verbatim: sourceSubtitle.isEmpty ? entry.workSessionTitle : sourceSubtitle)
+        .font(Typography.scaled(12, .medium, relativeTo: .caption))
+        .foregroundStyle(Palette.ink3)
+        .lineLimit(1)
+      Spacer(minLength: 4)
+      Button("Open", action: openWorkSession)
+        .font(Typography.scaled(12, .semibold, relativeTo: .caption))
+        .foregroundStyle(Palette.primaryInk)
+        .buttonStyle(.plain)
+    }
+    .padding(.horizontal, 4)
+  }
+
+  private var permissionSummaryCard: some View {
     VStack(alignment: .leading, spacing: 9) {
       HStack(spacing: 7) {
         Image(icon: entry.waits ? .alert : .checkCircle)
@@ -754,28 +821,22 @@ struct BotWorkRequestCard: View {
             .font(Typography.scaled(14.5, .semibold, relativeTo: .callout))
             .foregroundStyle(Palette.ink)
             .lineLimit(1)
-          Text(
-            verbatim: [entry.workSessionTitle, entry.workHostName].compactMap { $0 }.filter { !$0.isEmpty }.joined(
-              separator: " · ")
-          )
-          .font(Typography.scaled(12, relativeTo: .caption))
-          .foregroundStyle(Palette.ink3)
-          .lineLimit(1)
+          if !sourceSubtitle.isEmpty {
+            Text(verbatim: sourceSubtitle)
+              .font(Typography.scaled(12, relativeTo: .caption))
+              .foregroundStyle(Palette.ink3)
+              .lineLimit(1)
+          }
         }
         Spacer()
-        Button("Open") {
-          app.open(
-            SessionRef(hostId: targetHost.id, sessionId: entry.workSessionId),
-            regular: sizeClass == .regular
-          )
-        }
-        .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
-        .foregroundStyle(Palette.primaryInk)
-        .buttonStyle(.plain)
+        Button("Open", action: openWorkSession)
+          .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
+          .foregroundStyle(Palette.primaryInk)
+          .buttonStyle(.plain)
       }
 
-      if let raw = entry.rawInput, !raw.isEmpty {
-        Text(verbatim: raw)
+      if let preview = subjectPreview {
+        Text(verbatim: preview)
           .font(Typography.mono(12, relativeTo: .caption))
           .foregroundStyle(Palette.ink2)
           .lineLimit(3)
@@ -784,21 +845,36 @@ struct BotWorkRequestCard: View {
           .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
       }
 
+      if let reason = entry.reason, !reason.isEmpty {
+        Text(verbatim: reason)
+          .font(Typography.scaled(13, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink2)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+
       if let perm = entry.permission, entry.permissionResult == nil {
-        HStack(spacing: 8) {
-          ForEach(perm.options.prefix(3)) { option in
-            Button(option.name) {
-              respond(requestId: perm.requestId, optionId: option.id)
+        // 正常 Bot 对话页由底部原生 RequestDock 统一承接；无 Dock 场景下经由当前 Bot 对话的 model.answerer 应答。
+        if !answersInDock {
+          HStack(spacing: 8) {
+            ForEach(perm.options.prefix(3)) { option in
+              Button(option.name) {
+                answered += 1
+                model.answerer.permission(perm.requestId, option)
+              }
+              .buttonStyle(.secondary(.regular, fill: true))
+              .disabled(!model.host.state.isConnected)
             }
-            .buttonStyle(.secondary(.regular, fill: true))
-            .disabled(busy || !targetHost.state.isConnected)
           }
         }
       } else if let res = entry.permissionResult {
         let label: String =
           switch res {
-          case .answered(_, let kind, _):
-            kind.allows ? String(localized: "Allowed") : String(localized: "Declined")
+          case .answered(_, let kind, let details):
+            if details?.questions?.isEmpty == false {
+              String(localized: "Answered")
+            } else {
+              kind.allows ? String(localized: "Allowed") : String(localized: "Declined")
+            }
           case .cancelled: String(localized: "Cancelled")
           case .withdrawn: String(localized: "Withdrawn")
           }
@@ -813,19 +889,93 @@ struct BotWorkRequestCard: View {
       RoundedRectangle(cornerRadius: 16, style: .continuous)
         .strokeBorder(entry.waits ? Palette.attRing : Palette.line, lineWidth: 0.7)
     }
-    .failureAlert($failure)
+    .sensoryFeedback(.success, trigger: answered)
+  }
+}
+
+// MARK: - 8b. Bot 只读工作会话内的待审批只读提示卡
+
+/// 在只读 `bot_work` 子会话中替代可交互 `PermissionCard`：禁止直接对 `workSessionId` 审批，
+/// 未升级时展示 Bot 正在处理中，已升级时引导一键回到承接审批的 Bot 对话页。
+struct BotWorkReadOnlyPermissionCard: View {
+  let tool: ToolEntry
+  let model: SessionModel
+
+  @Environment(AppModel.self) private var app
+
+  private var botRef: BotSessionRef? {
+    model.host.summary(model.id)?.bot
   }
 
-  private func respond(requestId: String, optionId: String) {
-    busy = true
-    Task {
-      defer { busy = false }
-      do {
-        try await targetHost.client.respondToPermission(
-          entry.workSessionId, requestId: requestId, optionId: optionId)
-      } catch {
-        failure = targetHost.words(for: error)
+  private var homeHost: HostModel {
+    botRef?.homeHostId.flatMap { app.host($0) } ?? model.host
+  }
+
+  private var bot: BotView? {
+    botRef.flatMap { homeHost.bot($0.botId) }
+  }
+
+  private var botName: String {
+    bot?.name ?? botRef?.botName ?? String(localized: "Bot")
+  }
+
+  private var workRequest: BotRequest? {
+    homeHost.botRequests.first {
+      $0.sessionId == model.id || (botRef?.requestId != nil && $0.id == botRef?.requestId)
+    }
+  }
+
+  private var escalated: Bool {
+    workRequest?.status == .waitingUser
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 9) {
+      HStack(spacing: 8) {
+        if escalated {
+          Image(icon: .alert)
+            .font(Typography.icon(15))
+            .foregroundStyle(Palette.att)
+        } else {
+          DotMatrix(phase: .chase, size: 12, tint: Palette.att)
+        }
+
+        VStack(alignment: .leading, spacing: 2) {
+          if escalated {
+            Text("Waiting for your approval")
+              .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink)
+          } else {
+            Text("Waiting for \(botName)")
+              .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink)
+          }
+          if !tool.title.isEmpty {
+            Text(verbatim: tool.title)
+              .font(Typography.scaled(12, relativeTo: .caption))
+              .foregroundStyle(Palette.ink3)
+              .lineLimit(2)
+          }
+        }
+        Spacer(minLength: 0)
       }
+
+      if escalated, let botId = botRef?.botId {
+        Button {
+          let targetChatId = bot.map { BotWorkApprovalTarget.resolve(bot: $0, request: workRequest).chatId } ?? "main"
+          app.open(.botChat(BotChatRoute(hostId: homeHost.id, botId: botId, chatId: targetChatId)))
+        } label: {
+          Label("Open \(botName)", image: .external)
+            .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.secondary(.regular, fill: true))
+      }
+    }
+    .padding(12)
+    .background(Palette.card, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+    .overlay {
+      RoundedRectangle(cornerRadius: 15, style: .continuous)
+        .strokeBorder(escalated ? Palette.attRing : Palette.line, lineWidth: 0.7)
     }
   }
 }
