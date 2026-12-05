@@ -75,6 +75,23 @@ struct RequestAnswerer {
     }
   }
 
+  func botTargetAccess(
+    _ entryId: String, decision: BotTargetAccessDecision,
+    projectMode: BotHostProjectMode? = nil, projectPaths: [String]? = nil, level: BotGrantLevel? = nil
+  ) {
+    send(allows: decision != .decline) {
+      try await $0.answerBotTargetAccess(
+        $1, entryId: entryId, decision: decision,
+        projectMode: projectMode, projectPaths: projectPaths, level: level)
+    }
+  }
+
+  func botSshAccess(_ entryId: String, decision: BotSshAccessDecision, level: BotSshGrantLevel? = nil) {
+    send(allows: decision != .decline) {
+      try await $0.answerBotSshAccess($1, entryId: entryId, decision: decision, level: level)
+    }
+  }
+
   func routineChange(_ entryId: String, decision: RoutineChangeEntry.Decision) {
     send(allows: decision == .confirm) {
       try await $0.answerRoutineChange($1, entryId: entryId, decision: decision)

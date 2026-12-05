@@ -28,6 +28,7 @@ struct BotSourceBadge: View {
     switch kind {
     case .channel: return String(localized: "Channel")
     case .routine: return String(localized: "RT")
+    case .webhook: return String(localized: "Hook")
     case .handoff: return String(localized: "Handoff")
     case .mention: return String(localized: "Mention")
     case .main: return String(localized: "Chat")
@@ -37,7 +38,7 @@ struct BotSourceBadge: View {
 
   private func resolvedStyle(for text: String) -> (ink: Color, tint: Color) {
     switch kind {
-    case .routine:
+    case .routine, .webhook:
       return (Palette.warning, Palette.warningTint)
     case .channel, .other:
       return BotChannelTone.style(for: text)
@@ -217,6 +218,7 @@ struct BotRequestStatusPill: View {
   private var label: LocalizedStringKey {
     switch status {
     case .waitingUser: "Needs approval"
+    case .approvalTimeout: "Timed out"
     case .running: "Running"
     case .received, .queued: "Queued"
     case .waitingHost: "Waiting host"
@@ -230,7 +232,7 @@ struct BotRequestStatusPill: View {
 
   private var tone: Tone {
     switch status {
-    case .waitingUser: .fox
+    case .waitingUser, .approvalTimeout: .fox
     case .running, .received, .queued: .blue
     case .waitingHost: .warn
     case .delivered: .ok
