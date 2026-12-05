@@ -87,6 +87,9 @@ public struct KeyboardInsetState: Equatable, Sendable {
   /// Extra cushion appended to a notification's duration while suppressing stale guide reads.
   public static let transitionLockPadding: Double = 0.05
 
+  /// iPhone 等不支持浮动键盘的设备上允许的底部贴合误差（覆盖 Home 指示条与第三方输入法工具栏微差，同时仍拒绝半空悬浮过渡帧）。
+  public static let phoneDockTolerance: Double = 44.0
+
   /// Current additional bottom inset in points above the hardware bottom safe area.
   public private(set) var bottomInset: Double = 0
   /// Whether a docked keyboard is currently considered visible over the container.
@@ -131,7 +134,8 @@ public struct KeyboardInsetState: Equatable, Sendable {
     keyboardFrame: KeyboardRect,
     containerFrame: KeyboardRect,
     windowHeight: Double,
-    windowBottomSafeArea: Double
+    windowBottomSafeArea: Double,
+    allowsFloatingKeyboard: Bool = true
   ) -> Double {
     guard keyboardFrame.isFinite, containerFrame.isFinite, windowHeight.isFinite,
       windowHeight > 0, !keyboardFrame.isEmpty, !containerFrame.isEmpty
@@ -148,8 +152,9 @@ public struct KeyboardInsetState: Equatable, Sendable {
     {
       return 0
     }
-    // Undocked / floating keyboard hovering above the bottom edge.
-    if keyboardFrame.maxY < windowHeight - floatingTolerance {
+    // iPad 上拒绝浮动/分离键盘；iPhone 上无浮动键盘，放宽底部贴合容差以避免误杀第三方输入法。
+    let dockTolerance = allowsFloatingKeyboard ? floatingTolerance : max(floatingTolerance, phoneDockTolerance)
+    if keyboardFrame.maxY < windowHeight - dockTolerance {
       return 0
     }
     let rawOverlap = min(containerFrame.height, max(0, containerFrame.maxY - keyboardFrame.minY))
@@ -191,7 +196,8 @@ public struct KeyboardInsetState: Equatable, Sendable {
     guideFrame: KeyboardRect,
     containerFrame: KeyboardRect,
     windowHeight: Double,
-    windowBottomSafeArea: Double
+    windowBottomSafeArea: Double,
+    allowsFloatingKeyboard: Bool = true
   ) -> Double {
     guard guideFrame.isFinite, !guideFrame.isEmpty,
       containerFrame.isFinite, !containerFrame.isEmpty,
@@ -207,8 +213,9 @@ public struct KeyboardInsetState: Equatable, Sendable {
     if guideFrame.maxX <= epsilon || guideFrame.minX >= containerFrame.width - epsilon {
       return 0
     }
-    // Undocked / floating or mid-transition guide hovering above the container's bottom edge.
-    if guideFrame.maxY < containerFrame.height - floatingTolerance {
+    // 拒绝半空悬浮或分离态的过渡 guide；iPhone 无浮动键盘，使用略宽的底部容差防止误归零。
+    let dockTolerance = allowsFloatingKeyboard ? floatingTolerance : max(floatingTolerance, phoneDockTolerance)
+    if guideFrame.maxY < containerFrame.height - dockTolerance {
       return 0
     }
     let rawOverlap = min(containerFrame.height, max(0, containerFrame.height - guideFrame.minY))
@@ -228,13 +235,19 @@ public struct KeyboardInsetState: Equatable, Sendable {
 
   // MARK: Keyboard Notifications
 
+  /// 当前是否正处于键盘通知动画锁定期内。
+  public func isNotificationLocked(at now: Double) -> Bool {
+    notificationLockUntil.map { now < $0 } ?? false
+  }
+
   /// Handles `UIResponder.keyboardWillShowNotification` and `keyboardWillChangeFrameNotification`.
   @discardableResult
   public mutating func keyboardWillChange(
     inset rawInset: Double,
     animation: KeyboardInsetAnimation,
     isLocal: Bool?,
-    now: Double
+    now: Double,
+    hasTextInputFirstResponder: Bool = false
   ) -> KeyboardInsetUpdate {
     let inset = Self.normalize(rawInset)
 
@@ -248,8 +261,8 @@ public struct KeyboardInsetState: Equatable, Sendable {
       return resetImmediately()
     }
 
-    // Ignore foreign keyboards arriving while the scene is not foreground-active.
-    if isLocal == false && !isSceneActive {
+    // 仅在窗口内没有活跃文本焦点时，才忽略非激活过渡期到达的外部键盘通知，避免跨进程选择器或第三方输入法误丢高度。
+    if isLocal == false && !isSceneActive && !hasTextInputFirstResponder {
       return noChange()
     }
 
@@ -266,7 +279,8 @@ public struct KeyboardInsetState: Equatable, Sendable {
   @discardableResult
   public mutating func keyboardDidChange(
     inset rawInset: Double,
-    isLocal: Bool?
+    isLocal: Bool?,
+    hasTextInputFirstResponder: Bool = false
   ) -> KeyboardInsetUpdate {
     notificationLockUntil = nil
     let inset = Self.normalize(rawInset)
@@ -274,7 +288,7 @@ public struct KeyboardInsetState: Equatable, Sendable {
     if inset == 0 || !isAttachedToWindow || !isSceneInForeground || isCoveredByModal {
       return commit(inset: 0, visible: false, animation: .immediate)
     }
-    if isLocal == false && !isSceneActive {
+    if isLocal == false && !isSceneActive && !hasTextInputFirstResponder {
       return noChange()
     }
     return commit(inset: inset, visible: true, animation: .immediate)
@@ -314,8 +328,13 @@ public struct KeyboardInsetState: Equatable, Sendable {
     let locked = notificationLockUntil.map { now < $0 } ?? false
 
     if locked {
-      // Never let a stale non-zero guide frame resurrect the inset during a hide animation.
+      // 隐藏动画锁期内，若窗口内已经恢复活跃文本焦点且实时 guide 明确非零（如切输入法或弹窗关闭瞬间恢复），
+      // 必须立刻打破旧隐藏锁抬起输入框；若确实无活跃焦点则继续拦截残留 guide，防止收起后留白。
       if !isKeyboardVisible {
+        if inset > 0 && hasTextInputFirstResponder {
+          notificationLockUntil = nil
+          return commit(inset: inset, visible: true, animation: .immediate)
+        }
         return noChange()
       }
       // If the keyboard already dropped and no responder remains, clear immediately.

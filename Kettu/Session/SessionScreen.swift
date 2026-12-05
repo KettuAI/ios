@@ -814,6 +814,12 @@ struct SessionScreen: View {
       KeyboardShowFollow(observer: keyboard) {
         guard following, !scrollState.dragging else { return }
         scrollToEnd(animated: false)
+        // 键盘垫高动画落定后再补滚一次，确保最新消息完整露在输入托盘上方不被遮住半截。
+        Task { @MainActor in
+          try? await Task.sleep(for: .milliseconds(280))
+          guard following, !scrollState.dragging else { return }
+          scrollToEnd(animated: false)
+        }
       }
     }
   }
@@ -908,8 +914,11 @@ struct SessionScreen: View {
   private var threadTopInset: some View {
     if model.finding {
       FindBar(finder: finder, move: {}) {
+        // 先释放搜索框焦点并触发键盘对账，防止第三方输入法（如微信输入法）关闭搜索后残留底部空白。
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         withAnimation(.easeOut(duration: 0.18)) { model.finding = false }
         finder.query = ""
+        keyboard.scheduleReconcile(delayMilliseconds: 120)
       }
       .background(Palette.app.ignoresSafeArea(edges: .top))
       .transition(.opacity)
