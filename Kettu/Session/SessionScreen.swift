@@ -313,6 +313,7 @@ struct SessionScreen: View {
         toast: $toast,
         onSessionIdChange: {
           menu = nil
+          planOpen = false
           hiddenAbove = nil
           keptTop = nil
           following = true
@@ -341,9 +342,6 @@ struct SessionScreen: View {
     .modifier(
       SessionSecondarySheetsModifier(
         model: model,
-        plan: plan,
-        phase: phase,
-        planOpen: $planOpen,
         pullRequest: $pullRequest,
         pluginLink: $pluginLink,
         openFileLink: openFileLink
@@ -419,6 +417,7 @@ struct SessionScreen: View {
           isStep: isStep,
           plan: plan,
           phase: phase,
+          planPopoverWidth: planPopoverWidth,
           reduceMotion: reduceMotion,
           outlineHeld: $outlineHeld,
           outlineOpen: $outlineOpen,
@@ -1177,6 +1176,17 @@ struct SessionScreen: View {
   /// scaling smoothly on narrower outer displays.
   private var userBubbleLeadingInset: CGFloat {
     CGFloat(SessionViewportLayout.userBubbleLeadingInset(containerWidth: viewportMeasurement.width))
+  }
+
+  /// 计划气泡宽度：常规屏保持 326 pt，窄外屏按安全边距自动收窄避免越界。
+  private var planPopoverWidth: CGFloat {
+    CGFloat(
+      SessionViewportLayout.floatingCardWidth(
+        preferred: 326,
+        containerWidth: viewportMeasurement.width,
+        horizontalMargin: 20
+      )
+    )
   }
 
   /// The title's room: bounded to the measured safe width and adapted for horizontal vs vertical bars.
@@ -1969,9 +1979,6 @@ private struct SessionPrimarySheetsModifier: ViewModifier {
 /// Secondary session sheets and reply link-handling environments.
 private struct SessionSecondarySheetsModifier: ViewModifier {
   let model: SessionModel
-  let plan: PlanEntry?
-  let phase: PlanPhase
-  @Binding var planOpen: Bool
   @Binding var pullRequest: PullRequestTarget?
   @Binding var pluginLink: PluginLinkTarget?
   let openFileLink: (URL) -> Bool
@@ -1996,13 +2003,6 @@ private struct SessionSecondarySheetsModifier: ViewModifier {
       }
       .sheet(item: Binding(get: { model.pendingEditFacts }, set: { model.pendingEditFacts = $0 })) { facts in
         EditFromHereSheet(model: model, facts: facts)
-      }
-      .sheet(isPresented: $planOpen) {
-        if let plan {
-          PlanListSheet(plan: plan, phase: phase) { planOpen = false }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-        }
       }
       .environment(
         \.openPullRequest,
@@ -2097,6 +2097,9 @@ private struct SessionTasksModifier: ViewModifier {
       .onChange(of: planIsNil) { _, gone in
         if gone { planOpen = false }
       }
+      .onChange(of: model.finding) { _, finding in
+        if finding { planOpen = false }
+      }
   }
 }
 
@@ -2153,6 +2156,7 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
   let isStep: Bool
   let plan: PlanEntry?
   let phase: PlanPhase
+  let planPopoverWidth: CGFloat
   let reduceMotion: Bool
   @Binding var outlineHeld: Bool
   @Binding var outlineOpen: Bool
@@ -2261,7 +2265,7 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
         ConnectionCapsule(host: model.host, back: true).transition(.opacity)
       }
       if !model.finding, let plan {
-        PlanStrip(plan: plan, phase: phase, open: $planOpen)
+        PlanStrip(plan: plan, phase: phase, popoverWidth: planPopoverWidth, open: $planOpen)
           .transition(.opacity)
       }
       if model.loadingOlder {
