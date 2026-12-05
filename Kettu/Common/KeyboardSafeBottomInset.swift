@@ -26,6 +26,7 @@ final class KeyboardInsetObserver {
   @ObservationIgnored private var hasPendingPublish = false
   @ObservationIgnored private var pendingPublishAnimation: KeyboardInsetAnimation = .immediate
   @ObservationIgnored private var deferredReconcileTask: Task<Void, Never>?
+  @ObservationIgnored private var scrollRevealTask: Task<Void, Never>?
   /// 已挂接完成回调的模态转场协调器标识，避免重复注册同一个关闭动画回调。
   @ObservationIgnored private var observedDismissCoordinatorID: ObjectIdentifier?
 
@@ -115,6 +116,8 @@ final class KeyboardInsetObserver {
   isolated deinit {
     deferredReconcileTask?.cancel()
     deferredReconcileTask = nil
+    scrollRevealTask?.cancel()
+    scrollRevealTask = nil
     NotificationCenter.default.removeObserver(bridge)
   }
 
@@ -201,8 +204,8 @@ final class KeyboardInsetObserver {
     scheduleReconcile(delayMilliseconds: 180, retryIfStillHidden: true)
   }
 
-  /// 处理 `UIKeyboardLayoutGuide` 实时变化；返回 true 表示已采纳该帧，false 表示因模态遮挡被暂缓
-  /// （此时调用方不应更新去重缓存，以免遮挡解除后漏掉恢复事件）。
+  /// 处理 `UIKeyboardLayoutGuide` 实时变化；返回 true 表示已采纳该帧，false 表示因模态遮挡或动画锁被暂缓
+  /// （此时调用方不应更新去重缓存，以免遮挡/锁期解除后漏掉恢复事件）。
   fileprivate func handleGuideFrameChanged(_ guideFrame: KeyboardRect, from view: KeyboardInsetAnchorView) -> Bool {
     guard anchorView === view, let window = view.window else { return false }
     ensureWindowAttached(view: view, window: window)
@@ -215,14 +218,21 @@ final class KeyboardInsetObserver {
     if covered {
       return false
     }
+    let now = ProcessInfo.processInfo.systemUptime
     let inset = additionalInset(fromGuideFrame: guideFrame, view: view, window: window)
     let hasResponder = UIResponder.hasActiveTextInputFirstResponder(in: window)
+    let lockedBefore = state.isNotificationLocked(at: now)
     let update = state.guideDidUpdate(
       inset: inset,
       hasTextInputFirstResponder: hasResponder,
-      now: ProcessInfo.processInfo.systemUptime
+      now: now
     )
     apply(update)
+    if lockedBefore && inset > 0 && !state.isKeyboardVisible {
+      // 若非零 guide 在锁定期被暂缓且仍未抬起，不写入去重缓存，锁期结束后自动复核。
+      scheduleReconcile(delayMilliseconds: 150, retryIfStillHidden: true)
+      return false
+    }
     return true
   }
 
@@ -237,27 +247,32 @@ final class KeyboardInsetObserver {
 
   fileprivate func handleKeyboardWillChange(_ notification: Notification) {
     guard let view = anchorView, let window = view.window else {
-      apply(state.windowAttachmentChanged(attached: false))
+      apply(state.windowAttachmentChanged(attached: false), immediatePublish: true)
       return
     }
     ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
     let covered = Self.coveringPresentedModal(from: view) != nil
     if covered != state.isCoveredByModal {
-      apply(state.modalCoverageChanged(covered: covered))
+      apply(state.modalCoverageChanged(covered: covered), immediatePublish: true)
     }
     observeModalDismissalIfNeeded(from: view)
     let animation = Self.animation(from: notification)
     let isLocal = (notification.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? NSNumber)?.boolValue
+    let hasResponder = UIResponder.hasActiveTextInputFirstResponder(in: window)
     let inset = additionalInset(from: notification, view: view, window: window)
     let update = state.keyboardWillChange(
       inset: inset,
       animation: animation,
       isLocal: isLocal,
-      now: ProcessInfo.processInfo.systemUptime
+      now: ProcessInfo.processInfo.systemUptime,
+      hasTextInputFirstResponder: hasResponder
     )
-    apply(update)
-    if inset > 0 && !state.isKeyboardVisible {
+    // 键盘通知处于主线程顶层事件循环，直接同步发布避免多余一帧延迟，让输入栏与键盘同步起飞。
+    apply(update, immediatePublish: true)
+    if state.isKeyboardVisible {
+      scheduleScrollFocusedInputIntoView(delayMilliseconds: 120)
+    } else if inset > 0 {
       // 若非零键盘通知因模态退场竞态或跨进程转场被暂缓，在转场结束后自动补账
       scheduleReconcile(delayMilliseconds: 150, retryIfStillHidden: true)
     }
@@ -265,21 +280,28 @@ final class KeyboardInsetObserver {
 
   fileprivate func handleKeyboardDidChange(_ notification: Notification) {
     guard let view = anchorView, let window = view.window else {
-      apply(state.windowAttachmentChanged(attached: false))
+      apply(state.windowAttachmentChanged(attached: false), immediatePublish: true)
       return
     }
     ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
     let covered = Self.coveringPresentedModal(from: view) != nil
     if covered != state.isCoveredByModal {
-      apply(state.modalCoverageChanged(covered: covered))
+      apply(state.modalCoverageChanged(covered: covered), immediatePublish: true)
     }
     observeModalDismissalIfNeeded(from: view)
     let isLocal = (notification.userInfo?[UIResponder.keyboardIsLocalUserInfoKey] as? NSNumber)?.boolValue
+    let hasResponder = UIResponder.hasActiveTextInputFirstResponder(in: window)
     let inset = additionalInset(from: notification, view: view, window: window)
-    let update = state.keyboardDidChange(inset: inset, isLocal: isLocal)
-    apply(update)
-    if inset > 0 && !state.isKeyboardVisible {
+    let update = state.keyboardDidChange(
+      inset: inset,
+      isLocal: isLocal,
+      hasTextInputFirstResponder: hasResponder
+    )
+    apply(update, immediatePublish: true)
+    if state.isKeyboardVisible {
+      scheduleScrollFocusedInputIntoView(delayMilliseconds: 40)
+    } else if inset > 0 {
       scheduleReconcile(delayMilliseconds: 150, retryIfStillHidden: true)
     }
   }
@@ -287,12 +309,16 @@ final class KeyboardInsetObserver {
   fileprivate func handleKeyboardWillHide(_ notification: Notification) {
     let animation = Self.animation(from: notification)
     let update = state.keyboardWillHide(animation: animation, now: ProcessInfo.processInfo.systemUptime)
-    apply(update)
+    apply(update, immediatePublish: true)
   }
 
   fileprivate func handleKeyboardDidHide() {
     let update = state.keyboardDidHide()
-    apply(update)
+    apply(update, immediatePublish: true)
+    // 第三方输入法切换内部面板时偶发瞬态 hide 通知而键盘并未真正收起；若仍有活跃输入焦点，稍后按真实 guide 复核。
+    if let window = anchorView?.window, UIResponder.hasActiveTextInputFirstResponder(in: window) {
+      scheduleReconcile(delayMilliseconds: 120, retryIfStillHidden: true)
+    }
   }
 
   fileprivate func handleSceneForeground(active: Bool) {
@@ -303,7 +329,7 @@ final class KeyboardInsetObserver {
       hasTextInputFirstResponder: hasResponder
     )
     apply(update)
-    scheduleReconcile(delayMilliseconds: 180, retryIfStillHidden: true)
+    scheduleReconcile(delayMilliseconds: active ? 80 : 180, retryIfStillHidden: true)
   }
 
   fileprivate func handleSceneBackground() {
@@ -325,6 +351,9 @@ final class KeyboardInsetObserver {
     observeModalDismissalIfNeeded(from: view)
     // 输入框重新获得焦点时补一次对账，避免模态刚退场期间丢失键盘通知导致输入框藏在键盘下方。
     scheduleReconcile(delayMilliseconds: 120, retryIfStillHidden: true)
+    if state.isKeyboardVisible {
+      scheduleScrollFocusedInputIntoView(delayMilliseconds: 80)
+    }
   }
 
   fileprivate func handleTextDidEndEditing(_ notification: Notification) {
@@ -384,6 +413,11 @@ final class KeyboardInsetObserver {
     }
   }
 
+  /// 仅在 iPad 上允许浮动/分离键盘判定；iPhone 始终为贴底键盘，避免第三方输入法偏差触发误归零。
+  private static var allowsFloatingKeyboard: Bool {
+    UIDevice.current.userInterfaceIdiom == .pad
+  }
+
   private func additionalInset(
     from notification: Notification,
     view: KeyboardInsetAnchorView,
@@ -399,7 +433,8 @@ final class KeyboardInsetObserver {
       keyboardFrame: KeyboardRect(keyboardInWindow),
       containerFrame: KeyboardRect(containerInWindow),
       windowHeight: Double(window.bounds.height),
-      windowBottomSafeArea: Double(window.safeAreaInsets.bottom)
+      windowBottomSafeArea: Double(window.safeAreaInsets.bottom),
+      allowsFloatingKeyboard: Self.allowsFloatingKeyboard
     )
   }
 
@@ -413,18 +448,88 @@ final class KeyboardInsetObserver {
       guideFrame: guideFrame,
       containerFrame: KeyboardRect(containerInWindow),
       windowHeight: Double(window.bounds.height),
-      windowBottomSafeArea: Double(window.safeAreaInsets.bottom)
+      windowBottomSafeArea: Double(window.safeAreaInsets.bottom),
+      allowsFloatingKeyboard: Self.allowsFloatingKeyboard
     )
   }
 
-  private func apply(_ update: KeyboardInsetUpdate) {
+  private func apply(_ update: KeyboardInsetUpdate, immediatePublish: Bool = false) {
     guard
       update.changed || abs(Double(publishedInset) - update.bottomInset) >= KeyboardInsetState.epsilon
         || publishedVisible != update.isVisible
     else {
       return
     }
-    schedulePublish(animation: update.animation)
+    if immediatePublish {
+      publishState(animation: update.animation)
+    } else {
+      schedulePublish(animation: update.animation)
+    }
+  }
+
+  /// 延迟检查当前处于编辑态的内嵌输入框是否被键盘或底部输入栏遮挡，若是则自动将所在滚动容器滚出遮挡区。
+  private func scheduleScrollFocusedInputIntoView(delayMilliseconds: Int = 80) {
+    scrollRevealTask?.cancel()
+    scrollRevealTask = Task { @MainActor [weak self] in
+      if delayMilliseconds > 0 {
+        try? await Task.sleep(for: .milliseconds(delayMilliseconds))
+      }
+      guard !Task.isCancelled, let self else { return }
+      self.scrollFocusedInputAboveKeyboardIfNeeded()
+    }
+  }
+
+  private func scrollFocusedInputAboveKeyboardIfNeeded() {
+    guard state.isKeyboardVisible, state.bottomInset > 0,
+      let anchor = anchorView, let window = anchor.window,
+      Self.coveringPresentedModal(from: anchor) == nil,
+      let inputView = UIResponder.activeTextInputView(in: window)
+    else {
+      return
+    }
+    // 查找包裹该输入框的外层竖向可滚动容器（跳过 UITextView 自身与非滚动容器，底部固定输入栏天然不命中）
+    var ancestor = inputView.superview
+    var enclosingScrollView: UIScrollView?
+    while let current = ancestor {
+      if let scrollView = current as? UIScrollView,
+        !(scrollView is UITextView),
+        scrollView.isScrollEnabled,
+        scrollView.bounds.height > 120
+      {
+        let visibleHeight =
+          scrollView.bounds.height - scrollView.adjustedContentInset.top - scrollView.adjustedContentInset.bottom
+        if scrollView.contentSize.height > visibleHeight + 1 {
+          enclosingScrollView = scrollView
+          break
+        }
+      }
+      ancestor = current.superview
+    }
+    guard let scrollView = enclosingScrollView,
+      !scrollView.isTracking, !scrollView.isDragging, !scrollView.isDecelerating
+    else {
+      return
+    }
+    let inputFrame = inputView.convert(inputView.bounds, to: window)
+    let scrollFrame = scrollView.convert(scrollView.bounds, to: window)
+    let keyboardTopY = window.bounds.height - window.safeAreaInsets.bottom - CGFloat(state.bottomInset)
+    let scrollVisibleBottomY = scrollFrame.maxY - scrollView.adjustedContentInset.bottom
+    let safeBottomY = min(keyboardTopY, scrollVisibleBottomY) - 16
+    let safeTopY = scrollFrame.minY + scrollView.adjustedContentInset.top + 12
+    guard safeBottomY > safeTopY, inputFrame.maxY > safeBottomY else { return }
+
+    let maxUp = max(0, inputFrame.minY - safeTopY)
+    let delta = min(inputFrame.maxY - safeBottomY, maxUp)
+    guard delta > 2 else { return }
+
+    let minOffsetY = -scrollView.adjustedContentInset.top
+    let maxOffsetY = max(
+      minOffsetY,
+      scrollView.contentSize.height - scrollView.bounds.height + scrollView.adjustedContentInset.bottom
+    )
+    let targetY = min(max(scrollView.contentOffset.y + delta, minOffsetY), maxOffsetY)
+    guard abs(targetY - scrollView.contentOffset.y) > 2 else { return }
+    scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: targetY), animated: true)
   }
 
   /// Defers `@Observable` writes out of UIKit layout and window-transition passes to prevent
@@ -488,8 +593,8 @@ final class KeyboardInsetObserver {
     case UIView.AnimationCurve.linear.rawValue:
       return .linear(duration: animation.duration)
     default:
-      // UIKit posts private curve 7 for the native software keyboard slide transition.
-      return .timingCurve(0.22, 1.0, 0.36, 1.0, duration: animation.duration)
+      // UIKit 私有曲线 7 为系统软件键盘原生临界阻尼弹簧，比手写三阶贝塞尔更快跟手、无拖尾。
+      return .interpolatingSpring(mass: 3, stiffness: 1000, damping: 500, initialVelocity: 0)
     }
   }
 
@@ -768,19 +873,8 @@ private enum FirstResponderProbe {
 }
 
 private extension UIResponder {
-  /// Returns true when the current first responder inside `window` is an editable text input that
-  /// can legitimately host a software or hardware keyboard.
-  static func hasActiveTextInputFirstResponder(in window: UIWindow) -> Bool {
-    FirstResponderProbe.current = nil
-    UIApplication.shared.sendAction(
-      #selector(UIResponder.kettu_reportFirstResponder(_:)),
-      to: nil,
-      from: nil,
-      for: nil
-    )
-    guard let responder = FirstResponderProbe.current else { return false }
-    FirstResponderProbe.current = nil
-
+  /// 判断指定响应者是否为当前 `window` 内可编辑的文本输入控件（排除只读可选中 `UITextView`）。
+  private static func isEditableTextInput(_ responder: UIResponder, in window: UIWindow) -> Bool {
     if let view = responder as? UIView {
       guard view.window === window else { return false }
     } else if let controller = responder as? UIViewController {
@@ -796,6 +890,65 @@ private extension UIResponder {
       return true
     }
     return responder is UIKeyInput
+  }
+
+  /// 在当前 `window` 视图树中递归查找真实处于第一响应者状态的视图，作为 `sendAction` 在
+  /// `keyWindow` 被系统菜单、通知横幅或第三方输入法临时借走时的兜底探针。
+  private static func findFirstResponderView(in root: UIView) -> UIView? {
+    guard !root.isHidden, root.alpha > 0.01 else { return nil }
+    if root.isFirstResponder {
+      return root
+    }
+    for subview in root.subviews {
+      if let found = findFirstResponderView(in: subview) {
+        return found
+      }
+    }
+    return nil
+  }
+
+  /// 返回当前 `window` 中活跃的可编辑文本输入视图（若有），用于焦点校验与自动滚出键盘上方。
+  static func activeTextInputView(in window: UIWindow) -> UIView? {
+    FirstResponderProbe.current = nil
+    UIApplication.shared.sendAction(
+      #selector(UIResponder.kettu_reportFirstResponder(_:)),
+      to: nil,
+      from: nil,
+      for: nil
+    )
+    let probed = FirstResponderProbe.current
+    FirstResponderProbe.current = nil
+    if let probed, isEditableTextInput(probed, in: window) {
+      if let view = probed as? UIView {
+        return view
+      }
+      if let controller = probed as? UIViewController {
+        return controller.viewIfLoaded
+      }
+    }
+    guard let fallback = findFirstResponderView(in: window), isEditableTextInput(fallback, in: window) else {
+      return nil
+    }
+    return fallback
+  }
+
+  /// Returns true when the current first responder inside `window` is an editable text input that
+  /// can legitimately host a software or hardware keyboard.
+  static func hasActiveTextInputFirstResponder(in window: UIWindow) -> Bool {
+    FirstResponderProbe.current = nil
+    UIApplication.shared.sendAction(
+      #selector(UIResponder.kettu_reportFirstResponder(_:)),
+      to: nil,
+      from: nil,
+      for: nil
+    )
+    let probed = FirstResponderProbe.current
+    FirstResponderProbe.current = nil
+    if let probed, isEditableTextInput(probed, in: window) {
+      return true
+    }
+    guard let fallback = findFirstResponderView(in: window) else { return false }
+    return isEditableTextInput(fallback, in: window)
   }
 
   @objc private func kettu_reportFirstResponder(_ sender: Any?) {
