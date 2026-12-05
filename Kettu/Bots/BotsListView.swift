@@ -156,7 +156,8 @@ struct BotsListView: View {
               selectedId: $selectedWaitingId,
               asks: asks,
               onOpenApprovalChat: { item in
-                app.open(.botChat(BotChatRoute(hostId: item.homeHost.id, botId: item.botId, chatId: item.approvalChatId)))
+                app.open(
+                  .botChat(BotChatRoute(hostId: item.homeHost.id, botId: item.botId, chatId: item.approvalChatId)))
               },
               onOpenSession: { targetHost, sessionId in
                 app.open(SessionRef(hostId: targetHost.id, sessionId: sessionId), regular: inSplitLayout)
@@ -283,10 +284,10 @@ struct BotsListView: View {
         bot: item.bot,
         showFolderIcon: true,
         onEdit: {
-          app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .role)))
+          app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .brain)))
         },
         onEditProjects: {
-          app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .resources)))
+          app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .access)))
         }
       )
       .overlay(alignment: .top) {

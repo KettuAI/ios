@@ -61265,6 +61265,476 @@
           }
         }
       }
+    },
+    "Access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权"
+          }
+        }
+      }
+    },
+    "Triggers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "入口"
+          }
+        }
+      }
+    },
+    "Settings section": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置分区"
+          }
+        }
+      }
+    },
+    "Default engine": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认对话引擎"
+          }
+        }
+      }
+    },
+    "Reasoning effort": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "推理强度"
+          }
+        }
+      }
+    },
+    "Model default": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型默认"
+          }
+        }
+      }
+    },
+    "Direct chats follow the composer’s native permission mode; dispatched project work stays within Access.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前对话直接遵循输入框原生权限模式；派往项目的工作会话受「授权」约束。"
+          }
+        }
+      }
+    },
+    "Delivery rules": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "含交付规则"
+          }
+        }
+      }
+    },
+    "No role written yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未编写职责"
+          }
+        }
+      }
+    },
+    "^[%lld line](inflect: true) · Tap to read or edit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %lld 行 · 点击阅读或编辑"
+          }
+        }
+      }
+    },
+    "Describe responsibilities and code delivery rules": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编写职责说明与代码交付规则"
+          }
+        }
+      }
+    },
+    "No role yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无职责说明"
+          }
+        }
+      }
+    },
+    "Write what %@ handles and how it delivers code changes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写下 %@ 负责什么以及如何交付代码改动。"
+          }
+        }
+      }
+    },
+    "Bot memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 记忆"
+          }
+        }
+      }
+    },
+    "Bot memory (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 记忆（%lld）"
+          }
+        }
+      }
+    },
+    "No shared memories yet. Tap + Add to write one for %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有共享记忆。点击右上角「+ 添加」为 %@ 记一条。"
+          }
+        }
+      }
+    },
+    "View all %lld memories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看全部 %lld 条记忆"
+          }
+        }
+      }
+    },
+    "Priority: Project › %@ › Global. Shared across every chat with %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优先级：项目 › %1$@ › 全局。与 %2$@ 的所有对话都会共享。"
+          }
+        }
+      }
+    },
+    "Two-layer permission boundary": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两层权限边界"
+          }
+        }
+      }
+    },
+    "Direct chats follow the composer’s native permission mode. Work sessions dispatched to projects are always bounded by the grants below and any outside entry cap.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与 Bot 直接聊天遵循输入框原生权限模式；派往具体项目的工作会话始终受下方授权清单与外部入口上限的共同约束。"
+          }
+        }
+      }
+    },
+    "%@’s workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的工作区"
+          }
+        }
+      }
+    },
+    "Notes, files you send, and temporary files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "笔记、你发来的文件与临时文件"
+          }
+        }
+      }
+    },
+    "Chats run inside this folder without extra project grants.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对话就在这个文件夹里运行，无需额外项目授权。"
+          }
+        }
+      }
+    },
+    "Private mode is on": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私密模式已开启"
+          }
+        }
+      }
+    },
+    "Outside group channels, webhooks, and handoffs from other Bots are paused. Only your own chats and exceptions below remain active.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外部群聊渠道、Webhook 与其他 Bot 的交活已暂停，仅保留你的直达对话与下方例外 Bot。"
+          }
+        }
+      }
+    },
+    "Bot page & mobile": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 页与手机"
+          }
+        }
+      }
+    },
+    "Default chat and any extra chats you open": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认对话与你新开的对话"
+          }
+        }
+      }
+    },
+    "Paused by Private": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私密已暂停"
+          }
+        }
+      }
+    },
+    "Turn off Private Bot below to accept webhooks again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭下方「私密 Bot」开关后即可重新接收 Webhook。"
+          }
+        }
+      }
+    },
+    "Routines (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "定时任务（%lld）"
+          }
+        }
+      }
+    },
+    "Manage Routines": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理定时任务"
+          }
+        }
+      }
+    },
+    "Privacy & Bot collaboration": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私密模式与 Bot 间协作"
+          }
+        }
+      }
+    },
+    "%lld waiting · %lld active": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 等你 · %2$lld 在做"
+          }
+        }
+      }
+    },
+    "Needs your attention": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等你处理"
+          }
+        }
+      }
+    },
+    "In progress": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "进行中"
+          }
+        }
+      }
+    },
+    "notes / inbox": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "notes / inbox"
+          }
+        }
+      }
+    },
+    "^[%lld proposal](inflect: true) waiting for your review": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条提案待你确认"
+          }
+        }
+      }
+    },
+    "Shared across every chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "所有对话共享"
+          }
+        }
+      }
+    },
+    "Settings › Access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 › 授权"
+          }
+        }
+      }
+    },
+    "Settings › Triggers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 › 入口"
+          }
+        }
+      }
+    },
+    "Applies to this Bot's chat in its workspace; work sessions dispatched to projects stay within Access.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作用于当前 Bot 在工作区内的对话；派往项目的工作会话受「授权」约束。"
+          }
+        }
+      }
+    },
+    "Search workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索工作区"
+          }
+        }
+      }
+    },
+    "Workspace group": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作区分组"
+          }
+        }
+      }
+    },
+    "No files in this group": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此分组暂无文件"
+          }
+        }
+      }
+    },
+    "No matching files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的文件"
+          }
+        }
+      }
+    },
+    "Copied file content": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制文件内容"
+          }
+        }
+      }
+    },
+    "Copy content": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制内容"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

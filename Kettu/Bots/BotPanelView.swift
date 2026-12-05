@@ -73,7 +73,7 @@ struct BotPanelView: View {
           }
           ToolbarItem(placement: .topBarTrailing) {
             Button {
-              app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .role)))
+              app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .brain)))
             } label: {
               Image(icon: .settings)
             }

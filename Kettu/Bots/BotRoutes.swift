@@ -44,41 +44,50 @@ struct BotPanelRoute: Hashable, Codable {
   var tab: Tab = .tasks
 }
 
-/// 指向某只 Bot 的 5 标签设置页。
+/// 指向某只 Bot 的 4 栏配置中心（与桌面端 Bot v3 同源：大脑 / 授权 / 入口 / 系统）。
 struct BotSettingsRoute: Hashable, Codable {
   enum Tab: String, Hashable, Codable, CaseIterable, Identifiable {
-    case role
-    case resources
-    case collab
-    case entries
-    case advanced
+    case brain
+    case access
+    case triggers
+    case system
 
     var id: String { rawValue }
 
+    /// 兼容历史 5 标签持久化值，避免升级后旧导航路由解码失败。
+    init(from decoder: any Decoder) throws {
+      let raw = try decoder.singleValueContainer().decode(String.self)
+      switch raw {
+      case "brain", "role": self = .brain
+      case "access", "resources": self = .access
+      case "triggers", "collab", "entries": self = .triggers
+      case "system", "advanced": self = .system
+      default: self = .brain
+      }
+    }
+
     var title: LocalizedStringKey {
       switch self {
-      case .role: "Role"
-      case .resources: "Resources"
-      case .collab: "Collab"
-      case .entries: "Entries"
-      case .advanced: "Advanced"
+      case .brain: "Brain"
+      case .access: "Access"
+      case .triggers: "Triggers"
+      case .system: "System"
       }
     }
 
     var icon: ImageResource {
       switch self {
-      case .role: .doc
-      case .resources: .shieldCheck
-      case .collab: .users
-      case .entries: .plug
-      case .advanced: .sliders
+      case .brain: .brain
+      case .access: .shieldCheck
+      case .triggers: .plug
+      case .system: .sliders
       }
     }
   }
 
   var hostId: String
   var botId: String
-  var tab: Tab = .role
+  var tab: Tab = .brain
 }
 
 /// 指向推入式整页新建 Bot，支持从 `bot_change` 提议卡预填。
@@ -263,7 +272,8 @@ enum BotV2Labels {
     if buckets.count == 1, buckets[0].category == .failed {
       return requests.compactMap(\.oneLineError).first
     }
-    return buckets
+    return
+      buckets
       .map { "\(notDoneCategoryTitle($0.category)) \($0.count)" }
       .joined(separator: " · ")
   }
