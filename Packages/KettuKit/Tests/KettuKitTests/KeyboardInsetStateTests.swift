@@ -485,4 +485,70 @@ struct KeyboardInsetStateTests {
       ) == 0
     )
   }
+
+  @Test func reconcileLiftsAfterModalDismissEvenDuringStaleHideLock() {
+    var state = KeyboardInsetState()
+    state.windowAttachmentChanged(attached: true)
+
+    // 模拟相册/文件选择器弹出前触发键盘隐藏动画，进入 hide 动画锁定期
+    _ = state.keyboardWillHide(
+      animation: KeyboardInsetAnimation(duration: 0.25, curveRawValue: 7),
+      now: 10.0
+    )
+    #expect(state.bottomInset == 0)
+    #expect(!state.isKeyboardVisible)
+
+    // 选择器关闭后底层输入框立刻恢复聚焦且 guide 已上报真实键盘高度，即使仍在旧 hide 锁期内也必须立即抬起
+    let lifted = state.reconcile(
+      guideInset: 302,
+      hasTextInputFirstResponder: true,
+      isCoveredByModal: false,
+      now: 10.08
+    )
+    #expect(lifted.changed)
+    #expect(lifted.bottomInset == 302)
+    #expect(lifted.isVisible)
+
+    // 若此时并无活跃文本焦点，则仍严格保持 0，防止残留空白
+    _ = state.keyboardWillHide(
+      animation: KeyboardInsetAnimation(duration: 0.25, curveRawValue: 7),
+      now: 20.0
+    )
+    let keptHidden = state.reconcile(
+      guideInset: 302,
+      hasTextInputFirstResponder: false,
+      isCoveredByModal: false,
+      now: 20.08
+    )
+    #expect(!keptHidden.changed)
+    #expect(state.bottomInset == 0)
+    #expect(!state.isKeyboardVisible)
+  }
+
+  @Test func reconcileRecoversInsetWhenModalCoverageDroppedShowNotification() {
+    var state = KeyboardInsetState()
+    state.windowAttachmentChanged(attached: true)
+
+    // 模态选择器遮挡期间到达的键盘通知会被安全归零
+    _ = state.modalCoverageChanged(covered: true)
+    let dropped = state.keyboardWillChange(
+      inset: 302,
+      animation: KeyboardInsetAnimation(duration: 0.25, curveRawValue: 7),
+      isLocal: true,
+      now: 30.0
+    )
+    #expect(!dropped.changed)
+    #expect(state.bottomInset == 0)
+
+    // 模态完全退场后执行兜底对账，必须恢复真实键盘垫高
+    let recovered = state.reconcile(
+      guideInset: 302,
+      hasTextInputFirstResponder: true,
+      isCoveredByModal: false,
+      now: 30.2
+    )
+    #expect(recovered.changed)
+    #expect(recovered.bottomInset == 302)
+    #expect(recovered.isVisible)
+  }
 }
