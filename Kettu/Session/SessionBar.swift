@@ -2,14 +2,20 @@ import KettuKit
 import SwiftUI
 import UIKit
 
-/// The session's title in the middle of the bar: the title and the chevron that says it opens the
-/// session menu; under it the branch and the pull request in GitHub's state colors, or for a
-/// sub-session the session it is under. A sub-agent's page has no menu: its title, and under it the
-/// session it works for.
+/// 会话页导航栏双行居中标题：主行为会话标题与菜单下拉箭；副行按连接状态、子会话层级、
+/// Git 分支/PR 或项目/电脑兜底顺次展示，确保无分支会话同样保持稳定的双行结构。
 struct SessionTitleLabel: View {
   let title: String
   let branch: String?
   let pr: PullRequestRef?
+  /// 无分支/PR 时展示的项目名，scratch 或无项目会话为 nil。
+  var projectName: String? = nil
+  /// 项目自定义图标，nil 时在副标题中回退为双色文件夹标记。
+  var projectIcon: ProjectIcon? = nil
+  /// 无分支/PR 时兜底展示的宿主机名称。
+  var hostName: String? = nil
+  /// 无项目兜底仅展示宿主机时的系统图标信息。
+  var hostInfo: HostInfo? = nil
   var subagentOf: String? = nil
   var subSessionOf: String? = nil
   /// The computer while it is being reached, or just back, which the line under the title says
@@ -20,8 +26,14 @@ struct SessionTitleLabel: View {
   var openOn = 0
   var showViewers: (() -> Void)? = nil
 
+  private var showsGitSubtitle: Bool { branch != nil || pr != nil }
+
+  private var showsContextSubtitle: Bool {
+    projectName != nil || hostName != nil || openOn > 1
+  }
+
   var body: some View {
-    VStack(spacing: 0) {
+    VStack(spacing: 1) {
       HStack(spacing: 6) {
         Text(title)
           .font(.headline)
@@ -52,7 +64,7 @@ struct SessionTitleLabel: View {
           .font(.caption)
           .foregroundStyle(.secondary)
           .lineLimit(1)
-      } else if branch != nil || pr != nil || openOn > 1 {
+      } else if showsGitSubtitle {
         HStack(spacing: 5) {
           if let branch {
             HStack(spacing: 4) {
@@ -73,22 +85,42 @@ struct SessionTitleLabel: View {
             .fixedSize()
           }
           if openOn > 1 {
-            if branch != nil || pr != nil { Text(verbatim: "·").opacity(0.5) }
-            Button {
-              showViewers?()
-            } label: {
-              HStack(spacing: 3) {
-                Image(icon: .eye).font(Typography.icon(12))
-                Text(openOn, format: .number).monospacedDigit()
-              }
-              .padding(.vertical, 6)
-              .padding(.horizontal, 4)
-              .contentShape(Rectangle())
-              .padding(.vertical, -6)
-              .padding(.horizontal, -4)
+            Text(verbatim: "·").opacity(0.5)
+            viewersButton
+          }
+        }
+        .font(.caption)
+        .foregroundStyle(.secondary)
+      } else if showsContextSubtitle {
+        HStack(spacing: 5) {
+          if let projectName {
+            HStack(spacing: 4) {
+              ProjectIconMark(
+                icon: projectIcon,
+                size: 12,
+                fallback: .folder(),
+                defaultIconTint: Palette.ink3,
+                dynamicType: false
+              )
+              Text(verbatim: projectName).lineLimit(1).truncationMode(.middle)
             }
-            .buttonStyle(.plain)
-            .fixedSize()
+          }
+          if projectName != nil && hostName != nil {
+            Text(verbatim: "·").opacity(0.5).fixedSize()
+          }
+          if let hostName {
+            HStack(spacing: 4) {
+              if projectName == nil, let hostInfo {
+                HostIcon(hostInfo, size: 11, relativeTo: .caption)
+              }
+              Text(verbatim: hostName).lineLimit(1)
+            }
+          }
+          if openOn > 1 {
+            if projectName != nil || hostName != nil {
+              Text(verbatim: "·").opacity(0.5).fixedSize()
+            }
+            viewersButton
           }
         }
         .font(.caption)
@@ -102,12 +134,34 @@ struct SessionTitleLabel: View {
         ?? Text(accessibilityValue))
   }
 
+  private var viewersButton: some View {
+    Button {
+      showViewers?()
+    } label: {
+      HStack(spacing: 3) {
+        Image(icon: .eye).font(Typography.icon(12))
+        Text(openOn, format: .number).monospacedDigit()
+      }
+      .padding(.vertical, 6)
+      .padding(.horizontal, 4)
+      .contentShape(Rectangle())
+      .padding(.vertical, -6)
+      .padding(.horizontal, -4)
+    }
+    .buttonStyle(.plain)
+    .fixedSize()
+  }
+
   private var accessibilityValue: String {
     var parts: [String] = []
     if let connecting { parts.append(back ? String(localized: "Back online") : connecting.signalSentence) }
     if let branch { parts.append(branch) }
     if let pr {
       parts.append(String(localized: "Pull request \(pr.number), \(PullRequestLook.stateName(pr.state))"))
+    }
+    if !showsGitSubtitle {
+      if let projectName { parts.append(projectName) }
+      if let hostName { parts.append(hostName) }
     }
     if openOn > 1 { parts.append(String(localized: "Open on \(openOn) devices")) }
     return parts.joined(separator: ", ")

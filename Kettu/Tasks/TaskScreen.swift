@@ -69,6 +69,7 @@ struct TaskScreen: View {
     }
     .background(Palette.app)
     .toolbarVisibility(.hidden, for: .tabBar)
+    .toolbarVisibility(.visible, for: .navigationBar)
     .toolbar {
       if let summary = model.summary {
         ToolbarItem(placement: .principal) { titleButton(summary) }
@@ -234,8 +235,10 @@ struct TaskScreen: View {
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)
     .background { KeyboardInsetAnchor(observer: keyboard).ignoresSafeArea() }
-    .safeAreaInset(edge: .top, spacing: 0) {
-      TaskViewSwitch(chart: $chart).padding(.bottom, 8)
+    .kettuSafeAreaBar(edge: .top) {
+      TaskViewSwitch(chart: $chart)
+        .padding(.top, 6)
+        .padding(.bottom, 8)
     }
     .onChange(of: needs.isEmpty) { _, empty in
       if empty { docked = false }
