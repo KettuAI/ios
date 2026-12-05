@@ -679,13 +679,9 @@ struct BotChatView: View {
     let selectedModel =
       active.model.flatMap { $0.isEmpty ? nil : $0 }
       ?? modelOption?.stringValue
-    let effortOption =
-      selectedModel.flatMap { entry.levels?[$0] }
-      ?? entry.config.first { $0.category == .thoughtLevel && !$0.isBoolean }
-    if let effort = active.effort, !effort.isEmpty {
-      if let effortOption {
-        picks[effortOption.id] = .string(effort)
-      }
+    let effortOption = entry.effortOption(for: selectedModel)
+    if let effort = active.effort, !effort.isEmpty, let effortOption {
+      picks[effortOption.id] = .string(effort)
       if let baseEffort = entry.config.first(where: { $0.category == .thoughtLevel && !$0.isBoolean }) {
         picks[baseEffort.id] = .string(effort)
       }
@@ -705,11 +701,12 @@ struct BotChatView: View {
     case .model:
       guard active.model != stringValue else { return }
       let entry = host.agentOptions.first { $0.agentId == active.agentId }
-      let nextEffortOption =
-        entry?.levels?[stringValue]
-        ?? entry?.config.first { $0.category == .thoughtLevel && !$0.isBoolean }
+      let nextEffortOption = entry?.effortOption(for: stringValue)
       let keepEffort: Bool
-      if let effort = active.effort, !effort.isEmpty {
+      if entry?.hasNoLevels(for: stringValue) == true {
+        // 目标模型已知不支持思考等级，切模型时同步清空原 effort 配置。
+        keepEffort = false
+      } else if let effort = active.effort, !effort.isEmpty {
         keepEffort = nextEffortOption?.takes(.string(effort)) ?? true
       } else {
         keepEffort = true

@@ -589,16 +589,35 @@ extension [ConfigOption] {
 
   /// The options with what was picked and the agent has not answered yet. While a model is picked,
   /// the level is the one that model offered when last seen, since levels differ by model.
-  public func showing(picks: [String: ConfigValue], levels: [String: ConfigOption]) -> [ConfigOption] {
+  public func showing(
+    picks: [String: ConfigValue], levels: [String: ConfigOption], noLevels: [String] = []
+  ) -> [ConfigOption] {
     let model = first { $0.category == .model && !$0.isBoolean }
     var picked: String?
     if let model, case .string(let value)? = picks[model.id], model.takes(.string(value)) { picked = value }
-    return map { option in
+    let activeModel = picked ?? model?.stringValue
+    let hidesLevel = activeModel.map { noLevels.contains($0) } == true
+    let hasLevel = contains { $0.category == .thoughtLevel }
+    let addedLevel = !hasLevel && !hidesLevel ? activeModel.flatMap { levels[$0] } : nil
+
+    var resolved: [ConfigOption] = compactMap { option in
       var option = option
-      if option.category == .thoughtLevel, let picked, let level = levels[picked] { option = level }
+      if option.category == .thoughtLevel {
+        // 目标模型已知不提供思考等级时隐藏该选项，避免回退显示默认模型的思考等级。
+        if hidesLevel { return nil }
+        if let activeModel, let level = levels[activeModel] { option = level }
+      }
       if let pick = picks[option.id], option.takes(pick) { option.value = pick }
       return option
     }
+
+    if var extra = addedLevel {
+      // 默认模型无思考等级但切换到的目标模型已知支持时，补回对应思考等级选项。
+      if let pick = picks[extra.id], extra.takes(pick) { extra.value = pick }
+      let insertAt = (resolved.firstIndex { $0.category == .model }).map { $0 + 1 } ?? resolved.endIndex
+      resolved.insert(extra, at: insertAt)
+    }
+    return resolved
   }
 
   /// What `sessions.create` starts a session with: each option New session shows, at the value

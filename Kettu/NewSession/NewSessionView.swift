@@ -112,7 +112,7 @@ struct NewSessionView: View {
   private var options: [ConfigOption] {
     let known = host?.agentOptions.first { $0.agentId == agent }
     if let config = preparedSession?.prepared?.config {
-      return config.showing(picks: values, levels: known?.levels ?? [:])
+      return config.showing(picks: values, levels: known?.levels ?? [:], noLevels: known?.noLevels ?? [])
     }
     return known?.startConfig(picks: values) ?? []
   }
@@ -835,7 +835,16 @@ struct NewSessionView: View {
   }
 
   private func pick(_ id: String, _ value: ConfigValue) {
+    let isModel = options.first(where: { $0.id == id })?.category == .model
     values[id] = value
+    if isModel,
+      case .string(let modelValue) = value,
+      let known = host?.agentOptions.first(where: { $0.agentId == agent }),
+      known.hasNoLevels(for: modelValue)
+    {
+      // 切到不支持思考等级的模型时，清掉本地残留的 thought_level 选择。
+      for levelId in known.thoughtLevelIds { values[levelId] = nil }
+    }
     if let host, let session = preparedSession { set(id, value, on: session.id, host: host) }
   }
 
