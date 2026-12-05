@@ -109,7 +109,27 @@ struct SessionScreen: View {
 
   /// Back to a step's task: back down the stack when its page is right under this one.
   private func openTask(_ taskId: String) {
-    if taskBelow == taskId { dismiss() } else { app.open(TaskRef(hostId: model.host.id, taskId: taskId)) }
+    let route = AppRoute.task(TaskRef(hostId: model.host.id, taskId: taskId))
+    if taskBelow == taskId || (!inSplitLayout && app.isDirectlyBelowCurrent(route)) {
+      dismiss()
+    } else {
+      app.open(TaskRef(hostId: model.host.id, taskId: taskId))
+    }
+  }
+
+  /// 打开会话所属项目页（或无项目页）；若上一级正好是该项目页则直接返回避免重复压栈。
+  private func openProject(path: String?) {
+    let route: AppRoute =
+      if let path {
+        .project(hostId: model.host.id, path: path)
+      } else {
+        .noProject(hostId: model.host.id)
+      }
+    if !inSplitLayout, app.isDirectlyBelowCurrent(route) {
+      dismiss()
+    } else {
+      app.open(route)
+    }
   }
 
   /// Routes a tapped local file-path link to the media viewer, audio sheet, or project file preview.
@@ -161,7 +181,25 @@ struct SessionScreen: View {
   private var waitingElsewhere: Int {
     let selfWaiting =
       (model.summary?.attention == .permission && model.summary?.archivedAt == nil) ? 1 : 0
-    return max(0, app.hosts.reduce(0) { $0 + $1.cachedPermissionCount } - selfWaiting)
+    let total = app.hosts.reduce(0) { $0 + $1.cachedPermissionCount }
+    return ExternalNavigationPlanner.waitingPermissionCountElsewhere(totalCount: total, excludedCount: selfWaiting)
+  }
+
+  /// 冷启动缺缓存时用于监听归属信息到达的轻量状态键；平时为 nil，不订阅项目或例行任务列表。
+  private var externalBackfillKey: String? {
+    guard app.hasPendingExternalBackfill(hostId: model.host.id, sessionId: model.id) else { return nil }
+    let routineAt = app.requests.routines.lists[model.host.id]?.readAt?.timeIntervalSinceReferenceDate ?? 0
+    return [
+      model.summary?.projectPath ?? "",
+      model.summary?.scratch == true ? "1" : "0",
+      model.summary?.origin.rawValue ?? "",
+      model.summary?.task?.taskId ?? "",
+      model.summary?.bot?.botId ?? "",
+      model.session?.projectPath ?? "",
+      model.session?.routine?.routineId ?? "",
+      String(model.host.projects.count),
+      String(routineAt),
+    ].joined(separator: "|")
   }
 
   /// 存在返回入口且外部有其他会话待处理时，使用带右上角角标的 44pt 液态玻璃返回按钮替代系统返回钮。
@@ -402,6 +440,9 @@ struct SessionScreen: View {
       keyboard.reconcileNow()
     }
     .onChange(of: menu) { if menu == nil { menuPullRequests = false } }
+    .onChange(of: externalBackfillKey, initial: true) {
+      app.backfillExternalSessionIfNeeded(hostId: model.host.id, sessionId: model.id, sessionView: model.session)
+    }
     .overlay(alignment: .bottom) {
       if let toast {
         MarketToastView(toast: toast) { self.toast = nil }
@@ -1666,6 +1707,17 @@ struct SessionScreen: View {
     if trimmed != (summary?.title ?? "") { model.rename(trimmed) }
   }
 
+  /// 解析会话菜单顶部直达的所属项目（或无项目页）；已归档或已移除项目不展示入口。
+  private func menuProjectTarget(for summary: SessionSummary) -> (name: String, path: String?)? {
+    if summary.scratch {
+      return (name: String(localized: "No project"), path: nil)
+    }
+    guard
+      let active = model.host.projects.first(where: { $0.path == summary.projectPath && $0.archivedAt == nil })
+    else { return nil }
+    return (name: active.name, path: active.path)
+  }
+
   /// What a turn needs now: Retry once it failed.
   private var canRetry: Bool {
     guard let session = model.session, !session.status.isRunning, model.host.state.isConnected else { return false }
@@ -1687,6 +1739,16 @@ struct SessionScreen: View {
     }
     // A step's session goes with its task: no pin, archive or delete of its own.
     let task = step?.summary
+    let botTarget: BotRef? = {
+      guard summary.isBotWork, let botId = summary.bot?.botId else { return nil }
+      let homeId = summary.bot?.homeHostId ?? model.host.id
+      guard app.host(homeId)?.bot(botId) != nil else { return nil }
+      return BotRef(hostId: homeId, botId: botId)
+    }()
+    let projectTarget =
+      (task == nil && !summary.isBotWork && summary.origin != .botMain && summary.origin != .routine)
+      ? menuProjectTarget(for: summary) : nil
+    let parentRef = parent.map { SessionRef(hostId: model.host.id, sessionId: $0.id) }
     return MenuCard(maxHeight: maxHeight) {
       if let session = model.session {
         menuHeader(session)
@@ -1696,9 +1758,13 @@ struct SessionScreen: View {
         row(Text("Open \(task.title)"), .flowchart) { openTask(task.id) }
         MenuRule()
       } else if summary.isBotWork {
-        if let botId = summary.bot?.botId, model.host.bot(botId) != nil {
+        if let botTarget {
           row(Text("Open Bot chat"), .bot) {
-            app.open(BotRef(hostId: model.host.id, botId: botId))
+            if !inSplitLayout, app.isDirectlyBelowCurrent(.bot(botTarget)) {
+              dismiss()
+            } else {
+              app.open(botTarget)
+            }
           }
         }
         row(Text("Move to regular session"), .unlink) {
@@ -1710,9 +1776,20 @@ struct SessionScreen: View {
           }
         }
         MenuRule()
-      } else if let parent {
-        row(Text("Back to \(parent.shownTitle)"), .back) {
-          app.open(.session(SessionRef(hostId: model.host.id, sessionId: parent.id)))
+      } else if parent != nil || projectTarget != nil {
+        if let parent, let parentRef {
+          row(Text("Back to \(parent.shownTitle)"), .back) {
+            if !inSplitLayout, app.isDirectlyBelowCurrent(.session(parentRef)) {
+              dismiss()
+            } else {
+              app.open(.session(parentRef))
+            }
+          }
+        }
+        if let projectTarget {
+          row(Text("Open \(projectTarget.name)"), .folder) {
+            openProject(path: projectTarget.path)
+          }
         }
         MenuRule()
       }

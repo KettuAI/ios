@@ -38,6 +38,16 @@ struct ProjectPage: View {
   private var repo: Bool { status?.repo != nil || project?.isRepository == true }
   private var name: Text { project.map { Text(verbatim: $0.name) } ?? Text("No project") }
 
+  /// 当前项目之外（含其他项目与其余电脑）仍在等待审批的会话数。
+  private var waitingElsewhere: Int {
+    let total = app.hosts.reduce(0) { $0 + $1.cachedPermissionCount }
+    let local = host.cachedPermissionCount(inProject: path)
+    return ExternalNavigationPlanner.waitingPermissionCountElsewhere(totalCount: total, excludedCount: local)
+  }
+
+  /// 外部仍有其他会话等待审批时，用带狐狸橙角标的液态玻璃返回按钮透传全局提醒。
+  private var showsBadgedBackButton: Bool { waitingElsewhere > 0 }
+
   /// Its row on Home, which groups the computer's parents by project.
   private var item: HomeProject {
     HomeProject.rows([host]).first { $0.project?.path == path }
@@ -92,6 +102,12 @@ struct ProjectPage: View {
     )
     .kettuNavigationTitle(name, subtitle: subtitle(count: nodes.count))
     .navigationBarTitleDisplayMode(.inline)
+    .navigationBarBackButtonHidden(showsBadgedBackButton)
+    .background {
+      InteractivePopEnabler(enabled: showsBadgedBackButton, allowPop: true)
+        .frame(width: 0, height: 0)
+        .accessibilityHidden(true)
+    }
     .toolbar { toolbar }
     .kettuSafeAreaBar(edge: .bottom) { newSessionBar }
     .navigationDestination(item: $pushed) { page in destination(page) }
@@ -216,6 +232,12 @@ struct ProjectPage: View {
   // MARK: Bars
 
   @ToolbarContentBuilder private var toolbar: some ToolbarContent {
+    if showsBadgedBackButton {
+      ToolbarItem(placement: .topBarLeading) {
+        SessionBackButton(count: waitingElsewhere) { dismiss() }
+      }
+      .kettuSharedBackgroundHidden()
+    }
     if let work = botAtWork {
       ToolbarItem(placement: .topBarTrailing) {
         Button {

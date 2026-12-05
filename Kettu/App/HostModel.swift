@@ -63,6 +63,8 @@ final class HostModel: Identifiable {
   private(set) var cachedNeedsYouCount = 0
   /// 等待权限审批的可见会话数，供会话返回键徽标读取而不订阅整个 summaries 字典。
   private(set) var cachedPermissionCount = 0
+  /// 按项目维度统计的等待权限审批可见会话数（nil 表示无项目），供项目页返回键角标扣减本页计数。
+  private(set) var cachedPermissionCountByProject: [String?: Int] = [:]
   private(set) var cachedOverviewBadge = 0
   private(set) var projects: [Project] = []
   /// The No project group's orders; nil until a host that keeps them has said.
@@ -219,15 +221,38 @@ final class HostModel: Identifiable {
   /// else only the sessions that changed are counted again, which keep their place.
   private func countPermissions(_ ids: Set<String>, before: [String: SessionSummary], whole: Bool) {
     var count = cachedPermissionCount
+    var byProject = cachedPermissionCountByProject
     if whole {
-      count = visibleSessions.count { $0.attention == .permission }
+      count = 0
+      byProject = [:]
+      for summary in visibleSessions where summary.attention == .permission {
+        count += 1
+        let key: String? = summary.scratch ? nil : summary.projectPath
+        byProject[key, default: 0] += 1
+      }
     } else {
       for id in ids {
-        guard let old = before[id], let new = summaries[id], Self.isVisible(new) else { continue }
-        count += (new.attention == .permission ? 1 : 0) - (old.attention == .permission ? 1 : 0)
+        if let old = before[id], Self.isVisible(old), old.attention == .permission {
+          count -= 1
+          let key: String? = old.scratch ? nil : old.projectPath
+          let next = (byProject[key] ?? 0) - 1
+          if next > 0 { byProject[key] = next } else { byProject.removeValue(forKey: key) }
+        }
+        if let new = summaries[id], Self.isVisible(new), new.attention == .permission {
+          count += 1
+          let key: String? = new.scratch ? nil : new.projectPath
+          byProject[key, default: 0] += 1
+        }
       }
+      count = max(0, count)
     }
     if cachedPermissionCount != count { cachedPermissionCount = count }
+    if cachedPermissionCountByProject != byProject { cachedPermissionCountByProject = byProject }
+  }
+
+  /// 指定项目（nil 表示无项目）中当前等待权限审批的可见会话数。
+  func cachedPermissionCount(inProject path: String?) -> Int {
+    cachedPermissionCountByProject[path] ?? 0
   }
 
   private static func isVisible(_ summary: SessionSummary) -> Bool {
