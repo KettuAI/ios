@@ -768,11 +768,58 @@ final class HostModel: Identifiable {
     }
   }
   func unarchive(_ id: String) { run { try await self.client.unarchive(id) } }
+  /// 立即乐观删除会话及其后代会话（详情页等非列表场景使用）；若主机删除失败则自动恢复。
   func delete(_ id: String) {
-    run {
-      try await self.client.delete(id)
-      self.drafts?.remove(id, on: self.id)
+    let at = Date.now.timeIntervalSince1970 * 1000
+    let removed = cache.deleteNow(id, at: at)
+    Task {
+      do {
+        try await self.client.delete(id)
+        self.settleDeleteSession(id, at: at, deleted: true, removedIds: removed)
+      } catch {
+        self.settleDeleteSession(id, at: at, deleted: false, removedIds: removed)
+        self.actionError = self.words(for: error)
+      }
     }
+  }
+
+  // MARK: - 粒子消散三阶段删除事务（供 DustCoordinator 编排）
+
+  func holdDeleteSession(_ id: String, at token: Double) -> Set<String> {
+    cache.holdDelete(id, at: token)
+  }
+
+  func commitDeleteSession(_ id: String, at token: Double) -> Set<String> {
+    cache.commitDelete(id, at: token)
+  }
+
+  func deleteSessionNow(_ id: String, at token: Double) -> Set<String> {
+    cache.deleteNow(id, at: token)
+  }
+
+  func settleDeleteSession(_ id: String, at token: Double, deleted: Bool, removedIds: Set<String>) {
+    cache.deleteSettled(id, at: token, deleted: deleted)
+    if deleted {
+      for sessionId in removedIds.union([id]) {
+        drafts?.remove(sessionId, on: self.id)
+      }
+    }
+  }
+
+  func holdDeleteTask(_ id: String, at token: Double) -> Set<String> {
+    cache.holdDeleteTask(id, at: token)
+  }
+
+  func commitDeleteTask(_ id: String, at token: Double) -> Set<String> {
+    cache.commitDeleteTask(id, at: token)
+  }
+
+  func deleteTaskNow(_ id: String, at token: Double) -> Set<String> {
+    cache.deleteTaskNow(id, at: token)
+  }
+
+  func settleDeleteTask(_ id: String, at token: Double, deleted: Bool) {
+    cache.deleteTaskSettled(id, at: token, deleted: deleted)
   }
 
   /// Archived itself or below a parent that is, as the host decides: a sub-session leaves with its tree.

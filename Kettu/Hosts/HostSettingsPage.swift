@@ -640,22 +640,27 @@ struct ArchivedSessionsView: View {
                 .buttonStyle(.secondary(.small))
                 .fontWeight(.medium)
             }
+            .dustAnchor(key: DustKey.session(hostId: host.id, sessionId: summary.id), background: Palette.card)
             .confirmationDialog(
               "Delete \u{201C}\(summary.title ?? String(localized: "New session"))\u{201D}?",
               isPresented: Binding(
                 get: { deleting?.id == summary.id }, set: { if !$0 { deleting = nil } }),
               titleVisibility: .visible
             ) {
-              Button("Delete", role: .destructive) { host.delete(summary.id) }
+              Button("Delete", role: .destructive) {
+                DustCoordinator.shared.deleteSession(host: host, sessionId: summary.id)
+              }
             } message: {
               Text("The conversation is deleted from the host. This can't be undone.")
             }
             .swipeActions(edge: .trailing) {
-              Button(role: .destructive) {
+              // 不用 destructive role，防止用户确认删除前系统全滑把行提前移走。
+              Button {
                 deleting = summary
               } label: {
                 Label("Delete", image: .trash)
               }
+              .tint(Palette.dangerStrong)
             }
           }
         } header: {

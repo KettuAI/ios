@@ -50,6 +50,7 @@ struct TaskNodeRow: View {
     .foldChevron(open: parent ? open : nil, toggle: toggle)
     .treeStub(parent && open)
     .opacity(host.isOffline ? 0.45 : 1)
+    .dustAnchor(key: DustKey.task(hostId: host.id, taskId: task.id), background: Palette.app)
   }
 
   // MARK: Title line
@@ -153,7 +154,9 @@ struct HomeTaskRow<Label: View>: View {
     }
     .contextMenu { menu }
     .alert(Text("Delete “\(task.title)”?"), isPresented: $deleting) {
-      Button("Delete", role: .destructive) { update { try await host.client.deleteTask(task.id) } }
+      Button("Delete", role: .destructive) {
+        DustCoordinator.shared.deleteTask(host: host, taskId: task.id)
+      }
       Button("Cancel", role: .cancel) {}
     } message: {
       Text("The task and its steps' sessions can't be restored. Archive keeps them.")
