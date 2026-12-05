@@ -947,7 +947,7 @@ struct BotWorkReadOnlyBar: View {
     {
       return matched.id
     }
-    return "main"
+    return bot.defaultChat?.id ?? "main"
   }
 
   private func copyAsMine() {

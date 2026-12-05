@@ -17,9 +17,21 @@ struct MemoryProposalCard: View {
         RequestHeading(
           agentId: model.agentId ?? "",
           text: Text("\(Text(verbatim: model.agentName).fontWeight(.semibold)) wants to \(action)"))
+        if entry.layer == .global {
+          Text("Global memory always asks")
+            .font(Typography.scaled(11, .medium, relativeTo: .caption2))
+            .foregroundStyle(Palette.ink3)
+            .padding(.horizontal, 7)
+            .padding(.vertical, 2.5)
+            .background(Palette.subtle, in: Capsule())
+            .padding(.leading, 26)
+        }
         RequestSubject(icon: .brain, text: entry.draft?.title ?? entry.title)
         if let body = entry.draft?.body, !body.isEmpty { text(body) }
-        RequestNote(text: Text("Global memory · used in every project on \(model.host.displayName)"))
+        RequestNote(
+          text: entry.layer == .bot
+            ? Text("Bot memory · proposed from an outside chat")
+            : Text("Global memory · used in every project on \(model.host.displayName)"))
       }
       .padding(12)
       if !answersInDock {
@@ -46,10 +58,18 @@ struct MemoryProposalCard: View {
 
   private var action: Text {
     let words: LocalizedStringKey =
-      switch entry.action {
-      case .remember: "remember something about you"
-      case .update: "change something it remembers about you"
-      case .forget: "forget something it remembers about you"
+      if entry.layer == .bot {
+        switch entry.action {
+        case .remember: "remember something in Bot memory"
+        case .update: "change something in Bot memory"
+        case .forget: "forget something from Bot memory"
+        }
+      } else {
+        switch entry.action {
+        case .remember: "remember something about you"
+        case .update: "change something it remembers about you"
+        case .forget: "forget something it remembers about you"
+        }
       }
     return Text(words).fontWeight(.semibold)
   }
@@ -85,7 +105,8 @@ struct MemoryProposalLine: View {
 
   var body: some View {
     AnsweredRequestLine(
-      accepted ? .ok : .no, accepted ? entry.action.accepted : entry.action.declined,
+      accepted ? .ok : .no,
+      accepted ? entry.action.accepted(layer: entry.layer) : entry.action.declined,
       subject: entry.draft?.title ?? entry.title, device: model.otherDevice(entry.device))
   }
 
@@ -174,10 +195,21 @@ extension MemoryWriteEntry.Action {
   }
 
   var accepted: String {
+    accepted(layer: .global)
+  }
+
+  func accepted(layer: MemoryWriteEntry.Layer) -> String {
+    if layer == .bot {
+      switch self {
+      case .remember: return String(localized: "Saved to Bot memory")
+      case .update: return String(localized: "Bot memory updated")
+      case .forget: return String(localized: "Forgotten from Bot memory")
+      }
+    }
     switch self {
-    case .remember: String(localized: "Saved to global memory")
-    case .update: String(localized: "Global memory updated")
-    case .forget: String(localized: "Forgotten from global memory")
+    case .remember: return String(localized: "Saved to global memory")
+    case .update: return String(localized: "Global memory updated")
+    case .forget: return String(localized: "Forgotten from global memory")
     }
   }
 

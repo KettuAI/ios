@@ -480,15 +480,7 @@ struct ComposerArea: View {
       )
       .layoutPriority(3)
       .offline(!connected)
-      if isBotMainComposer, let botContext {
-        BotChatLevelChip(
-          level: botContext.chatLevel,
-          ceiling: botContext.chatCeiling,
-          disabled: !connected,
-          onSelect: botContext.onSetChatLevel
-        )
-        .layoutPriority(1)
-      } else if let mode {
+      if let mode {
         Button {
           toggle(.mode)
         } label: {
@@ -970,7 +962,50 @@ struct ComposerArea: View {
         .padding(.bottom, bottom)
         .transition(cardTransition(anchor: .bottomTrailing, scale: 0.96))
       } else if card == .mode, let mode = options.first(where: { $0.category == .mode }) {
-        ModeMenu(option: mode, running: running, maxHeight: room) { value in
+        let botCeiling = botContext?.chatCeiling ?? .full
+        let botOutside = botContext?.isOutsideGroup == true
+        let modeDisabled: ((String) -> Bool)? =
+          isBotMainComposer && botCeiling != .full
+          ? { !BotPermissionMode.isAllowed(agentId: agentId, mode: $0, ceiling: botCeiling) }
+          : nil
+        let footerNote: String? =
+          if isBotMainComposer, botContext != nil {
+            botOutside
+              ? String(
+                localized:
+                  "Outside group chats are capped at \(BotV2Labels.grantLevelTitle(botCeiling)); higher modes are locked."
+              )
+              : String(
+                localized:
+                  "Applies to this Bot's chat in its own space; work sessions dispatched to projects stay within Resources."
+              )
+          } else {
+            nil
+          }
+        let footerActionTitle: String? =
+          if isBotMainComposer, botContext != nil {
+            botOutside ? String(localized: "Settings › Entries") : String(localized: "Settings › Resources")
+          } else {
+            nil
+          }
+        ModeMenu(
+          option: mode,
+          running: running,
+          maxHeight: room,
+          isDisabled: modeDisabled,
+          footerNote: footerNote,
+          footerActionTitle: footerActionTitle,
+          onFooterAction: botContext.map { ctx in
+            {
+              closeCard()
+              if botOutside {
+                ctx.onOpenEntries()
+              } else {
+                ctx.onOpenProjects()
+              }
+            }
+          }
+        ) { value in
           setOption(mode.id, .string(value))
           closeCard()
         }

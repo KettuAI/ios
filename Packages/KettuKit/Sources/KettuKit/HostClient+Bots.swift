@@ -130,7 +130,7 @@ extension HostClient {
     return try await call("bots.sendMain", .object(params))
   }
 
-  /// 归档非主对话的普通或渠道对话（`bots.archiveChat`）。
+  /// 归档 Bot 对话（平权模型 X：支持归档默认对话，必要时自动由最近活跃个人对话接任，`bots.archiveChat`）。
   public func archiveBotChat(botId: String, chatId: String) async throws -> BotView {
     try await call("bots.archiveChat", ["botId": .string(botId), "chatId": .string(chatId)])
   }
@@ -138,6 +138,28 @@ extension HostClient {
   /// 恢复已归档的 Bot 对话（`bots.restoreChat`）。
   public func restoreBotChat(botId: String, chatId: String) async throws -> BotView {
     try await call("bots.restoreChat", ["botId": .string(botId), "chatId": .string(chatId)])
+  }
+
+  /// 永久删除一条 Bot 对话及其底层会话，不影响 Bot 记忆、空间与工作会话（`bots.deleteChat`）。
+  public func deleteBotChat(botId: String, chatId: String) async throws -> BotView {
+    try await call("bots.deleteChat", ["botId": .string(botId), "chatId": .string(chatId)])
+  }
+
+  /// 重命名指定 Bot 对话并同步其会话标题（`bots.renameChat`）。
+  public func renameBotChat(botId: String, chatId: String, title: String) async throws -> BotView {
+    try await call(
+      "bots.renameChat",
+      [
+        "botId": .string(botId),
+        "chatId": .string(chatId),
+        "title": .string(title),
+      ]
+    )
+  }
+
+  /// 将指定个人对话设为 Bot 当前默认对话（`bots.setDefaultChat`）。
+  public func setBotDefaultChat(botId: String, chatId: String) async throws -> BotView {
+    try await call("bots.setDefaultChat", ["botId": .string(botId), "chatId": .string(chatId)])
   }
 
   /// 单独调整某条对话的权限级别（不影响新建对话默认值，`bots.setChatLevel`）。

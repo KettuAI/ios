@@ -28,7 +28,7 @@ struct BotTasksView: View {
     let sessionId = chat?.sessionId
     return raw.filter { req in
       if let sid = sessionId, req.source.sessionId == sid { return true }
-      if chat?.kind == .main && (req.source.kind == .main && req.source.sessionId == nil) { return true }
+      if bot.isDefaultChat(chat) && (req.source.kind == .main && req.source.sessionId == nil) { return true }
       if let ch = chat?.channel, req.source.channelKey == ch.channelKey, req.source.chatId == ch.chatId { return true }
       return false
     }
@@ -254,10 +254,14 @@ struct BotTasksView: View {
           selectedChatId = nil
         }
         ForEach(bot.allChats.filter { !$0.archived }) { chat in
-          let title =
-            chat.kind == .main
-            ? String(localized: "Main chat")
-            : (chat.channel?.chatTitle ?? (chat.title.isEmpty ? String(localized: "Chat") : chat.title))
+          let title: String = {
+            if let chTitle = chat.channel?.chatTitle, !chTitle.isEmpty { return chTitle }
+            if !chat.title.isEmpty { return chat.title }
+            if let sid = chat.sessionId, let summaryTitle = host.summary(sid)?.title, !summaryTitle.isEmpty {
+              return summaryTitle
+            }
+            return String(localized: "New chat")
+          }()
           filterChip(title: title, active: selectedChatId == chat.id) {
             selectedChatId = chat.id
           }
@@ -285,7 +289,7 @@ struct BotTasksView: View {
 
   private func grantAskRow(_ ask: BotGrantAsk) -> some View {
     Button {
-      let chatId = bot.chat(forSessionId: ask.sessionId)?.id ?? "main"
+      let chatId = bot.chat(forSessionId: ask.sessionId)?.id ?? bot.defaultChat?.id ?? "main"
       app.open(.botChat(BotChatRoute(hostId: host.id, botId: bot.id, chatId: chatId)))
     } label: {
       HStack(spacing: 10) {

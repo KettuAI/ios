@@ -1026,7 +1026,7 @@ final class HostModel: Identifiable {
     return result
   }
 
-  /// 归档非主对话。
+  /// 归档 Bot 对话（支持归档默认对话，后端按模型 X 自动接棒）。
   func archiveBotChat(botId: String, chatId: String) async throws -> BotView {
     let updated = try await client.archiveBotChat(botId: botId, chatId: chatId)
     cache.apply(.botChanged(updated))
@@ -1037,6 +1037,30 @@ final class HostModel: Identifiable {
   /// 恢复已归档对话。
   func restoreBotChat(botId: String, chatId: String) async throws -> BotView {
     let updated = try await client.restoreBotChat(botId: botId, chatId: chatId)
+    cache.apply(.botChanged(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 永久删除一条 Bot 对话及其底层会话。
+  func deleteBotChat(botId: String, chatId: String) async throws -> BotView {
+    let updated = try await client.deleteBotChat(botId: botId, chatId: chatId)
+    cache.apply(.botChanged(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 重命名指定 Bot 对话。
+  func renameBotChat(botId: String, chatId: String, title: String) async throws -> BotView {
+    let updated = try await client.renameBotChat(botId: botId, chatId: chatId, title: title)
+    cache.apply(.botChanged(updated))
+    saveLists()
+    return updated
+  }
+
+  /// 将指定个人对话设为当前默认对话。
+  func setBotDefaultChat(botId: String, chatId: String) async throws -> BotView {
+    let updated = try await client.setBotDefaultChat(botId: botId, chatId: chatId)
     cache.apply(.botChanged(updated))
     saveLists()
     return updated
