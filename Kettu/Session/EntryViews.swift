@@ -1750,7 +1750,6 @@ extension ToolEntry {
 struct AnsweredStep: View {
   let tool: ToolEntry
   let model: SessionModel
-  @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   /// 仅失败且非用户拒绝的工具默认展开；运行中默认折叠为精炼摘要。
   private var defaultOpen: Bool {
@@ -1799,10 +1798,8 @@ struct AnsweredStep: View {
       }
       if open && ranTool {
         ToolCallCard(tool: tool, model: model) { toggle() }
-          .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.985, anchor: .top)))
       }
     }
-    .unfoldsFromTop()
   }
 
   /// A tool that ran and gave something back, or an approved plan; questions open their own answers.
@@ -1813,8 +1810,6 @@ struct AnsweredStep: View {
   }
 
   private func toggle() {
-    withAnimation(reduceMotion ? nil : .easeOutQuint(0.32)) {
-      model.toggleToolExpanded(tool.id, defaultOpen: defaultOpen)
-    }
+    model.toggleToolExpanded(tool.id, defaultOpen: defaultOpen)
   }
 }
