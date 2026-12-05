@@ -250,7 +250,7 @@ struct BotPage: View {
       Button("Cancel", role: .cancel) { deleteTarget = nil }
     } message: { _ in
       Text(
-        "This permanently deletes all messages in this chat and cannot be undone. \(bot.name)'s memory, space, grants and running work sessions are not affected."
+        "This permanently deletes all messages in this chat and cannot be undone. \(bot.name)'s memory, workspace, grants and running work sessions are not affected."
       )
     }
   }
@@ -383,7 +383,7 @@ struct BotPage: View {
       metricTile(
         icon: .folder,
         iconTint: Palette.folder,
-        title: Text("Space"),
+        title: Text("Workspace"),
         figure: spaceCount.map { "\($0)" } ?? "—",
         figureMuted: (spaceCount ?? 0) == 0,
         tone: .neutral,

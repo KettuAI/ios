@@ -70,7 +70,7 @@ struct BotReceiptCard: View {
                   .foregroundStyle(Palette.ink)
                   .lineLimit(1)
                 HStack(spacing: 5) {
-                  Text(verbatim: job.workspace == true ? String(localized: "Bot space") : job.projectName)
+                  Text(verbatim: job.workspace == true ? String(localized: "Bot workspace") : job.projectName)
                   if !job.targetHostName.isEmpty {
                     Text(verbatim: "· \(job.targetHostName)")
                   }

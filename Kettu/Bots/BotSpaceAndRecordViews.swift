@@ -129,7 +129,7 @@ struct BotSpaceView: View {
         Section {
           BotDetailEmptyStage(
             icon: .folder,
-            title: Text("Bot space unavailable"),
+            title: Text("Bot workspace unavailable"),
             description: Text(online ? "Pull down to reload." : "\(host.displayName) is offline.")
           )
           .formBareRow()

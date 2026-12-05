@@ -634,7 +634,7 @@ private struct IdleBotsCleanupSheet: View {
         } header: {
           Text("Idle for 30+ days")
         } footer: {
-          Text("Deleting removes the Bot and its Space files while keeping historical work sessions.")
+          Text("Deleting removes the Bot and its workspace files while keeping historical work sessions.")
         }
 
         Section {
