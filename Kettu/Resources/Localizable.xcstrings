@@ -26183,12 +26183,12 @@
         }
       }
     },
-    "Kettu follows the Home Screen's dark and tinted icon styles. The five plain ones stay as they are.": {
+    "Kettu follows the Home Screen's dark and tinted icon styles. The plain and origami ones stay as they are.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kettu 图标会跟随主屏幕的深色和着色样式，另外五款纯色图标保持不变。"
+            "value": "Kettu 图标会跟随主屏幕的深色和着色样式，其余纯色和折纸图标保持不变。"
           }
         }
       }
@@ -59512,6 +59512,166 @@
           "stringUnit": {
             "state": "translated",
             "value": "生效优先级：项目 › %@ › 全局。不同层级冲突时，优先级更高的记忆生效。"
+          }
+        }
+      }
+    },
+    "Classic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "经典"
+          }
+        }
+      }
+    },
+    "Origami": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸"
+          }
+        }
+      }
+    },
+    "Ink": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "墨黑"
+          }
+        }
+      }
+    },
+    "Paper": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "素纸"
+          }
+        }
+      }
+    },
+    "Orange Flat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扁平橙"
+          }
+        }
+      }
+    },
+    "Ink Sheets": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "叠纸黑"
+          }
+        }
+      }
+    },
+    "Paper Sheets": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "叠纸白"
+          }
+        }
+      }
+    },
+    "Origami Kettu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸橙"
+          }
+        }
+      }
+    },
+    "Origami Warm": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸暖杏"
+          }
+        }
+      }
+    },
+    "Origami Orange": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸白狐"
+          }
+        }
+      }
+    },
+    "Origami Ink": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸墨黑"
+          }
+        }
+      }
+    },
+    "Origami Paper": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸素纸"
+          }
+        }
+      }
+    },
+    "Origami Night": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸雪夜"
+          }
+        }
+      }
+    },
+    "Origami Sage": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸松青"
+          }
+        }
+      }
+    },
+    "Origami Indigo": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸靛蓝"
+          }
+        }
+      }
+    },
+    "Origami Rose": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折纸玫红"
           }
         }
       }
