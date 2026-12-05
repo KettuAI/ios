@@ -27,12 +27,14 @@ struct BotPage: View {
   private var online: Bool { host.state.isConnected }
 
   private var allRequests: [BotRequest] {
-    host.requests(forBot: botId).filter { $0.archivedAt == nil }
+    BotRequest.groupedAttempts(host.requests(forBot: botId)).rows.filter { $0.archivedAt == nil }
   }
 
   private var waitingTasksCount: Int {
     guard let bot else { return 0 }
-    let reqWait = allRequests.count { $0.status == .waitingUser || $0.status == .approvalTimeout }
+    let reqWait = allRequests.count {
+      $0.status == .waitingUser || ($0.status == .delivered && $0.awaitsDeliveryAction)
+    }
     return max(bot.needsYouCount, reqWait) + (bot.channelReplies?.count ?? 0) + (bot.grantAsks?.count ?? 0)
   }
 
