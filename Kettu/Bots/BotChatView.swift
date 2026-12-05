@@ -325,16 +325,16 @@ struct BotChatView: View {
         app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .tasks)))
       },
       onOpenProjects: {
-        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .resources)))
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .access)))
       },
       onOpenEntries: {
-        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .entries)))
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .triggers)))
       },
       onOpenActiveWork: { openActiveWork() },
       onTogglePause: { host.setBotPaused(bot.id, paused: !bot.paused) },
       onArchiveDone: { Task { await host.archiveDoneBotRequests(bot.id) } },
       onEditBot: {
-        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .role)))
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .brain)))
       },
       onRenameChat: (resolvedChat != nil && !isSoleEmptyChat)
         ? {
@@ -775,7 +775,7 @@ struct BotChatView: View {
         .layoutPriority(ComposerTrayPlaceLayout.hostNamePriority)
       let grantCount = bot.effectiveGrants.count
       Button {
-        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .resources)))
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .access)))
       } label: {
         TrayItem(
           title: grantCount == 0
@@ -869,10 +869,10 @@ struct BotChatView: View {
               "Outside group chats are capped at \(BotV2Labels.grantLevelTitle(ceiling)); higher modes are locked.")
           : String(
             localized:
-              "Applies to this Bot's chat in its workspace; work sessions dispatched to projects stay within Resources."
+              "Applies to this Bot's chat in its workspace; work sessions dispatched to projects stay within Access."
           )
         let footerActionTitle =
-          isOutside ? String(localized: "Settings › Entries") : String(localized: "Settings › Resources")
+          isOutside ? String(localized: "Settings › Triggers") : String(localized: "Settings › Access")
         ModeMenu(
           option: mode,
           running: false,

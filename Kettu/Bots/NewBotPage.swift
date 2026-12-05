@@ -19,7 +19,6 @@ struct NewBotPage: View {
   @State private var avatar: BotAvatar
   @State private var agentId: String
   @State private var model: String?
-  @State private var chatLevel: BotGrantLevel
   @State private var grants: [BotGrant]
   @State private var roleMarkdown: String
   @State private var limits: BotLimits
@@ -39,7 +38,6 @@ struct NewBotPage: View {
     _avatar = State(initialValue: prefill?.avatar ?? .preset(preset: .fox, palette: .fox))
     _agentId = State(initialValue: prefill?.agentId ?? "claude-code")
     _model = State(initialValue: prefill?.model)
-    _chatLevel = State(initialValue: BotView.defaultChatLevel)
     _grants = State(initialValue: prefill?.grants ?? [])
     _roleMarkdown = State(initialValue: prefill?.roleMarkdown ?? "")
     _limits = State(initialValue: prefill?.limits ?? .standard)
@@ -104,8 +102,8 @@ struct NewBotPage: View {
           .lineLimit(1...3)
       }
 
-      // 主电脑与运行时
-      Section("Computer & agent") {
+      // 主电脑与运行时（直接复用输入框原生权限模式，不再提供多余的 chatLevel 层级）
+      Section {
         if app.hosts.count > 1 {
           Picker("Home computer", selection: $selectedHostId) {
             ForEach(app.hosts) { h in
@@ -127,12 +125,10 @@ struct NewBotPage: View {
             }
           }
         }
-
-        Picker("Default chat level", selection: $chatLevel) {
-          ForEach(BotGrantLevel.allCases, id: \.self) { lvl in
-            Text(verbatim: BotV2Labels.grantLevelTitle(lvl)).tag(lvl)
-          }
-        }
+      } header: {
+        Text("Computer & agent")
+      } footer: {
+        Text("Direct chats follow the composer’s native permission mode; dispatched project work stays within Access.")
       }
 
       // 初始资源授权
@@ -229,7 +225,6 @@ struct NewBotPage: View {
     handleEdited = true
     description = BotV2Labels.exampleDescription(example.id)
     avatar = example.avatar
-    chatLevel = example.defaultChatLevel
     limits = example.limits
     roleMarkdown = BotV2Labels.exampleRoleMarkdown(example.id)
   }
@@ -248,8 +243,7 @@ struct NewBotPage: View {
       model: model,
       grants: grants,
       limits: limits,
-      roleMarkdown: roleMarkdown,
-      chatLevel: chatLevel
+      roleMarkdown: roleMarkdown
     )
     Task {
       defer { creating = false }

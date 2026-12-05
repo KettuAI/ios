@@ -230,7 +230,7 @@ struct HomeBotsSection: View {
       }
       .disabled(!live)
       Button {
-        app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .role)))
+        app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .brain)))
       } label: {
         Label("Bot settings", image: .settings)
       }
