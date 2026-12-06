@@ -528,7 +528,7 @@ public struct BuiltInSkill: Hashable, Sendable, Codable, Identifiable {
   public var id: String { name }
   public var name: String
   public var description: String
-  /// 宿主若返回显式启停状态则直接读取，否则结合 `MarketSettings.builtInSkillsOff` 判定。
+  /// 宿主若返回显式启停状态则直接读取，否则结合 `MarketSettings.disabledBuiltinSkills` 判定。
   public var enabled: Bool?
   public var on: Bool?
 
@@ -583,17 +583,37 @@ public struct McpStatus: Hashable, Sendable, Codable {
   public var places: [Place]
 }
 
-/// What Kettu keeps in the host settings' `marketplace`.
+/// 宿主机设置中保存的 `marketplace` 配置段。
 public struct MarketSettings: Hashable, Sendable, Codable {
   public var mcp: [MarketServer]
   public var skills: [MarketSkill]
-  /// 被用户关闭的 Kettu 内置 Skill 名称列表（兼容旧宿主缺失返回）。
-  public var builtInSkillsOff: [String]?
+  /// 被用户关闭的 Kettu 内置 Skill 名称列表（与桌面端 `settings-schema.ts` 的 `disabledBuiltinSkills` 保持一致）。
+  public var disabledBuiltinSkills: [String]?
 
-  public init(mcp: [MarketServer] = [], skills: [MarketSkill] = [], builtInSkillsOff: [String]? = nil) {
+  public init(mcp: [MarketServer] = [], skills: [MarketSkill] = [], disabledBuiltinSkills: [String]? = nil) {
     self.mcp = mcp
     self.skills = skills
-    self.builtInSkillsOff = builtInSkillsOff
+    self.disabledBuiltinSkills = disabledBuiltinSkills
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case mcp, skills, disabledBuiltinSkills, builtInSkillsOff
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    mcp = try container.decode([MarketServer].self, forKey: .mcp)
+    skills = try container.decode([MarketSkill].self, forKey: .skills)
+    disabledBuiltinSkills =
+      try container.decodeIfPresent([String].self, forKey: .disabledBuiltinSkills)
+      ?? container.decodeIfPresent([String].self, forKey: .builtInSkillsOff)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: CodingKeys.self)
+    try container.encode(mcp, forKey: .mcp)
+    try container.encode(skills, forKey: .skills)
+    try container.encodeIfPresent(disabledBuiltinSkills, forKey: .disabledBuiltinSkills)
   }
 }
 

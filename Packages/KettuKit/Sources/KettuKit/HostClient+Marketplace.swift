@@ -55,9 +55,9 @@ extension HostClient {
     try await updateMarketplace(["skills": try JSONValue(encoding: skills)])
   }
 
-  /// 更新被关闭的 Kettu 内置 Skills 列表。
-  public func setBuiltInSkillsOff(_ names: [String]) async throws -> MarketSettings {
-    try await updateMarketplace(["builtInSkillsOff": .array(names.map(JSONValue.string))])
+  /// 更新被关闭的 Kettu 内置 Skills 列表（对应桌面端 `marketplace.disabledBuiltinSkills`）。
+  public func setDisabledBuiltinSkills(_ names: [String]) async throws -> MarketSettings {
+    try await updateMarketplace(["disabledBuiltinSkills": .array(names.map(JSONValue.string))])
   }
 
   private func updateMarketplace(_ section: JSONObject) async throws -> MarketSettings {

@@ -181,7 +181,8 @@ struct BotAvatarPickerSheet: View {
             BotAvatarView(
               avatar: .preset(preset: item, palette: palette),
               size: 56,
-              ground: Palette.app
+              ground: Palette.app,
+              quiet: true
             )
             .overlay {
               if selected {
