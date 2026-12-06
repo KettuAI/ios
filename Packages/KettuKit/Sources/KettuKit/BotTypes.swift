@@ -272,7 +272,7 @@ public struct BotChannelBinding: Codable, Hashable, Sendable {
     self.replyMode = replyMode
     self.replyLength = replyLength
     self.scope = scope
-    self.maxLevel = maxLevel == .full ? .commands : maxLevel
+    self.maxLevel = maxLevel
     self.start = start
     self.project = project
   }
@@ -283,11 +283,7 @@ public struct BotChannelBinding: Codable, Hashable, Sendable {
     replyMode = try c.decodeIfPresent(String.self, forKey: .replyMode)
     replyLength = try c.decodeIfPresent(String.self, forKey: .replyLength)
     scope = try c.decodeIfPresent([String].self, forKey: .scope)
-    if let lvl = try c.decodeIfPresent(BotGrantLevel.self, forKey: .maxLevel) {
-      maxLevel = lvl == .full ? .commands : lvl
-    } else {
-      maxLevel = nil
-    }
+    maxLevel = try c.decodeIfPresent(BotGrantLevel.self, forKey: .maxLevel)
     start = try c.decodeIfPresent(BotChatStart.self, forKey: .start)
     project = try c.decodeIfPresent(BotChannelProject.self, forKey: .project)
   }
@@ -562,8 +558,7 @@ public struct BotChannelBindingPatch: Hashable, Sendable {
     if let replyLength { obj["replyLength"] = .string(replyLength) }
     if let scope { obj["scope"] = .array(scope.map(JSONValue.string)) }
     if let maxLevel {
-      let safe: BotGrantLevel = maxLevel == .full ? .commands : maxLevel
-      obj["maxLevel"] = .string(safe.rawValue)
+      obj["maxLevel"] = .string(maxLevel.rawValue)
     }
     if let start {
       if let s = start {
@@ -1156,11 +1151,10 @@ public struct BotView: Codable, Hashable, Sendable, Identifiable {
     return allChats.first { $0.sessionId == sessionId }
   }
 
-  /// 计算某条对话允许的最高级别（外部群受入口 `maxLevel` 上限限制且最高 `commands`，其余为 `full`）。
+  /// 计算某条对话允许的最高级别（外部渠道按入口 `maxLevel` 上限配置，缺省 `read`，可放开到 `full`；其余为 `full`）。
   public func chatCeiling(for chat: BotChat?) -> BotGrantLevel {
     guard let chat, chat.isOutsideGroup, let key = chat.channel?.channelKey else { return .full }
-    let maxLvl = channels?[key]?.maxLevel ?? .read
-    return BotGrantLevel.minLevel(maxLvl, .commands)
+    return channels?[key]?.maxLevel ?? .read
   }
 
   /// 计算某条对话实际生效的权限级别（永不超过其 ceiling）。
