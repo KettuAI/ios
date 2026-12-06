@@ -66389,6 +66389,186 @@
     },
     "dev": {
       "shouldTranslate": false
+    },
+    "By computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按电脑分组"
+          }
+        }
+      }
+    },
+    "Flat list": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平铺列表"
+          }
+        }
+      }
+    },
+    "Sort by": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序方式"
+          }
+        }
+      }
+    },
+    "Recent activity": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近活跃"
+          }
+        }
+      }
+    },
+    "Show empty projects": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示空项目"
+          }
+        }
+      }
+    },
+    "Expand all": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部展开"
+          }
+        }
+      }
+    },
+    "Synced with desktop": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "与桌面同步"
+          }
+        }
+      }
+    },
+    "Reorder target": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "排序对象"
+          }
+        }
+      }
+    },
+    "Double-tap to expand": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点两下以展开"
+          }
+        }
+      }
+    },
+    "Double-tap to collapse": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点两下以折叠"
+          }
+        }
+      }
+    },
+    "%lld empty hidden": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已隐藏 %lld 个空项目"
+          }
+        }
+      }
+    },
+    "Collapse %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折叠 %@"
+          }
+        }
+      }
+    },
+    "Expand %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开 %@"
+          }
+        }
+      }
+    },
+    "Show only %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅显示 %@"
+          }
+        }
+      }
+    },
+    "^[%lld project](inflect: true) with no sessions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个项目暂无会话"
+          }
+        }
+      }
+    },
+    "^[%lld project](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个项目"
+          }
+        }
+      }
+    },
+    "Applies to Home and the computer switcher on this iPhone. Offline computers can still be reordered.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用于此 iPhone 的首页与电脑切换器。离线的电脑同样可以调整顺序。"
+          }
+        }
+      }
+    },
+    "Flat order is saved on this iPhone across computers, without changing desktop project order.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平铺顺序仅保存在此 iPhone 上，支持跨电脑排列，不会改动各电脑桌面端的项目顺序。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

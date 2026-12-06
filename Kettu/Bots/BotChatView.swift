@@ -857,13 +857,13 @@ struct BotChatView: View {
         .transition(firstCardTransition(anchor: .bottomTrailing, scale: 0.96))
       } else if firstCard == .mode, let mode = options.first(where: { $0.category == .mode }) {
         let ceiling = header.chatCeiling
-        let isOutside = header.isOutsideGroup
+        let isOutsideCapped = header.isOutsideGroup && ceiling != .full
         let modeDisabled: ((String) -> Bool)? =
           ceiling != .full
           ? { !BotPermissionMode.isAllowed(agentId: agentId, mode: $0, ceiling: ceiling) }
           : nil
         let footerNote =
-          isOutside
+          isOutsideCapped
           ? String(
             localized:
               "Outside group chats are capped at \(BotV2Labels.grantLevelTitle(ceiling)); higher modes are locked.")
@@ -872,7 +872,7 @@ struct BotChatView: View {
               "Applies to this Bot's chat in its workspace; work sessions dispatched to projects stay within Access."
           )
         let footerActionTitle =
-          isOutside ? String(localized: "Settings › Triggers") : String(localized: "Settings › Access")
+          isOutsideCapped ? String(localized: "Settings › Triggers") : String(localized: "Settings › Access")
         ModeMenu(
           option: mode,
           running: false,
@@ -882,7 +882,7 @@ struct BotChatView: View {
           footerActionTitle: footerActionTitle,
           onFooterAction: {
             closeFirstCard()
-            if isOutside {
+            if isOutsideCapped {
               header.onOpenEntries()
             } else {
               header.onOpenProjects()

@@ -63,11 +63,16 @@ enum HomeBotOrder {
   }
 }
 
-/// 首页 Bot 横排：按本机保存顺序排列，超过五个横向滚动；点击头像固定推入方案 C 的 `BotPage`，
-/// 长按弹出快捷菜单（打开主页 / 新建对话 / 任务与空间 / 暂停恢复 / 设置）；下方附带 30 天闲置清理轻提示。
+/// 首页 Bot 横排（B3 方案）：顶部统一按本机保存顺序横向排列，多台电脑且看全部时在 Bot 名下方
+/// 附带轻量系统图标与电脑名；点击头像固定推入方案 C 的 `BotPage`，长按弹出快捷菜单（含编辑顺序入口）；
+/// 进入编辑排序态时支持跨主机自由左右拖拽排序。
 struct HomeBotsSection: View {
   let hosts: [HostModel]
   let editing: Bool
+  /// 当前视野包含多台电脑（顶栏为 All 且已配对超过一台），需在 Bot 名下方显示所属电脑。
+  var several = false
+  /// 从 Bot 长按菜单快捷进入首页排序编辑态。
+  var onEditOrder: (() -> Void)?
   @Environment(AppModel.self) private var app
   @AppStorage(HomeBotOrder.key) private var saved = ""
   @State private var idleCleanupOpen = false
@@ -75,38 +80,25 @@ struct HomeBotsSection: View {
   var body: some View {
     let bots = HomeBotOrder.ordered(
       hosts.flatMap { host in host.bots.map { HostBot(host: host, bot: $0) } }, saved: saved)
-    let creator = hosts.first { $0.state.isConnected }
+    let onlineHosts = hosts.filter { $0.state.isConnected }
+    let creator = onlineHosts.first
     let idleBots = computeIdleBots(from: bots)
     if !bots.isEmpty || creator != nil {
       VStack(alignment: .leading, spacing: 0) {
         SectionTitle(text: Text("Bots"), count: bots.isEmpty ? nil : bots.count) {
-          if !bots.isEmpty, let creator {
-            Button {
-              app.open(.newBot(NewBotRoute(hostId: creator.id)))
-            } label: {
-              Image(icon: .plus)
-                .font(Typography.icon(16))
-                .frame(width: 30, height: 22)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("New Bot")
+          if !editing && !bots.isEmpty && !onlineHosts.isEmpty {
+            newBotTrigger(onlineHosts: onlineHosts)
           }
         }
         ScrollView(.horizontal) {
           HStack(alignment: .top, spacing: 4) {
             ForEach(bots) { item in tile(item, shown: bots) }
-            if bots.isEmpty, let creator {
-              Button {
-                app.open(.newBot(NewBotRoute(hostId: creator.id)))
-              } label: {
-                HomeNewBotTile()
-              }
-              .buttonStyle(.plain)
+            if bots.isEmpty, !onlineHosts.isEmpty {
+              newBotTile(onlineHosts: onlineHosts)
             }
           }
           .padding(.horizontal, 12)
-          .padding(.top, 4)
+          .padding(.top, editing ? 7 : 4)
           .padding(.bottom, 2)
         }
         .scrollIndicators(.hidden)
@@ -119,6 +111,72 @@ struct HomeBotsSection: View {
       .sheet(isPresented: $idleCleanupOpen) {
         IdleBotsCleanupSheet(items: idleBots)
       }
+    }
+  }
+
+  /// 右上角新建 Bot 入口：仅一台在线电脑时直接进入新建页，多台在线时弹原生菜单选择目标电脑。
+  @ViewBuilder private func newBotTrigger(onlineHosts: [HostModel]) -> some View {
+    if onlineHosts.count == 1, let host = onlineHosts.first {
+      Button {
+        app.open(.newBot(NewBotRoute(hostId: host.id)))
+      } label: {
+        Image(icon: .plus)
+          .font(Typography.icon(16))
+          .frame(width: 30, height: 22)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("New Bot")
+    } else {
+      Menu {
+        ForEach(onlineHosts) { host in
+          Button {
+            app.open(.newBot(NewBotRoute(hostId: host.id)))
+          } label: {
+            Label {
+              Text(verbatim: host.displayName)
+            } icon: {
+              Image(host: host.info)
+            }
+          }
+        }
+      } label: {
+        Image(icon: .plus)
+          .font(Typography.icon(16))
+          .frame(width: 30, height: 22)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("New Bot")
+    }
+  }
+
+  /// 无 Bot 时的虚线新建占位块：多台在线主机时同样弹出目标主机选择菜单。
+  @ViewBuilder private func newBotTile(onlineHosts: [HostModel]) -> some View {
+    if onlineHosts.count == 1, let host = onlineHosts.first {
+      Button {
+        app.open(.newBot(NewBotRoute(hostId: host.id)))
+      } label: {
+        HomeNewBotTile()
+      }
+      .buttonStyle(.plain)
+    } else {
+      Menu {
+        ForEach(onlineHosts) { host in
+          Button {
+            app.open(.newBot(NewBotRoute(hostId: host.id)))
+          } label: {
+            Label {
+              Text(verbatim: host.displayName)
+            } icon: {
+              Image(host: host.info)
+            }
+          }
+        }
+      } label: {
+        HomeNewBotTile()
+      }
+      .buttonStyle(.plain)
     }
   }
 
@@ -179,8 +237,8 @@ struct HomeBotsSection: View {
 
   @ViewBuilder private func tile(_ item: HostBot, shown: [HostBot]) -> some View {
     if editing {
-      HomeBotTile(item: item)
-        .draggable(item.id) { HomeBotTile(item: item) }
+      HomeBotTile(item: item, showHost: several, editing: true)
+        .draggable(item.id) { HomeBotTile(item: item, showHost: several, editing: false) }
         .dropDestination(for: String.self) { ids, _ in
           guard let moving = ids.first, let next = HomeBotOrder.move(moving, to: item.id, shown: shown, saved: saved)
           else { return false }
@@ -191,7 +249,7 @@ struct HomeBotsSection: View {
       Button {
         app.open(BotRef(hostId: item.host.id, botId: item.bot.id))
       } label: {
-        HomeBotTile(item: item)
+        HomeBotTile(item: item, showHost: several, editing: false)
       }
       .buttonStyle(.plain)
       .contextMenu {
@@ -236,6 +294,15 @@ struct HomeBotsSection: View {
       }
       .disabled(!live)
     }
+    if let onEditOrder {
+      Section {
+        Button {
+          onEditOrder()
+        } label: {
+          Label("Edit order", image: .drag)
+        }
+      }
+    }
   }
 
   private func startNewChat(for item: HostBot) {
@@ -254,6 +321,8 @@ struct HomeBotsSection: View {
 /// seen, or that its work waits for another computer, whose system it shows; paused, it is gray.
 private struct HomeBotTile: View {
   let item: HostBot
+  var showHost = false
+  var editing = false
 
   private var bot: BotView { item.bot }
   private var host: HostModel { item.host }
@@ -273,7 +342,7 @@ private struct HomeBotTile: View {
       } else {
         .idle
       }
-    VStack(spacing: 6) {
+    VStack(spacing: 5) {
       BotAvatarView(
         avatar: bot.avatar,
         size: 54,
@@ -288,6 +357,22 @@ private struct HomeBotTile: View {
       )
       .grayscale(bot.paused ? 1 : 0)
       .opacity(faded ? 0.5 : 1)
+      .overlay {
+        if editing {
+          RoundedRectangle(cornerRadius: 15, style: .continuous)
+            .strokeBorder(Palette.control.opacity(0.35), lineWidth: 1.5)
+        }
+      }
+      .overlay(alignment: .topLeading) {
+        if editing {
+          Image(icon: .drag)
+            .font(Typography.icon(10.5))
+            .foregroundStyle(Palette.ink3)
+            .frame(width: 18, height: 18)
+            .raised(.card, in: Circle())
+            .offset(x: -4, y: -4)
+        }
+      }
       .overlay(alignment: .topTrailing) {
         if asks { AskDot(size: 12, ground: Palette.app).offset(x: 5, y: -5) }
       }
@@ -300,16 +385,33 @@ private struct HomeBotTile: View {
           corner { waitsFor.foregroundStyle(Palette.ink2) }
         }
       }
-      Text(verbatim: bot.name)
-        .font(Typography.scaled(12.5, relativeTo: .caption))
-        .foregroundStyle(Palette.ink2)
-        .lineLimit(1)
-        .frame(maxWidth: 68)
+      VStack(spacing: 1) {
+        Text(verbatim: bot.name)
+          .font(Typography.scaled(12.5, asks ? .medium : .regular, relativeTo: .caption))
+          .foregroundStyle(asks ? Palette.att : Palette.ink2)
+          .lineLimit(1)
+          .frame(maxWidth: 68)
+        if showHost {
+          HStack(spacing: 2.5) {
+            HostIcon(host.info, size: 9, relativeTo: .caption2)
+              .foregroundStyle(Palette.faint)
+              .fixedSize()
+            Text(verbatim: host.displayName)
+              .font(Typography.scaled(10.5, relativeTo: .caption2))
+              .foregroundStyle(Palette.faint)
+              .lineLimit(1)
+              .truncationMode(.tail)
+          }
+          .frame(maxWidth: 68)
+        }
+      }
     }
     .frame(width: 70)
     .contentShape(Rectangle())
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel(Text(verbatim: bot.name))
+    .accessibilityLabel(
+      showHost ? Text(verbatim: "\(bot.name), \(host.displayName)") : Text(verbatim: bot.name)
+    )
     .accessibilityValue(state(asks: asks, runs: runs))
   }
 
