@@ -424,7 +424,7 @@ enum BotDisplay {
     if let name = target.projectName?.trimmingCharacters(in: .whitespacesAndNewlines), !name.isEmpty {
       return name
     }
-    let last = (target.projectPath as NSString).lastPathComponent
+    let last = SessionLocationInfo.lastPathComponent(target.projectPath)
     return last.isEmpty ? target.projectPath : last
   }
 

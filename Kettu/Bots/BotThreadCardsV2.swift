@@ -317,7 +317,7 @@ struct BotTargetAccessCard: View {
 
   private var targetLabel: String {
     if let name = entry.requestedProjectName, !name.isEmpty { return name }
-    if let path = entry.requestedProjectPath, !path.isEmpty { return (path as NSString).lastPathComponent }
+    if let path = entry.requestedProjectPath, !path.isEmpty { return SessionLocationInfo.lastPathComponent(path) }
     return entry.hostName
   }
 
