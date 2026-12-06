@@ -44,6 +44,10 @@ enum ConversationItem: Identifiable, Equatable {
   case botDelivery(BotDeliveryEntry)
   /// An agent's card that creates, updates, deletes, or runs a routine, then its line.
   case routineChange(RoutineChangeEntry)
+  /// 普通会话的托管 SSH 访问申请、命令执行审批与主机指纹阻断卡片。
+  case sshAccess(SshAccessEntry)
+  case sshExec(SshExecEntry)
+  case sshAlert(SshAlertEntry)
   case genui(GenUiEntry)
   case takeover(TakeoverEntry)
   case hostRequest(HostRequestEntry)
@@ -107,6 +111,9 @@ enum ConversationItem: Identifiable, Equatable {
     case .botEvent(let e): e.id
     case .botDelivery(let e): e.id
     case .routineChange(let e): e.id
+    case .sshAccess(let e): e.id
+    case .sshExec(let e): e.id
+    case .sshAlert(let e): e.id
     case .genui(let e): e.id
     case .takeover(let e): e.id
     case .hostRequest(let e): e.id
@@ -223,6 +230,9 @@ enum ConversationItem: Identifiable, Equatable {
       case .botEvent(let e): items.append(.botEvent(e))
       case .botDelivery(let e): items.append(.botDelivery(e))
       case .routineChange(let e): items.append(.routineChange(e))
+      case .sshAccess(let e): items.append(.sshAccess(e))
+      case .sshExec(let e): items.append(.sshExec(e))
+      case .sshAlert(let e): items.append(.sshAlert(e))
       case .genui(let e): items.append(.genui(e))
       case .unsupported(let id, let kind): items.append(.unsupported(id: id, kind: kind))
       case .tool, .thought, .plan: break

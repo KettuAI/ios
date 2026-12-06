@@ -66839,6 +66839,676 @@
           }
         }
       }
+    },
+    "List managed SSH servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列出托管 SSH 服务器"
+          }
+        }
+      }
+    },
+    "Request SSH access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申请 SSH 访问授权"
+          }
+        }
+      }
+    },
+    "Read remote SSH file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读取远程 SSH 文件"
+          }
+        }
+      }
+    },
+    "Run SSH command": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "执行 SSH 命令"
+          }
+        }
+      }
+    },
+    "Read + Exec": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只读 + 执行"
+          }
+        }
+      }
+    },
+    "Show fewer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起列表"
+          }
+        }
+      }
+    },
+    "Show %lld more servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开其余 %lld 台服务器"
+          }
+        }
+      }
+    },
+    "Command copied.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制命令。"
+          }
+        }
+      }
+    },
+    "Lease duration": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授权时长"
+          }
+        }
+      }
+    },
+    "Allow access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许访问"
+          }
+        }
+      }
+    },
+    "Allow read-only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅允许只读"
+          }
+        }
+      }
+    },
+    "High risk": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "高危命令"
+          }
+        }
+      }
+    },
+    "Full Access guard": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full Access 强门禁"
+          }
+        }
+      }
+    },
+    "Canary server": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "试跑服务器"
+          }
+        }
+      }
+    },
+    "%lld servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 台服务器"
+          }
+        }
+      }
+    },
+    "Host": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机"
+          }
+        }
+      }
+    },
+    "Expected fingerprint": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已固定指纹"
+          }
+        }
+      }
+    },
+    "Received fingerprint": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实际收到指纹"
+          }
+        }
+      }
+    },
+    "SSH access request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 访问申请"
+          }
+        }
+      }
+    },
+    "%@ requests SSH access": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 请求 SSH 访问"
+          }
+        }
+      }
+    },
+    "%lld servers on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 上的 %1$lld 台服务器"
+          }
+        }
+      }
+    },
+    "Includes production servers. Every production command will still ask for approval, even in Full Access mode.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含生产环境服务器。所有生产命令仍需逐条弹窗审批（即使处于 Full Access 模式）。"
+          }
+        }
+      }
+    },
+    "Granted %@ SSH access to %lld servers (%@)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已授予 %2$lld 台服务器的 SSH %1$@ 访问（%3$@）"
+          }
+        }
+      }
+    },
+    "Revoked SSH access to %lld servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已撤销 %lld 台服务器的 SSH 访问"
+          }
+        }
+      }
+    },
+    "Denied SSH access to %lld servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拒绝 %lld 台服务器的 SSH 访问"
+          }
+        }
+      }
+    },
+    "SSH access request timed out": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 访问申请已超时"
+          }
+        }
+      }
+    },
+    "SSH access request cancelled": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 访问申请已取消"
+          }
+        }
+      }
+    },
+    "SSH access revoked and connections closed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已撤销 SSH 授权并强制断开连接。"
+          }
+        }
+      }
+    },
+    "SSH command approval": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 命令执行审批"
+          }
+        }
+      }
+    },
+    "Run SSH command on %lld servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %lld 台服务器执行 SSH 命令"
+          }
+        }
+      }
+    },
+    "Requested by %@ via %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 %1$@ 经 %2$@ 发起"
+          }
+        }
+      }
+    },
+    "Potentially destructive command detected — review carefully before running.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测到潜在破坏性命令，请在执行前仔细核对目标主机与参数。"
+          }
+        }
+      }
+    },
+    "Run on 1 canary server first, then confirm rollout": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先在 1 台试跑，确认输出后再全量执行"
+          }
+        }
+      }
+    },
+    "Run canary on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "先在 %@ 试跑"
+          }
+        }
+      }
+    },
+    "Run on all %lld servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在全部 %lld 台执行"
+          }
+        }
+      }
+    },
+    "Running canary on %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在 %@ 上试跑命令…"
+          }
+        }
+      }
+    },
+    "Running across servers (%lld/%lld)…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在批量执行（已完成 %1$lld/%2$lld）…"
+          }
+        }
+      }
+    },
+    "SSH canary verification": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 试跑结果确认"
+          }
+        }
+      }
+    },
+    "Canary succeeded on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 试跑成功"
+          }
+        }
+      }
+    },
+    "Canary failed on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 试跑失败"
+          }
+        }
+      }
+    },
+    "exit %@ · %@ ms · %lld remaining": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出码 %1$@ · %2$@ ms · 剩余 %3$lld 台"
+          }
+        }
+      }
+    },
+    "Command produced no output.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "命令无输出内容。"
+          }
+        }
+      }
+    },
+    "The canary server failed. Aborting is recommended before affecting remaining servers.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "试跑节点执行失败，建议立即中止，避免故障扩散至其余服务器。"
+          }
+        }
+      }
+    },
+    "Abort rollout": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中止全量执行"
+          }
+        }
+      }
+    },
+    "Continue anyway (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略失败并继续（%lld 台）"
+          }
+        }
+      }
+    },
+    "Abort (%lld skipped)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中止（跳过其余 %lld 台）"
+          }
+        }
+      }
+    },
+    "Continue on remaining %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续执行其余 %lld 台"
+          }
+        }
+      }
+    },
+    "SSH command succeeded on %lld servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 命令已在 %lld 台服务器执行成功"
+          }
+        }
+      }
+    },
+    "SSH command finished: %lld succeeded, %lld failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 命令执行完成：成功 %1$lld 台，失败 %2$lld 台"
+          }
+        }
+      }
+    },
+    "Circuit breaker tripped: %lld ok, %lld failed, %lld skipped": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已触发自动熔断：成功 %1$lld 台，失败 %2$lld 台，跳过 %3$lld 台"
+          }
+        }
+      }
+    },
+    "Aborted rollout after canary": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "试跑后已中止全量执行"
+          }
+        }
+      }
+    },
+    "SSH command cancelled": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消 SSH 命令执行"
+          }
+        }
+      }
+    },
+    "SSH command approval timed out": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 命令审批已超时"
+          }
+        }
+      }
+    },
+    "SSH command interrupted": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 命令执行已中断"
+          }
+        }
+      }
+    },
+    "exit %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出码 %lld"
+          }
+        }
+      }
+    },
+    "failed (%@)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失败（%@）"
+          }
+        }
+      }
+    },
+    "skipped": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过"
+          }
+        }
+      }
+    },
+    "Blocked: SSH host key changed for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已阻断：%@ 主机公钥指纹发生变更"
+          }
+        }
+      }
+    },
+    "The remote host presented a different SSH public key than pinned. Connection aborted to protect against MITM attacks.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程主机返回的 SSH 公钥与本机固定指纹不一致。已强制中止连接以防中间人攻击。"
+          }
+        }
+      }
+    },
+    "Inspect this host in Settings › SSH servers on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请前往 %@ 的「设置 › SSH 服务器」核查该主机指纹。"
+          }
+        }
+      }
+    },
+    "Blocked: unverified SSH host %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已阻断：未验证的 SSH 主机 %@"
+          }
+        }
+      }
+    },
+    "Verify and trust the fingerprint of %@ in Settings › SSH servers on %@ before agents can connect.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在 %2$@ 的「设置 › SSH 服务器」中测试并信任 %1$@ 的主机指纹，智能体才能发起连接。"
+          }
+        }
+      }
+    },
+    "SSH access to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "申请 SSH 访问 %@"
+          }
+        }
+      }
+    },
+    "access SSH server %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访问 SSH 服务器 %@"
+          }
+        }
+      }
+    },
+    "access %lld SSH servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访问 %lld 台 SSH 服务器"
+          }
+        }
+      }
+    },
+    "run an SSH command on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 执行 SSH 命令"
+          }
+        }
+      }
+    },
+    "run an SSH command on %lld servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %lld 台服务器执行 SSH 命令"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
