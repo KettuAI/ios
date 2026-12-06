@@ -263,16 +263,28 @@ private struct HomeBotTile: View {
     let runs = bot.activeCount > 0 || bot.status == .running
     let waitsFor = bot.pendingHostCount > 0 ? waitingHost : nil
     let faded = bot.paused || host.isOffline || (waitsFor != nil && !runs)
+    let tileStatus: BotStatus =
+      if bot.paused {
+        .paused
+      } else if asks {
+        .needsYou
+      } else if runs {
+        .running
+      } else {
+        .idle
+      }
     VStack(spacing: 6) {
       BotAvatarView(
         avatar: bot.avatar,
         size: 54,
+        status: tileStatus,
         unread: bot.unread,
         isPrivate: bot.isPrivate,
         offline: host.isOffline,
         host: host,
         botId: bot.id,
-        fallbackName: bot.name
+        fallbackName: bot.name,
+        showStatusDot: false
       )
       .grayscale(bot.paused ? 1 : 0)
       .opacity(faded ? 0.5 : 1)

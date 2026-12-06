@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -746,6 +747,59 @@ import Testing
     #expect(try await legacyClient.botWorkspaceList("bot-1").entries.isEmpty)
     #expect(try await legacyClient.botWorkspaceClean("bot-1") == 0)
     #expect(try await legacyClient.botWorkspaceReveal("bot-1") == false)
+  }
+
+  @Test func fallsBackToLegacyAvatarPresetOnOlderHosts() async throws {
+    #expect(BotAvatarPreset.fox.legacyRawValue == "architect")
+    #expect(BotAvatarPreset.whale.legacyRawValue == "spark")
+    #expect(BotAvatarPreset.owl.legacyRawValue == "owl")
+    #expect(BotAvatarPreset.turtle.legacyRawValue == "scribe")
+
+    let sent = Mutex<[String]>([])
+    let minimalBot: JSONValue = [
+      "id": "bot-1",
+      "name": "Fox",
+      "handle": "fox",
+      "description": "",
+      "avatar": ["kind": "preset", "preset": "architect", "palette": "fox"],
+      "agentId": "claude-code",
+      "targets": [],
+      "scope": ["level": "read", "web": false],
+      "limits": ["maxConcurrent": 2, "maxDaily": 20, "timeLimitMinutes": 30],
+      "status": "idle",
+      "needsYouCount": 0,
+      "activeCount": 0,
+      "todayCount": 0,
+      "unread": false,
+      "mainSessionId": "s-1",
+      "createdAt": 1,
+      "updatedAt": 1,
+    ]
+    let channel = RecordingChannel { method, params in
+      let preset: String? =
+        if method == "bots.create" {
+          params["avatar"]?["preset"]?.stringValue
+        } else {
+          params["changes"]?["avatar"]?["preset"]?.stringValue
+        }
+      if let preset {
+        sent.withLock { $0.append(preset) }
+        if preset == "fox" || preset == "turtle" {
+          throw HostRequestError(code: "invalid_params", message: "Unknown avatar preset: \(preset)")
+        }
+      }
+      return minimalBot
+    }
+    let client = HostClient(channel: channel)
+    let draft = BotDraft(
+      name: "Fox",
+      avatar: .preset(preset: .fox, palette: .fox),
+      agentId: "claude-code"
+    )
+    _ = try await client.createBot(draft)
+    _ = try await client.updateBot("bot-1", changes: BotChanges(avatar: .preset(preset: .turtle, palette: .sage)))
+
+    #expect(sent.withLock { $0 } == ["fox", "architect", "turtle", "scribe"])
   }
 }
 

@@ -249,15 +249,15 @@ private func j(_ value: JSONValue) -> JSONValue { value }
       asked[6].params == ["patch": ["serverId": "s", "values": ["DATABASE_URL": "postgres://", "OLD": nil]]])
   }
 
-  @Test func writesBuiltInSkillsOffListThroughSettingsPatch() async throws {
+  @Test func writesDisabledBuiltinSkillsListThroughSettingsPatch() async throws {
     let settings: JSONValue = [
-      "marketplace": ["mcp": [], "skills": [], "builtInSkillsOff": ["kettu-browser"]]
+      "marketplace": ["mcp": [], "skills": [], "disabledBuiltinSkills": ["kettu-browser"]]
     ]
     let channel = RecordingChannel(["settings.update": settings])
     let client = HostClient(channel: channel)
-    let updated = try await client.setBuiltInSkillsOff(["kettu-browser"])
-    #expect(updated.builtInSkillsOff == ["kettu-browser"])
+    let updated = try await client.setDisabledBuiltinSkills(["kettu-browser"])
+    #expect(updated.disabledBuiltinSkills == ["kettu-browser"])
     #expect(channel.requests.last?.method == "settings.update")
-    #expect(channel.requests.last?.params == ["patch": ["marketplace": ["builtInSkillsOff": ["kettu-browser"]]]])
+    #expect(channel.requests.last?.params == ["patch": ["marketplace": ["disabledBuiltinSkills": ["kettu-browser"]]]])
   }
 }

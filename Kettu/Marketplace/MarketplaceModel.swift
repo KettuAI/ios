@@ -476,16 +476,31 @@ final class MarketplaceModel {
 
   /// 判断 Kettu 内置 Skill 当前是否处于启用状态。
   func isBuiltInSkillOn(_ skill: BuiltInSkill) -> Bool {
-    if let off = kept?.builtInSkillsOff { return !off.contains(skill.name) }
+    if let off = kept?.disabledBuiltinSkills { return !off.contains(skill.name) }
     return skill.isEnabled
   }
 
-  /// 切换单个 Kettu 内置 Skill 的启停状态，并回写宿主设置。
+  /// 切换单个 Kettu 内置 Skill 的启停状态，并回写宿主设置与本地列表快照。
   func setBuiltInSkill(_ skill: BuiltInSkill, on: Bool) async {
-    var off = Set(kept?.builtInSkillsOff ?? [])
+    var off: Set<String>
+    if let keptOff = kept?.disabledBuiltinSkills {
+      off = Set(keptOff)
+    } else {
+      off = Set((skills?.builtIn ?? []).filter { !$0.isEnabled }.map(\.name))
+    }
     if on { off.remove(skill.name) } else { off.insert(skill.name) }
     do {
-      kept = try await host.client.setBuiltInSkillsOff(off.sorted())
+      let updated = try await host.client.setDisabledBuiltinSkills(off.sorted())
+      kept = updated
+      // 桌面端在全部开启时会删除 disabledBuiltinSkills 键返回 nil，需同步刷新本地 builtIn 快照防回弹。
+      let resolvedOff = Set(updated.disabledBuiltinSkills ?? [])
+      if var currentSkills = skills, var builtIn = currentSkills.builtIn {
+        for idx in builtIn.indices {
+          builtIn[idx].enabled = !resolvedOff.contains(builtIn[idx].name)
+        }
+        currentSkills.builtIn = builtIn
+        skills = currentSkills
+      }
     } catch {
       show(String(localized: "Couldn't change \(skill.name): \(error.localizedDescription)"), ok: false)
     }
