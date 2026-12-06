@@ -2159,6 +2159,16 @@
         }
       }
     },
+    "%@ limit, %lld%% left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 限额，剩余 %2$lld%%"
+          }
+        }
+      }
+    },
     "%@ limit, %lld%% used": {
       "localizations": {
         "zh-Hans": {
