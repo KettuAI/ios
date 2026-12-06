@@ -412,9 +412,12 @@ struct SessionScreen: View {
           finder: finder,
           track: track,
           outlineTrailingClearance: outlineTrailingClearance,
+          outlineTopClearance: outlineTopClearance,
           outlineAnchor: outlineAnchor,
           drawnLive: drawnLive,
           isStep: isStep,
+          hasTaskCrumb: hasTaskCrumb,
+          taskCrumbView: hasTaskCrumb ? AnyView(taskCrumb) : nil,
           plan: plan,
           phase: phase,
           planPopoverWidth: planPopoverWidth,
@@ -424,6 +427,7 @@ struct SessionScreen: View {
           backOnline: $backOnline,
           planOpen: $planOpen,
           jump: jump,
+          closeFind: closeFind,
           messageTime: messageTime,
           scrub: scrub,
           reveal: reveal,
@@ -433,9 +437,6 @@ struct SessionScreen: View {
           }
         )
       )
-      // Reserve native safeAreaBar for FindBar and workflow task crumbs; PlanStrip floats inside
-      // the conversation overlay so the top scroll-edge backdrop never masks thread content behind it.
-      .kettuSafeAreaBar(edge: .top) { threadTopBar }
       .task(id: model.finding ? finder.query : nil) {
         guard model.finding else { return }
         await finder.search(model)
@@ -451,10 +452,15 @@ struct SessionScreen: View {
     // Only the blocks that can be on screen at the end rise, top to bottom, 20 ms apart.
     let firstRising = max(0, items.count - 14)
     let shown = entered || reduceMotion
+    let showsFloatingFind = model.finding
+    let showsFloatingTaskCrumb = !model.finding && !showsConnectionCapsule && hasTaskCrumb
     let showsFloatingPlan = !model.finding && plan != nil
+    // 为顶部悬浮胶囊（重连、页内查找、工作流面包屑、计划条）预留滚动内容起始边距，避免遮挡首条消息或搜索命中项。
     let topMargin: CGFloat =
       8
       + (showsConnectionCapsule ? 40 : 0)
+      + (showsFloatingFind ? 48 : 0)
+      + (showsFloatingTaskCrumb ? 42 : 0)
       + (showsFloatingPlan ? 42 : 0)
     // A List, whose cells size themselves: a LazyVStack in a ScrollView livelocked its layout at
     // full CPU when scrolled, its estimates for rows taller than the screen never settling.
@@ -594,24 +600,18 @@ struct SessionScreen: View {
       || (backOnline && isStep)
   }
 
-  @ViewBuilder
-  private var threadTopBar: some View {
-    if model.finding {
-      FindBar(finder: finder, move: {}) {
-        // Release focus and schedule a keyboard reconcile so third-party IMEs do not leave a stale bottom gap.
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-        withAnimation(.easeOut(duration: 0.18)) { model.finding = false }
-        finder.query = ""
-        keyboard.scheduleReconcile(delayMilliseconds: 120)
-      }
-      .padding(.top, 6)
-      .transition(.opacity)
-    } else if hasTaskCrumb {
-      taskCrumb
-        .frame(maxWidth: .infinity)
-        .padding(.top, 6)
-        .padding(.bottom, 6)
-    }
+  /// 页内查找开启时为右侧大纲条预留的顶部避让高度，防止大纲刻度与触控热区压住 FindBar 右侧关闭按钮。
+  private var outlineTopClearance: CGFloat {
+    guard model.finding else { return 0 }
+    return 8 + (showsConnectionCapsule ? 40 : 0) + 48
+  }
+
+  /// 关闭页内查找：先释放输入框焦点并调度键盘对账，避免第三方输入法（如微信输入法）残留底部空白。
+  private func closeFind() {
+    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+    withAnimation(.easeOut(duration: 0.18)) { model.finding = false }
+    finder.query = ""
+    keyboard.scheduleReconcile(delayMilliseconds: 120)
   }
 
   @ViewBuilder
@@ -706,10 +706,8 @@ struct SessionScreen: View {
     }
   }
 
-  /// The crumb under the title to the task: a step's own, or the one this session's card started,
-  /// with how far it got or how it ended. It keeps its room while the connection capsule covers it.
+  /// 顶部工作流任务面包屑胶囊：展示所属任务及当前步骤进度，连接状态胶囊显示时由顶栈自动避让。
   @ViewBuilder private var taskCrumb: some View {
-    let covered = showsConnectionCapsule
     Group {
       if let step, let task = step.summary {
         StepTaskCapsule(
@@ -722,7 +720,6 @@ struct SessionScreen: View {
         StepTaskCapsule(task: task) { openTask(task.id) }
       }
     }
-    .opacity(covered ? 0 : 1)
     .transition(.opacity)
   }
 
@@ -2140,7 +2137,7 @@ private struct SessionPresentationAndPresenceModifier: ViewModifier {
   }
 }
 
-/// Thread-level overlays (jump chip, floating plan/connection capsules, loading indicator, outline scrubber/list).
+/// 对话级悬浮层（跳底胶囊、顶部悬浮条栈、历史加载指示、大纲进度条与列表）。
 private struct SessionConversationOverlaysModifier: ViewModifier {
   let thread: ThreadState
   let model: SessionModel
@@ -2152,9 +2149,12 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
   let finder: SessionFinder
   let track: OutlineTrack
   let outlineTrailingClearance: CGFloat
+  let outlineTopClearance: CGFloat
   let outlineAnchor: CGFloat
   let drawnLive: String?
   let isStep: Bool
+  let hasTaskCrumb: Bool
+  let taskCrumbView: AnyView?
   let plan: PlanEntry?
   let phase: PlanPhase
   let planPopoverWidth: CGFloat
@@ -2164,6 +2164,7 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
   @Binding var backOnline: Bool
   @Binding var planOpen: Bool
   let jump: () -> Void
+  let closeFind: () -> Void
   let messageTime: (String) -> Double?
   let scrub: (String) -> Void
   let reveal: (String, Int?) -> Void
@@ -2176,6 +2177,10 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
 
   private var showsFloatingPlan: Bool {
     !model.finding && plan != nil
+  }
+
+  private var showsFloatingTaskCrumb: Bool {
+    !model.finding && !showsConnectionCapsule && hasTaskCrumb && taskCrumbView != nil
   }
 
   func body(content: Content) -> some View {
@@ -2214,6 +2219,7 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
             rows: outline.rows, track: track,
             hits: model.finding ? Set(finder.matches) : [], pinned: model.finding || outlineOpen,
             trailingClearance: outlineTrailingClearance,
+            topClearance: outlineTopClearance,
             time: messageTime, held: $outlineHeld,
             pass: { scrub($0) },
             land: { reveal($0, outline.pos(of: $0)) },
@@ -2254,9 +2260,10 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
       }
   }
 
-  /// Top-anchored floating stack over the scrolling thread so capsules never extend the top scroll-edge mask.
+  /// 统一悬浮在对话列表安全区顶部的胶囊栈（重连、页内查找、工作流面包屑、计划条与历史加载），
+  /// 规避 iOS 26/27 原生 safeAreaBar 与液态玻璃导航栏融合叠压及扩展滚动遮罩的问题。
   private var topFloatingStack: some View {
-    let hasTopCapsule = showsConnectionCapsule || showsFloatingPlan
+    let hasTopCapsule = showsConnectionCapsule || model.finding || showsFloatingTaskCrumb || showsFloatingPlan
     return VStack(spacing: 6) {
       if !model.host.state.isConnected,
         model.host.signal == .failed || (isStep && model.host.signal != .offline)
@@ -2265,9 +2272,17 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
       } else if backOnline, isStep {
         ConnectionCapsule(host: model.host, back: true).transition(.opacity)
       }
-      if !model.finding, let plan {
-        PlanStrip(plan: plan, phase: phase, popoverWidth: planPopoverWidth, open: $planOpen)
+      if model.finding {
+        FindBar(finder: finder, move: {}, close: closeFind)
           .transition(.opacity)
+      } else {
+        if showsFloatingTaskCrumb, let taskCrumbView {
+          taskCrumbView
+        }
+        if let plan {
+          PlanStrip(plan: plan, phase: phase, popoverWidth: planPopoverWidth, open: $planOpen)
+            .transition(.opacity)
+        }
       }
       if model.loadingOlder {
         ProgressView()
@@ -2279,6 +2294,7 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
     .padding(.top, 8)
     .animation(.easeOut(duration: 0.2), value: plan == nil)
     .animation(.easeOut(duration: 0.2), value: model.finding)
+    .animation(.easeOut(duration: 0.2), value: hasTaskCrumb)
     .animation(.easeOut(duration: 0.2), value: offline)
     .animation(.easeOut(duration: 0.2), value: model.host.signal)
     .animation(.easeOut(duration: 0.2), value: backOnline)
@@ -2383,7 +2399,7 @@ private struct SessionListScrollModifier: ViewModifier {
         underBar = now
       }
       .overlay(alignment: .top) {
-        // Only draw the top fade on iOS 18; iOS 26+ relies on safeAreaBar and liquid glass navigation chrome.
+        // 仅在 iOS 18 绘制顶部白底渐隐层；iOS 26+ 统一依赖液态玻璃导航栏自然承接滚动边缘。
         if #unavailable(iOS 26.0) {
           TopBarGround(shown: underBar)
         }
