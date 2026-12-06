@@ -41,6 +41,10 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
   case botEvent(BotEventEntry)
   case botDelivery(BotDeliveryEntry)
   case routineChange(RoutineChangeEntry)
+  /// 普通会话的托管 SSH 访问申请、命令执行审批与主机指纹阻断卡片。
+  case sshAccess(SshAccessEntry)
+  case sshExec(SshExecEntry)
+  case sshAlert(SshAlertEntry)
   case genui(GenUiEntry)
   case unsupported(id: String, kind: String)
 
@@ -84,6 +88,9 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
     case .botEvent(let e): e.id
     case .botDelivery(let e): e.id
     case .routineChange(let e): e.id
+    case .sshAccess(let e): e.id
+    case .sshExec(let e): e.id
+    case .sshAlert(let e): e.id
     case .genui(let e): e.id
     case .unsupported(let id, _): id
     }
@@ -134,6 +141,9 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
     case "bot_event": self = decode(ThreadEntry.botEvent)
     case "bot_delivery": self = decode(ThreadEntry.botDelivery)
     case "routine_change": self = decode(ThreadEntry.routineChange)
+    case "ssh_access": self = decode(ThreadEntry.sshAccess)
+    case "ssh_exec": self = decode(ThreadEntry.sshExec)
+    case "ssh_alert": self = decode(ThreadEntry.sshAlert)
     case "genui": self = decode(ThreadEntry.genui)
     // A session the agent started draws as one of its sub-sessions does.
     case "session_started": self = decode(ThreadEntry.subagent)

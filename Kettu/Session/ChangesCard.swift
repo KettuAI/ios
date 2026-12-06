@@ -88,7 +88,7 @@ struct ChangesCard: View {
   private func fileRow(_ file: FileChange) -> some View {
     let open = opened.contains(file.path)
     let path = ToolEntry.relative(file.path, to: model.folder)
-    let name = (path as NSString).lastPathComponent
+    let name = SessionLocationInfo.lastPathComponent(path)
     let folder = String(path.dropLast(name.count))
     return Button {
       if open { opened.remove(file.path) } else { opened.insert(file.path) }

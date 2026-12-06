@@ -280,4 +280,101 @@ struct ExternalNavigationPlanTests {
     #expect(ExternalNavigationPlanner.waitingPermissionCountElsewhere(totalCount: 0, excludedCount: 2) == 0)
     #expect(ExternalNavigationPlanner.waitingPermissionCountElsewhere(totalCount: 2, excludedCount: -1) == 2)
   }
+
+  // MARK: 展开树模式外部导航栈与自动展开判定
+
+  @Test func treeModeRegularProjectAndScratchSessionsLandDirectlyUnderHome() {
+    let projectContext = ExternalSessionContext(
+      hostId: "mac", sessionId: "s1", origin: .user, projectPath: "/repo/ios", projectKnown: true)
+    let projectAction = ExternalNavigationPlanner.planSession(
+      currentTab: .sessions, currentStacks: [:], hostId: "mac", sessionId: "s1",
+      context: projectContext, projectStyle: .tree)
+    #expect(
+      projectAction
+        == .replace(
+          tab: .sessions,
+          stack: [.session(hostId: "mac", sessionId: "s1")],
+          needsBackfill: false))
+    #expect(
+      ExternalNavigationPlanner.projectFoldKeyToExpand(context: projectContext, projectStyle: .tree)
+        == "project:mac//repo/ios")
+    #expect(ExternalNavigationPlanner.projectFoldKeyToExpand(context: projectContext, projectStyle: .drilldown) == nil)
+
+    let scratchContext = ExternalSessionContext(
+      hostId: "mac", sessionId: "s2", origin: .user, scratch: true)
+    let scratchAction = ExternalNavigationPlanner.planSession(
+      currentTab: .sessions, currentStacks: [:], hostId: "mac", sessionId: "s2",
+      context: scratchContext, projectStyle: .tree)
+    #expect(
+      scratchAction
+        == .replace(
+          tab: .sessions,
+          stack: [.session(hostId: "mac", sessionId: "s2")],
+          needsBackfill: false))
+    #expect(
+      ExternalNavigationPlanner.projectFoldKeyToExpand(context: scratchContext, projectStyle: .tree)
+        == "project:mac/:none")
+  }
+
+  @Test func treeModeKeepsBotWorkflowAndRoutineStacksUnchanged() {
+    let botWork = ExternalSessionContext(
+      hostId: "linux", sessionId: "bw-1", origin: .botWork, projectPath: "/srv/api",
+      botId: "bot-1", botHomeHostId: "mac", projectKnown: true, botKnown: true)
+    #expect(
+      ExternalNavigationPlanner.planSession(
+        currentTab: .sessions, currentStacks: [:], hostId: "linux", sessionId: "bw-1",
+        context: botWork, projectStyle: .tree)
+        == .replace(
+          tab: .sessions,
+          stack: [.bot(hostId: "mac", botId: "bot-1"), .session(hostId: "linux", sessionId: "bw-1")],
+          needsBackfill: false))
+    #expect(ExternalNavigationPlanner.projectFoldKeyToExpand(context: botWork, projectStyle: .tree) == nil)
+
+    let taskStep = ExternalSessionContext(
+      hostId: "mac", sessionId: "step-1", origin: .task, projectPath: "/repo/kettu",
+      taskId: "task-9", projectKnown: true)
+    #expect(
+      ExternalNavigationPlanner.planSession(
+        currentTab: .sessions, currentStacks: [:], hostId: "mac", sessionId: "step-1",
+        context: taskStep, projectStyle: .tree)
+        == .replace(
+          tab: .sessions,
+          stack: [
+            .project(hostId: "mac", path: "/repo/kettu"),
+            .task(hostId: "mac", taskId: "task-9"),
+            .session(hostId: "mac", sessionId: "step-1"),
+          ],
+          needsBackfill: false))
+    #expect(ExternalNavigationPlanner.projectFoldKeyToExpand(context: taskStep, projectStyle: .tree) == nil)
+
+    let routine = ExternalSessionContext(
+      hostId: "mac", sessionId: "run-1", origin: .routine, routineId: "r-1")
+    #expect(
+      ExternalNavigationPlanner.planSession(
+        currentTab: .sessions, currentStacks: [:], hostId: "mac", sessionId: "run-1",
+        context: routine, projectStyle: .tree)
+        == .replace(
+          tab: .routines,
+          stack: [.routine(hostId: "mac", routineId: "r-1"), .routineRun(hostId: "mac", sessionId: "run-1")],
+          needsBackfill: false))
+    #expect(ExternalNavigationPlanner.projectFoldKeyToExpand(context: routine, projectStyle: .tree) == nil)
+  }
+
+  @Test func treeModeBackfillSkipsProjectParentForRegularSessions() {
+    let regular = ExternalSessionContext(
+      hostId: "mac", sessionId: "s-new", origin: .user, projectPath: "/repo/ios", projectKnown: true)
+    #expect(
+      ExternalNavigationPlanner.backfillSession(
+        tab: .sessions,
+        currentStack: [.session(hostId: "mac", sessionId: "s-new")],
+        context: regular,
+        projectStyle: .tree) == nil)
+    #expect(
+      ExternalNavigationPlanner.backfillSession(
+        tab: .sessions,
+        currentStack: [.session(hostId: "mac", sessionId: "s-new")],
+        context: regular,
+        projectStyle: .drilldown)
+        == [.project(hostId: "mac", path: "/repo/ios"), .session(hostId: "mac", sessionId: "s-new")])
+  }
 }

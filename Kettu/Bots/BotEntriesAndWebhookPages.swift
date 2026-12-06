@@ -436,7 +436,7 @@ struct BotChannelEntryPage: View {
   private func projectGrants(of bot: BotView) -> [BotChannelProject] {
     bot.effectiveGrants.compactMap { grant in
       if case .project(let hostId, _, let path, let name, _) = grant {
-        return BotChannelProject(hostId: hostId, path: path, name: name ?? (path as NSString).lastPathComponent)
+        return BotChannelProject(hostId: hostId, path: path, name: name ?? SessionLocationInfo.lastPathComponent(path))
       }
       return nil
     }
@@ -795,7 +795,7 @@ struct BotWebhookDetailPage: View {
   private func projectGrants(of bot: BotView) -> [BotChannelProject] {
     bot.effectiveGrants.compactMap { grant in
       if case .project(let hostId, _, let path, let name, _) = grant {
-        return BotChannelProject(hostId: hostId, path: path, name: name ?? (path as NSString).lastPathComponent)
+        return BotChannelProject(hostId: hostId, path: path, name: name ?? SessionLocationInfo.lastPathComponent(path))
       }
       return nil
     }
@@ -867,7 +867,7 @@ struct BotNewWebhookSheet: View {
   private var grantedProjects: [BotChannelProject] {
     bot.effectiveGrants.compactMap { grant in
       if case .project(let hostId, _, let path, let name, _) = grant {
-        return BotChannelProject(hostId: hostId, path: path, name: name ?? (path as NSString).lastPathComponent)
+        return BotChannelProject(hostId: hostId, path: path, name: name ?? SessionLocationInfo.lastPathComponent(path))
       }
       return nil
     }

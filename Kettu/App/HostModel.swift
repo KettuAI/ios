@@ -52,6 +52,11 @@ final class HostModel: Identifiable {
   private(set) var botTargets: [BotHostTarget] = []
   /// 宿主机上托管的 SSH 服务器列表缓存（来自 `sshVault.get`）。
   private(set) var sshServers: [ManagedSshServer] = []
+  /// 宿主机当前活跃的托管 SSH 会话租约列表与 ID 集合（来自 `ssh.leases` 事件与 `ssh.listLeases` 按需拉取）。
+  private(set) var sshLeases: [SshAccessLease] = []
+  private(set) var activeSshLeaseIds: Set<String> = []
+  @ObservationIgnored private var hasLoadedHostSshLeases = false
+  @ObservationIgnored private var loadedSshLeaseSessions: Set<String> = []
   @ObservationIgnored private var botAvatarImages: [String: UIImage] = [:]
   /// Home's tree, built whole when a session moves in it or the tasks change, and otherwise only
   /// the parents whose sessions changed are built again.
@@ -685,15 +690,23 @@ final class HostModel: Identifiable {
   }
 
   func project(_ path: String) -> Project? {
-    projects.first { $0.path == path }
+    if let exact = projects.first(where: { $0.path == path }) {
+      return exact
+    }
+    let normalized = SessionLocationInfo.normalizePath(path)
+    guard !normalized.isEmpty else { return nil }
+    return projects.first { SessionLocationInfo.normalizePath($0.path) == normalized }
   }
 
   func projectIcon(_ path: String) -> ProjectIcon? {
-    projects.first { $0.path == path }?.icon
+    project(path)?.icon
   }
 
   func projectName(_ path: String) -> String {
-    projects.first { $0.path == path }?.name ?? (path as NSString).lastPathComponent
+    if let named = project(path)?.name, !named.isEmpty {
+      return named
+    }
+    return SessionLocationInfo.lastPathComponent(path)
   }
 
   /// Puts a project just before `before`, or last with nil, at once here and then on the host,
@@ -961,6 +974,54 @@ final class HostModel: Identifiable {
   func refreshSshServers() async {
     guard state.isConnected, let vault = try? await client.sshVault() else { return }
     sshServers = vault.activeServers
+  }
+
+  /// 判断指定租约 ID 当前是否仍处于活跃状态（供 `SshAccessLine` 控制「撤销」按钮显示）。
+  func isSshLeaseActive(_ leaseId: String) -> Bool {
+    activeSshLeaseIds.contains(leaseId)
+  }
+
+  /// 查看包含已授予 SSH 访问租约的会话时，按需向宿主机拉取一次该会话的活跃租约列表。
+  func ensureSshLeasesLoaded(for sessionId: String) async {
+    guard state.isConnected, !hasLoadedHostSshLeases, !loadedSshLeaseSessions.contains(sessionId) else { return }
+    loadedSshLeaseSessions.insert(sessionId)
+    do {
+      let fetched = try await client.listSshLeases(sessionId: sessionId)
+      guard !hasLoadedHostSshLeases else { return }
+      // 按会话合并租约，保留其他会话已拉取到的活跃租约，同时替换本会话的快照。
+      var merged = sshLeases.filter { $0.sessionId != sessionId }
+      merged.append(contentsOf: fetched)
+      sshLeases = merged
+      activeSshLeaseIds = Set(merged.map(\.id))
+    } catch {
+      loadedSshLeaseSessions.remove(sessionId)
+    }
+  }
+
+  /// 撤销指定的托管 SSH 会话租约，并立即在本地乐观移除活跃标记。
+  @discardableResult
+  func revokeSshLease(_ leaseId: String) async throws -> Int {
+    let revoked = try await client.revokeSshLease(leaseId: leaseId)
+    if activeSshLeaseIds.contains(leaseId) {
+      activeSshLeaseIds.remove(leaseId)
+      sshLeases.removeAll { $0.id == leaseId }
+    }
+    return revoked
+  }
+
+  /// 应用主机实时广播的活跃 SSH 租约全量列表（`ssh.leases` 事件）。
+  private func applySshLeases(_ leases: [SshAccessLease]) {
+    sshLeases = leases
+    activeSshLeaseIds = Set(leases.map(\.id))
+    hasLoadedHostSshLeases = true
+  }
+
+  /// 断线或非恢复态重连时重置本地 SSH 租约缓存，避免展示过期的撤销按钮。
+  private func clearSshLeases() {
+    if !sshLeases.isEmpty { sshLeases = [] }
+    if !activeSshLeaseIds.isEmpty { activeSshLeaseIds = [] }
+    hasLoadedHostSshLeases = false
+    loadedSshLeaseSessions.removeAll()
   }
 
   /// 可用于驱动 Bot 协调器对话的 Agent 列表（已注册、可启动、未隐藏且支持 HTTP MCP）。
@@ -1505,6 +1566,7 @@ final class HostModel: Identifiable {
         reloadTask = nil
         viewers = [:]
         browserTabs.clear()
+        clearSshLeases()
         botScreens.disconnected()
         daemonBackfillTask?.cancel()
         daemonBackfillTask = nil
@@ -1524,6 +1586,7 @@ final class HostModel: Identifiable {
         app?.pairingRequests.connected(self)
         if !resuming {
           browserTabs.clear()
+          clearSshLeases()
           client.invalidateArtifactLists()
           botScreens.reconnected()
           clearUnreadForVisibleBots()
@@ -1602,6 +1665,7 @@ final class HostModel: Identifiable {
       guard let event = try? HostEvent(json: json) else { return }
       switch event {
       case .sessionPatches(let batch): receive([batch])
+      case .sshLeases(let leases): applySshLeases(leases)
       case .other(_, let json):
         if let artifactEvent = ArtifactEvent(json: json) {
           switch artifactEvent {

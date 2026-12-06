@@ -414,7 +414,7 @@ public enum BotTargetAuthorization {
   }
 }
 
-/// Structured summary of a Bot's permission ceiling and runtime guardrails for dispatch UIs.
+/// 面向派发 UI 的 Bot 权限上限与可选防跑飞限额摘要。
 public struct BotPermissionCapInfo: Hashable, Sendable {
   public enum DispatchBlocker: Hashable, Sendable {
     case paused
@@ -423,11 +423,14 @@ public struct BotPermissionCapInfo: Hashable, Sendable {
 
   public var level: PermissionScope.Level
   public var webAllowed: Bool
-  public var maxConcurrent: Int
-  public var maxDaily: Int
+  /// 同时在做的并发上限；`nil` 表示无限制。
+  public var maxConcurrent: Int?
+  /// 每日最多派发的上限；`nil` 表示无限制。
+  public var maxDaily: Int?
   public var todayCount: Int
   public var activeCount: Int
-  public var timeLimitMinutes: Int
+  /// 触发会话单次时长上限（分钟）；`nil` 表示无限制。
+  public var timeLimitMinutes: Int?
   public var isPaused: Bool
 
   public init(bot: BotView) {
@@ -462,16 +465,22 @@ public struct BotPermissionCapInfo: Hashable, Sendable {
   /// Every Bot permission ceiling enforces project boundaries and prompts inside Kettu beyond its cap.
   public var requiresApprovalOutsideCap: Bool { true }
 
-  /// Remaining dispatches allowed today before hitting the Bot's daily limit.
-  public var remainingDailyDispatches: Int { max(0, maxDaily - todayCount) }
+  /// 今日在达到每日上限前剩余可派发次数；未设置每日上限时返回 `nil`。
+  public var remainingDailyDispatches: Int? {
+    guard let maxDaily else { return nil }
+    return max(0, maxDaily - todayCount)
+  }
 
-  /// True when the Bot has already consumed its configured daily dispatch quota.
-  public var isDailyLimitReached: Bool { todayCount >= maxDaily }
+  /// 是否已达到每日派发上限；未设置每日上限时恒为 `false`。
+  public var isDailyLimitReached: Bool {
+    guard let maxDaily else { return false }
+    return todayCount >= maxDaily
+  }
 
-  /// Primary blocker preventing an immediate dispatch, if any.
+  /// 阻止立即派发的首要原因（若存在）。
   public var dispatchBlocker: DispatchBlocker? {
     if isPaused { return .paused }
-    if isDailyLimitReached { return .dailyLimitReached(limit: maxDaily) }
+    if let maxDaily, todayCount >= maxDaily { return .dailyLimitReached(limit: maxDaily) }
     return nil
   }
 

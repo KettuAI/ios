@@ -472,7 +472,7 @@
           "avatar": ["kind": "preset", "preset": .string(preset), "palette": .string(palette)],
           "agentId": "claude-code", "model": "claude-opus-4-7", "effort": nil, "targets": [],
           "scope": ["level": "edit", "web": true],
-          "limits": ["maxConcurrent": 2, "maxDaily": 20, "timeLimitMinutes": 45, "maxUnattendedRounds": 8],
+          "limits": ["maxConcurrent": .null, "maxDaily": .null, "timeLimitMinutes": .null, "maxUnattendedRounds": .null],
           "paused": .bool(paused), "mainSessionId": nil, "createdAt": .double(now - age * 3_600_000),
           "updatedAt": .double(now - 60_000), "roleMarkdown": "", "status": .string(status), "unread": .bool(unread),
           "activeCount": .int(active), "needsYouCount": .int(needs), "pendingHostCount": .int(pending),

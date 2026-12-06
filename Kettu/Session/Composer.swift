@@ -776,12 +776,13 @@ struct ComposerArea: View {
         .accessibilityLabel(Text("Managed projects, \(label)"))
       }
     } else {
-      let projectName = model.host.projectName(session.projectPath)
-      let projectIcon = model.summary?.scratch == true ? nil : model.host.projectIcon(session.projectPath)
+      let isScratch = model.summary?.scratch == true
+      let projectName = isScratch ? String(localized: "No project") : model.host.projectName(session.projectPath)
+      let projectIcon = isScratch ? nil : model.host.projectIcon(session.projectPath)
       Button {
         model.infoOpen = true
       } label: {
-        HStack(spacing: 10) {
+        ComposerBalancedPlaceRow(spacing: 10) {
           HStack(spacing: 5) {
             HostIcon(model.host.info, size: 14, relativeTo: .footnote)
               .overlay(alignment: .topTrailing) {
@@ -798,16 +799,23 @@ struct ComposerArea: View {
           .layoutPriority(ComposerTrayPlaceLayout.hostNamePriority)
 
           HStack(spacing: 5) {
-            ProjectIconMark(
-              icon: projectIcon,
-              size: 15,
-              fallback: .folder(),
-              defaultIconTint: Palette.iconInk,
-              dynamicType: false
-            )
-            .opacity(connected || reconnecting ? 1 : 0.5)
-            .fixedSize()
-            .layoutPriority(ComposerTrayPlaceLayout.iconPriority)
+            if isScratch {
+              DashedFolder(size: 15)
+                .opacity(connected || reconnecting ? 1 : 0.5)
+                .fixedSize()
+                .layoutPriority(ComposerTrayPlaceLayout.iconPriority)
+            } else {
+              ProjectIconMark(
+                icon: projectIcon,
+                size: 15,
+                fallback: .folder(),
+                defaultIconTint: Palette.iconInk,
+                dynamicType: false
+              )
+              .opacity(connected || reconnecting ? 1 : 0.5)
+              .fixedSize()
+              .layoutPriority(ComposerTrayPlaceLayout.iconPriority)
+            }
             Text(verbatim: projectName)
               .lineLimit(1)
               .truncationMode(.tail)
@@ -1554,5 +1562,67 @@ extension View {
   /// A composer control that waits for the computer: disabled and faded while it is away.
   fileprivate func offline(_ away: Bool) -> some View {
     disabled(away).opacity(away ? 0.38 : 1)
+  }
+}
+
+/// 输入托盘底栏左侧的「电脑 + 项目」双段平衡布局：
+/// 空间足够时各自按自然宽度展示；空间受限时优先保证项目名清晰可读，同时为电脑名保底合理宽度避免被压成半字。
+private struct ComposerBalancedPlaceRow: Layout {
+  let spacing: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard !subviews.isEmpty else { return .zero }
+    if subviews.count == 1 {
+      return subviews[0].sizeThatFits(proposal)
+    }
+    let nat0 = subviews[0].sizeThatFits(.unspecified)
+    let nat1 = subviews[1].sizeThatFits(.unspecified)
+    guard let available = proposal.width, available.isFinite else {
+      return CGSize(width: nat0.width + spacing + nat1.width, height: max(nat0.height, nat1.height))
+    }
+    let allocated = ComposerTrayPlaceLayout.allocatePlaceWidths(
+      availableWidth: Double(available),
+      spacing: Double(spacing),
+      hostNaturalWidth: Double(nat0.width),
+      projectNaturalWidth: Double(nat1.width)
+    )
+    let s0 = subviews[0].sizeThatFits(ProposedViewSize(width: CGFloat(allocated.host), height: proposal.height))
+    let s1 = subviews[1].sizeThatFits(ProposedViewSize(width: CGFloat(allocated.project), height: proposal.height))
+    return CGSize(
+      width: min(available, s0.width + spacing + s1.width),
+      height: max(s0.height, s1.height)
+    )
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard !subviews.isEmpty else { return }
+    if subviews.count == 1 {
+      subviews[0].place(
+        at: CGPoint(x: bounds.minX, y: bounds.midY),
+        anchor: .leading,
+        proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+      )
+      return
+    }
+    let nat0 = subviews[0].sizeThatFits(.unspecified)
+    let nat1 = subviews[1].sizeThatFits(.unspecified)
+    let allocated = ComposerTrayPlaceLayout.allocatePlaceWidths(
+      availableWidth: Double(bounds.width),
+      spacing: Double(spacing),
+      hostNaturalWidth: Double(nat0.width),
+      projectNaturalWidth: Double(nat1.width)
+    )
+    let w0 = CGFloat(allocated.host)
+    let w1 = CGFloat(allocated.project)
+    subviews[0].place(
+      at: CGPoint(x: bounds.minX, y: bounds.midY),
+      anchor: .leading,
+      proposal: ProposedViewSize(width: w0, height: bounds.height)
+    )
+    subviews[1].place(
+      at: CGPoint(x: bounds.minX + w0 + spacing, y: bounds.midY),
+      anchor: .leading,
+      proposal: ProposedViewSize(width: w1, height: bounds.height)
+    )
   }
 }

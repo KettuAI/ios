@@ -648,4 +648,27 @@ struct KeyboardInsetStateTests {
     #expect(lifted.bottomInset == 302)
     #expect(lifted.isVisible)
   }
+
+  @Test func computesClosedBottomBarSinkAndKeyboardSpacerCompensation() {
+    // 带 Home 指示条的全面屏 iPhone（34pt 安全区）：收起态温和下沉 16pt，叠加 2pt 托盘底距后距屏底 20pt。
+    #expect(KeyboardInsetState.closedBottomBarSink(effectiveBottomSafeArea: 34) == 16)
+    // 横屏 iPhone（21pt）与 iPad 贴底页（20pt）：分别下沉 3pt 与 2pt。
+    #expect(KeyboardInsetState.closedBottomBarSink(effectiveBottomSafeArea: 21) == 3)
+    #expect(KeyboardInsetState.closedBottomBarSink(effectiveBottomSafeArea: 20) == 2)
+    // 无 Home 指示条设备或未贴底的 iPad 居中弹窗（0pt）：绝不下沉越界。
+    #expect(KeyboardInsetState.closedBottomBarSink(effectiveBottomSafeArea: 0) == 0)
+    #expect(KeyboardInsetState.closedBottomBarSink(effectiveBottomSafeArea: 14) == 0)
+
+    // 键盘收起时占位高度为 0，由外层负底部内边距自然下沉 16pt。
+    #expect(
+      KeyboardInsetState.effectiveSpacerHeight(keyboardInset: 0, isKeyboardVisible: false, bottomSink: 16) == 0
+    )
+    // 键盘弹出或拖拽过程中补回 16pt，保证净高度仍严格等于硬件安全区 + 键盘抬升量。
+    #expect(
+      KeyboardInsetState.effectiveSpacerHeight(keyboardInset: 302, isKeyboardVisible: true, bottomSink: 16) == 318
+    )
+    #expect(
+      KeyboardInsetState.effectiveSpacerHeight(keyboardInset: 10, isKeyboardVisible: true, bottomSink: 16) == 26
+    )
+  }
 }

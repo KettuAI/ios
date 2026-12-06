@@ -63,6 +63,13 @@ final class AppModel {
   {
     didSet { defaults.set(hostOrder, forKey: HomeDisplayStorageKeys.hostOrder) }
   }
+  /// 首页项目展示样式偏好：两层项目列表（默认）或桌面同款展开树。
+  var homeProjectStyle: HomeProjectStyle =
+    UserDefaults.standard.string(forKey: HomeDisplayStorageKeys.projectStyle)
+    .flatMap(HomeProjectStyle.init(rawValue:)) ?? .drilldown
+  {
+    didSet { defaults.set(homeProjectStyle.rawValue, forKey: HomeDisplayStorageKeys.projectStyle) }
+  }
   /// 首页项目布局偏好：按电脑分组（默认）或平铺列表。
   var homeProjectLayout: HomeProjectLayout =
     UserDefaults.standard.string(forKey: HomeDisplayStorageKeys.projectLayout)
@@ -814,13 +821,20 @@ final class AppModel {
       return
     }
 
+    if let foldKey = ExternalNavigationPlanner.projectFoldKeyToExpand(
+      context: context, projectStyle: homeProjectStyle)
+    {
+      folds.set(key: foldKey, open: true)
+    }
+
     let action = ExternalNavigationPlanner.planSession(
       currentTab: section.externalTab,
       currentStacks: externalStacks(),
       hostId: hostId,
       sessionId: sessionId,
       context: context,
-      hintRoutine: hintRoutine)
+      hintRoutine: hintRoutine,
+      projectStyle: homeProjectStyle)
     applyExternalNavigation(action, backfillSession: (hostId: hostId, sessionId: sessionId))
   }
 
@@ -896,11 +910,17 @@ final class AppModel {
     guard let context = externalSessionContext(host: host, sessionId: sessionId, sessionView: sessionView) else {
       return
     }
+    if let foldKey = ExternalNavigationPlanner.projectFoldKeyToExpand(
+      context: context, projectStyle: homeProjectStyle)
+    {
+      folds.set(key: foldKey, open: true)
+    }
     guard
       let planned = ExternalNavigationPlanner.backfillSession(
         tab: pending.section.externalTab,
         currentStack: currentStack.map(\.externalRoute),
-        context: context)
+        context: context,
+        projectStyle: homeProjectStyle)
     else {
       // 若已拿到完整摘要仍无需补栈（如项目已删除或跨 Tab 属于 Routine），停止等待避免重复计算。
       if host.summaries[sessionId] != nil,
