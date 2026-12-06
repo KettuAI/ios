@@ -74,6 +74,26 @@ struct BotTypesV2Tests {
     #expect(bot.chatCeiling(for: main) == .full)
     #expect(bot.effectiveChatLevel(for: main) == .commands)
 
+    // 外部渠道设为 full 时不再截断为 commands
+    let fullBot = BotView(
+      id: "b2", name: "Issue Bot", handle: "issue",
+      channels: [
+        "plugin:github-bot:github": BotChannelBinding(enabled: true, maxLevel: .full)
+      ],
+      chats: [
+        BotChat(
+          id: "c-gh", kind: .channel, sessionId: "s-gh", title: "KettuAI/Kettu", archived: false,
+          createdAt: 1, updatedAt: 2,
+          channel: BotChatChannel(channelKey: "plugin:github-bot:github", chatId: "KettuAI/Kettu"))
+      ]
+    )
+    let ghChat = try #require(fullBot.chat(id: "c-gh"))
+    #expect(fullBot.chatCeiling(for: ghChat) == .full)
+    #expect(fullBot.effectiveChatLevel(for: ghChat) == .full)
+    #expect(BotChannelBindingPatch(maxLevel: .full).json == .object(["maxLevel": .string("full")]))
+    #expect(BotWebhook(id: "wh1", name: "CI", instruction: "Run", maxLevel: .full).maxLevel == .full)
+    #expect(BotWebhookInput(maxLevel: .full).json == .object(["maxLevel": .string("full")]))
+
     // 31 天后无活跃入口符合闲置提示
     let after31Days = 1_000 + 31 * 24 * 60 * 60 * 1000.0
     #expect(bot.isIdleEligible(now: after31Days, hasRoutine: false))

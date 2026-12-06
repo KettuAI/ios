@@ -1229,7 +1229,7 @@ public struct BotWebhook: Codable, Hashable, Sendable, Identifiable {
     self.id = id
     self.name = name
     self.instruction = instruction
-    self.maxLevel = maxLevel == .full ? .commands : maxLevel
+    self.maxLevel = maxLevel
     self.callbackUrl = callbackUrl
     self.enabled = enabled
     self.project = project
@@ -1242,8 +1242,7 @@ public struct BotWebhook: Codable, Hashable, Sendable, Identifiable {
     id = try c.decode(String.self, forKey: .id)
     name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
     instruction = try c.decodeIfPresent(String.self, forKey: .instruction) ?? ""
-    let rawLevel = try c.decodeIfPresent(BotGrantLevel.self, forKey: .maxLevel) ?? .read
-    maxLevel = rawLevel == .full ? .commands : rawLevel
+    maxLevel = try c.decodeIfPresent(BotGrantLevel.self, forKey: .maxLevel) ?? .read
     callbackUrl = try c.decodeIfPresent(String.self, forKey: .callbackUrl)
     enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
     project = try c.decodeIfPresent(BotChannelProject.self, forKey: .project)
@@ -1280,8 +1279,7 @@ public struct BotWebhookInput: Hashable, Sendable {
     if let name { obj["name"] = .string(name) }
     if let instruction { obj["instruction"] = .string(instruction) }
     if let maxLevel {
-      let safe: BotGrantLevel = maxLevel == .full ? .commands : maxLevel
-      obj["maxLevel"] = .string(safe.rawValue)
+      obj["maxLevel"] = .string(maxLevel.rawValue)
     }
     if let callbackUrl {
       obj["callbackUrl"] = callbackUrl.map(JSONValue.string) ?? .null
