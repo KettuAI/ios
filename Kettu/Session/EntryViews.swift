@@ -117,6 +117,12 @@ struct ConversationItemView: View, Equatable {
       } else {
         RoutineChangeLine(entry: entry, model: model)
       }
+    case .sshAccess(let entry):
+      SshAccessEntryView(entry: entry, model: model)
+    case .sshExec(let entry):
+      SshExecEntryView(entry: entry, model: model)
+    case .sshAlert(let entry):
+      SshAlertCard(entry: entry, hostName: model.host.displayName)
     case .genui(let entry):
       GenUiCardView(entry: entry, model: model)
     case .projectHooks(let entry):
@@ -1685,6 +1691,8 @@ struct RunActivity: Equatable {
       case .botChange(let change) where change.outcome == nil: return .approval
       case .botTargetAccess(let ask) where ask.outcome == nil: return .approval
       case .botSshAccess(let ask) where ask.outcome == nil: return .approval
+      case .sshAccess(let ask) where ask.outcome == nil: return .approval
+      case .sshExec(let exec) where exec.phase == .pendingExec || exec.phase == .pendingRollout: return .approval
       case .botChannelReply(let reply) where reply.state == .waiting: return .approval
       case .botWorkRequest(let req) where req.waits: return .approval
       case .routineChange(let change) where change.outcome == nil: return .approval

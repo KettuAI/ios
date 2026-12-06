@@ -36,6 +36,16 @@ struct RequestDock: View {
       case .plan(let tool):
         PlanDock(
           tool: tool, drafts: drafts, answerer: answerer, agentName: agentName, pager: { pager }, answered: $answered)
+      case .sshAccess(let entry):
+        SshAccessDock(
+          entry: entry, drafts: drafts, answerer: answerer, agentName: agentName, computer: computer,
+          trail: { trail }, answered: $answered)
+      case .sshExec(let entry):
+        SshExecDock(
+          entry: entry, drafts: drafts, answerer: answerer, trail: { trail }, answered: $answered)
+      case .sshRollout(let entry):
+        SshRolloutDock(
+          entry: entry, answerer: answerer, trail: { trail }, answered: $answered)
       case .mcpAsk, .publish, .report, .suggestion, .genui:
         own?(request) ?? AnyView(EmptyView())
       default:

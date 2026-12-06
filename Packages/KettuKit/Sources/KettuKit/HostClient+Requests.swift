@@ -161,4 +161,71 @@ extension HostClient {
     if let level { params["level"] = .string(level.rawValue) }
     try await send("sessions.answerBotSshAccess", .object(params))
   }
+
+  // MARK: - 普通会话托管 SSH 审批与租约管理
+
+  /// 回答普通会话的 SSH 访问租约申请（`sessions.answerSshAccess`）；拒绝时不传递 `durationMinutes`。
+  public func answerSshAccess(
+    _ sessionId: String, entryId: String, decision: SshAccessDecision, durationMinutes: Int? = nil
+  ) async throws {
+    var params: JSONObject = [
+      "sessionId": .string(sessionId),
+      "entryId": .string(entryId),
+      "decision": .string(decision.rawValue),
+    ]
+    if decision != .deny, let durationMinutes {
+      params["durationMinutes"] = .int(SshLeaseDuration.normalized(durationMinutes))
+    }
+    try await send("sessions.answerSshAccess", .object(params))
+  }
+
+  /// 回答普通会话的 SSH 命令执行审批（`sessions.answerSshExec`）；拒绝时不传递 `canary` 与 `canaryAlias`。
+  public func answerSshExec(
+    _ sessionId: String, entryId: String, decision: SshExecDecision, canary: Bool? = nil, canaryAlias: String? = nil
+  ) async throws {
+    var params: JSONObject = [
+      "sessionId": .string(sessionId),
+      "entryId": .string(entryId),
+      "decision": .string(decision.rawValue),
+    ]
+    if decision != .deny {
+      if let canary { params["canary"] = .bool(canary) }
+      if let canaryAlias, !canaryAlias.isEmpty { params["canaryAlias"] = .string(canaryAlias) }
+    }
+    try await send("sessions.answerSshExec", .object(params))
+  }
+
+  /// 回答普通会话的 SSH 试跑后推开审批（`sessions.answerSshRollout`）。
+  public func answerSshRollout(
+    _ sessionId: String, entryId: String, decision: SshRolloutDecision
+  ) async throws {
+    try await send(
+      "sessions.answerSshRollout",
+      [
+        "sessionId": .string(sessionId),
+        "entryId": .string(entryId),
+        "decision": .string(decision.rawValue),
+      ])
+  }
+
+  /// 查询宿主机上当前活跃的托管 SSH 访问租约（`ssh.listLeases`）；旧主机不支持时返回空数组。
+  public func listSshLeases(sessionId: String? = nil) async throws -> [SshAccessLease] {
+    var params: JSONObject = [:]
+    if let sessionId { params["sessionId"] = .string(sessionId) }
+    do {
+      return try await call("ssh.listLeases", .object(params))
+    } catch let error as HostRequestError where error.code == "unknown_method" {
+      return []
+    }
+  }
+
+  /// 撤销单个或全部托管 SSH 访问租约（`ssh.revokeLease`），返回实际撤销数量。
+  @discardableResult
+  public func revokeSshLease(leaseId: String? = nil, all: Bool? = nil) async throws -> Int {
+    var params: JSONObject = [:]
+    if let leaseId { params["leaseId"] = .string(leaseId) }
+    if let all { params["all"] = .bool(all) }
+    let result = try await channel.request("ssh.revokeLease", .object(params))
+    return result["revoked"]?.intValue ?? 0
+  }
 }

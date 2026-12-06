@@ -48,6 +48,10 @@ public enum TurnSettlement {
       return thought.streaming
     case .agent(let agent):
       return agent.streaming
+    case .sshAccess(let access):
+      return access.outcome == nil
+    case .sshExec(let exec):
+      return exec.phase != .settled
     default:
       return false
     }

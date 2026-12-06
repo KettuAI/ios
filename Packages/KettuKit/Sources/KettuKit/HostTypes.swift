@@ -853,6 +853,8 @@ public enum HostEvent: Sendable {
   case sessionRemoved(sessionId: String, rev: Int? = nil)
   case agentStatus(AgentStatus)
   case agentOptions(AgentOptions)
+  /// 宿主机当前活跃的托管 SSH 会话租约列表变更（`ssh.leases`）。
+  case sshLeases([SshAccessLease])
   /// The projects in the host's order, with the No project group on hosts that send it.
   case projectsChanged([Project], noProject: NoProject? = nil)
   /// A task changed; the event carries its whole view, of which the list keeps the summary.
@@ -884,6 +886,9 @@ public enum HostEvent: Sendable {
       self = .sessionRemoved(sessionId: json["sessionId"]?.stringValue ?? "", rev: json["rev"]?.intValue)
     case "agent.status": self = .agentStatus(try (json["status"] ?? .null).decode())
     case "agent.options": self = .agentOptions(try (json["options"] ?? .null).decode())
+    case "ssh.leases":
+      let leases: [SshAccessLease] = (try? (json["leases"] ?? .array([])).decode()) ?? []
+      self = .sshLeases(leases)
     case "projects.changed":
       let noProject = json["noProject"].flatMap { $0 == .null ? nil : try? $0.decode(as: NoProject.self) }
       self = .projectsChanged(try (json["projects"] ?? .null).decode(), noProject: noProject)
