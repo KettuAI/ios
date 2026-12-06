@@ -786,18 +786,31 @@ public struct BotTargetRef: Codable, Hashable, Sendable {
   }
 }
 
-/// Per-Bot configurable runtime guardrails.
+/// 单个 Bot 可选的防跑飞运行限额；各项为 `nil` 表示无限制。
 public struct BotLimits: Codable, Hashable, Sendable {
-  public var maxConcurrent: Int
-  public var maxDaily: Int
-  public var timeLimitMinutes: Int
-  public var maxUnattendedRounds: Int
+  /// 该 Bot 最多同时运行的工作会话数；`nil` 表示无限制。
+  public var maxConcurrent: Int?
+  /// 该 Bot 每日最多派发的无人值守工作会话数；`nil` 表示无限制。
+  public var maxDaily: Int?
+  /// 触发类工作会话的单次运行时长上限（分钟）；`nil` 表示无限制。
+  public var timeLimitMinutes: Int?
+  /// 无人值守来回唤醒次数上限；`nil` 表示无限制。
+  public var maxUnattendedRounds: Int?
 
-  public static let standard = BotLimits(
-    maxConcurrent: 3, maxDaily: 50, timeLimitMinutes: 60, maxUnattendedRounds: 10)
+  /// 默认限额配置：四项全部为 `nil`（无限制）。
+  public static let standard = BotLimits()
+
+  /// 四项限额是否全部处于无限制状态。
+  public var isUnlimited: Bool {
+    maxConcurrent == nil && maxDaily == nil && timeLimitMinutes == nil && maxUnattendedRounds == nil
+  }
+
+  enum CodingKeys: String, CodingKey {
+    case maxConcurrent, maxDaily, timeLimitMinutes, maxUnattendedRounds
+  }
 
   public init(
-    maxConcurrent: Int = 3, maxDaily: Int = 50, timeLimitMinutes: Int = 60, maxUnattendedRounds: Int = 10
+    maxConcurrent: Int? = nil, maxDaily: Int? = nil, timeLimitMinutes: Int? = nil, maxUnattendedRounds: Int? = nil
   ) {
     self.maxConcurrent = maxConcurrent
     self.maxDaily = maxDaily
@@ -807,11 +820,36 @@ public struct BotLimits: Codable, Hashable, Sendable {
 
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
-    maxConcurrent = try c.decodeIfPresent(Int.self, forKey: .maxConcurrent) ?? Self.standard.maxConcurrent
-    maxDaily = try c.decodeIfPresent(Int.self, forKey: .maxDaily) ?? Self.standard.maxDaily
-    timeLimitMinutes = try c.decodeIfPresent(Int.self, forKey: .timeLimitMinutes) ?? Self.standard.timeLimitMinutes
-    maxUnattendedRounds =
-      try c.decodeIfPresent(Int.self, forKey: .maxUnattendedRounds) ?? Self.standard.maxUnattendedRounds
+    // 缺失或 JSON null 均解码为 nil（无限制），绝不回落为旧版硬编码默认值。
+    maxConcurrent = try c.decodeIfPresent(Int.self, forKey: .maxConcurrent)
+    maxDaily = try c.decodeIfPresent(Int.self, forKey: .maxDaily)
+    timeLimitMinutes = try c.decodeIfPresent(Int.self, forKey: .timeLimitMinutes)
+    maxUnattendedRounds = try c.decodeIfPresent(Int.self, forKey: .maxUnattendedRounds)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    // 四个字段均须显式编码，nil 必须编码为 JSON null，确保从有限值切回无限制时宿主机可明确清除旧限额。
+    if let maxConcurrent {
+      try c.encode(maxConcurrent, forKey: .maxConcurrent)
+    } else {
+      try c.encodeNil(forKey: .maxConcurrent)
+    }
+    if let maxDaily {
+      try c.encode(maxDaily, forKey: .maxDaily)
+    } else {
+      try c.encodeNil(forKey: .maxDaily)
+    }
+    if let timeLimitMinutes {
+      try c.encode(timeLimitMinutes, forKey: .timeLimitMinutes)
+    } else {
+      try c.encodeNil(forKey: .timeLimitMinutes)
+    }
+    if let maxUnattendedRounds {
+      try c.encode(maxUnattendedRounds, forKey: .maxUnattendedRounds)
+    } else {
+      try c.encodeNil(forKey: .maxUnattendedRounds)
+    }
   }
 }
 
