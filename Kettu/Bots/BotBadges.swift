@@ -300,7 +300,7 @@ struct BotStarterTemplate: Identifiable, Hashable {
       description: String(localized: "Dispatches features, bug fixes & release tasks"),
       avatar: .preset(preset: .architect, palette: .fox),
       scope: PermissionScope(level: .commands, web: true),
-      limits: BotLimits(maxConcurrent: 4, maxDaily: 50, timeLimitMinutes: 60, maxUnattendedRounds: 10),
+      limits: .standard,
       roleMarkdown: """
         # Dev Manager
         - Break incoming requests into focused project sessions and report concise progress.
@@ -315,7 +315,7 @@ struct BotStarterTemplate: Identifiable, Hashable {
       description: String(localized: "Reviews diffs for security, races & edge cases"),
       avatar: .preset(preset: .owl, palette: .indigo),
       scope: PermissionScope(level: .read, web: false),
-      limits: BotLimits(maxConcurrent: 3, maxDaily: 50, timeLimitMinutes: 60, maxUnattendedRounds: 10),
+      limits: .standard,
       roleMarkdown: """
         # PR Reviewer
         - Inspect pull requests strictly in read-only mode.
@@ -330,7 +330,7 @@ struct BotStarterTemplate: Identifiable, Hashable {
       description: String(localized: "Monitors failed builds & prepares minimal fixes"),
       avatar: .preset(preset: .sentinel, palette: .amber),
       scope: PermissionScope(level: .edit, web: true),
-      limits: BotLimits(maxConcurrent: 2, maxDaily: 40, timeLimitMinutes: 30, maxUnattendedRounds: 8),
+      limits: .standard,
       roleMarkdown: """
         # CI On-Call
         - Triage failing builds and flaky tests across managed repositories.

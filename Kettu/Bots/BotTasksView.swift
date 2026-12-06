@@ -441,29 +441,47 @@ struct BotTasksView: View {
   // MARK: - Slot Usage Meter & Chat Filter Chips
 
   private var slotUsageCard: some View {
-    let maxConc = max(1, bot.limits.maxConcurrent)
-    let ratio = min(1.0, Double(activeSlots) / Double(maxConc))
+    let maxConc = bot.limits.maxConcurrent
+    let maxDaily = bot.limits.maxDaily
     return VStack(alignment: .leading, spacing: 9) {
       HStack {
-        Text("Slots \(activeSlots)/\(maxConc)")
-          .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink)
-          .monospacedDigit()
+        // 未设置并发上限时不展示分母与硬限额进度条
+        if let maxConc, maxConc > 0 {
+          Text("Running \(activeSlots)/\(maxConc)")
+            .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink)
+            .monospacedDigit()
+        } else {
+          Text("Running \(activeSlots)")
+            .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink)
+            .monospacedDigit()
+        }
         Spacer()
-        Text("Today \(bot.todayCount)/\(bot.limits.maxDaily)")
-          .font(Typography.scaled(12.5, relativeTo: .caption))
-          .foregroundStyle(Palette.ink3)
-          .monospacedDigit()
-      }
-      GeometryReader { geo in
-        ZStack(alignment: .leading) {
-          Capsule().fill(Palette.subtle)
-          Capsule()
-            .fill(activeSlots >= maxConc ? Palette.att : Palette.control)
-            .frame(width: max(ratio > 0 ? 8 : 0, geo.size.width * ratio))
+        if let maxDaily {
+          Text("Today \(bot.todayCount)/\(maxDaily)")
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+            .monospacedDigit()
+        } else {
+          Text("Today \(bot.todayCount)")
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+            .monospacedDigit()
         }
       }
-      .frame(height: 6)
+      if let maxConc, maxConc > 0 {
+        let ratio = min(1.0, Double(activeSlots) / Double(maxConc))
+        GeometryReader { geo in
+          ZStack(alignment: .leading) {
+            Capsule().fill(Palette.subtle)
+            Capsule()
+              .fill(activeSlots >= maxConc ? Palette.att : Palette.control)
+              .frame(width: max(ratio > 0 ? 8 : 0, geo.size.width * ratio))
+          }
+        }
+        .frame(height: 6)
+      }
     }
   }
 
