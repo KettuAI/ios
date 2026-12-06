@@ -1490,21 +1490,21 @@ public struct BotExampleSpec: Hashable, Sendable, Identifiable {
       defaultHandle: "dev",
       avatar: .preset(preset: .fox, palette: .fox),
       defaultChatLevel: .commands,
-      limits: BotLimits(maxConcurrent: 4, maxDaily: 50, timeLimitMinutes: 60, maxUnattendedRounds: 10)
+      limits: .standard
     ),
     BotExampleSpec(
       id: "pr-reviewer",
       defaultHandle: "reviewer",
       avatar: .preset(preset: .owl, palette: .indigo),
       defaultChatLevel: .read,
-      limits: BotLimits(maxConcurrent: 3, maxDaily: 50, timeLimitMinutes: 60, maxUnattendedRounds: 10)
+      limits: .standard
     ),
     BotExampleSpec(
       id: "ci-oncall",
       defaultHandle: "oncall",
       avatar: .preset(preset: .penguin, palette: .amber),
       defaultChatLevel: .commands,
-      limits: BotLimits(maxConcurrent: 2, maxDaily: 50, timeLimitMinutes: 30, maxUnattendedRounds: 10)
+      limits: .standard
     ),
   ]
 }

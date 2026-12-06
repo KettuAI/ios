@@ -109,6 +109,39 @@ public struct KeyboardInsetState: Equatable, Sendable {
 
   // MARK: Geometry Helpers
 
+  /// 键盘收起时底部悬浮输入托盘基准槽位距屏幕底边的目标距离（pt）。
+  /// 叠加 `ComposerTray` 自身 2pt 底距后总底距为 20pt，在带 Home Indicator 的全面屏 iPhone（安全区 34pt、
+  /// Home 条顶边约 13pt）上可温和下沉 16pt，既消除过大空白又与 Home 条保持约 7pt 清晰间隙。
+  public static let closedBottomBarTargetInset: Double = 18.0
+
+  /// 计算底部悬浮栏在键盘收起时应向容器有效硬件底部安全区下沉的距离（pt）。
+  /// 无 Home 指示条设备或未触碰屏底的 iPad 居中弹窗（`effectiveBottomSafeArea <= targetClosedBottom`）返回 `0`。
+  public static func closedBottomBarSink(
+    effectiveBottomSafeArea: Double,
+    targetClosedBottom: Double = closedBottomBarTargetInset
+  ) -> Double {
+    guard effectiveBottomSafeArea.isFinite, targetClosedBottom.isFinite,
+      effectiveBottomSafeArea > targetClosedBottom
+    else {
+      return 0
+    }
+    return effectiveBottomSafeArea - targetClosedBottom
+  }
+
+  /// 计算 `KeyboardInsetSpacer` 在当前键盘状态下的实际占位高度（pt）。
+  /// 键盘收起时返回 `0`，让容器通过负底部内边距自然下沉 `bottomSink`；
+  /// 键盘弹出或交互拖拽时补回 `bottomSink`，保证输入托盘始终精确贴在键盘顶边上方且不被遮挡。
+  public static func effectiveSpacerHeight(
+    keyboardInset: Double,
+    isKeyboardVisible: Bool,
+    bottomSink: Double
+  ) -> Double {
+    let inset = keyboardInset.isFinite ? max(0, keyboardInset) : 0
+    let sink = bottomSink.isFinite ? max(0, bottomSink) : 0
+    guard isKeyboardVisible || inset > epsilon else { return 0 }
+    return inset + sink
+  }
+
   /// Computes how much of the window's hardware bottom safe area overlaps the bottom of
   /// `containerFrame`. Using window geometry avoids reading any stale keyboard safe area
   /// cached on an ancestor hosting controller.

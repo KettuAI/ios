@@ -415,8 +415,10 @@ struct TaskScreen: View {
     switch item {
     case .files:
       if let worktree {
-        Text(verbatim: (worktree as NSString).lastPathComponent).font(.system(size: 13)).foregroundStyle(.secondary)
-          .lineLimit(1)
+        Text(verbatim: SessionLocationInfo.lastPathComponent(worktree)).font(.system(size: 13)).foregroundStyle(
+          .secondary
+        )
+        .lineLimit(1)
       }
     case .changes:
       if panelSummary.insertions + panelSummary.deletions > 0 {

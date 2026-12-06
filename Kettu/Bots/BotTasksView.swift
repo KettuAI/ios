@@ -343,7 +343,8 @@ struct BotTasksView: View {
       .padding(.horizontal, 12)
       .padding(.bottom, 6)
     } else {
-      let leadStatus = items.contains { $0.status == .failed }
+      let leadStatus =
+        items.contains { $0.status == .failed }
         ? BotRequestStatus.failed
         : (items.contains { $0.status == .approvalTimeout } ? .approvalTimeout : .expired)
       let summary = BotV2Labels.notDoneDockSummary(items)
@@ -441,29 +442,47 @@ struct BotTasksView: View {
   // MARK: - Slot Usage Meter & Chat Filter Chips
 
   private var slotUsageCard: some View {
-    let maxConc = max(1, bot.limits.maxConcurrent)
-    let ratio = min(1.0, Double(activeSlots) / Double(maxConc))
+    let maxConc = bot.limits.maxConcurrent
+    let maxDaily = bot.limits.maxDaily
     return VStack(alignment: .leading, spacing: 9) {
       HStack {
-        Text("Slots \(activeSlots)/\(maxConc)")
-          .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink)
-          .monospacedDigit()
+        // 未设置并发上限时不展示分母与硬限额进度条
+        if let maxConc, maxConc > 0 {
+          Text("Running \(activeSlots)/\(maxConc)")
+            .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink)
+            .monospacedDigit()
+        } else {
+          Text("Running \(activeSlots)")
+            .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink)
+            .monospacedDigit()
+        }
         Spacer()
-        Text("Today \(bot.todayCount)/\(bot.limits.maxDaily)")
-          .font(Typography.scaled(12.5, relativeTo: .caption))
-          .foregroundStyle(Palette.ink3)
-          .monospacedDigit()
-      }
-      GeometryReader { geo in
-        ZStack(alignment: .leading) {
-          Capsule().fill(Palette.subtle)
-          Capsule()
-            .fill(activeSlots >= maxConc ? Palette.att : Palette.control)
-            .frame(width: max(ratio > 0 ? 8 : 0, geo.size.width * ratio))
+        if let maxDaily {
+          Text("Today \(bot.todayCount)/\(maxDaily)")
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+            .monospacedDigit()
+        } else {
+          Text("Today \(bot.todayCount)")
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+            .monospacedDigit()
         }
       }
-      .frame(height: 6)
+      if let maxConc, maxConc > 0 {
+        let ratio = min(1.0, Double(activeSlots) / Double(maxConc))
+        GeometryReader { geo in
+          ZStack(alignment: .leading) {
+            Capsule().fill(Palette.subtle)
+            Capsule()
+              .fill(activeSlots >= maxConc ? Palette.att : Palette.control)
+              .frame(width: max(ratio > 0 ? 8 : 0, geo.size.width * ratio))
+          }
+        }
+        .frame(height: 6)
+      }
     }
   }
 
@@ -801,7 +820,7 @@ struct BotTasksView: View {
 
   private func placeText(_ req: BotRequest) -> String {
     if req.workspace == true { return String(localized: "Bot workspace · \(host.displayName)") }
-    let proj = req.projectName.isEmpty ? (req.projectPath as NSString).lastPathComponent : req.projectName
+    let proj = req.projectName.isEmpty ? SessionLocationInfo.lastPathComponent(req.projectPath) : req.projectName
     let hostLabel = req.targetHostName.isEmpty ? host.displayName : req.targetHostName
     return proj.isEmpty ? hostLabel : "\(proj) · \(hostLabel)"
   }
@@ -1796,10 +1815,13 @@ struct BotDoneIssuesView: View {
               .foregroundStyle(Palette.ink3)
               .monospacedDigit()
           }
-          Text(verbatim: "\(req.projectName.isEmpty ? host.displayName : req.projectName) · \(BotV2Labels.relativeTime(req.endTimestampMs))")
-            .font(Typography.scaled(12.5, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-            .lineLimit(1)
+          Text(
+            verbatim:
+              "\(req.projectName.isEmpty ? host.displayName : req.projectName) · \(BotV2Labels.relativeTime(req.endTimestampMs))"
+          )
+          .font(Typography.scaled(12.5, relativeTo: .caption))
+          .foregroundStyle(Palette.ink3)
+          .lineLimit(1)
         }
       }
       .padding(.vertical, 2)

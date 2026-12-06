@@ -133,6 +133,7 @@ struct HomeProjectsSectionBar: View {
   let editing: Bool
   let hiddenEmptyCount: Int
   let allCollapsed: Bool
+  let canToggleCollapseAll: Bool
   let hosts: [HostModel]
   let onEnterEditOrder: () -> Void
   let onDoneEditing: () -> Void
@@ -169,6 +170,7 @@ struct HomeProjectsSectionBar: View {
         grouped: grouped,
         editing: editing,
         allCollapsed: allCollapsed,
+        canToggleCollapseAll: canToggleCollapseAll,
         hosts: hosts,
         onEnterEditOrder: onEnterEditOrder,
         onDoneEditing: onDoneEditing,
@@ -198,12 +200,13 @@ struct HomeProjectsSectionBar: View {
   }
 }
 
-/// 方案 M1：Projects 标题行右侧的原生 iOS 26 系统 Menu，承载布局、排序、空项目显示、批量折叠与编辑顺序。
+/// 方案 M1 扩展：Projects 标题行右侧的原生 iOS 26 系统 Menu，承载双模式样式、布局、排序、空项目显示、批量折叠与编辑顺序。
 struct HomeProjectsDisplayMenu: View {
   let several: Bool
   let grouped: Bool
   let editing: Bool
   let allCollapsed: Bool
+  let canToggleCollapseAll: Bool
   let hosts: [HostModel]
   let onEnterEditOrder: () -> Void
   let onDoneEditing: () -> Void
@@ -222,6 +225,31 @@ struct HomeProjectsDisplayMenu: View {
         with: UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
       )
       Menu {
+        // 首段：单机与多机均常驻显示，支持在两层项目列表与桌面展开树之间自由切换。
+        Section {
+          Picker(
+            "Style",
+            selection: Binding(
+              get: { app.homeProjectStyle },
+              set: { next in withAnimation(.snappy) { app.homeProjectStyle = next } }
+            )
+          ) {
+            Label {
+              Text("Project list")
+            } icon: {
+              Image(icon: .folder, tint: ink)
+            }
+            .tag(HomeProjectStyle.drilldown)
+            Label {
+              Text("Expandable tree")
+            } icon: {
+              Image(icon: .folderOpen, tint: ink)
+            }
+            .tag(HomeProjectStyle.tree)
+          }
+          .pickerStyle(.inline)
+        }
+
         if several {
           Section {
             Picker(
@@ -279,11 +307,20 @@ struct HomeProjectsDisplayMenu: View {
             Label {
               Text("Show empty projects")
             } icon: {
-              Image(icon: .folder, tint: ink)
+              Image(icon: .eye, tint: ink)
             }
           }
 
-          if grouped && hosts.count > 1 {
+          if app.homeProjectStyle == .tree {
+            Button(action: onToggleCollapseAll) {
+              Label {
+                allCollapsed ? Text("Expand all projects") : Text("Collapse all projects")
+              } icon: {
+                Image(icon: allCollapsed ? .expand : .shrink, tint: ink)
+              }
+            }
+            .disabled(!canToggleCollapseAll)
+          } else if grouped && hosts.count > 1 {
             Button(action: onToggleCollapseAll) {
               Label {
                 allCollapsed ? Text("Expand all") : Text("Collapse all")

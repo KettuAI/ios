@@ -1240,41 +1240,11 @@ private struct BotSystemSettingsContent: View {
         }
       }
 
-      Section("Guardrails & limits") {
-        Stepper(
-          "Max concurrent: \(bot.limits.maxConcurrent)",
-          value: Binding(
-            get: { bot.limits.maxConcurrent },
-            set: {
-              var l = bot.limits; l.maxConcurrent = $0; onSave(BotChanges(limits: l))
-            }
-          ),
-          in: 1...10
-        )
-        Stepper(
-          "Daily limit: \(bot.limits.maxDaily)",
-          value: Binding(
-            get: { bot.limits.maxDaily },
-            set: {
-              var l = bot.limits; l.maxDaily = $0; onSave(BotChanges(limits: l))
-            }
-          ),
-          in: 5...200,
-          step: 5
-        )
-        Stepper(
-          "Time limit: \(bot.limits.timeLimitMinutes) min",
-          value: Binding(
-            get: { bot.limits.timeLimitMinutes },
-            set: {
-              var l = bot.limits; l.timeLimitMinutes = $0; onSave(BotChanges(limits: l))
-            }
-          ),
-          in: 15...240,
-          step: 15
-        )
-      }
-      .disabled(!online)
+      BotLimitsSettingsSection(
+        limits: bot.limits,
+        online: online,
+        onSave: onSave
+      )
 
       Section("Notifications") {
         Toggle(
@@ -1337,6 +1307,103 @@ private struct BotSystemSettingsContent: View {
           .disabled(!online)
       }
     }
+  }
+}
+
+/// 系统 Tab 下的可选防跑飞限额区块（独立子视图以避免重型表单中的泛型修饰器链过深）。
+private struct BotLimitsSettingsSection: View {
+  /// 预设可选档位（与桌面端保持一致）。
+  private static let concurrentChoices = [1, 2, 3, 4, 5, 6, 8, 10]
+  private static let dailyChoices = [10, 20, 50, 100, 200, 500]
+  private static let unattendedRoundChoices = [5, 10, 20, 50]
+
+  let limits: BotLimits
+  let online: Bool
+  let onSave: (BotChanges) -> Void
+
+  var body: some View {
+    Section {
+      Picker(
+        "At the same time",
+        selection: Binding<Int?>(
+          get: { limits.maxConcurrent },
+          set: { value in
+            var next = limits
+            next.maxConcurrent = value
+            onSave(BotChanges(limits: next))
+          }
+        )
+      ) {
+        Text("Unlimited").tag(Int?.none)
+        ForEach(Self.choices(Self.concurrentChoices, current: limits.maxConcurrent), id: \.self) { count in
+          Text("^[\(count) session](inflect: true)").tag(Optional(count))
+        }
+      }
+
+      Picker(
+        "A day at most",
+        selection: Binding<Int?>(
+          get: { limits.maxDaily },
+          set: { value in
+            var next = limits
+            next.maxDaily = value
+            onSave(BotChanges(limits: next))
+          }
+        )
+      ) {
+        Text("Unlimited").tag(Int?.none)
+        ForEach(Self.choices(Self.dailyChoices, current: limits.maxDaily), id: \.self) { count in
+          Text("^[\(count) session](inflect: true)").tag(Optional(count))
+        }
+      }
+
+      Picker(
+        "Time limit for triggered sessions",
+        selection: Binding<Int?>(
+          get: { limits.timeLimitMinutes },
+          set: { value in
+            var next = limits
+            next.timeLimitMinutes = value
+            onSave(BotChanges(limits: next))
+          }
+        )
+      ) {
+        Text("Unlimited").tag(Int?.none)
+        ForEach(Self.choices(Routine.timeLimits, current: limits.timeLimitMinutes), id: \.self) { minutes in
+          Text(verbatim: RoutineFormat.minutes(minutes)).tag(Optional(minutes))
+        }
+      }
+
+      Picker(
+        "Unattended back-and-forth",
+        selection: Binding<Int?>(
+          get: { limits.maxUnattendedRounds },
+          set: { value in
+            var next = limits
+            next.maxUnattendedRounds = value
+            onSave(BotChanges(limits: next))
+          }
+        )
+      ) {
+        Text("Unlimited").tag(Int?.none)
+        ForEach(Self.choices(Self.unattendedRoundChoices, current: limits.maxUnattendedRounds), id: \.self) { count in
+          Text("^[\(count) round](inflect: true)").tag(Optional(count))
+        }
+      }
+    } header: {
+      Text("Optional limits")
+    } footer: {
+      Text(
+        "All limits are off by default. Daily limits only cap unattended triggers (channels, Routines, and webhooks); your direct chats are never blocked."
+      )
+    }
+    .disabled(!online)
+  }
+
+  /// 若当前已设值不在预设档位中，将其有序并入，防止已有自定义值无法选中显示。
+  private static func choices(_ preset: [Int], current: Int?) -> [Int] {
+    guard let current, !preset.contains(current) else { return preset }
+    return (preset + [current]).sorted()
   }
 }
 

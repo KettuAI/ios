@@ -49,7 +49,7 @@ struct BotDispatchCard: View {
     let live = liveRequest?.projectName ?? ""
     if !live.isEmpty { return live }
     if !entry.projectName.isEmpty { return entry.projectName }
-    return (entry.projectPath as NSString).lastPathComponent
+    return SessionLocationInfo.lastPathComponent(entry.projectPath)
   }
   private var rawTargetHostId: String? {
     liveRequest?.targetHostId ?? entry.targetHostId
@@ -618,7 +618,7 @@ struct BotChangeDock: View {
         }
       }
       DockFact(label: Text("Limits")) {
-        Text("Up to \(entry.bot.limits.maxConcurrent) concurrent · \(entry.bot.limits.maxDaily)/day")
+        Text(verbatim: Self.limitsSummary(entry.bot.limits))
       }
       if entry.action == .delete, let sessions = entry.sessions, sessions > 0 {
         DockFact(label: Text("Sessions")) {
@@ -630,6 +630,24 @@ struct BotChangeDock: View {
         }
       }
     }
+  }
+
+  /// 将可选的 4 项限额拼成紧凑摘要；全为 `nil` 时显示“无限制”。
+  private static func limitsSummary(_ limits: BotLimits) -> String {
+    var parts: [String] = []
+    if let maxConcurrent = limits.maxConcurrent {
+      parts.append(String(localized: "\(maxConcurrent) at once"))
+    }
+    if let maxDaily = limits.maxDaily {
+      parts.append(String(localized: "\(maxDaily)/day"))
+    }
+    if let timeLimitMinutes = limits.timeLimitMinutes {
+      parts.append(String(localized: "\(timeLimitMinutes) min each"))
+    }
+    if let maxUnattendedRounds = limits.maxUnattendedRounds {
+      parts.append(String(localized: "\(maxUnattendedRounds) unattended rounds"))
+    }
+    return parts.isEmpty ? String(localized: "Unlimited") : parts.joined(separator: " · ")
   }
 }
 

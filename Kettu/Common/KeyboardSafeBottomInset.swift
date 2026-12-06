@@ -17,12 +17,17 @@ final class KeyboardInsetObserver {
   private(set) var bottomInset: CGFloat = 0
   /// Whether a docked keyboard is currently occupying space above the bottom safe area.
   private(set) var isVisible = false
+  /// 键盘收起时底部悬浮栏向硬件底部安全区下沉的距离（pt）；仅在窗口挂载或屏幕旋转/安全区变化时更新，
+  /// 键盘动画期间保持不变，避免引发外层容器额外重组。
+  private(set) var bottomSafeAreaSink: CGFloat = 0
 
   @ObservationIgnored private var state = KeyboardInsetState()
   @ObservationIgnored private weak var anchorView: KeyboardInsetAnchorView?
   @ObservationIgnored private let bridge = NotificationBridge()
   @ObservationIgnored private var publishedInset: CGFloat = 0
   @ObservationIgnored private var publishedVisible = false
+  @ObservationIgnored private var publishedBottomSink: CGFloat = 0
+  @ObservationIgnored private var targetBottomSink: CGFloat = 0
   @ObservationIgnored private var hasPendingPublish = false
   @ObservationIgnored private var pendingPublishAnimation: KeyboardInsetAnimation = .immediate
   @ObservationIgnored private var deferredReconcileTask: Task<Void, Never>?
@@ -150,6 +155,7 @@ final class KeyboardInsetObserver {
     }
     ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
+    refreshBottomSafeAreaSink(from: view, window: window)
     let covered = Self.coveringPresentedModal(from: view) != nil
     observeModalDismissalIfNeeded(from: view)
     let hasResponder = UIResponder.hasActiveTextInputFirstResponder(in: window)
@@ -192,6 +198,7 @@ final class KeyboardInsetObserver {
     guard anchorView === view else { return }
     if let window = view.window, attached {
       syncSceneFlags(from: window)
+      refreshBottomSafeAreaSink(from: view, window: window)
     }
     let update = state.windowAttachmentChanged(attached: attached)
     apply(update)
@@ -210,6 +217,7 @@ final class KeyboardInsetObserver {
     guard anchorView === view, let window = view.window else { return false }
     ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
+    refreshBottomSafeAreaSink(from: view, window: window)
     let covered = Self.coveringPresentedModal(from: view) != nil
     observeModalDismissalIfNeeded(from: view)
     if covered != state.isCoveredByModal {
@@ -252,6 +260,7 @@ final class KeyboardInsetObserver {
     }
     ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
+    refreshBottomSafeAreaSink(from: view, window: window)
     let covered = Self.coveringPresentedModal(from: view) != nil
     if covered != state.isCoveredByModal {
       apply(state.modalCoverageChanged(covered: covered), immediatePublish: true)
@@ -285,6 +294,7 @@ final class KeyboardInsetObserver {
     }
     ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
+    refreshBottomSafeAreaSink(from: view, window: window)
     let covered = Self.coveringPresentedModal(from: view) != nil
     if covered != state.isCoveredByModal {
       apply(state.modalCoverageChanged(covered: covered), immediatePublish: true)
@@ -532,6 +542,25 @@ final class KeyboardInsetObserver {
     scrollView.setContentOffset(CGPoint(x: scrollView.contentOffset.x, y: targetY), animated: true)
   }
 
+  /// 根据当前容器与窗口硬件底部安全区的实际重叠高度，计算键盘收起态的温和下沉量。
+  /// 仅在视图尺寸有效且变化超过阈值时异步发布，防止在 UIKit 布局回调中同步修改 `@Observable` 属性，
+  /// 且不覆写已在排队中的键盘动画参数。
+  private func refreshBottomSafeAreaSink(from view: KeyboardInsetAnchorView, window: UIWindow) {
+    guard view.bounds.height > 0, view.bounds.width > 0 else { return }
+    let containerInWindow = view.convert(view.bounds, to: window)
+    let effectiveSafe = KeyboardInsetState.effectiveBottomSafeArea(
+      containerFrame: KeyboardRect(containerInWindow),
+      windowHeight: Double(window.bounds.height),
+      windowBottomSafeArea: Double(window.safeAreaInsets.bottom)
+    )
+    let nextSink = CGFloat(KeyboardInsetState.closedBottomBarSink(effectiveBottomSafeArea: effectiveSafe))
+    guard abs(nextSink - targetBottomSink) > 0.25 || (nextSink == 0 && targetBottomSink != 0) else { return }
+    targetBottomSink = nextSink
+    if !hasPendingPublish {
+      schedulePublish(animation: .immediate)
+    }
+  }
+
   /// Defers `@Observable` writes out of UIKit layout and window-transition passes to prevent
   /// re-entrant SwiftUI AttributeGraph updates while coalescing burst notifications in the same turn.
   private func schedulePublish(animation: KeyboardInsetAnimation) {
@@ -550,12 +579,27 @@ final class KeyboardInsetObserver {
   private func publishState(animation: KeyboardInsetAnimation) {
     let targetInset = CGFloat(state.bottomInset)
     let targetVisible = state.isKeyboardVisible
+    let nextBottomSink = targetBottomSink
     let insetDiffers = abs(publishedInset - targetInset) > 0.25 || (targetInset == 0 && publishedInset != 0)
     let visibleDiffers = publishedVisible != targetVisible
-    guard insetDiffers || visibleDiffers else { return }
+    let sinkDiffers =
+      abs(publishedBottomSink - nextBottomSink) > 0.25 || (nextBottomSink == 0 && publishedBottomSink != 0)
+    guard insetDiffers || visibleDiffers || sinkDiffers else { return }
 
     publishedInset = targetInset
     publishedVisible = targetVisible
+    publishedBottomSink = nextBottomSink
+
+    // 底部安全区下沉量属于静态几何适配，始终无动画同步写入，避免与键盘动画耦合。
+    if sinkDiffers {
+      var transaction = Transaction()
+      transaction.disablesAnimations = true
+      withTransaction(transaction) {
+        bottomSafeAreaSink = nextBottomSink
+      }
+    }
+
+    guard insetDiffers || visibleDiffers else { return }
 
     // 仅在对应字段实际变化时写入可观察属性，避免交互拖拽键盘高度时重复唤醒仅订阅 isVisible 的视图。
     if let swiftUIAnimation = Self.swiftUIAnimation(for: animation) {
@@ -820,10 +864,18 @@ final class KeyboardInsetAnchorView: UIView {
 /// re-evaluate their body.
 struct KeyboardInsetSpacer: View {
   let observer: KeyboardInsetObserver
+  /// 键盘收起态外层向安全区下沉的距离（pt）；键盘抬起时由本占位视图自动补回，保证贴齐键盘顶边。
+  var bottomSink: CGFloat = 0
   var fill: Color = Palette.app
 
   var body: some View {
-    let height = observer.bottomInset
+    let height = CGFloat(
+      KeyboardInsetState.effectiveSpacerHeight(
+        keyboardInset: Double(observer.bottomInset),
+        isKeyboardVisible: observer.isVisible,
+        bottomSink: Double(bottomSink)
+      )
+    )
     Color.clear
       .frame(height: height)
       .background {
@@ -842,7 +894,8 @@ struct KeyboardInsetSpacer: View {
 /// 底部背板统一绘制在最底层，保证悬浮液态玻璃托盘及其阴影始终位于背景之上，不被键盘占位视图
 /// 在托盘底边硬切出纯色横线。
 ///
-/// 本视图本身不读取 `KeyboardInsetObserver.bottomInset`，键盘高度变化仍隔离在叶节点
+/// 键盘收起时借助 `observer.bottomSafeAreaSink` 向硬件底部安全区温和下沉（全面屏 iPhone 约下沉 16pt，
+/// 距屏底约 20pt），避免托盘与 Home 指示条之间留白过大；键盘高度与显隐变化仍隔离在叶节点
 /// `KeyboardInsetSpacer` 中，交互拖拽键盘时不会触发宿主页面或输入区重算 `body`。
 struct KeyboardSafeBottomBar<Content: View>: View {
   let observer: KeyboardInsetObserver
@@ -866,9 +919,10 @@ struct KeyboardSafeBottomBar<Content: View>: View {
   }
 
   var body: some View {
+    let bottomSink = observer.bottomSafeAreaSink
     VStack(spacing: 0) {
       content()
-      KeyboardInsetSpacer(observer: observer, fill: .clear)
+      KeyboardInsetSpacer(observer: observer, bottomSink: bottomSink, fill: .clear)
     }
     .background {
       if let fill {
@@ -890,6 +944,7 @@ struct KeyboardSafeBottomBar<Content: View>: View {
         .allowsHitTesting(false)
       }
     }
+    .padding(.bottom, -bottomSink)
   }
 }
 
@@ -900,7 +955,15 @@ struct KeyboardBottomPadding: ViewModifier {
   let base: CGFloat
 
   func body(content: Content) -> some View {
-    content.padding(.bottom, base + observer.bottomInset)
+    let bottomSink = observer.bottomSafeAreaSink
+    let spacerHeight = CGFloat(
+      KeyboardInsetState.effectiveSpacerHeight(
+        keyboardInset: Double(observer.bottomInset),
+        isKeyboardVisible: observer.isVisible,
+        bottomSink: Double(bottomSink)
+      )
+    )
+    content.padding(.bottom, max(8, base + spacerHeight - bottomSink))
   }
 }
 

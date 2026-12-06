@@ -1,5 +1,13 @@
 import Foundation
 
+/// 首页项目区域的展示样式偏好（两层项目列表 ↔ 桌面同款展开树）。
+public enum HomeProjectStyle: String, Codable, CaseIterable, Hashable, Sendable {
+  /// 两层项目列表：首页展示项目摘要，点击进入项目会话页（默认）。
+  case drilldown
+  /// 桌面同款展开树：首页直接展开查看各项目下的最近会话。
+  case tree
+}
+
 /// 首页项目区域的展示布局偏好（多台电脑且范围为「全部」时生效）。
 public enum HomeProjectLayout: String, Codable, CaseIterable, Hashable, Sendable {
   /// 先按电脑分组、再列各自项目（对齐桌面端侧边栏，默认）。
@@ -21,10 +29,87 @@ public enum HomeProjectSort: String, Codable, CaseIterable, Hashable, Sendable {
 /// 首页展示偏好在本地 UserDefaults 中的持久化键，语义与 Android / HarmonyOS 三端保持一致。
 public enum HomeDisplayStorageKeys {
   public static let hostOrder = "homeHostOrder"
+  public static let projectStyle = "homeProjectStyle"
   public static let projectLayout = "homeProjectLayout"
   public static let projectSort = "homeProjectSort"
   public static let showEmptyProjects = "homeShowEmptyProjects"
   public static let flatProjectOrder = "homeFlatProjectOrder"
+}
+
+/// 生成展开树模式下单个项目在 `HomeFolds` 中的本机折叠键，语义与 Android / HarmonyOS 三端保持一致。
+public func homeProjectFoldKey(hostId: String, projectPath: String?) -> String {
+  "project:\(hostId)/\(projectPath ?? ":none")"
+}
+
+/// 展开树默认展开判定所需的单个可见项目元数据，解耦视图层与判定算法便于单元测试。
+public struct HomeTreeProjectMeta: Equatable, Sendable {
+  /// 项目折叠键（通常由 `homeProjectFoldKey(hostId:projectPath:)` 生成）。
+  public let id: String
+  /// 是否为空项目（无任何会话）。
+  public let isEmpty: Bool
+  /// 是否存在等待审批（waiting）或运行中（running）的活跃会话或任务。
+  public let hasActiveAttention: Bool
+
+  public init(id: String, isEmpty: Bool, hasActiveAttention: Bool) {
+    self.id = id
+    self.isEmpty = isEmpty
+    self.hasActiveAttention = hasActiveAttention
+  }
+}
+
+/// 展开树模式下各可见项目的默认展开判定器：
+/// - 空项目恒为 `false`；
+/// - 若 `savedFolds` 中存在显式值，则严格遵循用户选择；
+/// - 否则若全局存在任意非空项目处于活跃态（waiting 或 running），仅默认展开这些活跃项目；
+/// - 若全局均无活跃项目，则默认展开前 `defaultOpenLimit`（默认 2）个非空项目，其余折叠。
+public enum HomeTreeExpansion {
+  public static let defaultOpenLimit = 2
+
+  public static func resolve(
+    projects: [HomeTreeProjectMeta],
+    savedFolds: [String: Bool],
+    defaultOpenLimit: Int = defaultOpenLimit
+  ) -> [String: Bool] {
+    let nonEmpty = projects.filter { !$0.isEmpty }
+    let hasAnyActive = nonEmpty.contains { $0.hasActiveAttention }
+    let fallbackOpenIds: Set<String> =
+      if hasAnyActive {
+        Set(nonEmpty.filter(\.hasActiveAttention).map(\.id))
+      } else {
+        Set(nonEmpty.prefix(max(0, defaultOpenLimit)).map(\.id))
+      }
+    var resolved: [String: Bool] = [:]
+    resolved.reserveCapacity(projects.count)
+    for project in projects {
+      if project.isEmpty {
+        resolved[project.id] = false
+      } else if let explicit = savedFolds[project.id] {
+        resolved[project.id] = explicit
+      } else {
+        resolved[project.id] = fallbackOpenIds.contains(project.id)
+      }
+    }
+    return resolved
+  }
+}
+
+/// 展开树模式下子会话列表的截断保活工具，复用桌面端 `ROWS_SHOWN = 5` 规则。
+public enum HomeTreeSessionLimiter {
+  public static let defaultMaxShown = 5
+
+  /// 若总数不超过 `maxShown` 返回全部；否则保留索引 `< maxShown` 以及任何满足 `keepInSight`
+  /// （等待审批或运行中）的项，严格保持原有顺序。
+  public static func limit<T>(
+    _ items: [T],
+    maxShown: Int = defaultMaxShown,
+    keepInSight: (T) -> Bool
+  ) -> [T] {
+    let cap = max(0, maxShown)
+    guard items.count > cap else { return items }
+    return items.enumerated().compactMap { index, item in
+      (index < cap || keepInSight(item)) ? item : nil
+    }
+  }
 }
 
 /// 通用的本机顺序编排工具，供主机顺序与平铺跨机项目顺序复用。

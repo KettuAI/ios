@@ -32,6 +32,8 @@ struct HomeView: View {
   private var several: Bool { app.hosts.count > 1 && filtered == nil }
   /// 当前是否以「按电脑分组」方式展示项目区。
   private var isGrouped: Bool { several && app.homeProjectLayout == .computer }
+  /// 当前是否以桌面同款展开树样式展示项目区。
+  private var isTreeStyle: Bool { app.homeProjectStyle == .tree }
 
   /// Nothing on any computer: no session, project or Bot. Only once a host has answered: before
   /// that Home is still loading.
@@ -69,6 +71,19 @@ struct HomeView: View {
         flatOrder: app.homeFlatProjectOrder
       )
     let empty = isEmpty
+    let treeStates: [String: Bool] =
+      isTreeStyle
+      ? HomeTreeExpansion.resolve(
+        projects: snapshot.allDisplayedItems.map(\.treeMeta),
+        savedFolds: app.folds.savedStates
+      )
+      : [:]
+    let nonEmptyDisplayed = snapshot.allDisplayedItems.filter { !$0.nodes.isEmpty }
+    let allCollapsed: Bool =
+      isTreeStyle
+      ? (!nonEmptyDisplayed.isEmpty && nonEmptyDisplayed.allSatisfy { treeStates[$0.foldKey] != true })
+      : allHostsCollapsed
+    let canToggleCollapseAll = isTreeStyle ? !nonEmptyDisplayed.isEmpty : (isGrouped && hosts.count > 1)
     List {
       Group {
         if !app.pairingRequests.dismissedCards.isEmpty {
@@ -100,11 +115,12 @@ struct HomeView: View {
             grouped: isGrouped,
             editing: editing,
             hiddenEmptyCount: snapshot.hiddenEmptyCount,
-            allCollapsed: allHostsCollapsed,
+            allCollapsed: allCollapsed,
+            canToggleCollapseAll: canToggleCollapseAll,
             hosts: hosts,
             onEnterEditOrder: { enterEditOrder(snapshot: snapshot) },
             onDoneEditing: { withAnimation(.snappy) { editing = false } },
-            onToggleCollapseAll: toggleCollapseAll
+            onToggleCollapseAll: { toggleCollapseAll(snapshot: snapshot, treeStates: treeStates) }
           )
           if snapshot.flatItems.isEmpty && snapshot.hiddenEmptyCount == 0, let filtered {
             Text(
@@ -124,7 +140,7 @@ struct HomeView: View {
         if editing {
           editOrderContent(snapshot: snapshot)
         } else {
-          browseContent(snapshot: snapshot)
+          browseContent(snapshot: snapshot, treeStates: treeStates)
         }
       }
     }
@@ -142,6 +158,10 @@ struct HomeView: View {
       editing = false
       orderTab = .projects
     }
+    .onChange(of: app.homeProjectStyle) {
+      editing = false
+      orderTab = .projects
+    }
     .onAppear {
       onScreen = true
       covered = nil
@@ -151,8 +171,8 @@ struct HomeView: View {
       editing = false
       covered = Covered(groups: groups, snapshot: snapshot, empty: empty)
     }
-    .task(id: onScreen ? runs.key(followed(snapshot.allDisplayedItems)) : nil) {
-      if onScreen { await runs.follow(followed(snapshot.allDisplayedItems)) }
+    .task(id: onScreen ? runs.key(followed(snapshot.allDisplayedItems, treeStates: treeStates)) : nil) {
+      if onScreen { await runs.follow(followed(snapshot.allDisplayedItems, treeStates: treeStates)) }
     }
     .task(id: onScreen ? missingSteps(nodes) : nil) {
       if onScreen { await loadSteps(nodes) }
@@ -204,18 +224,30 @@ struct HomeView: View {
     withAnimation(.snappy) { editing = true }
   }
 
-  /// 一键全部折叠或全部展开当前显示的电脑分组。
-  private func toggleCollapseAll() {
-    let nextOpen = allHostsCollapsed
-    withAnimation(.snappy(duration: 0.22)) {
-      for host in hosts {
-        app.folds.set(key: homeHostFoldKey(host.id), open: nextOpen)
+  /// 一键全部折叠或全部展开：展开树模式控制全部可见非空项目，两层列表分组态控制主机分组头。
+  private func toggleCollapseAll(snapshot: HomeProjectsSnapshot, treeStates: [String: Bool]) {
+    if isTreeStyle {
+      let targets = snapshot.allDisplayedItems.filter { !$0.nodes.isEmpty }
+      guard !targets.isEmpty else { return }
+      let nextOpen = targets.allSatisfy { treeStates[$0.foldKey] != true }
+      withAnimation(.snappy(duration: 0.22)) {
+        var updates = targets.map { (key: $0.foldKey, open: nextOpen) }
+        if nextOpen && isGrouped {
+          let hostKeys = Set(targets.map { homeHostFoldKey($0.host.id) })
+          updates.append(contentsOf: hostKeys.map { (key: $0, open: true) })
+        }
+        app.folds.setMany(updates)
+      }
+    } else {
+      let nextOpen = allHostsCollapsed
+      withAnimation(.snappy(duration: 0.22)) {
+        app.folds.setMany(hosts.map { (key: homeHostFoldKey($0.id), open: nextOpen) })
       }
     }
   }
 
-  /// 正常浏览态的项目区内容：多机按电脑分组时渲染可折叠 Host 组，平铺或单机时直接平展。
-  @ViewBuilder private func browseContent(snapshot: HomeProjectsSnapshot) -> some View {
+  /// 正常浏览态的项目区内容：支持两层列表与桌面展开树双模式，以及多机按电脑分组/平铺正交组合。
+  @ViewBuilder private func browseContent(snapshot: HomeProjectsSnapshot, treeStates: [String: Bool]) -> some View {
     if isGrouped {
       ForEach(Array(snapshot.groups.enumerated()), id: \.element.id) { index, group in
         let foldKey = homeHostFoldKey(group.host.id)
@@ -243,9 +275,7 @@ struct HomeView: View {
               .plainRow()
           } else {
             ForEach(group.items) { item in
-              HomeProjectRow(item: item, run: run(item), several: several, showHostPill: false)
-                .equatable()
-                .plainRow()
+              projectBrowseItem(item: item, showHostPill: false, treeStates: treeStates)
             }
           }
         }
@@ -258,11 +288,35 @@ struct HomeView: View {
         .plainRow()
       } else {
         ForEach(snapshot.flatItems) { item in
-          HomeProjectRow(item: item, run: run(item), several: several, showHostPill: several)
-            .equatable()
-            .plainRow()
+          projectBrowseItem(item: item, showHostPill: several, treeStates: treeStates)
         }
       }
+    }
+  }
+
+  /// 单个项目在浏览态的渲染入口：展开树模式绘制项目展开块（方案 B2），否则保持原两层项目行。
+  @ViewBuilder private func projectBrowseItem(
+    item: HomeProject,
+    showHostPill: Bool,
+    treeStates: [String: Bool]
+  ) -> some View {
+    if isTreeStyle {
+      let open = treeStates[item.foldKey] ?? false
+      HomeTreeProjectSection(
+        item: item,
+        isOpen: open,
+        showHostPill: showHostPill,
+        runs: runs,
+        onToggle: {
+          withAnimation(.snappy(duration: 0.22)) {
+            app.folds.set(key: item.foldKey, open: !open)
+          }
+        }
+      )
+    } else {
+      HomeProjectRow(item: item, run: run(item), several: several, showHostPill: showHostPill)
+        .equatable()
+        .plainRow()
     }
   }
 
@@ -374,9 +428,21 @@ struct HomeView: View {
 
   // MARK: What the rows read
 
-  /// The sessions whose running turn a project's row names.
-  private func followed(_ projects: [HomeProject]) -> [HomeSession] {
-    projects.compactMap { item -> HomeSession? in
+  /// The sessions whose running turn Home displays: each project's summary session in drilldown,
+  /// or every visible running session under expanded projects in tree mode.
+  private func followed(_ projects: [HomeProject], treeStates: [String: Bool]) -> [HomeSession] {
+    if isTreeStyle {
+      var result: [HomeSession] = []
+      for item in projects where treeStates[item.foldKey] == true {
+        for node in item.visibleTreeNodes {
+          if let summary = node.session, summary.status.isRunning {
+            result.append((item.host, summary))
+          }
+        }
+      }
+      return result
+    }
+    return projects.compactMap { item -> HomeSession? in
       guard let summary = item.runningSession, summary.status.isRunning else { return nil }
       return (item.host, summary)
     }

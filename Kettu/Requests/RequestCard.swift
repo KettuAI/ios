@@ -101,6 +101,24 @@ struct RequestCard: View {
       return wants(Text("access \(e.requestedProjectName ?? e.hostName)"))
     case .botSshAccess(let e):
       return wants(Text("use SSH server \(e.alias.isEmpty ? e.endpoint : e.alias)"))
+    case .sshAccess(let e):
+      if e.targets.count == 1, let first = e.targets.first {
+        let name = first.alias.isEmpty ? first.endpoint : first.alias
+        return wants(Text("access SSH server \(name)"))
+      }
+      return wants(Text("access \(e.targets.count) SSH servers"))
+    case .sshExec(let e):
+      if e.targets.count == 1, let first = e.targets.first {
+        let name = first.alias.isEmpty ? first.endpoint : first.alias
+        return wants(Text("run an SSH command on \(name)"))
+      }
+      return wants(Text("run an SSH command on \(e.targets.count) servers"))
+    case .sshRollout(let e):
+      let alias = e.canaryResult?.alias ?? e.resolvedCanaryAlias
+      let target = Text(verbatim: alias).fontWeight(.medium).foregroundStyle(Palette.ink)
+      return e.canaryFailed
+        ? Text("Canary failed on \(target)")
+        : Text("Canary succeeded on \(target)")
     case .routineChange(let e):
       switch e.action {
       case .create: return wants(Text("create a routine"))
@@ -242,6 +260,49 @@ struct RequestCard: View {
       if !e.reason.isEmpty {
         RequestWhy(text: Text(verbatim: e.reason), lines: 2)
       }
+    case .sshAccess(let e):
+      let summaryName =
+        e.groupLabel
+        ?? (e.targets.count == 1
+          ? (e.targets.first.map { $0.alias.isEmpty ? $0.endpoint : $0.alias } ?? "")
+          : String(localized: "\(e.targets.count) servers"))
+      let levelLabel = SshSessionCopy.levelLabel(e.requestedLevel)
+      let note = e.hasProduction ? "\(levelLabel) · PROD" : levelLabel
+      RequestResource(icon: .server, name: summaryName, note: Text(verbatim: note))
+      if !e.reason.isEmpty {
+        RequestWhy(text: Text(verbatim: e.reason), lines: 2)
+      }
+    case .sshExec(let e):
+      if e.isHighRisk || e.hasProduction {
+        HStack(spacing: 6) {
+          if e.isHighRisk { Pill("High risk", tone: .bad) }
+          if e.hasProduction { Pill(Text(verbatim: "PROD"), tone: .bad) }
+          if e.fullAccessOverride { Pill("Full Access guard", tone: .warn) }
+          Spacer(minLength: 0)
+        }
+        .padding(.bottom, 6)
+      }
+      RequestCommand(text: e.command)
+      if let cwd = e.cwd, !cwd.isEmpty {
+        RequestWhy(text: Text(verbatim: "cwd: \(cwd)"), lines: 1)
+      }
+    case .sshRollout(let e):
+      let canary = e.canaryResult
+      let codeText = canary?.exitCode.map(String.init) ?? "—"
+      let msText = String(Int((canary?.durationMs ?? 0).rounded()))
+      let meta = String(localized: "exit \(codeText) · \(msText) ms · \(e.remainingAfterCanary) remaining")
+      RequestResource(
+        icon: e.canaryFailed ? .alert : .checkCircle,
+        name: canary?.alias ?? e.resolvedCanaryAlias,
+        note: Text(verbatim: meta))
+      if let err = canary?.error, !err.isEmpty {
+        RequestWhy(text: Text(verbatim: err), lines: 2)
+      } else {
+        let preview = SshSessionCopy.nodeOutputPreview(canary)
+        if !preview.isEmpty {
+          RequestCommand(text: preview).padding(.top, 6)
+        }
+      }
     case .routineChange(let e):
       RequestResource(
         icon: .routines,
@@ -332,7 +393,8 @@ struct RequestCard: View {
   }
 
   private func answer(_ item: RequestAnswer, kind: KettuButtonStyle.Kind) -> some View {
-    Button {
+    let resolvedKind: KettuButtonStyle.Kind = item.destructive ? .danger : kind
+    return Button {
       answered += 1
       item.action()
     } label: {
@@ -342,8 +404,8 @@ struct RequestCard: View {
         Image(icon: item.icon).foregroundStyle(item.tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(.tint))
       }
     }
-    .buttonStyle(full ? .dock(kind) : .card(kind))
-    .tint(kind == .primary ? Palette.primaryInk : Palette.ink)
+    .buttonStyle(full ? .dock(resolvedKind) : .card(resolvedKind))
+    .tint(resolvedKind == .primary ? Palette.primaryInk : resolvedKind == .danger ? Palette.danger : Palette.ink)
   }
 }
 

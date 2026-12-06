@@ -76,6 +76,89 @@ struct HomeProject: Identifiable, Equatable {
     return runningNodes.count
   }
 
+  /// 展开树模式下在 `HomeFolds` 中使用的项目折叠键。
+  var foldKey: String {
+    homeProjectFoldKey(hostId: host.id, projectPath: project?.path)
+  }
+
+  /// 当前项目下是否存在等待审批或运行中的活跃会话/任务（用于默认展开判定与保活）。
+  var hasActiveAttention: Bool {
+    nodes.contains { $0.needsYou || HomeGroup($0) == .running }
+  }
+
+  /// 展开树折叠态使用的独立待审批请求计数。
+  var treeWaitingCount: Int {
+    nodes.filter(\.needsYou).reduce(0) { $0 + max(1, $1.requests) }
+  }
+
+  /// 展开树折叠态使用的独立运行中会话/任务计数（不受待审批优先级遮蔽）。
+  var treeRunningCount: Int {
+    nodes.count { HomeGroup($0) == .running }
+  }
+
+  /// 供 `HomeTreeExpansion.resolve` 使用的轻量元数据。
+  var treeMeta: HomeTreeProjectMeta {
+    HomeTreeProjectMeta(id: foldKey, isEmpty: nodes.isEmpty, hasActiveAttention: hasActiveAttention)
+  }
+
+  /// 按项目在桌面端保存的会话排序规则（置顶优先，其余遵循 `sessionSort`/`sessionOrder`）排列后的全部根会话。
+  var orderedTreeNodes: [HomeNode] {
+    let sort = (project == nil ? host.noProject?.sessionSort : project?.sessionSort) ?? .activity
+    let order = project == nil ? host.noProject?.sessionOrder : project?.sessionOrder
+    let groups = ProjectSessionOrder.groups(
+      nodes,
+      sort: sort,
+      order: order,
+      pinnedSort: host.noProject?.pinnedSessionSort ?? .pin,
+      pinnedOrder: host.noProject?.pinnedSessionOrder
+    )
+    return groups.flatMap(\.nodes)
+  }
+
+  /// 展开树实际展示的子会话列表：严格按 `ProjectSessionOrder` 排序后应用 5 条截断与活跃保活。
+  var visibleTreeNodes: [HomeNode] {
+    HomeTreeSessionLimiter.limit(orderedTreeNodes) { node in
+      node.needsYou || HomeGroup(node) == .running
+    }
+  }
+
+  /// 打开该项目的项目会话页（无项目会话则进入无项目页）。
+  @MainActor func openProjectPage(in app: AppModel) {
+    if let project {
+      app.open(.project(hostId: host.id, path: project.path))
+    } else {
+      app.open(.noProject(hostId: host.id))
+    }
+  }
+
+  /// 预选当前主机与项目进入新建会话页。
+  @MainActor func startNewSession(in app: AppModel) {
+    app.startNewSession(
+      NewSessionTarget(hostId: host.id, projectPath: project?.path, noProject: project == nil))
+  }
+
+  /// 将该项目下全部未读会话与任务标为已读。
+  @MainActor func markAllRead() {
+    let host = host
+    for summary in unreadSessions { host.markUnread(summary.id, false) }
+    for task in unreadTasks {
+      Task {
+        do { _ = try await host.client.updateTask(task.id, unread: false) } catch {
+          host.actionError = host.words(for: error)
+        }
+      }
+    }
+  }
+
+  /// 从主机移除该项目（仅从列表移除，不删除磁盘目录）。
+  @MainActor func removeProject() {
+    guard let project else { return }
+    let host = host
+    Task {
+      do { try await host.client.removeProject(project.path) } catch { host.actionError = host.words(for: error) }
+    }
+  }
+
   /// Its latest activity: its latest parent's, else when the project was last opened.
   var updatedAt: Double { nodes.first?.updatedAt ?? project?.lastOpenedAt ?? 0 }
 
@@ -155,7 +238,7 @@ extension HomeNode {
   }
 
   /// Done and not seen yet.
-  fileprivate var unseen: Bool { session?.attention == .unread || task?.unread == true }
+  var unseen: Bool { session?.attention == .unread || task?.unread == true }
 }
 
 /// A project's mark on the tile Home leads its row with: its own icon, else the app's two blue
@@ -236,16 +319,25 @@ struct HomeProjectRow: View, Equatable {
     .buttonStyle(RowPressStyle())
     .accessibilityElement(children: .combine)
     .contextMenu {
-      menu
+      HomeProjectContextMenu(
+        item: item,
+        includeOpenProject: false,
+        onCustomizeIcon: { customizing = true },
+        onRequestRemove: { removing = true }
+      )
     } preview: {
       HomeProjectPeek(item: item)
     }
     .swipeActions(edge: .trailing) {
       if item.hasUnread {
-        SwipeButton(title: Text("Mark as read"), icon: .checkDouble, color: Palette.control, action: markAllRead)
+        SwipeButton(title: Text("Mark as read"), icon: .checkDouble, color: Palette.control) {
+          item.markAllRead()
+        }
       }
     }
-    .removeProjectConfirmation($removing, host: host, project: item.project, remove: remove)
+    .removeProjectConfirmation($removing, host: host, project: item.project) {
+      item.removeProject()
+    }
     .sheet(isPresented: $customizing) {
       if let project = item.project { ProjectIconPickerSheet(host: host, project: project) }
     }
@@ -339,18 +431,41 @@ struct HomeProjectRow: View, Equatable {
     }
   }
 
-  // MARK: Menu
+  private func open() {
+    item.openProjectPage(in: app)
+  }
+}
 
-  @ViewBuilder private var menu: some View {
+/// 首页项目行共享的原生右键/长按菜单（两层列表与展开树复用，展开树模式首项增加「Open project」）。
+struct HomeProjectContextMenu: View {
+  let item: HomeProject
+  /// 是否在首项展示「Open project」直达项目会话页（展开树模式开启）。
+  let includeOpenProject: Bool
+  let onCustomizeIcon: () -> Void
+  let onRequestRemove: () -> Void
+  @Environment(AppModel.self) private var app
+
+  private var host: HostModel { item.host }
+  private var live: Bool { host.state.isConnected }
+
+  var body: some View {
     Section {
+      if includeOpenProject {
+        Button {
+          item.openProjectPage(in: app)
+        } label: {
+          Label("Open project", image: .folderOpen)
+        }
+      }
       Button {
-        app.startNewSession(
-          NewSessionTarget(hostId: host.id, projectPath: item.project?.path, noProject: item.project == nil))
+        item.startNewSession(in: app)
       } label: {
         Label("New session", image: .newSession)
       }
       .disabled(!live || item.project?.missing == true)
-      Button(action: markAllRead) {
+      Button {
+        item.markAllRead()
+      } label: {
         Label("Mark all as read", image: .checkDouble)
       }
       .disabled(!item.hasUnread)
@@ -368,44 +483,14 @@ struct HomeProjectRow: View, Equatable {
     }
     if item.project != nil {
       Section {
-        Button {
-          customizing = true
-        } label: {
+        Button(action: onCustomizeIcon) {
           Label("Customize icon…", image: .paint)
         }
         .disabled(!live)
-        Button("Remove project…", image: .folderRemove, role: .destructive) { removing = true }
+        Button("Remove project…", image: .folderRemove, role: .destructive, action: onRequestRemove)
           .destructiveMenuIcon()
           .disabled(!live)
       }
-    }
-  }
-
-  private func open() {
-    if let project = item.project {
-      app.open(.project(hostId: host.id, path: project.path))
-    } else {
-      app.open(.noProject(hostId: host.id))
-    }
-  }
-
-  private func markAllRead() {
-    let host = host
-    for summary in item.unreadSessions { host.markUnread(summary.id, false) }
-    for task in item.unreadTasks {
-      Task {
-        do { _ = try await host.client.updateTask(task.id, unread: false) } catch {
-          host.actionError = host.words(for: error)
-        }
-      }
-    }
-  }
-
-  private func remove() {
-    guard let project = item.project else { return }
-    let host = host
-    Task {
-      do { try await host.client.removeProject(project.path) } catch { host.actionError = host.words(for: error) }
     }
   }
 }

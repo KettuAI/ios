@@ -364,6 +364,18 @@ final class SessionModel {
     if lastTurnUserId != lastUser { lastTurnUserId = lastUser }
     let lastEnd = Rewind.lastTurnEndId(in: entries)
     if lastTurnEndId != lastEnd { lastTurnEndId = lastEnd }
+    // 当会话中出现已授予的 SSH 访问租约时，按需触发一次租约快照拉取以精确显示「撤销」按钮。
+    if host.state.isConnected,
+      entries.contains(where: {
+        if case .sshAccess(let ask) = $0 { return ask.activeLeaseId != nil }
+        return false
+      })
+    {
+      let sessionId = id
+      Task { [weak host] in
+        await host?.ensureSshLeasesLoaded(for: sessionId)
+      }
+    }
   }
 
   /// The session was tapped and its screen is on its way: the host is asked for it now, under a
