@@ -1177,6 +1177,8 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
     // The fenced block's mark, a backtick or a tilde, while one is open.
     var fence: UInt8?
     var math = false
+    // 多行 `\[ ... \]` 块级公式未闭合期间禁止切分长文本，防止跨块截断。
+    var bracketMath = false
     var afterBlank = false
     var line = 0
     while line < bytes.count {
@@ -1186,7 +1188,9 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
       var content = line
       while content < end, bytes[content] == 0x20 || bytes[content] == 0x09 { content += 1 }
       let opens = { (mark: UInt8) in end - content >= 3 && (0..<3).allSatisfy { bytes[content + $0] == mark } }
-      let dollars = displayMath(UnsafeBufferPointer(rebasing: bytes[line..<end]))
+      let lineSlice = UnsafeBufferPointer(rebasing: bytes[line..<end])
+      let dollars = displayMath(lineSlice)
+      let lineText = (bracketMath || lineSlice.contains(0x5C)) ? String(decoding: lineSlice, as: UTF8.self) : nil
       if let mark = fence {
         if opens(mark) { fence = nil }
         lastText = end
@@ -1194,6 +1198,13 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
       }
       if math {
         if dollars { math = false }
+        lastText = end
+        continue
+      }
+      if bracketMath {
+        if let text = lineText, MathMarkup.closesMultilineBracketBlock(text) {
+          bracketMath = false
+        }
         lastText = end
         continue
       }
@@ -1214,6 +1225,8 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
         fence = bytes[content]
       } else if dollars {
         math = true
+      } else if let text = lineText, MathMarkup.opensMultilineBracketBlock(text) {
+        bracketMath = true
       }
     }
     return cuts
