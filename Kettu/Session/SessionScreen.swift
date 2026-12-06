@@ -631,12 +631,13 @@ struct SessionScreen: View {
           AwayBar(host: model.host, since: model.host.cachedAt ?? model.cachedAt)
         } else if thread.session.heldOutside == true {
           HeldOutsideBar()
+        } else if thread.session.origin == .botWork {
+          // Bot 工作会话严格只读，禁止弹出 RequestDock 对 workSessionId 直接审批。
+          BotWorkReadOnlyBar(model: model, session: thread.session)
         } else if let request = model.dockRequest, !model.replyingInstead {
           dock(request)
             .transition(.move(edge: .bottom).combined(with: .opacity))
-        } else if thread.session.origin == .botWork {
-          BotWorkReadOnlyBar(model: model, session: thread.session)
-        } else if let botApprovalDock {
+        } else if let botApprovalDock, !model.replyingInstead {
           botApprovalDock
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else {
@@ -659,9 +660,9 @@ struct SessionScreen: View {
   }
 
   /// Whether the session's requests are answered in the dock: not for a sub-agent, whose requests
-  /// are answered on their cards, nor where the bottom holds no composer.
+  /// are answered on their cards, nor for a read-only Bot work session, nor where the bottom holds no composer.
   private func docks(_ session: SessionView) -> Bool {
-    session.origin != .subagent && !model.host.isArchived(model.id)
+    session.origin != .subagent && session.origin != .botWork && !model.host.isArchived(model.id)
       && summary?.worktree?.state != "gone" && session.status != .authRequired
   }
 

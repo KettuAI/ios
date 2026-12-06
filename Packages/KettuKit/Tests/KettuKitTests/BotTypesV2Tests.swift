@@ -208,4 +208,118 @@ struct BotTypesV2Tests {
     let decoded = try JSONDecoder().decode(BotChatStart.self, from: data)
     #expect(decoded == start)
   }
+
+  @Test func mapsBotWorkRequestEntryToSyntheticToolEntryAcrossApprovalKinds() throws {
+    let rawJSON = #"""
+      {
+        "kind": "bot_work_request",
+        "id": "e-work-1",
+        "workSessionId": "ws-1",
+        "workSessionTitle": "Refactor theme",
+        "workAgentId": "gemini",
+        "workHostId": "host-b",
+        "workHostName": "Elliots-Mini",
+        "toolTitle": "Edit LynkTheme.kt",
+        "toolKind": "edit",
+        "locations": [{"path": "apps/android/LynkTheme.kt", "line": 12}],
+        "rawInput": "LynkTheme.kt",
+        "reason": "First write outside grant",
+        "permission": {
+          "requestId": "perm-1",
+          "options": [
+            {"id": "allow_once", "name": "Allow once", "kind": "allow_once"},
+            {"id": "reject_once", "name": "Deny", "kind": "reject_once"}
+          ],
+          "plan": {"markdown": "## Plan\n- Step 1"}
+        },
+        "permissionResult": null,
+        "after": null
+      }
+      """#
+    let jsonVal = try JSONDecoder().decode(JSONValue.self, from: Data(rawJSON.utf8))
+    guard case .object(let obj) = jsonVal, case .botWorkRequest(let work) = ThreadEntry(json: obj) else {
+      Issue.record("Expected decoded bot_work_request entry")
+      return
+    }
+
+    let synthetic = work.syntheticToolEntry
+    #expect(synthetic.id == "e-work-1")
+    #expect(synthetic.title == "Edit LynkTheme.kt")
+    #expect(synthetic.toolKind == .edit)
+    #expect(synthetic.status == .pending)
+    #expect(synthetic.locations.first?.path == "apps/android/LynkTheme.kt")
+    #expect(synthetic.rawInput == "LynkTheme.kt")
+    #expect(synthetic.description == "First write outside grant")
+    #expect(synthetic.permission?.requestId == "perm-1")
+    #expect(synthetic.planVersion == 1)
+
+    var settled = work
+    settled.permission = nil
+    settled.permissionResult = .answered(optionId: "allow_once", kind: .allowOnce)
+    #expect(!settled.waits)
+    #expect(settled.syntheticToolEntry.status == .completed)
+    #expect(settled.syntheticToolEntry.permission == nil)
+    #expect(settled.syntheticToolEntry.permissionResult != nil)
+  }
+
+  @Test func resolvesBotWorkApprovalTargetToOwningChatNeverWorkSession() throws {
+    let mainChat = BotChat(
+      id: "main", kind: .user, sessionId: "s-main", title: "Main", archived: false, createdAt: 1, updatedAt: 10)
+    let parallelChat = BotChat(
+      id: "c-topic", kind: .user, sessionId: "s-topic", title: "Android UI", archived: false, createdAt: 2,
+      updatedAt: 20)
+    let archivedChat = BotChat(
+      id: "c-old", kind: .user, sessionId: "s-old", title: "Old", archived: true, createdAt: 1, updatedAt: 5)
+    let bot = BotView(
+      id: "bot-1",
+      name: "BaoBao",
+      handle: "baobao",
+      mainSessionId: "s-main",
+      defaultChatId: "main",
+      chats: [mainChat, parallelChat, archivedChat]
+    )
+
+    // 1. 优先命中服务端写入的 escalatedSessionId 与 escalatedEntryId（指向并行对话，绝非工作会话）。
+    let escalatedReq = BotRequest(
+      id: "req-1",
+      botId: "bot-1",
+      title: "Refactor theme",
+      source: BotRequestSource(kind: .main, sessionId: "s-topic"),
+      sessionId: "s-work-999",
+      status: .waitingUser,
+      escalatedEntryId: "e-42",
+      escalatedSessionId: "s-topic"
+    )
+    let target1 = BotWorkApprovalTarget.resolve(bot: bot, request: escalatedReq)
+    #expect(target1.chatSessionId == "s-topic")
+    #expect(target1.entryId == "e-42")
+    #expect(target1.chatId == "c-topic")
+    #expect(target1.chatSessionId != escalatedReq.sessionId)
+
+    // 2. 来源对话未归档但未带 escalatedSessionId 时，回退到来源对话。
+    let sourceFallbackReq = BotRequest(
+      id: "req-2",
+      botId: "bot-1",
+      title: "Fallback",
+      source: BotRequestSource(kind: .main, sessionId: "s-topic"),
+      sessionId: "s-work-888",
+      status: .waitingUser
+    )
+    let target2 = BotWorkApprovalTarget.resolve(bot: bot, request: sourceFallbackReq)
+    #expect(target2.chatSessionId == "s-topic")
+    #expect(target2.chatId == "c-topic")
+
+    // 3. 来源对话已归档时，自动回退到 Bot 主对话。
+    let archivedFallbackReq = BotRequest(
+      id: "req-3",
+      botId: "bot-1",
+      title: "Archived source",
+      source: BotRequestSource(kind: .main, sessionId: "s-old"),
+      sessionId: "s-work-777",
+      status: .waitingUser
+    )
+    let target3 = BotWorkApprovalTarget.resolve(bot: bot, request: archivedFallbackReq)
+    #expect(target3.chatSessionId == "s-main")
+    #expect(target3.chatId == "main")
+  }
 }

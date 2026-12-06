@@ -999,14 +999,14 @@ struct ComposerArea: View {
               )
               : String(
                 localized:
-                  "Applies to this Bot's chat in its own space; work sessions dispatched to projects stay within Resources."
+                  "Applies to this Bot's chat in its workspace; work sessions dispatched to projects stay within Access."
               )
           } else {
             nil
           }
         let footerActionTitle: String? =
           if isBotMainComposer, botContext != nil {
-            botOutside ? String(localized: "Settings › Entries") : String(localized: "Settings › Resources")
+            botOutside ? String(localized: "Settings › Triggers") : String(localized: "Settings › Access")
           } else {
             nil
           }

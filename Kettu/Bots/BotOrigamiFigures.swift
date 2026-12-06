@@ -103,7 +103,23 @@ struct BotOrigamiFigure: Sendable {
 
   let fit: CGFloat
   let at: CGPoint
+  let pose: CGPoint
+  let loop: CGPoint
   let nodes: [Node]
+
+  init(
+    fit: CGFloat,
+    at: CGPoint,
+    pose: CGPoint,
+    loop: CGPoint = CGPoint(x: 50, y: 50),
+    nodes: [Node]
+  ) {
+    self.fit = fit
+    self.at = at
+    self.pose = pose
+    self.loop = loop
+    self.nodes = nodes
+  }
 
   static func figure(for preset: BotAvatarPreset) -> BotOrigamiFigure {
     switch preset.resolvedAnimal {
@@ -144,7 +160,7 @@ struct BotOrigamiFigure: Sendable {
   // MARK: 12 只动物几何数据（与桌面端 bot-figures.ts 1:1 同步）
 
   static let whale = BotOrigamiFigure(
-    fit: 0.92, at: CGPoint(x: 54, y: 58),
+    fit: 0.92, at: CGPoint(x: 54, y: 58), pose: CGPoint(x: 50, y: 80),
     nodes: [
       part(
         "spout", 70, 37,
@@ -169,7 +185,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let fox = BotOrigamiFigure(
-    fit: 0.94, at: CGPoint(x: 52, y: 55),
+    fit: 0.94, at: CGPoint(x: 52, y: 55), pose: CGPoint(x: 60, y: 86),
     nodes: [
       p(.md, "44,58 66,62 62,86 42,86"),
       part(
@@ -197,7 +213,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let elephant = BotOrigamiFigure(
-    fit: 0.96, at: CGPoint(x: 51, y: 52),
+    fit: 0.96, at: CGPoint(x: 51, y: 52), pose: CGPoint(x: 50, y: 94),
     nodes: [
       part(
         "earL", 36, 34,
@@ -233,7 +249,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let penguin = BotOrigamiFigure(
-    fit: 0.94, at: CGPoint(x: 53, y: 55),
+    fit: 0.94, at: CGPoint(x: 53, y: 55), pose: CGPoint(x: 50, y: 86), loop: CGPoint(x: 50, y: 86),
     nodes: [
       p(.md, "26,38 49,21 52,34 42,52 38,86 22,86 22,64"),
       p(.m, "49,21 70,21 81,33 52,34"),
@@ -248,7 +264,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let rabbit = BotOrigamiFigure(
-    fit: 0.96, at: CGPoint(x: 51, y: 52),
+    fit: 0.96, at: CGPoint(x: 51, y: 52), pose: CGPoint(x: 51, y: 94),
     nodes: [
       part("earL", 43, 40, [p(.m, "33,3 44,13 47,40 39,40"), p(.w, "35,9 42,15 44,33 40,28")]),
       part("earR", 59, 40, [p(.md, "70,3 60,13 56,40 64,40"), p(.w, "68,9 61,15 59,33 63,28")]),
@@ -267,7 +283,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let bear = BotOrigamiFigure(
-    fit: 0.94, at: CGPoint(x: 52, y: 55),
+    fit: 0.94, at: CGPoint(x: 52, y: 55), pose: CGPoint(x: 51, y: 92),
     nodes: [
       p(.m, "34,58 51,62 48,92 32,92 28,70"),
       p(.md, "51,62 68,58 74,70 70,92 54,92"),
@@ -310,7 +326,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let owl = BotOrigamiFigure(
-    fit: 0.94, at: CGPoint(x: 53, y: 55),
+    fit: 0.94, at: CGPoint(x: 53, y: 55), pose: CGPoint(x: 46, y: 86),
     nodes: [
       part("wingL", 30, 44, [p(.dd, "22,44 40,60 32,86"), p(.md, "22,44 32,86 10,79")]),
       p(.w, "56,45 73,57 73,80 66,86 32,86 40,60"),
@@ -330,7 +346,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let lion = BotOrigamiFigure(
-    fit: 0.94, at: CGPoint(x: 52, y: 54),
+    fit: 0.94, at: CGPoint(x: 52, y: 54), pose: CGPoint(x: 51, y: 92),
     nodes: [
       part("tail", 24, 86, [p(.md, "16,72 21,72 26,86 22,88"), p(.m, "8,61 19,62 21,72 13,73")]),
       p(.m, "36,66 51,72 46,92 28,92 30,82"),
@@ -371,7 +387,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let turtle = BotOrigamiFigure(
-    fit: 0.94, at: CGPoint(x: 52, y: 48),
+    fit: 0.94, at: CGPoint(x: 52, y: 48), pose: CGPoint(x: 50, y: 76),
     nodes: [
       part("flipBL", 24, 64, [p(.m, "8,62 22,57 26,61 14,63"), p(.md, "8,80 20,66 31,67 23,76")]),
       part("flipFL", 60, 60, [p(.md, "56,58 66,58 54,74 43,84")]),
@@ -397,7 +413,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let snail = BotOrigamiFigure(
-    fit: 0.94, at: CGPoint(x: 52, y: 51),
+    fit: 0.94, at: CGPoint(x: 52, y: 51), pose: CGPoint(x: 50, y: 82),
     nodes: [
       part(
         "neck", 66, 80,
@@ -419,7 +435,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let bat = BotOrigamiFigure(
-    fit: 0.96, at: CGPoint(x: 50, y: 50),
+    fit: 0.96, at: CGPoint(x: 50, y: 50), pose: CGPoint(x: 52, y: 80),
     nodes: [
       part(
         "wingL", 44, 48,
@@ -447,7 +463,7 @@ struct BotOrigamiFigure: Sendable {
   )
 
   static let lamb = BotOrigamiFigure(
-    fit: 0.94, at: CGPoint(x: 52, y: 53),
+    fit: 0.94, at: CGPoint(x: 52, y: 53), pose: CGPoint(x: 51, y: 92),
     nodes: [
       part("legL", 35, 78, [p(.md, "30,77 40,78 40,92 32,92")]),
       part("legM", 49, 82, [p(.m, "44,82 54,82 52,92 45,92")]),
@@ -490,107 +506,137 @@ enum BotOrigamiEyeStyle {
   case happy
 }
 
-/// 渲染一只完整的扁平折纸动物矢量视图。
+/// 渲染一只完整的扁平折纸动物矢量视图，支持 5 种状态姿态、分层部件动效与完成后庆祝 flourish。
 struct BotOrigamiFigureView: View {
   let preset: BotAvatarPreset
   let palette: BotAvatarPalette
+  var size: CGFloat = 44
   var status: BotStatus? = nil
   var unread: Bool = false
+  /// 安静模式（如多宫格选择器或纯静态徽章），仅渲染准确姿态与表情而不持续循环动画。
+  var quiet: Bool = false
 
-  private var eyeStyle: BotOrigamiEyeStyle {
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  /// 任务刚完成时触发一次短暂庆祝动效的起始时间；为 nil 表示未处于 done 庆祝期。
+  @State private var doneStartedAt: Date?
+  /// 空闲/暂停态间歇节拍：定期短暂唤醒一次呼吸/眨眼/摇尾或飘 z，其余时间休眠省电。
+  @State private var beatStartedAt: Date?
+  @State private var animationOrigin = Date()
+
+  private var figureState: BotOrigamiState {
+    if doneStartedAt != nil { return .done }
     switch status {
-    case .paused: .sleeping
-    case .running: .focused
-    case .needsYou: .alert
-    case .idle, nil: unread ? .happy : .normal
+    case .paused: return .paused
+    case .running: return .working
+    case .needsYou: return .needs
+    case .idle, nil: return .idle
     }
   }
 
-  private var showSpout: Bool {
-    status == .running || status == .needsYou || unread
+  private var eyeStyle: BotOrigamiEyeStyle {
+    switch figureState {
+    case .paused: .sleeping
+    case .working: .focused
+    case .needs: .alert
+    case .done: .happy
+    case .idle: unread ? .happy : .normal
+    }
+  }
+
+  /// 当前是否应当启动实时时间轴驱动动画。
+  private var isTimelineActive: Bool {
+    guard !reduceMotion, !quiet else { return false }
+    switch figureState {
+    case .working, .needs, .done:
+      return true
+    case .idle, .paused:
+      return beatStartedAt != nil
+    }
+  }
+
+  /// 是否需要周期性节拍唤醒（仅较大尺寸的空闲/暂停头像启用，避免小列表常驻耗电）。
+  private var wantsRestBeat: Bool {
+    guard !reduceMotion, !quiet, size >= 36 else { return false }
+    return figureState == .idle || figureState == .paused
   }
 
   var body: some View {
-    let figure = BotOrigamiFigure.figure(for: preset)
-    let colors = BotOrigamiPaletteColors.colors(for: palette)
-    let paused = status == .paused
-    Canvas { context, size in
-      let scale = min(size.width, size.height) * figure.fit / 100.0
-      let tx = size.width * 0.5 - figure.at.x * scale
-      let ty = size.height * 0.5 - figure.at.y * scale
-      context.translateBy(x: tx, y: ty)
-      context.scaleBy(x: scale, y: scale)
-      if paused { context.opacity = 0.62 }
-      for node in figure.nodes {
-        draw(node, in: &context, colors: colors)
-      }
+    let small = size <= 24
+    let showSleepMarks = size >= 28 && status == .paused
+    let active = isTimelineActive
+    TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !active)) { timeline in
+      let elapsed: TimeInterval =
+        if let doneStart = doneStartedAt {
+          max(0, timeline.date.timeIntervalSince(doneStart))
+        } else if let beatStart = beatStartedAt, figureState == .idle || figureState == .paused {
+          max(0, timeline.date.timeIntervalSince(beatStart))
+        } else if active {
+          max(0, timeline.date.timeIntervalSince(animationOrigin))
+        } else {
+          0
+        }
+      BotOrigamiCanvas(
+        preset: preset,
+        palette: palette,
+        state: figureState,
+        eyeStyle: eyeStyle,
+        unread: unread,
+        small: small,
+        showSleepMarks: showSleepMarks,
+        elapsed: elapsed,
+        animate: active
+      )
     }
     .allowsHitTesting(false)
-  }
-
-  private func draw(_ node: BotOrigamiFigure.Node, in context: inout GraphicsContext, colors: BotOrigamiPaletteColors) {
-    switch node {
-    case .poly(let tone, let pts):
-      guard pts.count >= 2 else { return }
-      var path = Path()
-      path.move(to: pts[0])
-      for pt in pts.dropFirst() { path.addLine(to: pt) }
-      path.closeSubpath()
-      let c = colors.color(for: tone)
-      context.fill(path, with: .color(c))
-      // 同色 0.5px 描边消除相邻折纸切面之间的抗锯齿细缝
-      context.stroke(path, with: .color(c), style: StrokeStyle(lineWidth: 0.55, lineJoin: .round))
-
-    case .line(let kind, let d):
-      let path = Self.parseSvgPath(d)
-      let (color, width) = colors.stroke(for: kind)
-      context.stroke(
-        path, with: .color(color),
-        style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-
-    case .drop(let pt, let r):
-      let rect = CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)
-      context.fill(Path(ellipseIn: rect), with: .color(Color(colors.spout)))
-
-    case .part(let name, _, let kids):
-      if name == "spout" && !showSpout { return }
-      for kid in kids { draw(kid, in: &context, colors: colors) }
-
-    case .eyes(let pts, let r):
-      let ink = Color(colors.ink)
-      for pt in pts {
-        switch eyeStyle {
-        case .sleeping:
-          var arc = Path()
-          arc.move(to: CGPoint(x: pt.x - r * 1.1, y: pt.y))
-          arc.addQuadCurve(
-            to: CGPoint(x: pt.x + r * 1.1, y: pt.y),
-            control: CGPoint(x: pt.x, y: pt.y + r * 0.9))
-          context.stroke(arc, with: .color(ink), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-        case .happy:
-          var arc = Path()
-          arc.move(to: CGPoint(x: pt.x - r * 1.15, y: pt.y + r * 0.25))
-          arc.addQuadCurve(
-            to: CGPoint(x: pt.x + r * 1.15, y: pt.y + r * 0.25),
-            control: CGPoint(x: pt.x, y: pt.y - r * 1.05))
-          context.stroke(arc, with: .color(ink), style: StrokeStyle(lineWidth: 1.6, lineCap: .round))
-        case .focused:
-          let rect = CGRect(x: pt.x - r, y: pt.y - r * 0.72, width: r * 2, height: r * 1.44)
-          context.fill(Path(ellipseIn: rect), with: .color(ink))
-        case .alert:
-          let big = r * 1.24
-          let rect = CGRect(x: pt.x - big, y: pt.y - big, width: big * 2, height: big * 2)
-          context.fill(Path(ellipseIn: rect), with: .color(ink))
-        case .normal:
-          let rect = CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)
-          context.fill(Path(ellipseIn: rect), with: .color(ink))
-        }
+    .onChange(of: status) { oldValue, newValue in
+      if (oldValue == .running || oldValue == .needsYou) && newValue == .idle {
+        triggerDoneFlourish()
+      } else if newValue != .idle {
+        doneStartedAt = nil
+      }
+      if newValue == .running || newValue == .needsYou {
+        animationOrigin = Date()
       }
     }
+    .onChange(of: unread) { oldValue, newValue in
+      if !oldValue && newValue && (status == .idle || status == nil) {
+        triggerDoneFlourish()
+      }
+    }
+    .task(id: doneStartedAt) {
+      guard doneStartedAt != nil else { return }
+      try? await Task.sleep(for: .milliseconds(Int(BotOrigamiMotion.doneDuration * 1000)))
+      guard !Task.isCancelled else { return }
+      doneStartedAt = nil
+    }
+    .task(id: "\(wantsRestBeat)-\(figureState)") {
+      guard wantsRestBeat else {
+        beatStartedAt = nil
+        return
+      }
+      // 首次延迟随机错峰，避免同屏多个大头像整齐划一同频呼吸
+      let initialDelay = Double.random(in: 2.5...7.5)
+      try? await Task.sleep(for: .seconds(initialDelay))
+      while !Task.isCancelled {
+        let burst: TimeInterval = figureState == .paused ? 3.2 : 4.6
+        beatStartedAt = Date()
+        try? await Task.sleep(for: .seconds(burst))
+        guard !Task.isCancelled else { break }
+        beatStartedAt = nil
+        let rest = Double.random(in: 10.0...16.0)
+        try? await Task.sleep(for: .seconds(rest))
+      }
+      beatStartedAt = nil
+    }
+  }
+
+  private func triggerDoneFlourish() {
+    guard !reduceMotion, !quiet else { return }
+    doneStartedAt = Date()
   }
 
   /// 极简 SVG 路径解析器，支持 12 只折纸动物用到的 `M/L/V/Q/q` 指令。
-  private static func parseSvgPath(_ d: String) -> Path {
+  static func parseSvgPath(_ d: String) -> Path {
     var path = Path()
     let tokens = tokenize(d)
     var idx = 0
@@ -664,6 +710,173 @@ struct BotOrigamiFigureView: View {
     }
     flush()
     return out
+  }
+}
+
+/// 单帧折纸动物 Canvas 绘制器：按 `pose > loop > part` 矩阵栈渲染 12 只动物与睡眠 `z` 标记。
+private struct BotOrigamiCanvas: View {
+  let preset: BotAvatarPreset
+  let palette: BotAvatarPalette
+  let state: BotOrigamiState
+  let eyeStyle: BotOrigamiEyeStyle
+  let unread: Bool
+  let small: Bool
+  let showSleepMarks: Bool
+  let elapsed: TimeInterval
+  let animate: Bool
+
+  var body: some View {
+    let figure = BotOrigamiFigure.figure(for: preset)
+    let colors = BotOrigamiPaletteColors.colors(for: palette)
+    let animal = preset.resolvedAnimal
+    let frame = BotOrigamiMotion.evaluateFrame(
+      animal: animal,
+      state: state,
+      elapsed: elapsed,
+      animate: animate,
+      showSleepMarks: showSleepMarks
+    )
+    Canvas { context, size in
+      let tile = min(size.width, size.height)
+      guard tile > 0 else { return }
+
+      // 1. 工作状态背景暖晕（对齐 .kbf__glow）
+      if frame.glowOpacity > 0.001 {
+        var glowCtx = context
+        glowCtx.opacity = frame.glowOpacity
+        glowCtx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(colors.paper)))
+      }
+
+      // 2. 换算 tile 坐标到 0...100 折纸绘图坐标（对齐 bot-figure.tsx frameOf）
+      let fit: CGFloat = small ? min(1.06, figure.fit + 0.12) : figure.fit
+      let at: CGPoint = small ? CGPoint(x: 50, y: 51) : figure.at
+      let scale = tile * fit / 100.0
+      let pctUnit = 1.0 / fit
+
+      var bodyCtx = context
+      bodyCtx.translateBy(x: size.width * 0.5 - at.x * scale, y: size.height * 0.5 - at.y * scale)
+      bodyCtx.scaleBy(x: scale, y: scale)
+
+      apply(frame.bodyPose, pivot: figure.pose, pctUnit: pctUnit, to: &bodyCtx)
+      apply(frame.bodyLoop, pivot: figure.loop, pctUnit: pctUnit, to: &bodyCtx)
+
+      for node in figure.nodes {
+        draw(node, in: &bodyCtx, animal: animal, colors: colors, frame: frame, pctUnit: pctUnit)
+      }
+
+      // 3. 暂停睡眠态左上角漂浮 `z z` 标记（tile 坐标系）
+      if !frame.sleepMarks.isEmpty {
+        let baseFontSize = max(7, tile * 0.19)
+        for mark in frame.sleepMarks where mark.opacity > 0.02 {
+          var zCtx = context
+          zCtx.opacity = mark.opacity
+          let text = Text(verbatim: "z")
+            .font(.system(size: baseFontSize * mark.scale, weight: .heavy, design: .rounded))
+            .foregroundStyle(Palette.ink3)
+          let pt = CGPoint(x: size.width * mark.xPct / 100.0, y: size.height * mark.yPct / 100.0)
+          zCtx.draw(text, at: pt, anchor: .center)
+        }
+      }
+    }
+  }
+
+  private func apply(
+    _ transform: BotOrigamiTransform,
+    pivot: CGPoint,
+    pctUnit: CGFloat,
+    to context: inout GraphicsContext
+  ) {
+    if transform.opacity < 1 {
+      context.opacity *= max(0, transform.opacity)
+    }
+    guard
+      transform.txPct != 0 || transform.tyPct != 0 || transform.rotDeg != 0 || transform.sx != 1 || transform.sy != 1
+    else { return }
+    context.translateBy(x: pivot.x + transform.txPct * pctUnit, y: pivot.y + transform.tyPct * pctUnit)
+    if transform.rotDeg != 0 {
+      context.rotate(by: .degrees(transform.rotDeg))
+    }
+    if transform.sx != 1 || transform.sy != 1 {
+      context.scaleBy(x: transform.sx, y: transform.sy)
+    }
+    context.translateBy(x: -pivot.x, y: -pivot.y)
+  }
+
+  private func draw(
+    _ node: BotOrigamiFigure.Node,
+    in context: inout GraphicsContext,
+    animal: BotAvatarPreset,
+    colors: BotOrigamiPaletteColors,
+    frame: BotOrigamiFrame,
+    pctUnit: CGFloat
+  ) {
+    switch node {
+    case .poly(let tone, let pts):
+      guard pts.count >= 2 else { return }
+      var path = Path()
+      path.move(to: pts[0])
+      for pt in pts.dropFirst() { path.addLine(to: pt) }
+      path.closeSubpath()
+      let c = colors.color(for: tone)
+      context.fill(path, with: .color(c))
+      // 同色 0.55px 描边消除相邻折纸切面之间的抗锯齿细缝
+      context.stroke(path, with: .color(c), style: StrokeStyle(lineWidth: 0.55, lineJoin: .round))
+
+    case .line(let kind, let d):
+      let path = BotOrigamiFigureView.parseSvgPath(d)
+      let (color, width) = colors.stroke(for: kind)
+      context.stroke(
+        path, with: .color(color),
+        style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
+
+    case .drop(let pt, let r):
+      let rect = CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)
+      context.fill(Path(ellipseIn: rect), with: .color(Color(colors.spout)))
+
+    case .part(let name, let pivot, let kids):
+      let transform = BotOrigamiMotion.evaluatePart(
+        animal: animal,
+        partName: name,
+        state: state,
+        elapsed: elapsed,
+        animate: animate,
+        unread: unread
+      )
+      guard transform.opacity > 0.001 else { return }
+      var sub = context
+      apply(transform, pivot: pivot, pctUnit: pctUnit, to: &sub)
+      for kid in kids {
+        draw(kid, in: &sub, animal: animal, colors: colors, frame: frame, pctUnit: pctUnit)
+      }
+
+    case .eyes(let pts, let r):
+      let ink = Color(colors.ink)
+      let lookDx = frame.eyeLookXPct * pctUnit
+      for rawPt in pts {
+        let pt = CGPoint(x: rawPt.x + lookDx, y: rawPt.y)
+        switch eyeStyle {
+        case .sleeping:
+          var arc = Path()
+          arc.move(to: CGPoint(x: pt.x - r * 1.1, y: pt.y))
+          arc.addQuadCurve(
+            to: CGPoint(x: pt.x + r * 1.1, y: pt.y),
+            control: CGPoint(x: pt.x, y: pt.y + r * 0.95))
+          context.stroke(arc, with: .color(ink), style: StrokeStyle(lineWidth: max(1.3, r * 0.65), lineCap: .round))
+        case .happy:
+          var arc = Path()
+          arc.move(to: CGPoint(x: pt.x - r * 1.15, y: pt.y + r * 0.35))
+          arc.addQuadCurve(
+            to: CGPoint(x: pt.x + r * 1.15, y: pt.y + r * 0.35),
+            control: CGPoint(x: pt.x, y: pt.y - r * 1.0))
+          context.stroke(arc, with: .color(ink), style: StrokeStyle(lineWidth: max(1.4, r * 0.68), lineCap: .round))
+        case .focused, .alert, .normal:
+          let rx = r * frame.eyeScaleX
+          let ry = max(0.25, r * frame.eyeScaleY)
+          let rect = CGRect(x: pt.x - rx, y: pt.y - ry, width: rx * 2, height: ry * 2)
+          context.fill(Path(ellipseIn: rect), with: .color(ink))
+        }
+      }
+    }
   }
 }
 

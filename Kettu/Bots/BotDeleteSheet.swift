@@ -51,7 +51,7 @@ struct BotDeleteSheet: View {
             icon: .brain, color: Palette.danger, text: String(localized: "\(bot.memoryCount) shared memory entries"))
           bulletRow(
             icon: .folder, color: Palette.danger,
-            text: String(localized: "All files in \(bot.name)’s space and ROLE.md"))
+            text: String(localized: "All files in \(bot.name)’s workspace and ROLE.md"))
           bulletRow(
             icon: .plug, color: Palette.danger,
             text: String(localized: "Attached webhooks and per-Bot channel credentials"))
@@ -101,7 +101,7 @@ struct BotDeleteSheet: View {
             .disabled(!online || exporting)
           }
         } footer: {
-          Text("Includes definition, ROLE.md, chats, memory, and space files.")
+          Text("Includes definition, ROLE.md, chats, memory, and workspace files.")
         }
 
         Section {

@@ -75,6 +75,31 @@ public enum BotAvatarPreset: Hashable, Sendable, Codable {
     resolvedAnimal.rawValue
   }
 
+  /// 旧版宿主机（尚未升级 12 折纸预设前）可识别的旧预设 ID 映射。
+  public var legacyRawValue: String {
+    switch resolvedAnimal {
+    case .whale: "spark"
+    case .fox: "architect"
+    case .elephant: "anvil"
+    case .penguin: "sentinel"
+    case .rabbit: "courier"
+    case .bear: "scribe"
+    case .owl: "owl"
+    case .lion: "compass"
+    case .turtle: "scribe"
+    case .snail: "courier"
+    case .bat: "sentinel"
+    case .lamb: "spark"
+    case .other: "architect"
+    }
+  }
+
+  /// 返回使用旧预设 ID 编码的回退枚举，用于向旧版宿主机提交 avatar。
+  public var legacyCompatPreset: BotAvatarPreset {
+    let legacy = legacyRawValue
+    return legacy == rawValue ? self : .other(legacy)
+  }
+
   public init(rawValue: String) {
     switch rawValue {
     case "whale", "spark": self = .whale
@@ -131,6 +156,16 @@ public enum BotAvatar: Codable, Hashable, Sendable {
   case preset(preset: BotAvatarPreset, palette: BotAvatarPalette)
   case monogram(text: String, palette: BotAvatarPalette)
   case image(file: String, crop: Crop?)
+
+  /// 面向旧版宿主机的头像兼容版本：将 12 只新折纸预设 ID 映射为旧 8 个预设 ID。
+  public var legacyCompat: BotAvatar {
+    switch self {
+    case .preset(let preset, let palette):
+      .preset(preset: preset.legacyCompatPreset, palette: palette)
+    case .monogram, .image:
+      self
+    }
+  }
 
   enum CodingKeys: String, CodingKey {
     case kind, preset, palette, text, file, crop

@@ -90,6 +90,10 @@ enum OpenRequest: Identifiable, Hashable {
       } else {
         self = .permission(tool)
       }
+    case .botWorkRequest(let work):
+      // Bot 工作会话上报到主对话的权限/提问/计划/表单请求，统一复用原生请求模型，经由当前 Bot 对话提交审批。
+      guard work.waits, let resolved = OpenRequest(.tool(work.syntheticToolEntry)) else { return nil }
+      self = resolved
     case .settingsChange(let e) where e.asked && e.outcome == nil: self = .settings(e)
     case .surfaceAccess(let e) where e.decision == nil: self = .surface(e)
     case .deviceAccess(let e) where e.decision == nil: self = .device(e)

@@ -1,9 +1,9 @@
 import KettuKit
 import SwiftUI
 
-/// Bot 主页（方案 C 定稿）：
+/// Bot 主页（Bot v3 三端统一方案）：
 /// - 点击 Home 上任一 Bot 头像固定推入此主页（无论只有主对话还是多对话均不跳变路径）。
-/// - 顶部：一行 3 枚紧凑指标概览卡（Tasks / Memory / Space），点击推入三段式面板对应页。
+/// - 顶部：2 枚动态工作瓷砖（Tasks / Workspace）+ 下方独立干净的「Bot 记忆」单行入口（含条数与待审提案提示）。
 /// - 主体：与 `ProjectPage` 1:1 同构的完整 Chats 列表（搜索框 + Default 默认对话 + Your chats 并行对话 + Channels 渠道对话 + 末尾 Archived chats + 左滑归档与右键菜单）。
 /// - 底部：悬浮液态玻璃新建栏 `New chat with <Bot>` + 默认模型胶囊。
 struct BotPage: View {
@@ -12,10 +12,10 @@ struct BotPage: View {
 
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.colorScheme) private var colorScheme
 
   @State private var query = ""
   @State private var spaceCount: Int?
+  @State private var spaceBytes: Int64?
   @State private var creatingChat = false
   @State private var showArchived = false
   @State private var showPausedCalls = false
@@ -70,6 +70,7 @@ struct BotPage: View {
       async let proposals: Void = host.refreshBotMemoryProposals(botId)
       if let list = await space {
         spaceCount = list.totalFileCount
+        spaceBytes = list.totalBytes
       }
       _ = await proposals
     }
@@ -120,12 +121,28 @@ struct BotPage: View {
             .padding(.top, 8)
         }
 
-        // 顶部 3 枚紧凑指标概览卡（Tasks / Memory / Space）
+        // 顶部 2 枚动态工作瓷砖（Tasks / Workspace）+ 独立干净的 Bot 记忆入口行
         if trimmed.isEmpty {
-          overviewCards(bot)
-            .padding(.horizontal, 16)
-            .padding(.top, 10)
-            .padding(.bottom, 6)
+          BotOverviewHeader(
+            waitingTasksCount: waitingTasksCount,
+            activeTasksCount: activeTasksCount,
+            spaceCount: spaceCount,
+            spaceBytes: spaceBytes,
+            memoryCount: bot.memoryCount,
+            memoryProposals: host.botMemoryProposals[botId] ?? [],
+            onOpenTasks: {
+              app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .tasks)))
+            },
+            onOpenWorkspace: {
+              app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .space)))
+            },
+            onOpenMemory: {
+              app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .memory)))
+            }
+          )
+          .padding(.horizontal, 16)
+          .padding(.top, 10)
+          .padding(.bottom, 6)
         }
 
         // Default（当前默认对话，接收 @handle 与后台任务回报，支持平权归档/重命名/删除）
@@ -250,7 +267,7 @@ struct BotPage: View {
       Button("Cancel", role: .cancel) { deleteTarget = nil }
     } message: { _ in
       Text(
-        "This permanently deletes all messages in this chat and cannot be undone. \(bot.name)'s memory, space, grants and running work sessions are not affected."
+        "This permanently deletes all messages in this chat and cannot be undone. \(bot.name)'s memory, workspace, grants and running work sessions are not affected."
       )
     }
   }
@@ -314,7 +331,7 @@ struct BotPage: View {
           .disabled(!online)
 
           Button {
-            app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .role)))
+            app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .brain)))
           } label: {
             Label("Bot settings", image: .settings)
           }
@@ -328,154 +345,20 @@ struct BotPage: View {
 
     ToolbarItem(placement: .topBarTrailing) {
       Button {
-        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .role)))
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .brain)))
       } label: {
         Image(icon: .settings)
+          .overlay(alignment: .topTrailing) {
+            if memoryProposalCount > 0 {
+              Circle()
+                .fill(Palette.attDot)
+                .frame(width: 7, height: 7)
+                .offset(x: 2, y: -2)
+            }
+          }
       }
       .accessibilityLabel("Bot settings")
     }
-  }
-
-  // MARK: - Top 3 Overview Tiles (Plan A: Soft Apple Reminders Tiles)
-
-  private enum TileTone {
-    case neutral
-    case ringOnly
-    case attention
-  }
-
-  private func overviewCards(_ bot: BotView) -> some View {
-    let tasksWaiting = waitingTasksCount > 0
-    let tasksRunning = !tasksWaiting && activeTasksCount > 0
-    let tasksFigure = tasksWaiting ? "\(waitingTasksCount)" : (tasksRunning ? "\(activeTasksCount)" : "0")
-    let tasksMuted = !tasksWaiting && !tasksRunning
-    let memoryHasProposals = memoryProposalCount > 0
-
-    return HStack(spacing: 9) {
-      metricTile(
-        icon: .taskDaily,
-        iconTint: tasksRunning ? Palette.online : Palette.ink2,
-        title: Text("Tasks"),
-        figure: tasksFigure,
-        figureMuted: tasksMuted,
-        tone: tasksWaiting ? .attention : .neutral,
-        running: tasksRunning,
-        tag: tasksWaiting ? Text("waiting") : (tasksRunning ? nil : Text("Idle")),
-        tagAttention: tasksWaiting
-      ) {
-        app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .tasks)))
-      }
-
-      metricTile(
-        icon: .brain,
-        iconTint: Palette.primaryInk,
-        title: Text("Memory"),
-        figure: "\(bot.memoryCount)",
-        figureMuted: bot.memoryCount == 0,
-        tone: memoryHasProposals ? .ringOnly : .neutral,
-        running: false,
-        tag: memoryHasProposals ? Text(verbatim: "+\(memoryProposalCount)") : nil,
-        tagAttention: memoryHasProposals
-      ) {
-        app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .memory)))
-      }
-
-      metricTile(
-        icon: .folder,
-        iconTint: Palette.folder,
-        title: Text("Space"),
-        figure: spaceCount.map { "\($0)" } ?? "—",
-        figureMuted: (spaceCount ?? 0) == 0,
-        tone: .neutral,
-        running: false,
-        tag: nil,
-        tagAttention: false
-      ) {
-        app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .space)))
-      }
-    }
-  }
-
-  private func metricTile(
-    icon: ImageResource,
-    iconTint: Color,
-    title: Text,
-    figure: String,
-    figureMuted: Bool,
-    tone: TileTone,
-    running: Bool,
-    tag: Text?,
-    tagAttention: Bool,
-    action: @escaping () -> Void
-  ) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-    let isAttention = tone == .attention
-    let isDark = colorScheme == .dark
-
-    return Button(action: action) {
-      VStack(alignment: .leading, spacing: 10) {
-        HStack(alignment: .center, spacing: 6) {
-          ZStack {
-            if isAttention {
-              Circle()
-                .fill(Palette.attDot)
-                .shadow(color: Palette.attDot.opacity(isDark ? 0.32 : 0.28), radius: 3, y: 1.5)
-            } else if isDark {
-              Circle()
-                .fill(Color.white.opacity(0.09))
-                .overlay {
-                  Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
-                }
-            } else {
-              Circle()
-                .fill(Palette.card)
-                .shadow(color: Color.black.opacity(0.05), radius: 2, y: 1)
-            }
-            Image(icon: icon)
-              .font(Typography.icon(14.5, .medium))
-              .foregroundStyle(isAttention ? Color.white : iconTint)
-          }
-          .frame(width: 28, height: 28)
-
-          Spacer(minLength: 4)
-
-          Text(verbatim: figure)
-            .font(Typography.scaled(20, figureMuted ? .semibold : .bold, relativeTo: .title3))
-            .foregroundStyle(isAttention ? Palette.att : (figureMuted ? Palette.ink3 : Palette.ink))
-            .monospacedDigit()
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-        }
-
-        HStack(alignment: .firstTextBaseline, spacing: 4) {
-          title
-            .font(Typography.scaled(13, .semibold, relativeTo: .footnote))
-            .foregroundStyle(isAttention ? Palette.att : Palette.ink2)
-            .lineLimit(1)
-          Spacer(minLength: 2)
-          if running {
-            DotMatrix(phase: .chase, size: 9, tint: Palette.online)
-          } else if let tag {
-            tag
-              .font(Typography.scaled(10.5, tagAttention ? .semibold : .medium, relativeTo: .caption2))
-              .foregroundStyle(tagAttention ? Palette.att : Palette.faint)
-              .lineLimit(1)
-          }
-        }
-      }
-      .padding(.top, 11)
-      .padding(.bottom, 10)
-      .padding(.horizontal, 11)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .background(isAttention ? Palette.attTint : Palette.subtle, in: shape)
-      .overlay {
-        if tone == .attention || tone == .ringOnly {
-          shape.strokeBorder(Palette.attRing, lineWidth: 0.5)
-        }
-      }
-      .contentShape(shape)
-    }
-    .buttonStyle(RowPressStyle())
   }
 
   // MARK: - 横幅
@@ -887,6 +770,229 @@ struct BotPage: View {
         actionFailure = host.words(for: error)
       }
     }
+  }
+}
+
+/// Bot 主页顶部工作概览（独立非泛型子视图，避免 Release 模式深层 modifier 链栈溢出）：
+/// 上排为 2 张动态工作瓷砖（任务 / 工作区），下排为独立干净的「Bot 记忆」单行入口卡片。
+private struct BotOverviewHeader: View {
+  let waitingTasksCount: Int
+  let activeTasksCount: Int
+  let spaceCount: Int?
+  let spaceBytes: Int64?
+  let memoryCount: Int
+  let memoryProposals: [BotMemoryProposal]
+  let onOpenTasks: () -> Void
+  let onOpenWorkspace: () -> Void
+  let onOpenMemory: () -> Void
+
+  @Environment(\.colorScheme) private var colorScheme
+
+  var body: some View {
+    let tasksWaiting = waitingTasksCount > 0
+    let tasksRunning = !tasksWaiting && activeTasksCount > 0
+    let totalActive = waitingTasksCount + activeTasksCount
+    let tasksFigure = tasksWaiting ? "\(waitingTasksCount)" : (tasksRunning ? "\(activeTasksCount)" : "0")
+    let tasksSubtitle: Text =
+      if tasksWaiting && activeTasksCount > 0 {
+        Text("\(waitingTasksCount) waiting · \(activeTasksCount) active")
+      } else if tasksWaiting {
+        Text("Needs your attention")
+      } else if tasksRunning {
+        Text("In progress")
+      } else {
+        Text("Idle")
+      }
+
+    let workspaceSubtitle: Text =
+      if let bytes = spaceBytes, bytes > 0 {
+        Text(verbatim: BotV2Labels.byteSizeText(bytes))
+      } else {
+        Text("notes / inbox")
+      }
+
+    return VStack(spacing: 10) {
+      HStack(spacing: 10) {
+        workTile(
+          icon: .taskDaily,
+          iconTint: tasksRunning ? Palette.online : Palette.ink2,
+          title: Text("Tasks"),
+          subtitle: tasksSubtitle,
+          figure: totalActive > 0 ? "\(totalActive)" : tasksFigure,
+          figureMuted: !tasksWaiting && !tasksRunning,
+          attention: tasksWaiting,
+          running: tasksRunning,
+          action: onOpenTasks
+        )
+
+        workTile(
+          icon: .folder,
+          iconTint: Palette.folder,
+          title: Text("Workspace"),
+          subtitle: workspaceSubtitle,
+          figure: spaceCount.map { "\($0)" } ?? "—",
+          figureMuted: (spaceCount ?? 0) == 0,
+          attention: false,
+          running: false,
+          action: onOpenWorkspace
+        )
+      }
+
+      memoryEntryRow
+    }
+  }
+
+  private func workTile(
+    icon: ImageResource,
+    iconTint: Color,
+    title: Text,
+    subtitle: Text,
+    figure: String,
+    figureMuted: Bool,
+    attention: Bool,
+    running: Bool,
+    action: @escaping () -> Void
+  ) -> some View {
+    let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+    let isDark = colorScheme == .dark
+
+    return Button(action: action) {
+      VStack(alignment: .leading, spacing: 9) {
+        HStack(alignment: .center, spacing: 6) {
+          ZStack {
+            if attention {
+              Circle()
+                .fill(Palette.attDot)
+                .shadow(color: Palette.attDot.opacity(isDark ? 0.32 : 0.28), radius: 3, y: 1.5)
+            } else if isDark {
+              Circle()
+                .fill(Color.white.opacity(0.09))
+                .overlay {
+                  Circle().strokeBorder(Color.white.opacity(0.08), lineWidth: 0.5)
+                }
+            } else {
+              Circle()
+                .fill(Palette.card)
+                .shadow(color: Color.black.opacity(0.05), radius: 2, y: 1)
+            }
+            Image(icon: icon)
+              .font(Typography.icon(15, .medium))
+              .foregroundStyle(attention ? Color.white : iconTint)
+          }
+          .frame(width: 30, height: 30)
+
+          Spacer(minLength: 4)
+
+          Text(verbatim: figure)
+            .font(Typography.scaled(22, figureMuted ? .semibold : .bold, relativeTo: .title2))
+            .foregroundStyle(attention ? Palette.att : (figureMuted ? Palette.ink3 : Palette.ink))
+            .monospacedDigit()
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
+
+        VStack(alignment: .leading, spacing: 2) {
+          HStack(spacing: 5) {
+            title
+              .font(Typography.scaled(14, .semibold, relativeTo: .subheadline))
+              .foregroundStyle(attention ? Palette.att : Palette.ink)
+              .lineLimit(1)
+            if running {
+              DotMatrix(phase: .chase, size: 9, tint: Palette.online)
+            }
+          }
+          subtitle
+            .font(Typography.scaled(11.5, attention ? .medium : .regular, relativeTo: .caption2))
+            .foregroundStyle(attention ? Palette.att : Palette.ink3)
+            .lineLimit(1)
+        }
+      }
+      .padding(.horizontal, 13)
+      .padding(.vertical, 12)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(attention ? Palette.attTint : Palette.subtle, in: shape)
+      .overlay {
+        shape.strokeBorder(attention ? Palette.attRing : Palette.lineSubtle, lineWidth: 0.5)
+      }
+      .contentShape(shape)
+    }
+    .buttonStyle(RowPressStyle())
+  }
+
+  private var memoryEntryRow: some View {
+    let proposalCount = memoryProposals.count
+    let hasProposals = proposalCount > 0
+    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+
+    return Button(action: onOpenMemory) {
+      HStack(spacing: 11) {
+        ZStack {
+          RoundedRectangle(cornerRadius: 9, style: .continuous)
+            .fill(hasProposals ? Palette.attTint : Palette.primaryBg)
+          Image(icon: .idea)
+            .font(Typography.icon(15, .medium))
+            .foregroundStyle(hasProposals ? Palette.att : Palette.primaryInk)
+        }
+        .frame(width: 32, height: 32)
+
+        VStack(alignment: .leading, spacing: 2) {
+          HStack(spacing: 6) {
+            Text("Bot memory")
+              .font(Typography.scaled(14, .semibold, relativeTo: .subheadline))
+              .foregroundStyle(Palette.ink)
+              .lineLimit(1)
+            Text("^[\(memoryCount) entry](inflect: true)")
+              .font(Typography.scaled(11, .medium, relativeTo: .caption2))
+              .foregroundStyle(Palette.ink2)
+              .monospacedDigit()
+              .padding(.horizontal, 6.5)
+              .padding(.vertical, 2)
+              .background(Palette.card, in: Capsule())
+              .overlay {
+                Capsule().strokeBorder(Palette.lineSubtle, lineWidth: 0.5)
+              }
+          }
+
+          if hasProposals {
+            let firstTitle = memoryProposals.first?.title ?? ""
+            Text(
+              firstTitle.isEmpty
+                ? String(localized: "^[\(proposalCount) proposal](inflect: true) waiting for your review")
+                : String(localized: "\(proposalCount) waiting · \(firstTitle)")
+            )
+            .font(Typography.scaled(12, .medium, relativeTo: .caption))
+            .foregroundStyle(Palette.att)
+            .lineLimit(1)
+          } else {
+            Text("Shared across every chat")
+              .font(Typography.scaled(12, relativeTo: .caption))
+              .foregroundStyle(Palette.ink3)
+              .lineLimit(1)
+          }
+        }
+
+        Spacer(minLength: 6)
+
+        if hasProposals {
+          Circle()
+            .fill(Palette.attDot)
+            .frame(width: 7, height: 7)
+        }
+
+        Image(icon: .chevronRight)
+          .font(Typography.icon(12, .medium))
+          .foregroundStyle(.tertiary)
+      }
+      .padding(.horizontal, 12)
+      .padding(.vertical, 10)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .background(Palette.subtle, in: shape)
+      .overlay {
+        shape.strokeBorder(hasProposals ? Palette.attRing : Palette.lineSubtle, lineWidth: 0.5)
+      }
+      .contentShape(shape)
+    }
+    .buttonStyle(RowPressStyle())
   }
 }
 
