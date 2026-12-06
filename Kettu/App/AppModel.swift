@@ -24,11 +24,11 @@ final class AppModel {
   private(set) var phase: Phase = .welcome
   /// Every host this device knows, those of another account than the one signed in now included.
   private(set) var allHosts: [HostModel] = []
-  /// The hosts the app shows: those of the account signed in now and those of none. The others
-  /// stay known and come back once that account is signed in again.
+  /// 当前账号可见的主机列表，按本机自定义主机顺序排列（联动首页、顶栏电脑选择器与电脑列表）。
   var hosts: [HostModel] {
     let signedIn = account.account?.profile.id
-    return allHosts.filter { !$0.belongsElsewhere(signedIn: signedIn) }
+    let visible = allHosts.filter { !$0.belongsElsewhere(signedIn: signedIn) }
+    return HomeSequenceOrder.ordered(visible, savedOrder: hostOrder, id: \.id)
   }
   /// The hosts kept for another account, folded into one line of Computers.
   var otherAccountHosts: [HostModel] {
@@ -56,6 +56,38 @@ final class AppModel {
   /// on this device across launches.
   var hostFilter: String? {
     didSet { defaults.set(hostFilter, forKey: "computerFilter") }
+  }
+  /// 本机保存的主机自定义顺序（仅影响当前设备上的展示顺序，不回写远端主机）。
+  var hostOrder: [String] =
+    UserDefaults.standard.stringArray(forKey: HomeDisplayStorageKeys.hostOrder) ?? []
+  {
+    didSet { defaults.set(hostOrder, forKey: HomeDisplayStorageKeys.hostOrder) }
+  }
+  /// 首页项目布局偏好：按电脑分组（默认）或平铺列表。
+  var homeProjectLayout: HomeProjectLayout =
+    UserDefaults.standard.string(forKey: HomeDisplayStorageKeys.projectLayout)
+    .flatMap(HomeProjectLayout.init(rawValue:)) ?? .computer
+  {
+    didSet { defaults.set(homeProjectLayout.rawValue, forKey: HomeDisplayStorageKeys.projectLayout) }
+  }
+  /// 首页项目排序偏好：自定义拖拽（默认）、最近活跃或按名称。
+  var homeProjectSort: HomeProjectSort =
+    UserDefaults.standard.string(forKey: HomeDisplayStorageKeys.projectSort)
+    .flatMap(HomeProjectSort.init(rawValue:)) ?? .custom
+  {
+    didSet { defaults.set(homeProjectSort.rawValue, forKey: HomeDisplayStorageKeys.projectSort) }
+  }
+  /// 首页是否显示尚无任何会话的空项目（默认开启）。
+  var homeShowEmptyProjects: Bool =
+    UserDefaults.standard.object(forKey: HomeDisplayStorageKeys.showEmptyProjects) as? Bool ?? true
+  {
+    didSet { defaults.set(homeShowEmptyProjects, forKey: HomeDisplayStorageKeys.showEmptyProjects) }
+  }
+  /// 平铺模式下本机保存的跨主机项目自定义拖拽顺序（key 为 `hostId/projectPath` 或 `hostId/:none`）。
+  var homeFlatProjectOrder: [String] =
+    UserDefaults.standard.stringArray(forKey: HomeDisplayStorageKeys.flatProjectOrder) ?? []
+  {
+    didSet { defaults.set(homeFlatProjectOrder, forKey: HomeDisplayStorageKeys.flatProjectOrder) }
   }
   /// Which parents on Home are folded, as the user left them.
   let folds = HomeFolds()
@@ -631,6 +663,24 @@ final class AppModel {
 
   func host(_ id: String) -> HostModel? { hosts.first { $0.info.id == id } }
 
+  /// 在首页编辑电脑顺序时重排当前可见主机，同时保留其他账号主机的原槽位。
+  func moveHosts(from source: IndexSet, to destination: Int) {
+    let shownIds = hosts.map(\.id)
+    hostOrder = HomeSequenceOrder.move(from: source, to: destination, shownIds: shownIds, savedOrder: hostOrder)
+  }
+
+  /// 在首页平铺模式编辑顺序时跨主机重排项目并写入本机持久化顺序。
+  func moveFlatProjects(_ shownIds: [String], from source: IndexSet, to destination: Int) {
+    homeFlatProjectOrder = HomeSequenceOrder.move(
+      from: source, to: destination, shownIds: shownIds, savedOrder: homeFlatProjectOrder
+    )
+  }
+
+  /// 将当前可见的平铺顺序写入本机自定义序列，避免从最近活跃或名称排序切入拖拽时列表跳变。
+  func seedFlatProjectOrder(_ shownIds: [String]) {
+    homeFlatProjectOrder = HomeSequenceOrder.seed(shownIds: shownIds, savedOrder: homeFlatProjectOrder)
+  }
+
   /// This device's id on every host, which the hosts derive from its key.
   var deviceId: String? { (try? deviceKeys.key()).map { KnownHost.deviceId($0.publicKey) } }
 
@@ -1035,6 +1085,11 @@ final class AppModel {
     }
     if selection?.hostId == host.id { selection = nil }
     if hostFilter == host.id { hostFilter = nil }
+    hostOrder = HomeSequenceOrder.removing(host.id, from: hostOrder)
+    let prefix = "\(host.id)/"
+    if homeFlatProjectOrder.contains(where: { $0.hasPrefix(prefix) }) {
+      homeFlatProjectOrder.removeAll { $0.hasPrefix(prefix) }
+    }
     let beforeFocus = focusedSession
     sessionFocusStack.removeAll { $0.ref.hostId == host.id }
     if focusedSession != beforeFocus, foreground {

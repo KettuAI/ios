@@ -305,7 +305,7 @@ struct HomeHostFact: View {
         .clipped()
       }
       .padding(.leading, leadingSpacing)
-      .layoutPriority(0)
+      .layoutPriority(1)
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(
         host.state.isConnected
