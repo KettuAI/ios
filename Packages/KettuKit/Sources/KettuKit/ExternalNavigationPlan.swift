@@ -79,16 +79,18 @@ public enum ExternalNavigationAction: Hashable, Sendable {
 /// 外部入口（通知、灵动岛、小组件）按归属合成导航栈与热启动保栈的纯逻辑规划器。
 public enum ExternalNavigationPlanner {
   /// 规划从外部入口打开一个会话时的目标 Tab 与导航栈。
+  /// 当 `projectStyle == .tree` 且为普通项目会话（非 Bot / Workflow / Routine）时，不再插入 `ProjectPage`，直接落在首页下。
   public static func planSession(
     currentTab: ExternalNavTab,
     currentStacks: [ExternalNavTab: [ExternalNavRoute]],
     hostId: String,
     sessionId: String,
     context: ExternalSessionContext?,
-    hintRoutine: Bool = false
+    hintRoutine: Bool = false,
+    projectStyle: HomeProjectStyle = .drilldown
   ) -> ExternalNavigationAction {
     let target = desiredSessionTarget(
-      hostId: hostId, sessionId: sessionId, context: context, hintRoutine: hintRoutine)
+      hostId: hostId, sessionId: sessionId, context: context, hintRoutine: hintRoutine, projectStyle: projectStyle)
     let currentStack = currentStacks[currentTab] ?? []
 
     // 规则 1：如果当前栈顶正好是目标页面本身，原地保活，不洗掉已有返回链。
@@ -157,7 +159,8 @@ public enum ExternalNavigationPlanner {
   public static func backfillSession(
     tab: ExternalNavTab,
     currentStack: [ExternalNavRoute],
-    context: ExternalSessionContext
+    context: ExternalSessionContext,
+    projectStyle: HomeProjectStyle = .drilldown
   ) -> [ExternalNavRoute]? {
     guard currentStack.count == 1, let only = currentStack.first else { return nil }
     let matchesLeaf: Bool =
@@ -169,10 +172,32 @@ public enum ExternalNavigationPlanner {
     guard matchesLeaf else { return nil }
 
     let target = desiredSessionTarget(
-      hostId: context.hostId, sessionId: context.sessionId, context: context, hintRoutine: tab == .routines)
+      hostId: context.hostId, sessionId: context.sessionId, context: context, hintRoutine: tab == .routines,
+      projectStyle: projectStyle)
     // 不在用户阅读过程中突然切换 Tab，仅在同一 Tab 内补入父级页。
     guard target.tab == tab, !target.parents.isEmpty else { return nil }
     return target.parents + [only]
+  }
+
+  /// 在展开树模式下从外部入口打开普通项目会话（非 Bot / Workflow / Routine）时，
+  /// 返回应在首页自动展开的项目折叠键；两层列表模式、缺少上下文或非普通项目会话均返回 `nil`。
+  public static func projectFoldKeyToExpand(
+    context: ExternalSessionContext?,
+    projectStyle: HomeProjectStyle
+  ) -> String? {
+    guard projectStyle == .tree, let context else { return nil }
+    switch context.origin {
+    case .user, .subagent, .unknown:
+      if context.scratch {
+        return homeProjectFoldKey(hostId: context.hostId, projectPath: nil)
+      }
+      if !context.projectPath.isEmpty, context.projectKnown {
+        return homeProjectFoldKey(hostId: context.hostId, projectPath: context.projectPath)
+      }
+      return nil
+    case .botMain, .botWork, .routine, .task:
+      return nil
+    }
   }
 
   /// 外部入口跳转 Usage / Routines 等按电脑筛选的 Tab 时，判断是否需要压入单主机子页。
@@ -201,7 +226,8 @@ public enum ExternalNavigationPlanner {
     hostId: String,
     sessionId: String,
     context: ExternalSessionContext?,
-    hintRoutine: Bool
+    hintRoutine: Bool,
+    projectStyle: HomeProjectStyle
   ) -> DesiredTarget {
     guard let context else {
       if hintRoutine {
@@ -270,6 +296,10 @@ public enum ExternalNavigationPlanner {
 
     case .user, .subagent, .unknown:
       let leaf = ExternalNavRoute.session(hostId: hostId, sessionId: sessionId)
+      // 展开树模式下普通项目会话直接落在首页下，不额外插入项目会话页，返回时由首页自动展开所属项目。
+      if projectStyle == .tree {
+        return DesiredTarget(tab: .sessions, parents: [], leaf: leaf, needsBackfill: false)
+      }
       if context.scratch {
         return DesiredTarget(
           tab: .sessions,
