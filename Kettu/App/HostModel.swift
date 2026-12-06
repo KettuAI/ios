@@ -685,15 +685,23 @@ final class HostModel: Identifiable {
   }
 
   func project(_ path: String) -> Project? {
-    projects.first { $0.path == path }
+    if let exact = projects.first(where: { $0.path == path }) {
+      return exact
+    }
+    let normalized = SessionLocationInfo.normalizePath(path)
+    guard !normalized.isEmpty else { return nil }
+    return projects.first { SessionLocationInfo.normalizePath($0.path) == normalized }
   }
 
   func projectIcon(_ path: String) -> ProjectIcon? {
-    projects.first { $0.path == path }?.icon
+    project(path)?.icon
   }
 
   func projectName(_ path: String) -> String {
-    projects.first { $0.path == path }?.name ?? (path as NSString).lastPathComponent
+    if let named = project(path)?.name, !named.isEmpty {
+      return named
+    }
+    return SessionLocationInfo.lastPathComponent(path)
   }
 
   /// Puts a project just before `before`, or last with nil, at once here and then on the host,

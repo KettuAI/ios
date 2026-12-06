@@ -220,4 +220,45 @@ struct ComposerTrayPlaceTests {
     #expect(staleLeft.showRemaining)
     #expect(staleLeft.level == .ok)
   }
+
+  @Test func extractsLastPathComponentAcrossPosixAndWindowsPaths() {
+    #expect(SessionLocationInfo.lastPathComponent("C:\\Users\\feng\\AppData\\Roaming\\Kettu\\scratch-1") == "scratch-1")
+    #expect(SessionLocationInfo.lastPathComponent("C:\\Projects\\kettu-app\\") == "kettu-app")
+    #expect(SessionLocationInfo.lastPathComponent("D:/Work/MyRepo/") == "MyRepo")
+    #expect(SessionLocationInfo.lastPathComponent("C:\\") == "C:\\")
+    #expect(SessionLocationInfo.lastPathComponent("/Users/dev/KettuAI///") == "KettuAI")
+    #expect(SessionLocationInfo.lastPathComponent("   ") == "")
+  }
+
+  @Test func allocatesPlaceWidthsWithoutStarvingHostName() {
+    // 宽度充足时，主机名与项目名均保留完整自然宽度。
+    let roomy = ComposerTrayPlaceLayout.allocatePlaceWidths(
+      availableWidth: 260,
+      spacing: 10,
+      hostNaturalWidth: 90,
+      projectNaturalWidth: 110
+    )
+    #expect(roomy.host == 90)
+    #expect(roomy.project == 110)
+
+    // 轻度拥挤时，优先压缩主机名，让项目名保持完整。
+    let moderate = ComposerTrayPlaceLayout.allocatePlaceWidths(
+      availableWidth: 210,
+      spacing: 10,
+      hostNaturalWidth: 110,
+      projectNaturalWidth: 115
+    )
+    #expect(moderate.project == 115)
+    #expect(moderate.host == 85)
+
+    // 项目名极长时，仍为主机名保底合理宽度（默认 38% 预算），不压成残字。
+    let tight = ComposerTrayPlaceLayout.allocatePlaceWidths(
+      availableWidth: 210,
+      spacing: 10,
+      hostNaturalWidth: 120,
+      projectNaturalWidth: 320
+    )
+    #expect(tight.host == 76)
+    #expect(tight.project == 124)
+  }
 }

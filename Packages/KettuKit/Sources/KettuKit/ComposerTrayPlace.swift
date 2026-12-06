@@ -46,6 +46,30 @@ public enum ComposerTrayPlaceLayout {
   public static func shouldFoldTray(keyboardVisible: Bool?, focused: Bool) -> Bool {
     keyboardVisible ?? focused
   }
+
+  /// 在空间受限时为「电脑名」与「项目名」分配宽度：
+  /// 两者总和放得下时均保持自然宽度；超宽时优先压缩电脑名以保留项目名完整可读，
+  /// 但仍为电脑名保底不超过 `hostMinShare` 比例（默认 38%）的合理宽度，避免被超长项目名挤压成单个残字。
+  public static func allocatePlaceWidths(
+    availableWidth: Double,
+    spacing: Double,
+    hostNaturalWidth: Double,
+    projectNaturalWidth: Double,
+    hostMinShare: Double = 0.38
+  ) -> (host: Double, project: Double) {
+    let budget = max(0, availableWidth - max(0, spacing))
+    let w0 = max(0, hostNaturalWidth)
+    let w1 = max(0, projectNaturalWidth)
+    if w0 + w1 <= budget {
+      return (w0, w1)
+    }
+    let clampedShare = min(max(hostMinShare, 0), 0.5)
+    let hostFloor = min(w0, (budget * clampedShare).rounded(.down))
+    if w1 <= budget - hostFloor {
+      return (max(0, budget - w1), w1)
+    }
+    return (hostFloor, max(0, budget - hostFloor))
+  }
 }
 
 /// 输入托盘底部限额指示器（`LimitGauge`）的纯展示状态，统一依据 `PlanLimitDisplayMode` 计算圆环填充与百分比文案。
@@ -137,6 +161,14 @@ public struct SessionLocationInfo: Equatable, Sendable {
       }
     }
     return String(trimmed[..<end])
+  }
+
+  /// 提取跨平台路径的最后一级目录/文件名，同时识别 POSIX `/` 与 Windows `\` 分隔符，
+  /// 避免在 iOS 上对 Windows 路径调用 `NSString.lastPathComponent` 时回退为完整绝对路径。
+  public static func lastPathComponent(_ rawPath: String) -> String {
+    let normalized = normalizePath(rawPath)
+    guard !normalized.isEmpty else { return "" }
+    return pathBasename(normalized)
   }
 
   /// Resolves clean host, project, worktree, and branch values for the Session info sheet.

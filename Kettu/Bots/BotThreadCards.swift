@@ -49,7 +49,7 @@ struct BotDispatchCard: View {
     let live = liveRequest?.projectName ?? ""
     if !live.isEmpty { return live }
     if !entry.projectName.isEmpty { return entry.projectName }
-    return (entry.projectPath as NSString).lastPathComponent
+    return SessionLocationInfo.lastPathComponent(entry.projectPath)
   }
   private var rawTargetHostId: String? {
     liveRequest?.targetHostId ?? entry.targetHostId

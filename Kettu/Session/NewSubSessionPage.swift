@@ -161,14 +161,20 @@ struct NewSubSessionPage: View {
         .padding(.trailing, 3)
       Text(host.displayName).lineLimit(1).truncationMode(.tail)
       Text(verbatim: "/").foregroundStyle(.quaternary).padding(.horizontal, 2)
-      ProjectIconMark(
-        icon: parent.flatMap { $0.scratch ? nil : host.projectIcon($0.projectPath) },
-        size: 15,
-        fallback: .folder(),
-        defaultIconTint: Palette.iconInk,
-        dynamicType: false
-      )
-      Text(parent.map { host.projectName($0.projectPath) } ?? "").lineLimit(1).truncationMode(.tail)
+      let isScratch = parent?.scratch == true
+      if isScratch {
+        DashedFolder(size: 15)
+      } else {
+        ProjectIconMark(
+          icon: parent.flatMap { host.projectIcon($0.projectPath) },
+          size: 15,
+          fallback: .folder(),
+          defaultIconTint: Palette.iconInk,
+          dynamicType: false
+        )
+      }
+      Text(isScratch ? String(localized: "No project") : (parent.map { host.projectName($0.projectPath) } ?? ""))
+        .lineLimit(1).truncationMode(.tail)
       Spacer(minLength: 4).layoutPriority(-1)
       if let branch = parent?.branch {
         Image(icon: .branch)

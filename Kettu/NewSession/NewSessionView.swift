@@ -648,13 +648,17 @@ struct NewSessionView: View {
       toggle(.project)
     } label: {
       TrayItem(title: name, picks: true) {
-        ProjectIconMark(
-          icon: icon,
-          size: 15,
-          fallback: .folder(),
-          defaultIconTint: Palette.iconInk,
-          dynamicType: false
-        )
+        if project == nil {
+          DashedFolder(size: 15)
+        } else {
+          ProjectIconMark(
+            icon: icon,
+            size: 15,
+            fallback: .folder(),
+            defaultIconTint: Palette.iconInk,
+            dynamicType: false
+          )
+        }
       }
     }
     .buttonStyle(.plain)

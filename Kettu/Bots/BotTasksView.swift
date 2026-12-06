@@ -343,7 +343,8 @@ struct BotTasksView: View {
       .padding(.horizontal, 12)
       .padding(.bottom, 6)
     } else {
-      let leadStatus = items.contains { $0.status == .failed }
+      let leadStatus =
+        items.contains { $0.status == .failed }
         ? BotRequestStatus.failed
         : (items.contains { $0.status == .approvalTimeout } ? .approvalTimeout : .expired)
       let summary = BotV2Labels.notDoneDockSummary(items)
@@ -801,7 +802,7 @@ struct BotTasksView: View {
 
   private func placeText(_ req: BotRequest) -> String {
     if req.workspace == true { return String(localized: "Bot workspace · \(host.displayName)") }
-    let proj = req.projectName.isEmpty ? (req.projectPath as NSString).lastPathComponent : req.projectName
+    let proj = req.projectName.isEmpty ? SessionLocationInfo.lastPathComponent(req.projectPath) : req.projectName
     let hostLabel = req.targetHostName.isEmpty ? host.displayName : req.targetHostName
     return proj.isEmpty ? hostLabel : "\(proj) · \(hostLabel)"
   }
@@ -1796,10 +1797,13 @@ struct BotDoneIssuesView: View {
               .foregroundStyle(Palette.ink3)
               .monospacedDigit()
           }
-          Text(verbatim: "\(req.projectName.isEmpty ? host.displayName : req.projectName) · \(BotV2Labels.relativeTime(req.endTimestampMs))")
-            .font(Typography.scaled(12.5, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-            .lineLimit(1)
+          Text(
+            verbatim:
+              "\(req.projectName.isEmpty ? host.displayName : req.projectName) · \(BotV2Labels.relativeTime(req.endTimestampMs))"
+          )
+          .font(Typography.scaled(12.5, relativeTo: .caption))
+          .foregroundStyle(Palette.ink3)
+          .lineLimit(1)
         }
       }
       .padding(.vertical, 2)
