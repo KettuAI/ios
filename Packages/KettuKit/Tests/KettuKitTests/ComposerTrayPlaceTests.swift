@@ -1,3 +1,4 @@
+import Foundation
 import KettuKit
 import Testing
 
@@ -135,5 +136,88 @@ struct ComposerTrayPlaceTests {
     #expect(!empty.hasAnyDetail)
     #expect(!empty.showsProjectDetail)
     #expect(!empty.showsSeparatePath)
+  }
+
+  private func makePlanWindow(
+    window: String = "five_hour",
+    used: Double,
+    resetsIn: Double,
+    state: String = "ok",
+    now: Double = 1_000_000_000.0
+  ) throws -> CardWindow {
+    let payload: [String: Any] = [
+      "window": window,
+      "label": window,
+      "usedPercent": used,
+      "resetsAt": now + resetsIn,
+      "state": state,
+      "observedAt": now,
+    ]
+    let data = try JSONSerialization.data(withJSONObject: payload)
+    let limit = try JSONDecoder().decode(PlanLimit.self, from: data)
+    return try #require([limit].cardWindows(now: now).first)
+  }
+
+  @Test func composerLimitGaugeFollowsUsedAndLeftDisplayModes() throws {
+    let hour = 3_600_000.0
+
+    // 常规 72% 已用窗口：used 与 left 模式下的百分比与圆环填充互补，告警级别保持不变。
+    let active = try makePlanWindow(used: 72.4, resetsIn: 2 * hour)
+    let activeUsed = ComposerLimitGaugePresentation(window: active, mode: .used)
+    let activeLeft = ComposerLimitGaugePresentation(window: active, mode: .left)
+    #expect(activeUsed.mode == .used)
+    #expect(activeUsed.shownPercent == 72)
+    #expect(activeUsed.formattedPercent == "72%")
+    #expect(activeUsed.ringShare == 0.72)
+    #expect(!activeUsed.showRemaining)
+    #expect(activeUsed.level == .warn)
+
+    #expect(activeLeft.mode == .left)
+    #expect(activeLeft.shownPercent == 28)
+    #expect(activeLeft.formattedPercent == "28%")
+    #expect(activeLeft.ringShare == 0.28)
+    #expect(activeLeft.showRemaining)
+    #expect(activeLeft.level == .warn)
+
+    // 90%+ 高用量窗口：used 显示 93%，left 显示 7%，且均维持 bad 级别。
+    let warning = try makePlanWindow(used: 93, resetsIn: hour)
+    let warningUsed = ComposerLimitGaugePresentation(window: warning, mode: .used)
+    let warningLeft = ComposerLimitGaugePresentation(window: warning, mode: .left)
+    #expect(warningUsed.shownPercent == 93)
+    #expect(warningUsed.formattedPercent == "93%")
+    #expect(warningUsed.level == .bad)
+    #expect(warningLeft.shownPercent == 7)
+    #expect(warningLeft.formattedPercent == "7%")
+    #expect(warningLeft.ringShare == 0.07)
+    #expect(warningLeft.showRemaining)
+    #expect(warningLeft.level == .bad)
+
+    // 已用完窗口（即使原始 usedPercent 未达 100）：used 固定 100%，left 固定 0%。
+    let reached = try makePlanWindow(used: 96, resetsIn: hour, state: "reached")
+    let reachedUsed = ComposerLimitGaugePresentation(window: reached, mode: .used)
+    let reachedLeft = ComposerLimitGaugePresentation(window: reached, mode: .left)
+    #expect(reachedUsed.shownPercent == 100)
+    #expect(reachedUsed.formattedPercent == "100%")
+    #expect(reachedUsed.ringShare == 1)
+    #expect(reachedUsed.level == .bad)
+    #expect(reachedLeft.shownPercent == 0)
+    #expect(reachedLeft.formattedPercent == "0%")
+    #expect(reachedLeft.ringShare == 0)
+    #expect(reachedLeft.showRemaining)
+    #expect(reachedLeft.level == .bad)
+
+    // 已过重置时间的窗口：归零后 used 显示 0%，left 显示 100%。
+    let stale = try makePlanWindow(used: 95, resetsIn: -hour)
+    let staleUsed = ComposerLimitGaugePresentation(window: stale, mode: .used)
+    let staleLeft = ComposerLimitGaugePresentation(window: stale, mode: .left)
+    #expect(staleUsed.shownPercent == 0)
+    #expect(staleUsed.formattedPercent == "0%")
+    #expect(staleUsed.ringShare == 0)
+    #expect(staleUsed.level == .ok)
+    #expect(staleLeft.shownPercent == 100)
+    #expect(staleLeft.formattedPercent == "100%")
+    #expect(staleLeft.ringShare == 1)
+    #expect(staleLeft.showRemaining)
+    #expect(staleLeft.level == .ok)
   }
 }

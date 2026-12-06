@@ -48,6 +48,32 @@ public enum ComposerTrayPlaceLayout {
   }
 }
 
+/// 输入托盘底部限额指示器（`LimitGauge`）的纯展示状态，统一依据 `PlanLimitDisplayMode` 计算圆环填充与百分比文案。
+public struct ComposerLimitGaugePresentation: Equatable, Sendable {
+  /// 当前生效的额度展示模式（已用 / 剩余）。
+  public let mode: PlanLimitDisplayMode
+  /// 当前模式下展示的整数百分比（0...100）。
+  public let shownPercent: Int
+  /// 当前模式下展示的格式化百分比文本（如 `"72%"` 或 `"28%"`）。
+  public let formattedPercent: String
+  /// 当前模式下圆环的归一化填充比例（0.0...1.0）。
+  public let ringShare: Double
+  /// 圆环是否按剩余额度方向填充。
+  public let showRemaining: Bool
+  /// 告警级别，始终由已用比例决定，不随已用/剩余模式反转。
+  public let level: PlanLimit.Level
+
+  /// 根据套餐限额窗口与全局展示模式生成指示器状态。
+  public init(window: CardWindow, mode: PlanLimitDisplayMode) {
+    self.mode = mode
+    self.shownPercent = window.shownPercent(in: mode)
+    self.formattedPercent = window.formattedPercent(in: mode)
+    self.ringShare = window.shownShare(in: mode)
+    self.showRemaining = mode.showsRemaining
+    self.level = window.level
+  }
+}
+
 /// Resolved full workspace location details displayed in the Session info sheet.
 public struct SessionLocationInfo: Equatable, Sendable {
   public let hostName: String
