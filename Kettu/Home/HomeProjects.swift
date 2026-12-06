@@ -15,6 +15,24 @@ struct HomeProject: Identifiable, Equatable {
     lhs.host === rhs.host && lhs.project == rhs.project && lhs.nodes == rhs.nodes
   }
 
+  /// 生成单台主机的项目行：若有无项目会话则将 `No project` 放在该机首位，随后按主机保存的顺序排列项目。
+  static func rows(for host: HostModel) -> [HomeProject] {
+    var byPath: [String: [HomeNode]] = [:]
+    var scratch: [HomeNode] = []
+    for node in host.homeTree {
+      if node.scratch { scratch.append(node) } else { byPath[node.projectPath, default: []].append(node) }
+    }
+    var out: [HomeProject] = []
+    if !scratch.isEmpty {
+      out.append(HomeProject(host: host, project: nil, nodes: scratch.sorted(by: latestFirst)))
+    }
+    for project in host.projects where project.archivedAt == nil {
+      let nodes = (byPath[project.path] ?? []).sorted(by: latestFirst)
+      out.append(HomeProject(host: host, project: project, nodes: nodes))
+    }
+    return out
+  }
+
   /// No project first, one for each computer that has such sessions, then each computer's
   /// projects in the order it keeps, the computers in this iPhone's order. Archived projects are
   /// left out; a pinned one keeps its place, as the phone pins none.
@@ -22,17 +40,8 @@ struct HomeProject: Identifiable, Equatable {
     var loose: [HomeProject] = []
     var placed: [HomeProject] = []
     for host in hosts {
-      var byPath: [String: [HomeNode]] = [:]
-      var scratch: [HomeNode] = []
-      for node in host.homeTree {
-        if node.scratch { scratch.append(node) } else { byPath[node.projectPath, default: []].append(node) }
-      }
-      if !scratch.isEmpty {
-        loose.append(HomeProject(host: host, project: nil, nodes: scratch.sorted(by: latestFirst)))
-      }
-      for project in host.projects where project.archivedAt == nil {
-        let nodes = (byPath[project.path] ?? []).sorted(by: latestFirst)
-        placed.append(HomeProject(host: host, project: project, nodes: nodes))
+      for item in rows(for: host) {
+        if item.project == nil { loose.append(item) } else { placed.append(item) }
       }
     }
     return loose + placed
@@ -43,6 +52,29 @@ struct HomeProject: Identifiable, Equatable {
   }
 
   var name: Text { project.map { Text(verbatim: $0.name) } ?? Text("No project") }
+
+  /// 用于排序比较的纯文本名称（无项目返回空串，由 `isNoProject` 决定归位）。
+  var sortName: String { project?.name ?? "" }
+
+  /// 是否尚无任何会话（用于「显示/隐藏无会话项目」过滤）。
+  var isEmptyProject: Bool { project != nil && nodes.isEmpty }
+
+  /// 构造供 `HomeProjectSorter` 使用的轻量排序描述符。
+  var sortable: HomeSortableProject {
+    HomeSortableProject(id: id, isNoProject: project == nil, name: sortName, updatedAt: updatedAt)
+  }
+
+  /// 当前项目下等待用户响应的请求数量（供折叠后的主机分组头聚合摘要）。
+  var waitingCount: Int {
+    guard case .waiting(let waitingNodes) = line else { return 0 }
+    return waitingNodes.reduce(0) { $0 + max(1, $1.requests) }
+  }
+
+  /// 当前项目下正在运行的会话/任务数量（供折叠后的主机分组头聚合摘要）。
+  var runningCount: Int {
+    guard case .running(let runningNodes) = line else { return 0 }
+    return runningNodes.count
+  }
 
   /// Its latest activity: its latest parent's, else when the project was last opened.
   var updatedAt: Double { nodes.first?.updatedAt ?? project?.lastOpenedAt ?? 0 }
@@ -153,12 +185,14 @@ struct HomeProjectRow: View, Equatable {
   let run: RunLine?
   /// Several computers are shown, so an offline one's projects say so.
   let several: Bool
+  /// 是否在第二行末尾展示机器胶囊（平铺多机时开启；按电脑分组或单机时关闭以释放摘要宽度）。
+  var showHostPill = true
   @Environment(AppModel.self) private var app
   @State private var removing = false
   @State private var customizing = false
 
   static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.item == rhs.item && lhs.run == rhs.run && lhs.several == rhs.several
+    lhs.item == rhs.item && lhs.run == rhs.run && lhs.several == rhs.several && lhs.showHostPill == rhs.showHostPill
   }
 
   private var host: HostModel { item.host }
@@ -188,10 +222,12 @@ struct HomeProjectRow: View, Equatable {
           second(line)
             .lineLimit(1)
             .truncationMode(.tail)
-            .layoutPriority(1)
-          Spacer(minLength: 8)
-            .layoutPriority(-2)
-          HomeHostFact(host: host)
+            .layoutPriority(0)
+          if showHostPill {
+            Spacer(minLength: 8)
+              .layoutPriority(-2)
+            HomeHostFact(host: host)
+          }
         }
         .font(Typography.facts)
       }
@@ -483,6 +519,8 @@ struct HomeProjectEditRow: View {
 struct HomeOrderHeading: View {
   let host: HostModel
   let movable: Bool
+  /// 是否在右侧展示「与桌面同步」轻提示。
+  var showSyncNote = false
 
   var body: some View {
     HStack(spacing: 6) {
@@ -497,12 +535,18 @@ struct HomeOrderHeading: View {
         Text(verbatim: "·")
         Text("update Kettu there to reorder").lineLimit(1)
       }
-      Spacer(minLength: 0)
+      Spacer(minLength: 8)
+      if showSyncNote && host.state.isConnected && movable {
+        Text("Synced with desktop")
+          .font(Typography.scaled(12, relativeTo: .caption))
+          .foregroundStyle(Palette.faint)
+          .lineLimit(1)
+      }
     }
     .font(Typography.section)
     .foregroundStyle(Palette.ink3)
     .padding(.horizontal, 20)
-    .padding(.top, 16)
+    .padding(.top, 14)
     .padding(.bottom, 4)
   }
 }

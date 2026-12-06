@@ -187,6 +187,7 @@ struct BotChannelEntryPage: View {
               Text("Read-only").tag(BotGrantLevel.read)
               Text("Read & write").tag(BotGrantLevel.write)
               Text("Read, write & commands").tag(BotGrantLevel.commands)
+              Text("Full access").tag(BotGrantLevel.full)
             }
             .disabled(!online)
 
@@ -682,6 +683,7 @@ struct BotWebhookDetailPage: View {
               Text("Read-only").tag(BotGrantLevel.read)
               Text("Read & write").tag(BotGrantLevel.write)
               Text("Read, write & commands").tag(BotGrantLevel.commands)
+              Text("Full access").tag(BotGrantLevel.full)
             }
             Picker("Run in", selection: $selectedProjectPath) {
               Text("Bot workspace (default)").tag("")
@@ -884,6 +886,7 @@ struct BotNewWebhookSheet: View {
             Text("Read-only").tag(BotGrantLevel.read)
             Text("Read & write").tag(BotGrantLevel.write)
             Text("Read, write & commands").tag(BotGrantLevel.commands)
+            Text("Full access").tag(BotGrantLevel.full)
           }
           Picker("Run in", selection: $selectedProjectPath) {
             Text("Bot workspace (default)").tag("")

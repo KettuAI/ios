@@ -985,14 +985,14 @@ struct ComposerArea: View {
         .transition(cardTransition(anchor: .bottomTrailing, scale: 0.96))
       } else if card == .mode, let mode = options.first(where: { $0.category == .mode }) {
         let botCeiling = botContext?.chatCeiling ?? .full
-        let botOutside = botContext?.isOutsideGroup == true
+        let botOutsideCapped = botContext?.isOutsideGroup == true && botCeiling != .full
         let modeDisabled: ((String) -> Bool)? =
           isBotMainComposer && botCeiling != .full
           ? { !BotPermissionMode.isAllowed(agentId: agentId, mode: $0, ceiling: botCeiling) }
           : nil
         let footerNote: String? =
           if isBotMainComposer, botContext != nil {
-            botOutside
+            botOutsideCapped
               ? String(
                 localized:
                   "Outside group chats are capped at \(BotV2Labels.grantLevelTitle(botCeiling)); higher modes are locked."
@@ -1006,7 +1006,7 @@ struct ComposerArea: View {
           }
         let footerActionTitle: String? =
           if isBotMainComposer, botContext != nil {
-            botOutside ? String(localized: "Settings › Triggers") : String(localized: "Settings › Access")
+            botOutsideCapped ? String(localized: "Settings › Triggers") : String(localized: "Settings › Access")
           } else {
             nil
           }
@@ -1020,7 +1020,7 @@ struct ComposerArea: View {
           onFooterAction: botContext.map { ctx in
             {
               closeCard()
-              if botOutside {
+              if botOutsideCapped {
                 ctx.onOpenEntries()
               } else {
                 ctx.onOpenProjects()
