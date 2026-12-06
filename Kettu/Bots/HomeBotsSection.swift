@@ -230,7 +230,7 @@ struct HomeBotsSection: View {
       }
       .disabled(!live)
       Button {
-        app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .role)))
+        app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .brain)))
       } label: {
         Label("Bot settings", image: .settings)
       }
@@ -263,16 +263,28 @@ private struct HomeBotTile: View {
     let runs = bot.activeCount > 0 || bot.status == .running
     let waitsFor = bot.pendingHostCount > 0 ? waitingHost : nil
     let faded = bot.paused || host.isOffline || (waitsFor != nil && !runs)
+    let tileStatus: BotStatus =
+      if bot.paused {
+        .paused
+      } else if asks {
+        .needsYou
+      } else if runs {
+        .running
+      } else {
+        .idle
+      }
     VStack(spacing: 6) {
       BotAvatarView(
         avatar: bot.avatar,
         size: 54,
+        status: tileStatus,
         unread: bot.unread,
         isPrivate: bot.isPrivate,
         offline: host.isOffline,
         host: host,
         botId: bot.id,
-        fallbackName: bot.name
+        fallbackName: bot.name,
+        showStatusDot: false
       )
       .grayscale(bot.paused ? 1 : 0)
       .opacity(faded ? 0.5 : 1)
@@ -634,7 +646,7 @@ private struct IdleBotsCleanupSheet: View {
         } header: {
           Text("Idle for 30+ days")
         } footer: {
-          Text("Deleting removes the Bot and its Space files while keeping historical work sessions.")
+          Text("Deleting removes the Bot and its workspace files while keeping historical work sessions.")
         }
 
         Section {

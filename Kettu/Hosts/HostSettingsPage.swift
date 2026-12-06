@@ -19,7 +19,6 @@ struct HostSettingsPage: View {
     }
     .formPage(Text("Settings"), computer: host, density: .compact, wideIcons: true)
     .task { admin.start() }
-    .task { await HostPlugins.of(host).follow() }
   }
 
   @ViewBuilder private func content(_ settings: HostSettings) -> some View {
@@ -66,7 +65,6 @@ struct HostSettingsPage: View {
         }
       }
     }
-    PluginSettingsGroup(host: host)
     Section {
       link(Text("Computer use"), icon: .cursor, value: computerUseValue(settings)) {
         ComputerUsePage(host: host)

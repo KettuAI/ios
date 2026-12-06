@@ -18,6 +18,10 @@ struct BotAvatarView: View {
   var ground: Color = Palette.app
   /// 空闲但在线活跃 Bot 是否显示右下角绿色就绪圆点。
   var showReadyDot: Bool = false
+  /// 是否由头像内部绘制右下角状态圆点（当外层卡片自行叠加状态徽标时可置为 false）。
+  var showStatusDot: Bool = true
+  /// 安静模式（如头像选择宫格中仅静态展示，不循环播放动画）。
+  var quiet: Bool = false
 
   @State private var loadedImage: UIImage?
 
@@ -36,7 +40,9 @@ struct BotAvatarView: View {
         }
     }
     .overlay(alignment: .bottomTrailing) {
-      statusOverlay
+      if showStatusDot {
+        statusOverlay
+      }
     }
     .overlay(alignment: .topTrailing) {
       if isPrivate && size >= 28 {
@@ -59,7 +65,14 @@ struct BotAvatarView: View {
     case .preset(let preset, let palette):
       ZStack {
         palette.tileBackground
-        BotOrigamiFigureView(preset: preset, palette: palette, status: status, unread: unread)
+        BotOrigamiFigureView(
+          preset: preset,
+          palette: palette,
+          size: size,
+          status: offline ? nil : status,
+          unread: unread,
+          quiet: quiet || offline
+        )
       }
     case .monogram(let text, let palette):
       monogramTile(text: text, palette: palette)

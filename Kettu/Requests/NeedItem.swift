@@ -81,11 +81,13 @@ struct RoutineNeed {
   let open: () -> Void
 }
 
-/// The Bot whose work session asks, found on the computer it lives on.
+/// The Bot whose chat or work session asks, found on the computer it lives on.
 struct NeedBot {
   let ref: BotRef
   let bot: BotView?
   let name: String
+  /// 当请求位于特定 Bot 对话（`bot_main`）中时，记录对应的对话 ID 以便精准跳转。
+  var chatId: String? = nil
 }
 
 extension NeedItem {
@@ -139,13 +141,17 @@ extension NeedItem {
     return host.state.isConnected ? Text("Reading the request…") : Text("Waiting for you")
   }
 
-  /// The Bot a work session belongs to, which its request is answered for and opens.
+  /// The Bot a chat or work session belongs to, which its request is answered for and opens.
   func bot(in app: AppModel) -> NeedBot? {
-    guard case .session(let summary) = kind, summary.origin == .botWork, let ref = summary.bot else { return nil }
+    guard case .session(let summary) = kind,
+      summary.origin == .botMain || summary.origin == .botWork,
+      let ref = summary.bot
+    else { return nil }
     let homeId = ref.homeHostId ?? host.id
     let bot = app.host(homeId)?.bot(ref.botId) ?? host.bot(ref.botId)
     let name = bot?.name ?? ref.botName ?? String(localized: "Bot")
-    return NeedBot(ref: BotRef(hostId: homeId, botId: ref.botId), bot: bot, name: name)
+    let chatId = summary.origin == .botMain ? bot?.chat(forSessionId: summary.id)?.id : nil
+    return NeedBot(ref: BotRef(hostId: homeId, botId: ref.botId), bot: bot, name: name, chatId: chatId)
   }
 
   /// The agents that ask, for the marks before a count of requests.
@@ -165,7 +171,11 @@ extension NeedItem {
     switch kind {
     case .session(let summary):
       if let bot = bot(in: app), app.host(bot.ref.hostId) != nil {
-        app.open(bot.ref)
+        if let chatId = bot.chatId {
+          app.open(.botChat(BotChatRoute(hostId: bot.ref.hostId, botId: bot.ref.botId, chatId: chatId)))
+        } else {
+          app.open(bot.ref)
+        }
       } else {
         app.open(SessionRef(hostId: host.id, sessionId: summary.id), regular: regular)
       }

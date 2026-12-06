@@ -127,7 +127,7 @@ struct BotChatView: View {
       .first
   }
 
-  /// 收集当前 Bot 下全部待审批工作项。
+  /// 收集当前 Bot 下全部已升级等待用户审批的工作项（审批必须经由 Home Host 上的 Bot 对话转发）。
   private var waitingWorkItems: [WaitingBotWork] {
     guard let bot else { return [] }
     var seen: Set<String> = []
@@ -136,14 +136,21 @@ struct BotChatView: View {
     let botRequests = host.requests(forBot: bot.id).filter { $0.archivedAt == nil }
     for req in botRequests where req.status == .waitingUser {
       let targetHost = req.targetHostId.flatMap { app.host($0) } ?? (req.targetHostId == nil ? host : nil)
-      let key = req.sessionId ?? "req/\(req.id)"
+      let target = BotWorkApprovalTarget.resolve(bot: bot, request: req)
+      let key = target.entryId ?? req.sessionId ?? "req/\(req.id)"
       guard seen.insert(key).inserted else { continue }
       let summary = req.sessionId.flatMap { targetHost?.summary($0) }
+      let chatSummary = target.chatSessionId.flatMap { host.summary($0) }
       out.append(
         WaitingBotWork(
           id: key,
+          botId: bot.id,
           botName: bot.name,
           request: req,
+          homeHost: host,
+          approvalSessionId: target.chatSessionId,
+          approvalEntryId: target.entryId,
+          approvalChatId: target.chatId,
           targetHost: targetHost,
           sessionId: req.sessionId,
           summary: summary,
@@ -154,47 +161,37 @@ struct BotChatView: View {
           hostName: req.targetHostName.isEmpty ? (targetHost?.displayName ?? host.displayName) : req.targetHostName,
           sourceKind: req.source.kind,
           sourceLabel: req.source.badgeLabel,
-          updatedAt: max(req.updatedAt, summary?.updatedAt ?? 0)
+          updatedAt: max(req.updatedAt, max(summary?.updatedAt ?? 0, chatSummary?.updatedAt ?? 0))
         )
       )
-    }
-
-    for candidateHost in app.hosts {
-      for summary in candidateHost.summaries.values
-      where summary.archivedAt == nil && summary.origin == .botWork && summary.bot?.botId == bot.id && summary.waits {
-        guard seen.insert(summary.id).inserted else { continue }
-        let matchedReq = botRequests.first { $0.sessionId == summary.id || $0.id == summary.bot?.requestId }
-        out.append(
-          WaitingBotWork(
-            id: summary.id,
-            botName: bot.name,
-            request: matchedReq,
-            targetHost: candidateHost,
-            sessionId: summary.id,
-            summary: summary,
-            title: matchedReq?.title.isEmpty == false ? (matchedReq?.title ?? summary.shownTitle) : summary.shownTitle,
-            projectName: candidateHost.projectName(summary.projectPath),
-            hostName: candidateHost.displayName,
-            sourceKind: matchedReq?.source.kind ?? summary.bot?.sourceKind ?? .main,
-            sourceLabel: matchedReq?.source.badgeLabel ?? candidateHost.botSourceLabel(for: summary),
-            updatedAt: summary.updatedAt
-          )
-        )
-      }
     }
 
     return out.sorted { $0.updatedAt > $1.updatedAt }
   }
 
+  /// 需由底部 `BotWorkApprovalDock` 跨对话承接的待审批项：
+  /// 若某项正上报在当前已打开的 Bot 对话中，则交由 `SessionScreen` 原生 `RequestDock` 处理，避免双 Dock 冲突与回闪。
+  private var dockWaitingWorkItems: [WaitingBotWork] {
+    waitingWorkItems.filter { item in
+      guard let currentSid = resolvedSessionId, let approvalSid = item.approvalSessionId else { return true }
+      return currentSid != approvalSid
+    }
+  }
+
   private var askSources: [AskSource] {
-    waitingWorkItems.compactMap { item in
-      guard let targetHost = item.targetHost, let sessionId = item.sessionId else { return nil }
-      return AskSource(host: targetHost, sessionId: sessionId, changedAt: item.updatedAt)
+    dockWaitingWorkItems.compactMap { item in
+      guard let approvalSessionId = item.approvalSessionId else { return nil }
+      let chatUpdated = item.homeHost.summary(approvalSessionId)?.updatedAt ?? 0
+      return AskSource(
+        host: item.homeHost,
+        sessionId: approvalSessionId,
+        changedAt: max(item.updatedAt, chatUpdated)
+      )
     }
   }
 
   private var shouldShowApprovalDock: Bool {
-    !waitingWorkItems.isEmpty && !messageInstead
+    !dockWaitingWorkItems.isEmpty && !messageInstead
   }
 
   var body: some View {
@@ -264,7 +261,7 @@ struct BotChatView: View {
     } message: { _ in
       if let bot {
         Text(
-          "This permanently deletes all messages in this chat and cannot be undone. \(bot.name)'s memory, space, grants and running work sessions are not affected."
+          "This permanently deletes all messages in this chat and cannot be undone. \(bot.name)'s memory, workspace, grants and running work sessions are not affected."
         )
       }
     }
@@ -282,7 +279,7 @@ struct BotChatView: View {
       if sid != nil { firstCard = nil }
     }
     .trackBotVisibility(host: host, botId: botId, chatSessionId: resolvedSessionId)
-    .onChange(of: waitingWorkItems.map(\.id)) { old, new in
+    .onChange(of: dockWaitingWorkItems.map(\.id)) { old, new in
       if new.contains(where: { !old.contains($0) }) || new.isEmpty {
         messageInstead = false
       }
@@ -328,16 +325,16 @@ struct BotChatView: View {
         app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .tasks)))
       },
       onOpenProjects: {
-        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .resources)))
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .access)))
       },
       onOpenEntries: {
-        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .entries)))
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .triggers)))
       },
       onOpenActiveWork: { openActiveWork() },
       onTogglePause: { host.setBotPaused(bot.id, paused: !bot.paused) },
       onArchiveDone: { Task { await host.archiveDoneBotRequests(bot.id) } },
       onEditBot: {
-        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .role)))
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .brain)))
       },
       onRenameChat: (resolvedChat != nil && !isSoleEmptyChat)
         ? {
@@ -511,9 +508,12 @@ struct BotChatView: View {
 
   @ViewBuilder private var approvalDock: some View {
     BotWorkApprovalDock(
-      items: waitingWorkItems,
+      items: dockWaitingWorkItems,
       selectedId: $selectedWaitingId,
       asks: asks,
+      onOpenApprovalChat: { item in
+        app.open(.botChat(BotChatRoute(hostId: item.homeHost.id, botId: item.botId, chatId: item.approvalChatId)))
+      },
       onOpenSession: { targetHost, sessionId in
         app.open(SessionRef(hostId: targetHost.id, sessionId: sessionId), regular: sizeClass == .regular)
       },
@@ -775,7 +775,7 @@ struct BotChatView: View {
         .layoutPriority(ComposerTrayPlaceLayout.hostNamePriority)
       let grantCount = bot.effectiveGrants.count
       Button {
-        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .resources)))
+        app.open(.botSettings(BotSettingsRoute(hostId: host.id, botId: bot.id, tab: .access)))
       } label: {
         TrayItem(
           title: grantCount == 0
@@ -869,10 +869,10 @@ struct BotChatView: View {
               "Outside group chats are capped at \(BotV2Labels.grantLevelTitle(ceiling)); higher modes are locked.")
           : String(
             localized:
-              "Applies to this Bot's chat in its own space; work sessions dispatched to projects stay within Resources."
+              "Applies to this Bot's chat in its workspace; work sessions dispatched to projects stay within Access."
           )
         let footerActionTitle =
-          isOutside ? String(localized: "Settings › Entries") : String(localized: "Settings › Resources")
+          isOutside ? String(localized: "Settings › Triggers") : String(localized: "Settings › Access")
         ModeMenu(
           option: mode,
           running: false,
@@ -1250,7 +1250,7 @@ struct BotNavTrailingActions: View {
           }
           if let onOpenSpace = context.onOpenSpace {
             Button(action: onOpenSpace) {
-              Label("Space", image: .folder)
+              Label("Workspace", image: .folder)
             }
           }
           Button(action: context.onOpenProjects) {
@@ -1310,12 +1310,23 @@ struct BotNavTrailingActions: View {
 
 // MARK: - 拇指区液态玻璃审批停靠栏
 
-/// 待审批的 `bot_work` 工作项模型。
+/// 待审批的 `bot_work` 工作项模型（审批目标为 Home Host 的 Bot 对话，而非只读的 `workSessionId`）。
 struct WaitingBotWork: Identifiable {
   let id: String
+  var botId: String = ""
   var botName: String = ""
   let request: BotRequest?
+  /// Bot 所属宿主机：读取 `sessions.requests` 与提交 `permissions.respond` 必须发往此主机。
+  let homeHost: HostModel
+  /// 承接 `bot_work_request` 的 Bot 对话会话 ID（绝非只读工作会话 ID）。
+  let approvalSessionId: String?
+  /// 上报卡片在 Bot 对话中的 `bot_work_request` 条目 ID（用于多并发上报精确匹配）。
+  let approvalEntryId: String?
+  /// 承接审批的 Bot 对话 ID（用于「查看并审批」跳转）。
+  let approvalChatId: String
+  /// 只读工作会话所在的目标主机（仅用于「打开会话」查看）。
   let targetHost: HostModel?
+  /// 只读工作会话 ID（仅用于「打开会话」查看，严禁用于审批）。
   let sessionId: String?
   let summary: SessionSummary?
   let title: String
@@ -1330,6 +1341,9 @@ struct BotWorkApprovalDock: View {
   let items: [WaitingBotWork]
   @Binding var selectedId: String?
   let asks: PendingAsks
+  /// 打开承接该上报请求的 Bot 对话页进行完整审批。
+  let onOpenApprovalChat: (WaitingBotWork) -> Void
+  /// 只读打开底层工作会话查看进度。
   let onOpenSession: (HostModel, String) -> Void
   let onReplyInstead: () -> Void
 
@@ -1344,8 +1358,15 @@ struct BotWorkApprovalDock: View {
 
   var body: some View {
     if let item = current {
-      let ask = item.targetHost.flatMap { host in item.sessionId.flatMap { asks.ask(host, $0) } }
-      let answerer = item.targetHost.flatMap { host in item.sessionId.map { asks.answerer(host, $0) } }
+      let ask = item.approvalSessionId.flatMap {
+        asks.ask(item.homeHost, $0, entryId: item.approvalEntryId)
+      }
+      let answerer = item.approvalSessionId.map {
+        asks.answerer(item.homeHost, $0, entryId: item.approvalEntryId)
+      }
+      let failure = item.approvalSessionId.flatMap {
+        asks.failure(item.homeHost, $0, entryId: item.approvalEntryId)
+      }
       let answers = (ask != nil && answerer != nil) ? (ask?.answers(answerer!) ?? []) : []
       let approve = answers.first { $0.role == .main }
       let reject = answers.first { $0.role == .decline }
@@ -1397,6 +1418,13 @@ struct BotWorkApprovalDock: View {
         .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
 
+        if let failure {
+          Banner(tone: .bad, icon: .alert) {
+            Text(verbatim: failure).fixedSize(horizontal: false, vertical: true)
+          }
+          .transition(.opacity)
+        }
+
         if let approve {
           Button(action: approve.action) {
             Label {
@@ -1406,10 +1434,10 @@ struct BotWorkApprovalDock: View {
             }
           }
           .buttonStyle(.dock(.primary))
-          .disabled(item.targetHost?.state.isConnected != true)
-        } else if let targetHost = item.targetHost, let sessionId = item.sessionId {
+          .disabled(!item.homeHost.state.isConnected)
+        } else if !item.botId.isEmpty {
           Button {
-            onOpenSession(targetHost, sessionId)
+            onOpenApprovalChat(item)
           } label: {
             Label("Review & approve", image: .external)
           }
@@ -1422,7 +1450,7 @@ struct BotWorkApprovalDock: View {
               Label("Decline", image: .close)
             }
             .buttonStyle(.secondary(.regular, fill: true))
-            .disabled(item.targetHost?.state.isConnected != true)
+            .disabled(!item.homeHost.state.isConnected)
           }
           if let targetHost = item.targetHost, let sessionId = item.sessionId {
             Button {
@@ -1456,6 +1484,7 @@ struct BotWorkApprovalDock: View {
       .padding(.bottom, 12)
       .kettuGlass(in: shape, fallback: .tray)
       .overlay(shape.strokeBorder(Palette.attRing, lineWidth: 1))
+      .animation(.easeOut(duration: 0.2), value: failure)
     }
   }
 

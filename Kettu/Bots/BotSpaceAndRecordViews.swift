@@ -1,15 +1,33 @@
 import KettuKit
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
-// MARK: - Bot Panel · Space Detail View (DeskForm: Path Summary + Non-Empty Sections)
+// MARK: - Bot Panel · Space Detail View (DeskForm: Path Summary + Group Filter + Non-Empty Sections)
 
 struct BotSpaceView: View {
+  enum SpaceGroup: String, CaseIterable, Identifiable {
+    case all, notes, inbox, temp
+
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+      switch self {
+      case .all: "All"
+      case .notes: "Notes"
+      case .inbox: "From you"
+      case .temp: "Temp"
+      }
+    }
+  }
+
   let host: HostModel
   let bot: BotView
   @Binding var importingFile: Bool
 
   @State private var space: BotSpaceList?
+  @State private var query = ""
+  @State private var group: SpaceGroup = .all
   @State private var loading = false
   @State private var uploading = false
   @State private var cleaningTemp = false
@@ -18,10 +36,26 @@ struct BotSpaceView: View {
 
   private var online: Bool { host.state.isConnected }
 
+  private var trimmedQuery: String {
+    query.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  private func filtered(_ items: [BotWorkspaceEntry]) -> [BotWorkspaceEntry] {
+    let needle = trimmedQuery.lowercased()
+    guard !needle.isEmpty else { return items }
+    return items.filter {
+      $0.name.lowercased().contains(needle) || $0.path.lowercased().contains(needle)
+    }
+  }
+
   var body: some View {
     Form {
       if let space {
         let isAllEmpty = space.notes.isEmpty && space.inbox.isEmpty && space.temp.isEmpty
+        let notes = (group == .all || group == .notes) ? filtered(space.notes) : []
+        let inbox = (group == .all || group == .inbox) ? filtered(space.inbox) : []
+        let temp = (group == .all || group == .temp) ? filtered(space.temp) : []
+        let hasMatches = !notes.isEmpty || !inbox.isEmpty || !temp.isEmpty
 
         // Compact path and storage overview card.
         Section {
@@ -70,35 +104,72 @@ struct BotSpaceView: View {
             .formBareRow()
           }
         } else {
-          // Only show non-empty sections to avoid placeholder clutter.
-          if !space.notes.isEmpty {
+          // 文件名搜索与原生分组筛选分段条
+          Section {
+            SearchField(prompt: Text("Search workspace"), text: $query, raised: true)
+              .formBareRow()
+            Picker("Workspace group", selection: $group) {
+              ForEach(SpaceGroup.allCases) { item in
+                Text(item.title).tag(item)
+              }
+            }
+            .pickerStyle(.segmented)
+            .padding(.top, 8)
+            .formBareRow()
+          }
+
+          if !hasMatches {
             Section {
-              ForEach(space.notes) { entry in
+              VStack(spacing: 8) {
+                Text(trimmedQuery.isEmpty ? "No files in this group" : "No matching files")
+                  .font(Typography.scaled(14.5, .medium, relativeTo: .callout))
+                  .foregroundStyle(Palette.ink2)
+                if !trimmedQuery.isEmpty {
+                  Button("Clear search") {
+                    query = ""
+                  }
+                  .buttonStyle(.quiet(.small))
+                } else if group != .all {
+                  Button("Show all") {
+                    group = .all
+                  }
+                  .buttonStyle(.quiet(.small))
+                }
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 14)
+            }
+          }
+
+          // Only show non-empty sections to avoid placeholder clutter.
+          if !notes.isEmpty {
+            Section {
+              ForEach(notes) { entry in
                 fileRow(entry, defaultIcon: .doc, defaultTint: Palette.iconInk)
               }
             } header: {
-              CountedHeader(title: Text("Notes"), count: space.notes.count)
+              CountedHeader(title: Text("Notes"), count: notes.count)
             }
           }
 
-          if !space.inbox.isEmpty {
+          if !inbox.isEmpty {
             Section {
-              ForEach(space.inbox) { entry in
+              ForEach(inbox) { entry in
                 fileRow(entry, defaultIcon: .file, defaultTint: Palette.folder)
               }
             } header: {
-              CountedHeader(title: Text("From you"), count: space.inbox.count)
+              CountedHeader(title: Text("From you"), count: inbox.count)
             }
           }
 
-          if !space.temp.isEmpty {
+          if !temp.isEmpty {
             Section {
-              ForEach(space.temp) { entry in
+              ForEach(temp) { entry in
                 fileRow(entry, defaultIcon: .file, defaultTint: Palette.iconInk)
               }
             } header: {
               HStack {
-                CountedHeader(title: Text("Temp"), count: space.temp.count)
+                CountedHeader(title: Text("Temp"), count: temp.count)
                 Spacer()
                 Button(cleaningTemp ? "Cleaning…" : "Clean") {
                   cleanTemp()
@@ -129,7 +200,7 @@ struct BotSpaceView: View {
         Section {
           BotDetailEmptyStage(
             icon: .folder,
-            title: Text("Bot space unavailable"),
+            title: Text("Bot workspace unavailable"),
             description: Text(online ? "Pull down to reload." : "\(host.displayName) is offline.")
           )
           .formBareRow()
@@ -234,15 +305,22 @@ struct BotSpaceView: View {
   }
 }
 
-/// Bot 空间单文件只读预览与分享页。
+/// Bot 工作区单文件原地预览页（Markdown 默认富文本渲染，支持源码切换、一键复制与系统分享）。
 struct BotSpaceFilePreview: View {
   let host: HostModel
   let bot: BotView
   let entry: BotWorkspaceEntry
 
+  @Environment(AppModel.self) private var app: AppModel?
   @State private var fileContent: BotWorkspaceFileContent?
+  @State private var showSource = false
   @State private var loading = false
   @State private var failure: String?
+
+  private var isMarkdown: Bool {
+    let ext = (entry.name as NSString).pathExtension.lowercased()
+    return ext == "md" || ext == "mdx" || ext == "markdown"
+  }
 
   var body: some View {
     Group {
@@ -259,17 +337,21 @@ struct BotSpaceFilePreview: View {
           )
         } else {
           ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 12) {
               if fileContent.truncated {
                 Text("Showing the first portion of this large file.")
                   .font(Typography.scaled(12, relativeTo: .caption))
                   .foregroundStyle(Palette.warning)
               }
-              Text(verbatim: fileContent.content)
-                .font(Typography.mono(13, relativeTo: .footnote))
-                .foregroundStyle(Palette.ink)
-                .textSelection(.enabled)
-                .frame(maxWidth: .infinity, alignment: .leading)
+              if isMarkdown && !showSource {
+                MarkdownText(markdown: fileContent.content)
+              } else {
+                Text(verbatim: fileContent.content)
+                  .font(Typography.mono(13, relativeTo: .footnote))
+                  .foregroundStyle(Palette.ink)
+                  .textSelection(.enabled)
+                  .frame(maxWidth: .infinity, alignment: .leading)
+              }
             }
             .padding(16)
           }
@@ -283,8 +365,32 @@ struct BotSpaceFilePreview: View {
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       if let text = fileContent?.content, !(fileContent?.binary ?? true) {
+        if isMarkdown {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button {
+              showSource.toggle()
+            } label: {
+              Image(icon: showSource ? .eye : .code)
+            }
+            .accessibilityLabel(showSource ? "Preview" : "Source")
+          }
+        }
         ToolbarItem(placement: .topBarTrailing) {
-          ShareLink(item: text, subject: Text(entry.name)) {
+          Button {
+            UIPasteboard.general.string = text
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            app?.toast = Toast(
+              message: String(localized: "Copied file content"),
+              action: String(localized: "OK"),
+              seconds: 2.0
+            ) {}
+          } label: {
+            Image(icon: .copy)
+          }
+          .accessibilityLabel("Copy content")
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+          ShareLink(item: text, subject: Text(verbatim: entry.name)) {
             Image(icon: .share)
           }
         }

@@ -89,6 +89,8 @@ enum AppRoute: Hashable {
   case planLimits(hostId: String, card: String)
   /// A host's Marketplace, open on a tab.
   case marketplace(hostId: String, tab: MarketTab)
+  /// A plugin's single home page in a host's Marketplace.
+  case plugin(hostId: String, pluginId: String)
   /// A library MCP server's page in a host's Marketplace.
   case mcpServer(hostId: String, serverId: String)
   /// A workflow's page in a host's Marketplace.
@@ -443,6 +445,8 @@ struct RouteView: View {
     case .planLimits(let hostId, let card):
       if let host = app.host(hostId) { UsageAccountPage(host: host, cardId: card) }
     case .marketplace(let hostId, let tab): MarketplaceView(hostId: hostId, tab: tab)
+    case .plugin(let hostId, let pluginId):
+      if let host = app.host(hostId) { PluginRouteView(host: host, pluginId: pluginId) }
     case .mcpServer(let hostId, let serverId):
       if let host = app.host(hostId) { McpServerRoute(host: host, serverId: serverId) }
     case .workflow(let hostId, let workflowId):

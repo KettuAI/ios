@@ -36,20 +36,53 @@ extension HostClient {
     }
   }
 
-  /// 在宿主机上创建新的 Bot（`bots.create`）。
+  /// 在宿主机上创建新的 Bot（`bots.create`）；若旧版宿主机拒绝新折纸预设 ID，则自动回退旧 ID 重试。
   public func createBot(_ draft: BotDraft) async throws -> BotView {
-    try await call("bots.create", try JSONValue(encoding: draft))
+    do {
+      return try await call("bots.create", try JSONValue(encoding: draft))
+    } catch let error as HostRequestError
+      where Self.isLegacyAvatarPresetRejection(error, avatar: draft.avatar)
+    {
+      var fallback = draft
+      fallback.avatar = draft.avatar?.legacyCompat
+      return try await call("bots.create", try JSONValue(encoding: fallback))
+    }
   }
 
-  /// 增量更新已有 Bot 的配置、资源授权、权限上限、协作/通知开关或 ROLE.md（`bots.update`）。
+  /// 增量更新已有 Bot 的配置、资源授权、权限上限、协作/通知开关或 ROLE.md（`bots.update`）；
+  /// 若旧版宿主机拒绝新折纸预设 ID，则自动回退旧 ID 重试。
   public func updateBot(_ botId: String, changes: BotChanges) async throws -> BotView {
-    try await call(
-      "bots.update",
-      [
-        "botId": .string(botId),
-        "changes": try JSONValue(encoding: changes),
-      ]
-    )
+    do {
+      return try await call(
+        "bots.update",
+        [
+          "botId": .string(botId),
+          "changes": try JSONValue(encoding: changes),
+        ]
+      )
+    } catch let error as HostRequestError
+      where Self.isLegacyAvatarPresetRejection(error, avatar: changes.avatar)
+    {
+      var fallback = changes
+      fallback.avatar = changes.avatar?.legacyCompat
+      return try await call(
+        "bots.update",
+        [
+          "botId": .string(botId),
+          "changes": try JSONValue(encoding: fallback),
+        ]
+      )
+    }
+  }
+
+  /// 判断宿主机错误是否由旧版本不认识新版 12 折纸动物 preset ID 所引起。
+  private static func isLegacyAvatarPresetRejection(_ error: HostRequestError, avatar: BotAvatar?) -> Bool {
+    guard let avatar, case .preset(let preset, _) = avatar, preset.legacyCompatPreset != preset else {
+      return false
+    }
+    guard error.code == "invalid_params" || error.code == "invalid" else { return false }
+    let text = error.message.lowercased()
+    return text.contains("preset") || text.contains("avatar")
   }
 
   /// 删除指定 Bot，可选是否保留其历史派发工作会话（`bots.delete`）。

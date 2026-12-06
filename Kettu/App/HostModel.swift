@@ -885,6 +885,14 @@ final class HostModel: Identifiable {
     .sorted { $0.updatedAt > $1.updatedAt }
   }
 
+  /// 当前宿主机上处于等待用户审批的 Bot 对话会话（`bot_main`，含已上报的 `bot_work_request` 与授权请求）。
+  var waitingBotMainSessions: [SessionSummary] {
+    summaries.values.filter {
+      $0.archivedAt == nil && $0.origin == .botMain && $0.waits
+    }
+    .sorted { $0.updatedAt > $1.updatedAt }
+  }
+
   func bot(_ id: String) -> BotView? {
     cache.bots[id]
   }
@@ -909,15 +917,19 @@ final class HostModel: Identifiable {
     return matched?.source.badgeLabel
   }
 
-  /// Counts waiting Bot work sessions owned by `botId` across this host and any paired targets.
+  /// 统计指定 Bot 当前真正需要用户审批的数量（仅统计已升级的 `waiting_user` 请求与等待中的 `bot_main` 对话，
+  /// 不再把 Bot 自己正在处理的未升级 `bot_work` 误计入）。
   func waitingBotWorkCount(for botId: String) -> Int {
-    let allHosts = app?.hosts ?? [self]
-    return allHosts.reduce(0) { total, host in
-      total
-        + host.summaries.values.count {
-          $0.archivedAt == nil && $0.origin == .botWork && $0.bot?.botId == botId && $0.waits
-        }
+    let escalatedRequests = botRequests.count {
+      $0.botId == botId && $0.archivedAt == nil && $0.status == .waitingUser
     }
+    let waitingMain = summaries.values.reduce(0) { total, summary in
+      guard summary.archivedAt == nil, summary.origin == .botMain, summary.bot?.botId == botId, summary.waits else {
+        return total
+      }
+      return total + max(1, summary.permissionCount)
+    }
+    return max(escalatedRequests, waitingMain)
   }
 
   /// Refreshes cached start options for every agent on this host.
