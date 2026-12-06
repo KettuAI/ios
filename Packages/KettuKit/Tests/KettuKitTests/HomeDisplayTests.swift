@@ -88,4 +88,95 @@ struct HomeDisplayTests {
     let byName = HomeProjectSorter.sortHosts(hosts, by: .name, name: \.name, latestActivity: \.latest)
     #expect(byName.map(\.id) == ["2", "3", "1"])
   }
+
+  @Test("HomeProjectStyle and fold key match cross-platform contract")
+  func styleAndFoldKeyContract() {
+    #expect(HomeDisplayStorageKeys.projectStyle == "homeProjectStyle")
+    #expect(HomeProjectStyle(rawValue: "drilldown") == .drilldown)
+    #expect(HomeProjectStyle(rawValue: "tree") == .tree)
+    #expect(homeProjectFoldKey(hostId: "mac", projectPath: "/repo/kettu") == "project:mac//repo/kettu")
+    #expect(homeProjectFoldKey(hostId: "mac", projectPath: nil) == "project:mac/:none")
+  }
+
+  @Test("HomeTreeExpansion opens active projects by default and keeps empty projects closed")
+  func treeExpansionPrefersActiveProjects() {
+    let projects = [
+      HomeTreeProjectMeta(id: "project:m/empty", isEmpty: true, hasActiveAttention: false),
+      HomeTreeProjectMeta(id: "project:m/p1", isEmpty: false, hasActiveAttention: false),
+      HomeTreeProjectMeta(id: "project:m/p2", isEmpty: false, hasActiveAttention: true),
+      HomeTreeProjectMeta(id: "project:m/p3", isEmpty: false, hasActiveAttention: false),
+      HomeTreeProjectMeta(id: "project:m/p4", isEmpty: false, hasActiveAttention: true),
+    ]
+    let resolved = HomeTreeExpansion.resolve(projects: projects, savedFolds: [:])
+    #expect(resolved["project:m/empty"] == false)
+    #expect(resolved["project:m/p1"] == false)
+    #expect(resolved["project:m/p2"] == true)
+    #expect(resolved["project:m/p3"] == false)
+    #expect(resolved["project:m/p4"] == true)
+  }
+
+  @Test("HomeTreeExpansion opens first two non-empty projects when everything is idle")
+  func treeExpansionIdleFallbackOpensFirstTwoNonEmpty() {
+    let projects = [
+      HomeTreeProjectMeta(id: "project:m/empty0", isEmpty: true, hasActiveAttention: false),
+      HomeTreeProjectMeta(id: "project:m/p1", isEmpty: false, hasActiveAttention: false),
+      HomeTreeProjectMeta(id: "project:m/empty1", isEmpty: true, hasActiveAttention: false),
+      HomeTreeProjectMeta(id: "project:m/p2", isEmpty: false, hasActiveAttention: false),
+      HomeTreeProjectMeta(id: "project:m/p3", isEmpty: false, hasActiveAttention: false),
+    ]
+    let resolved = HomeTreeExpansion.resolve(projects: projects, savedFolds: [:])
+    #expect(resolved["project:m/empty0"] == false)
+    #expect(resolved["project:m/p1"] == true)
+    #expect(resolved["project:m/empty1"] == false)
+    #expect(resolved["project:m/p2"] == true)
+    #expect(resolved["project:m/p3"] == false)
+  }
+
+  @Test("HomeTreeExpansion honors explicit saved choices while keeping empty projects closed")
+  func treeExpansionHonorsSavedOverrides() {
+    let projects = [
+      HomeTreeProjectMeta(id: "project:m/empty", isEmpty: true, hasActiveAttention: false),
+      HomeTreeProjectMeta(id: "project:m/active", isEmpty: false, hasActiveAttention: true),
+      HomeTreeProjectMeta(id: "project:m/idle", isEmpty: false, hasActiveAttention: false),
+    ]
+    let saved: [String: Bool] = [
+      "project:m/empty": true,
+      "project:m/active": false,
+      "project:m/idle": true,
+    ]
+    let resolved = HomeTreeExpansion.resolve(projects: projects, savedFolds: saved)
+    // 空项目即便曾保存为展开，变空后也恒为 false
+    #expect(resolved["project:m/empty"] == false)
+    // 显式折叠的活跃项目维持折叠
+    #expect(resolved["project:m/active"] == false)
+    // 显式展开的空闲项目维持展开
+    #expect(resolved["project:m/idle"] == true)
+  }
+
+  @Test("HomeTreeSessionLimiter caps to five while preserving trailing active items in original order")
+  func treeSessionLimiterKeepsActiveInSight() {
+    struct StubItem: Equatable {
+      let id: Int
+      let active: Bool
+    }
+    let short = (1...5).map { StubItem(id: $0, active: false) }
+    #expect(HomeTreeSessionLimiter.limit(short, keepInSight: \.active) == short)
+
+    let many = [
+      StubItem(id: 1, active: false),
+      StubItem(id: 2, active: true),
+      StubItem(id: 3, active: false),
+      StubItem(id: 4, active: false),
+      StubItem(id: 5, active: false),
+      StubItem(id: 6, active: false),
+      StubItem(id: 7, active: true),
+      StubItem(id: 8, active: false),
+      StubItem(id: 9, active: true),
+    ]
+    let limited = HomeTreeSessionLimiter.limit(many, keepInSight: \.active)
+    #expect(limited.map(\.id) == [1, 2, 3, 4, 5, 7, 9])
+
+    let emptyResult = HomeTreeSessionLimiter.limit([StubItem](), keepInSight: \.active)
+    #expect(emptyResult.isEmpty)
+  }
 }

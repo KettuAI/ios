@@ -12451,6 +12451,16 @@
         }
       }
     },
+    "Collapse all projects": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "折叠全部项目"
+          }
+        }
+      }
+    },
     "CPU": {
       "localizations": {
         "zh-Hans": {
@@ -20479,6 +20489,26 @@
         }
       }
     },
+    "Expand all projects": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开全部项目"
+          }
+        }
+      }
+    },
+    "Expandable tree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "展开树"
+          }
+        }
+      }
+    },
     "Expanded": {
       "localizations": {
         "zh-Hans": {
@@ -26877,6 +26907,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "内网 · %@"
+          }
+        }
+      }
+    },
+    "Limit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限额"
           }
         }
       }
@@ -33393,6 +33433,16 @@
         }
       }
     },
+    "Open project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开项目"
+          }
+        }
+      }
+    },
     "Open Settings": {
       "localizations": {
         "zh-Hans": {
@@ -35893,6 +35943,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "项目详情"
+          }
+        }
+      }
+    },
+    "Project list": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目列表"
           }
         }
       }
