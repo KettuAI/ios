@@ -327,13 +327,13 @@ private struct ComputerRow: View {
     switch host.reach {
     case .direct?:
       return (Text("Direct"), .ok)
-    case .relay(let origin, let region)? where RelayUse.isOwnReach(origin: origin, region: region, main: main):
+    case .relay(let origin, _, _, true)?:
       if let rtt = regions.ownRoundTrip(origin) {
         return (Text("Own · \(rtt)"), .blue)
       }
       return (Text("Own relay"), .blue)
-    case .relay(let origin, _)?:
-      let name = regions.name(origin, main: main)
+    case .relay(let origin, let region, let regionNames, false)?:
+      let name = regions.name(origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
       if let rtt = regions.roundTrip(origin) {
         return (Text(verbatim: "\(name) · \(rtt)"), .neutral)
       }
@@ -382,13 +382,15 @@ extension HostModel {
 
   /// How this device reaches the host now, for a row's end; never exposes official relay hostnames.
   var route: (icon: ImageResource, name: Text)? {
-    let main = app?.account.services.relay ?? CloudServices.current.relay
     switch reach {
     case .direct: return (.swap, Text("Direct"))
-    case .relay(let origin, let region) where RelayUse.isOwnReach(origin: origin, region: region, main: main):
+    case .relay(_, _, _, true):
       return (.relay, Text("Own relay"))
-    case .relay(let origin, _):
-      return (.relay, Text("Official relay · \(officialRelayRegionName(for: origin))"))
+    case .relay(let origin, let region, let regionNames, false):
+      if let label = officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames) {
+        return (.relay, Text("Official relay · \(label)"))
+      }
+      return (.relay, Text("Official relay"))
     default: return nil
     }
   }
