@@ -481,6 +481,134 @@ private final class DiscoveringHost: Sendable {
     #expect(dial.url == "wss://203.0.113.7:7443/v1/hosts/\(relayId)/connect")
     #expect(dial.pin == shPin)
   }
+
+  @Test func refreshesTokenOnceOn4401AndUsesAccessMainForFallbackRelay() async throws {
+    let customMain = "https://relay.kettu.custom"
+    let shOrigin = "https://203.0.113.7:7443"
+    let shPin = "7Qz6PEGkgW7AcobLNBV0C_MRWkTuvLVc_91gw6MpokI"
+    let host = DiscoveringHost()
+    let relayId = Relay.hostId(publicKey: host.key.publicKey)
+
+    let tokens = Mutex<[String]>(["stale-4401", "fresh-ok"])
+    let askedRefused = Mutex<[String?]>([])
+    let served = Mutex<Task<Void, any Error>?>(nil)
+
+    final class OneShotPairingSocket: RelaySocket {
+      let accept: Bool
+      let onJoin: @Sendable () -> MemoryTransport
+      private let state = Mutex<(inbox: [RelaySocketMessage], waiting: CheckedContinuation<RelaySocketMessage, any Error>?, closed: Int??, peer: MemoryTransport?)>(([], nil, nil, nil))
+
+      init(accept: Bool, onJoin: @escaping @Sendable () -> MemoryTransport) {
+        self.accept = accept
+        self.onJoin = onJoin
+      }
+
+      func open() async throws {}
+      func drained(below limit: Int) async {}
+
+      func send(_ message: RelaySocketMessage) {
+        switch message {
+        case .data(let data):
+          try? state.withLock { $0.peer }?.send(data)
+        case .text(let text):
+          guard text.contains("\"connect\"") else { return }
+          if !accept {
+            end(4401)
+            return
+          }
+          let peer = onJoin()
+          state.withLock { $0.peer = peer }
+          deliver(.text(#"{"type":"joined"}"#))
+          Task {
+            while let data = try? await peer.receive() {
+              deliver(.data(data))
+            }
+            end(1000)
+          }
+        }
+      }
+
+      func receive() async throws -> RelaySocketMessage {
+        try await withCheckedThrowingContinuation { cont in
+          let ready: Result<RelaySocketMessage, any Error>? = state.withLock { s in
+            if !s.inbox.isEmpty { return .success(s.inbox.removeFirst()) }
+            if let closed = s.closed { return .failure(RelaySocketClosed(code: closed)) }
+            s.waiting = cont
+            return nil
+          }
+          if let ready { cont.resume(with: ready) }
+        }
+      }
+
+      func close() { end(nil) }
+
+      private func deliver(_ msg: RelaySocketMessage) {
+        let waiting = state.withLock { s -> CheckedContinuation<RelaySocketMessage, any Error>? in
+          guard s.closed == nil else { return nil }
+          if let w = s.waiting { s.waiting = nil; return w }
+          s.inbox.append(msg)
+          return nil
+        }
+        waiting?.resume(returning: msg)
+      }
+
+      private func end(_ code: Int?) {
+        let (waiting, peer) = state.withLock { s in
+          if s.closed == nil { s.closed = .some(code) }
+          defer { s.waiting = nil; s.peer = nil }
+          return (s.waiting, s.peer)
+        }
+        peer?.close()
+        waiting?.resume(throwing: RelaySocketClosed(code: code))
+      }
+    }
+
+    let attemptCount = Mutex(0)
+    let access = RemoteChannel.RelayAccess(
+      main: customMain,
+      token: { refused in
+        askedRefused.withLock { $0.append(refused) }
+        return tokens.withLock { list in
+          if refused != nil && list.count > 1 { list.removeFirst() }
+          return list.first
+        }
+      },
+      open: { _, _ in
+        let n = attemptCount.withLock { $0 += 1; return $0 }
+        return OneShotPairingSocket(accept: n >= 2) {
+          let (deviceEnd, hostEnd) = MemoryTransport.pair()
+          served.withLock { $0 = Task { try await host.serve(hostEnd, owner: .add) } }
+          return deviceEnd
+        }
+      })
+
+    let accountHost = AccountHost(
+      relayId: relayId,
+      publicKey: host.key.publicKey,
+      name: "CN Studio",
+      platform: "darwin",
+      relays: [shOrigin],
+      relayEndpoints: [RelayEndpoint(origin: shOrigin, pin: shPin)])
+    let deviceKey = NoiseKeyPair()
+    let pairing = AccountPairing(
+      host: accountHost,
+      device: PairingDevice(name: "iPhone", model: "iPhone"),
+      client: ClientInfo(version: "1.0.0", platform: "ios"),
+      deviceKey: { deviceKey },
+      store: nil,
+      relay: access,
+      timeout: .seconds(3))
+
+    var addedHost: KnownHost?
+    for await step in pairing.steps() {
+      if case .compare(_, false) = step { await pairing.match(true) }
+      if case .added(let known) = step { addedHost = known }
+    }
+    try await served.withLock { $0 }?.value
+    #expect(askedRefused.withLock { $0 } == [nil, "stale-4401"])
+    // Because welcome.relay == nil and the only endpoint was pinned, fallback must use access.main (not Relay.main).
+    #expect(addedHost?.relay?.urls == [customMain])
+  }
 }
 
 private final class AskedChannel: HostChannel {
