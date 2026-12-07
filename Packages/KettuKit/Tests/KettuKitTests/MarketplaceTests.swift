@@ -85,7 +85,16 @@ private func j(_ value: JSONValue) -> JSONValue { value }
           loginId: "l1", userCode: "K7QF-2MXP", verificationUri: "https://github.com/login/device",
           expiresAt: 1_762_000_900_000))
     let browser: ConnectStart = try j(["loginId": "l2", "kind": "browser", "url": "https://x"]).decode()
+    #expect(browser == .browser(loginId: "l2", url: "https://x", openedOnHost: nil))
     #expect(browser.loginId == "l2")
+    let browserOpened: ConnectStart = try j([
+      "loginId": "l3", "kind": "browser", "url": "https://auth.notion.so/oauth", "openedOnHost": true,
+    ]).decode()
+    #expect(browserOpened == .browser(loginId: "l3", url: "https://auth.notion.so/oauth", openedOnHost: true))
+    let browserHeadless: ConnectStart = try j([
+      "loginId": "l4", "kind": "browser", "url": "https://auth.notion.so/oauth", "openedOnHost": false,
+    ]).decode()
+    #expect(browserHeadless == .browser(loginId: "l4", url: "https://auth.notion.so/oauth", openedOnHost: false))
     let change = try #require(
       MarketConnectionChange(event: [
         "type": "market.connectionChanged", "serverId": "s", "connection": ["state": "connected", "account": nil],
@@ -259,6 +268,22 @@ private func j(_ value: JSONValue) -> JSONValue { value }
     ]).decode()
     #expect(builtins.skills.count == 1 && builtins.skills.first?.skillMd == "# Sessions")
   }
+
+  @Test func extractsBrowserOAuthDomainAndFallbackRules() {
+    #expect(
+      MarketOAuthBrowserState.displayDomain(for: "https://auth.notion.so/oauth/authorize?state=1") == "auth.notion.so")
+    #expect(MarketOAuthBrowserState.displayDomain(for: "https://www.linear.app/oauth") == "linear.app")
+    #expect(MarketOAuthBrowserState.displayDomain(for: "not a url") == nil)
+
+    #expect(MarketOAuthBrowserState.shouldFallbackToCopyLink(opened: false, error: nil) == true)
+    #expect(MarketOAuthBrowserState.shouldFallbackToCopyLink(opened: true, error: nil) == false)
+    #expect(
+      MarketOAuthBrowserState.shouldFallbackToCopyLink(
+        opened: nil, error: HostRequestError(code: "unknown_method", message: "Unknown method")) == true)
+    #expect(
+      MarketOAuthBrowserState.shouldFallbackToCopyLink(
+        opened: nil, error: HostRequestError(code: "not_found", message: "Login not found")) == false)
+  }
 }
 
 @Suite struct MarketplaceRequests {
@@ -363,5 +388,35 @@ private func j(_ value: JSONValue) -> JSONValue { value }
     #expect(asked[3].params == ["path": "/u/.claude/skills/pdf", "agents": "all", "conflict": "check"])
     #expect(asked[4].params == .null)
     #expect(asked[5].params == ["path": "/tmp/demo.mcpb"])
+  }
+
+  @Test func connectsWithOpenOnHostAndReopensBrowserLoginOnHost() async throws {
+    let channel = RecordingChannel([
+      "market.connect": [
+        "loginId": "login-1", "kind": "browser", "url": "https://mcp.notion.com/oauth", "openedOnHost": true,
+      ],
+      "market.openConnect": ["opened": true],
+    ])
+    let client = HostClient(channel: channel)
+
+    let defaultStart = try await client.marketConnect(serverId: "com.notion/mcp")
+    #expect(
+      defaultStart == .browser(loginId: "login-1", url: "https://mcp.notion.com/oauth", openedOnHost: true))
+
+    let hostStart = try await client.marketConnect(serverId: "com.notion/mcp", openOnHost: true)
+    #expect(hostStart == .browser(loginId: "login-1", url: "https://mcp.notion.com/oauth", openedOnHost: true))
+
+    let reopened = try await client.marketOpenConnect(loginId: "login-1")
+    #expect(reopened == MarketOpenConnectResult(opened: true))
+
+    let asked = channel.requests
+    #expect(asked.map(\.method) == ["market.connect", "market.connect", "market.openConnect"])
+    #expect(asked[0].params == ["serverId": "com.notion/mcp"])
+    #expect(asked[1].params == ["serverId": "com.notion/mcp", "openOnHost": true])
+    #expect(asked[2].params == ["loginId": "login-1"])
+
+    let headlessChannel = RecordingChannel(["market.openConnect": ["opened": false]])
+    let headlessOpen = try await HostClient(channel: headlessChannel).marketOpenConnect(loginId: "login-1")
+    #expect(headlessOpen == MarketOpenConnectResult(opened: false))
   }
 }

@@ -230,6 +230,83 @@ private func row(
     #expect(old.requests.map(\.method) == ["settings.update", "settings.update"])
     #expect(old.requests.last?.params == ["patch": ["marketplace": ["mcp": []]]])
   }
+
+  @Test func preservesTerminalAndUnknownKeysAcrossMcpEditPutRoundTrip() async throws {
+    var raw = kept.objectValue ?? [:]
+    raw["unknownFutureField"] = ["nested": true, "count": 3]
+    var server = try JSONValue.object(raw).decode(as: MarketServer.self)
+    #expect(server.terminal == nil)
+    // 缺省 terminal 时编码结果不得写入 terminal 键，同时保留未知字段。
+    let encodedDefault = try JSONValue(encoding: server)
+    #expect(encodedDefault["terminal"] == nil)
+    #expect(encodedDefault["unknownFutureField"] == ["nested": true, "count": 3])
+
+    server.terminal = false
+    let encodedOff = try JSONValue(encoding: server)
+    #expect(encodedOff["terminal"] == false)
+    #expect(encodedOff["unknownFutureField"] == ["nested": true, "count": 3])
+
+    let settings: JSONValue = ["marketplace": ["mcp": [encodedOff], "skills": []]]
+    let channel = RecordingChannel(["settings.update": settings])
+    let updated = try await HostClient(channel: channel).editMarketServers(put: [server], kept: [server])
+    #expect(updated.mcp.first?.terminal == false)
+    #expect(updated.mcp.first?.rest["unknownFutureField"] == ["nested": true, "count": 3])
+    #expect(
+      channel.requests.last?.params == [
+        "patch": ["marketplace": ["mcpEdit": ["put": [encodedOff]]]]
+      ])
+
+    server.terminal = true
+    let encodedOn = try JSONValue(encoding: server)
+    #expect(encodedOn["terminal"] == true)
+    #expect(try encodedOn.decode(as: MarketServer.self).terminal == true)
+  }
+
+  @Test func surfacesOlderHostRejectionOfServerTerminalWithoutFallingBackToWholeList() async throws {
+    var server = try kept.decode(as: MarketServer.self)
+    server.terminal = false
+    let rejection = HostRequestError(
+      code: "invalid_params", message: "Unknown setting \"marketplace.mcpEdit.put[0].terminal\"")
+    #expect(rejection.rejectsMarketServerTerminal)
+    #expect(
+      HostRequestError(code: "invalid_params", message: "Unknown setting \"marketplace.mcp[0].terminal\"")
+        .rejectsMarketServerTerminal)
+    #expect(
+      !HostRequestError(code: "invalid_params", message: "Unknown setting \"marketplace.mcpEdit\"")
+        .rejectsMarketServerTerminal)
+
+    let channel = RecordingChannel(failing: ["settings.update": rejection])
+    await #expect(throws: rejection) {
+      _ = try await HostClient(channel: channel).editMarketServers(put: [server], kept: [server])
+    }
+    // 仅发一次 mcpEdit 请求，不误触发全量列表回退。
+    #expect(channel.requests.count == 1)
+  }
+
+  @Test func computesPerServerTerminalToggleStateAndActions() throws {
+    var server = try kept.decode(as: MarketServer.self)
+    #expect(!McpServerTerminalToggle.isOn(server: server, hasTakeover: false))
+    #expect(McpServerTerminalToggle.isOn(server: server, hasTakeover: true))
+    #expect(
+      McpServerTerminalToggle.action(for: server, hasTakeover: true, next: false) == .updateServer(terminal: false))
+    #expect(
+      McpServerTerminalToggle.action(for: server, hasTakeover: false, next: true)
+        == .openTerminalManagement(clearExclusion: false))
+    #expect(McpServerTerminalToggle.action(for: server, hasTakeover: false, next: false) == .none)
+
+    server.terminal = false
+    #expect(!McpServerTerminalToggle.isOn(server: server, hasTakeover: true))
+    #expect(!McpServerTerminalToggle.isOn(server: server, hasTakeover: false))
+    #expect(
+      McpServerTerminalToggle.action(for: server, hasTakeover: true, next: true) == .updateServer(terminal: true))
+    #expect(
+      McpServerTerminalToggle.action(for: server, hasTakeover: false, next: true)
+        == .openTerminalManagement(clearExclusion: true))
+
+    server.terminal = true
+    #expect(McpServerTerminalToggle.isOn(server: server, hasTakeover: true))
+    #expect(!McpServerTerminalToggle.isOn(server: server, hasTakeover: false))
+  }
 }
 
 @Suite struct McpCommandLines {

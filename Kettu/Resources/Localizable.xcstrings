@@ -68087,6 +68087,226 @@
           }
         }
       }
+    },
+    "Also in the terminal": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时在终端中使用"
+          }
+        }
+      }
+    },
+    "%@ use Kettu's copy when you run them yourself": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在终端直接运行 %@ 时，也会复用 Kettu 的这份配置"
+          }
+        }
+      }
+    },
+    "Turn on to choose which terminal apps use Kettu's copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启后可选择哪些终端应用复用 Kettu 的配置"
+          }
+        }
+      }
+    },
+    "Manage terminals": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理终端同步"
+          }
+        }
+      }
+    },
+    "Update Kettu on %@ to control terminal sync per server.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请更新 %@ 上的 Kettu 以按服务器控制终端同步。"
+          }
+        }
+      }
+    },
+    "Continue on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上继续"
+          }
+        }
+      }
+    },
+    "Finish on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上完成"
+          }
+        }
+      }
+    },
+    "Opening %@ in your browser on %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在 %2$@ 的浏览器中打开 %1$@…"
+          }
+        }
+      }
+    },
+    "Starting sign-in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在启动登录"
+          }
+        }
+      }
+    },
+    "%@ opened in your browser on %@. Finish signing in there to continue.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在 %2$@ 的浏览器中打开 %1$@。在那里完成登录即可继续。"
+          }
+        }
+      }
+    },
+    "Opened in your browser on %@. Finish signing in there to continue.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在 %@ 的浏览器中打开登录页面。在那里完成登录即可继续。"
+          }
+        }
+      }
+    },
+    "Couldn't open a browser automatically on %@. Copy the sign-in link and open it in a browser on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在 %1$@ 上自动打开浏览器。请复制登录链接，并在 %2$@ 的浏览器中打开。"
+          }
+        }
+      }
+    },
+    "Opened on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在 %@ 上打开"
+          }
+        }
+      }
+    },
+    "Waiting for the sign-in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等待登录"
+          }
+        }
+      }
+    },
+    "This screen will update as soon as you're done.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成后此页面会自动更新。"
+          }
+        }
+      }
+    },
+    "Open %@ again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次打开 %@"
+          }
+        }
+      }
+    },
+    "Open sign-in page again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再次打开登录页"
+          }
+        }
+      }
+    },
+    "Copy sign-in link": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制登录链接"
+          }
+        }
+      }
+    },
+    "Copied sign-in link": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制登录链接"
+          }
+        }
+      }
+    },
+    "This sign-in expired. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次登录已过期，请重试。"
+          }
+        }
+      }
+    },
+    "Next, %@ will open in a browser on %@ to sign in. Finish there, then come back here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接下来会在 %2$@ 的浏览器中打开 %1$@ 进行登录。在那里完成后返回这里即可。"
+          }
+        }
+      }
+    },
+    "Completes in a browser on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将在 %@ 的浏览器中完成。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
