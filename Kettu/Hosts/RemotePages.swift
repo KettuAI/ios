@@ -128,19 +128,47 @@ struct RemoteAccessPage: View {
         }
       }
       if let discoverable = settings.remote.discoverable {
-        // Only the Kettu relay tells devices of the account about this computer.
-        let noOfficial =
-          admin.details?.dualRelay == true
-          ? !settings.remote.kettuRelayEnabled : (choosesRelay && settings.remote.choice == .own)
-        let isDiscoverable = discoverable && !noOfficial
+        // 启用官方或自建任一中继时，电脑即可在对应中继上被发现。
+        let officialOn: Bool =
+          if admin.details?.dualRelay == true {
+            settings.remote.kettuRelayEnabled
+          } else if choosesRelay {
+            settings.remote.choice == .kettu
+          } else {
+            settings.remote.relay
+          }
+        let ownOn: Bool =
+          if admin.details?.dualRelay == true {
+            settings.remote.isOwnRelayEnabled
+          } else if choosesRelay {
+            settings.remote.choice == .own
+          } else {
+            false
+          }
+        let anyRelayOn = officialOn || ownOn
+        let isDiscoverable = discoverable && anyRelayOn
         LabeledContent {
           statusBadge(on: isDiscoverable)
         } label: {
           VStack(alignment: .leading, spacing: 1) {
-            Text("Let devices on your account find this computer")
+            if ownOn && !officialOn {
+              Text("Let devices on your relay find this computer")
+            } else if ownOn && officialOn {
+              Text("Let devices find this computer")
+            } else {
+              Text("Let devices on your account find this computer")
+            }
             Group {
-              if noOfficial {
-                Text("Only with the Kettu relay.")
+              if !anyRelayOn {
+                Text("Turn on a relay on \(host.displayName) to let devices find it.")
+              } else if ownOn && !officialOn {
+                Text(
+                  "Devices with your relay's access key can ask to connect. Approve each one on \(host.displayName) or on a paired phone."
+                )
+              } else if ownOn && officialOn {
+                Text(
+                  "Devices on your account or with your relay's access key can ask to connect. Approve each one on \(host.displayName) or on a paired phone."
+                )
               } else {
                 Text("They can ask to connect. Approve each one on \(host.displayName) or on a paired phone.")
               }
