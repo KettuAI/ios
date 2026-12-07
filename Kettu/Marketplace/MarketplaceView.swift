@@ -14,11 +14,13 @@ enum MarketSheet: Identifiable {
   case skillAgents(MarketSkill)
   case keys(MarketServer)
   case addSkill
+  case addFromGitHub
   case addPlugin
   case addWorkflow
   case addServer
   case added(AddedServer)
   case skillFolder
+  case importAll
   case communitySkill(CommunityPick)
   case report(listingId: String, name: String)
   case bundle(BundlePlan, kept: MarketServer?)
@@ -47,11 +49,13 @@ enum MarketSheet: Identifiable {
     case .skillAgents(let s): "skillAgents:\(s.id)"
     case .keys(let s): "keys:\(s.id)"
     case .addSkill: "addSkill"
+    case .addFromGitHub: "addFromGitHub"
     case .addPlugin: "addPlugin"
     case .addWorkflow: "addWorkflow"
     case .addServer: "addServer"
     case .added(let a): "added:\(a.id)"
     case .skillFolder: "skillFolder"
+    case .importAll: "importAll"
     case .communitySkill(let p): "communitySkill:\(p.id)"
     case .report(let id, _): "report:\(id)"
     case .bundle(let plan, _): "bundle:\(plan.token ?? plan.name)"
@@ -80,8 +84,8 @@ enum MarketSheet: Identifiable {
   /// A sheet that takes the whole height: a form, a folder browser or a page of its own.
   var tall: Bool {
     switch self {
-    case .addServer, .skillFolder, .bundle, .pluginInstall, .pluginUpdate, .publishFolder, .publishCheck, .editListing,
-      .files, .importMcp, .terminalOn, .terminalOff, .terminalDrift, .terminalRestore, .toolReview:
+    case .addServer, .skillFolder, .importAll, .bundle, .pluginInstall, .pluginUpdate, .publishFolder, .publishCheck,
+      .editListing, .files, .importMcp, .terminalOn, .terminalOff, .terminalDrift, .terminalRestore, .toolReview:
       true
     default: false
     }
@@ -177,7 +181,7 @@ private struct MarketplacePage: View {
       }
       if model.space == .installed {
         ToolbarItem(placement: .topBarTrailing) {
-          MarketAddToolbarMenu(host: host, sheet: $sheet)
+          MarketAddToolbarMenu(model: model, sheet: $sheet)
         }
       }
       ToolbarItem(placement: .topBarTrailing) {
@@ -394,10 +398,35 @@ private struct MarketYouToolbarButton: View {
   }
 }
 
-/// Top-right `+` native system menu on Installed.
+/// Top-right `+` native system menu on Installed: exactly four grouped entries matching design.
 private struct MarketAddToolbarMenu: View {
-  let host: HostModel
+  let model: MarketplaceModel
   @Binding var sheet: MarketSheet?
+
+  private var host: HostModel { model.host }
+
+  private var importSubtitle: String {
+    let mcpCount = McpLibrary.of(host).fresh.count
+    let skillCount = model.ownSkillsNotKept.count
+    let total = mcpCount + skillCount
+    if total == 0 {
+      return String(localized: "Scan your agents' configs on \(host.displayName)")
+    }
+    var agentNames: [String] = []
+    for row in McpLibrary.of(host).fresh {
+      for owner in McpWords.owners(row.sources, host: host) where !agentNames.contains(owner) {
+        agentNames.append(owner)
+      }
+    }
+    for skill in model.ownSkillsNotKept {
+      let name = host.agentName(skill.agentId)
+      if !agentNames.contains(name) { agentNames.append(name) }
+    }
+    if agentNames.isEmpty {
+      return String(localized: "^[\(total) item](inflect: true) found")
+    }
+    return String(localized: "\(total) in \(agentNames.prefix(2).formatted(.list(type: .and)))")
+  }
 
   var body: some View {
     Menu {
@@ -406,17 +435,17 @@ private struct MarketAddToolbarMenu: View {
       } label: {
         Label {
           Text("An MCP server")
-          Text("A URL, or a command on \(host.displayName)")
+          Text("Address or command on \(host.displayName)")
         } icon: {
           Image(icon: MarketTileArt.server)
         }
       }
       Button {
-        sheet = .addSkill
+        sheet = .addFromGitHub
       } label: {
         Label {
           Text("From a GitHub repository")
-          Text("A skill, plugin or workflow URL")
+          Text("Skill, plugin or workflow URL")
         } icon: {
           Image(icon: .github)
         }
@@ -426,28 +455,28 @@ private struct MarketAddToolbarMenu: View {
       } label: {
         Label {
           Text("From a folder on \(host.displayName)")
-          Text("A skill, plugin, workflow or .mcpb")
+          Text("SKILL.md, plugin.json, workflow or .mcpb")
         } icon: {
           Image(icon: .folder)
         }
       }
       Divider()
       Button {
-        sheet = .addPlugin
+        sheet = .importAll
       } label: {
-        Label("A plugin from GitHub", image: MarketTileArt.plugin)
-      }
-      Button {
-        sheet = .addWorkflow
-      } label: {
-        Label("A workflow from GitHub", image: MarketTileArt.workflow)
+        Label {
+          Text("Import what your agents set up")
+          Text(verbatim: importSubtitle)
+        } icon: {
+          Image(icon: .download)
+        }
       }
     } label: {
       Image(icon: .plus)
     }
     .menuOrder(.fixed)
     .disabled(!host.state.isConnected)
-    .accessibilityLabel("Add your own")
+    .accessibilityLabel("Add")
   }
 }
 
@@ -547,15 +576,18 @@ private struct MarketDiscoverFilterBar: View {
   }
 }
 
-/// Horizontal type filter pills for Installed.
+/// Horizontal type filter pills for Installed with real item counts.
 private struct MarketInstalledFilterBar: View {
   @Bindable var model: MarketplaceModel
 
   var body: some View {
+    let counts = filterCounts
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 8) {
         ForEach(InstalledFilter.allCases, id: \.self) { filter in
-          FilterChip(title: Text(filter.name), on: model.installedFilter == filter, desk: true) {
+          let count = counts[filter] ?? 0
+          let label = count > 0 || filter == .overview ? "\(filter.name) \(count)" : filter.name
+          FilterChip(title: Text(verbatim: label), on: model.installedFilter == filter, desk: true) {
             model.installedFilter = filter
           }
         }
@@ -563,6 +595,20 @@ private struct MarketInstalledFilterBar: View {
       .padding(.horizontal, 16)
     }
     .sensoryFeedback(.selection, trigger: model.installedFilter)
+  }
+
+  private var filterCounts: [InstalledFilter: Int] {
+    let plugins = model.kettuPlugins.installed.count
+    let skills = model.kept?.skills.count ?? 0
+    let mcp = model.kept?.mcp.count ?? 0
+    let workflows = WorkflowLibrary.of(model.host).entries.count
+    return [
+      .overview: plugins + skills + mcp + workflows,
+      .plugins: plugins,
+      .skills: skills,
+      .mcp: mcp,
+      .workflows: workflows,
+    ]
   }
 }
 
