@@ -102,7 +102,8 @@ struct AgentPage: View {
       Section {
         PageHero(
           title: Text(verbatim: agent.name), tags: agent.tags.map { Text($0) },
-          line: agent.isDefault == true
+          // 默认智能体保持原名时仅展示主机名；用户改名后补充原 Harness 名称便于区分。
+          line: agent.isDefault == true && agent.name == (agent.harnessName ?? agent.name)
             ? Text(verbatim: host.displayName)
             : Text("on \(agent.harnessName ?? agent.name) · \(host.displayName)"),
           dim: agent.isOff, dot: host.agentColor(agent)
