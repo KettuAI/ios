@@ -554,30 +554,17 @@ struct MarketItemPage: View {
   }
 }
 
-/// What one publisher lists in the catalogs: its servers and skills.
+/// What one publisher lists in the catalogs: delegates to the unified public publisher page.
 struct MarketPublisherPage: View {
   let model: MarketplaceModel
   let publisher: String
-  @State private var sheet: MarketSheet?
 
   var body: some View {
-    let needle = publisher.lowercased()
-    let items: [MarketItem] =
-      (model.catalog?.sections.flatMap(\.items) ?? []).filter { $0.publisher.lowercased() == needle }
-      .reduce(into: [CatalogServer]()) { list, server in
-        if !list.contains(where: { $0.id == server.id }) { list.append(server) }
-      }
-      .map(MarketItem.server)
-      + (model.skills?.catalog ?? []).filter { $0.publisher.lowercased() == needle }.map(MarketItem.skill)
-    Form {
-      Section {
-        ForEach(items) { MarketItemRow(model: model, item: $0, sheet: $sheet) }
-      } header: {
-        MarketCountHeader(title: Text(verbatim: publisher), count: items.count)
-      }
-    }
-    .formPage(Text(verbatim: publisher))
-    .sheet(item: $sheet) { MarketSheetView(model: model, sheet: $0) }
+    MarketPublicPublisherPage(
+      model: model,
+      handle: publisher.hasPrefix("@") ? String(publisher.dropFirst()) : nil,
+      displayName: publisher,
+      verified: true)
   }
 }
 

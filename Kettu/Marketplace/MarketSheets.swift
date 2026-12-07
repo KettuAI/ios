@@ -35,6 +35,7 @@ struct MarketSheetView: View {
     case .pluginUpdate(let id): PluginUpdateSheet(model: model, pluginId: id)
     case .publishFolder: PublishFolderSheet(model: model)
     case .publishCheck(let path, let draftId): PublishCheckSheet(model: model, path: path, draftId: draftId)
+    case .publishFlow(let path, let draftId): MarketPublishFlowSheet(model: model, initialPath: path, draftId: draftId)
     case .editListing(let listing): EditListingSheet(model: model, listing: listing)
     case .files(let listing, let version): VersionFilesSheet(model: model, listing: listing, version: version)
     default: EmptyView()

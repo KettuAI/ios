@@ -846,14 +846,23 @@ struct CommunityItemPage: View {
   }
 
   private func aboutAndReportSection(_ listing: MarketListing) -> some View {
-    Section {
-      LabeledContent {
-        HStack(spacing: 4) {
-          Text(verbatim: listing.official == true ? "Kettu" : "@\(listing.handle)")
-          if listing.official == true { MarketVerified(size: 14) }
-        }
+    let publisherTitle = listing.official == true ? "Kettu" : "@\(listing.handle)"
+    return Section {
+      NavigationLink {
+        MarketPublicPublisherPage(
+          model: model,
+          handle: listing.handle,
+          displayName: publisherTitle,
+          verified: listing.official == true)
       } label: {
-        Label("Publisher", image: .user)
+        LabeledContent {
+          HStack(spacing: 4) {
+            Text(verbatim: publisherTitle)
+            if listing.official == true { MarketVerified(size: 14) }
+          }
+        } label: {
+          Label("Publisher", image: .user)
+        }
       }
       if let day = MarketDay.text(listing.updatedAt) {
         LabeledContent("Updated", value: day)

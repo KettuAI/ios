@@ -26,6 +26,7 @@ enum MarketSheet: Identifiable {
   case bundle(BundlePlan, kept: MarketServer?)
   case publishFolder
   case publishCheck(path: String, draftId: String?)
+  case publishFlow(path: String?, draftId: String?)
   case profile(String)
   case editListing(MineListing)
   case files(MineListing, String)
@@ -61,6 +62,7 @@ enum MarketSheet: Identifiable {
     case .bundle(let plan, _): "bundle:\(plan.token ?? plan.name)"
     case .publishFolder: "publishFolder"
     case .publishCheck(let path, let draft): "publishCheck:\(path):\(draft ?? "")"
+    case .publishFlow(let path, let draft): "publishFlow:\(path ?? ""):\(draft ?? "")"
     case .profile: "profile"
     case .editListing(let l): "editListing:\(l.id)"
     case .files(let l, let v): "files:\(l.id)@\(v)"
@@ -85,7 +87,8 @@ enum MarketSheet: Identifiable {
   var tall: Bool {
     switch self {
     case .addServer, .skillFolder, .importAll, .bundle, .pluginInstall, .pluginUpdate, .publishFolder, .publishCheck,
-      .editListing, .files, .importMcp, .terminalOn, .terminalOff, .terminalDrift, .terminalRestore, .toolReview:
+      .publishFlow, .editListing, .files, .importMcp, .terminalOn, .terminalOff, .terminalDrift, .terminalRestore,
+      .toolReview:
       true
     default: false
     }
@@ -609,45 +612,6 @@ private struct MarketInstalledFilterBar: View {
       .mcp: mcp,
       .workflows: workflows,
     ]
-  }
-}
-
-/// Standalone pushed destination for Your page (upgraded further in a follow-up PR).
-struct MarketYouPage: View {
-  let model: MarketplaceModel
-  @State private var sheet: MarketSheet?
-  @State private var nextSheet: MarketSheet?
-
-  var body: some View {
-    Form {
-      PublishedSections(model: model, sheet: $sheet)
-    }
-    .deskForm()
-    .navigationTitle(Text("Your page"))
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
-        PublishMenu(model: model, sheet: $sheet)
-      }
-    }
-    .sheet(item: $sheet) {
-      if let next = nextSheet {
-        nextSheet = nil
-        sheet = next
-      }
-    } content: {
-      MarketSheetView(model: model, sheet: $0) { nextSheet = $0 }
-    }
-    .overlay(alignment: .bottom) {
-      if let toast = model.toast, sheet == nil {
-        MarketToastView(toast: toast) { model.toast = nil }
-          .padding(.bottom, 8)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-          .id(toast.id)
-      }
-    }
-    .animation(.snappy, value: model.toast)
-    .refreshable { await model.loadAccount() }
   }
 }
 
