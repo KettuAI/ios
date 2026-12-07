@@ -402,6 +402,7 @@ final class AppModel {
         allHosts.forEach { $0.app = self }
         phase = .main
         if RoutinesGallery.isOn { section = .routines }
+        if HomeGallery.isOn { HomeGallery.stage(self) }
         if YouGallery.isOn { YouGallery.stage(self) }
         if SessionBench.isOn { SessionBench.shared.start(in: self) }
         return
