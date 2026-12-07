@@ -84,6 +84,14 @@ struct HomeView: View {
       ? (!nonEmptyDisplayed.isEmpty && nonEmptyDisplayed.allSatisfy { treeStates[$0.foldKey] != true })
       : allHostsCollapsed
     let canToggleCollapseAll = isTreeStyle ? !nonEmptyDisplayed.isEmpty : (isGrouped && hosts.count > 1)
+    let hasVisibleBots = hosts.contains { !$0.bots.isEmpty }
+    let hasOnlineHost = hosts.contains { $0.state.isConnected }
+    let showBotsInMenu = HomeBotsVisibility.resolve(preference: app.homeShowBots, hasBots: hasVisibleBots)
+    let showBotsSection = HomeBotsVisibility.shouldShowSection(
+      preference: app.homeShowBots,
+      hasBots: hasVisibleBots,
+      hasOnlineHost: hasOnlineHost
+    )
     List {
       Group {
         if !app.pairingRequests.dismissedCards.isEmpty {
@@ -100,12 +108,14 @@ struct HomeView: View {
         if let filtered, filtered.isOffline {
           offline(filtered)
         }
-        HomeBotsSection(
-          hosts: hosts,
-          editing: editing,
-          several: several,
-          onEditOrder: { enterEditOrder(snapshot: snapshot) }
-        )
+        if showBotsSection {
+          HomeBotsSection(
+            hosts: hosts,
+            editing: editing,
+            several: several,
+            onEditOrder: { enterEditOrder(snapshot: snapshot) }
+          )
+        }
         if empty {
           HomeEmpty()
         } else {
@@ -114,6 +124,7 @@ struct HomeView: View {
             several: several,
             grouped: isGrouped,
             editing: editing,
+            showBots: showBotsInMenu,
             hiddenEmptyCount: snapshot.hiddenEmptyCount,
             allCollapsed: allCollapsed,
             canToggleCollapseAll: canToggleCollapseAll,

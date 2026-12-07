@@ -66510,6 +66510,16 @@
         }
       }
     },
+    "Show Bots": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示 Bots"
+          }
+        }
+      }
+    },
     "Expand all": {
       "localizations": {
         "zh-Hans": {
