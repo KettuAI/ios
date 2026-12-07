@@ -494,12 +494,26 @@ private struct HomeBars: ViewModifier {
           ToolbarItem(placement: .principal) { Text(verbatim: "") }
           AccountToolbarItem()
           ToolbarItem(placement: .topBarTrailing) {
+            let badge = OverviewBadgeState.resolve(
+              waitingCount: app.requests.items(in: app).count,
+              readyCount: OverviewRow.readyCount(app.hosts))
             Button {
               app.open(.overview)
             } label: {
               Image(icon: .overview)
+                .overlay(alignment: .topTrailing) {
+                  switch badge {
+                  case .waiting(let count):
+                    CountBadge(count: count, style: .attention).offset(x: 8, y: -6).allowsHitTesting(false)
+                  case .ready(let count):
+                    CountBadge(count: count, style: .muted).offset(x: 8, y: -6).allowsHitTesting(false)
+                  case .hidden:
+                    EmptyView()
+                  }
+                }
             }
             .accessibilityLabel("Overview")
+            .accessibilityValue(badge.displayText.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
           }
           ToolbarItem(placement: .topBarTrailing) {
             Button {

@@ -75,6 +75,7 @@ final class HostModel: Identifiable {
   /// 按项目维度统计的等待权限审批可见会话数（nil 表示无项目），供项目页返回键角标扣减本页计数。
   private(set) var cachedPermissionCountByProject: [String?: Int] = [:]
   private(set) var cachedOverviewBadge = 0
+  private(set) var cachedReadyCount = 0
   private(set) var projects: [Project] = []
   /// The No project group's orders; nil until a host that keeps them has said.
   private(set) var noProject: NoProject?
@@ -313,6 +314,19 @@ final class HostModel: Identifiable {
   private func refreshHomeTotals() {
     if cachedNeedsYouCount != homeTotals.needsYou { cachedNeedsYouCount = homeTotals.needsYou }
     if cachedOverviewBadge != homeTotals.overview { cachedOverviewBadge = homeTotals.overview }
+    if cachedReadyCount != homeTotals.ready { cachedReadyCount = homeTotals.ready }
+  }
+
+  /// Returns the latest non-empty agent message from an already-loaded session thread, if any.
+  func lastAgentMessage(in sessionId: String) -> String? {
+    guard let entries = sessionModels[sessionId]?.thread?.entries else { return nil }
+    for entry in entries.reversed() {
+      if case .agent(let message) = entry {
+        let trimmed = message.markdown.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+      }
+    }
+    return nil
   }
 
   /// The prepared session as the host answered with it, should its event not have come yet, for
