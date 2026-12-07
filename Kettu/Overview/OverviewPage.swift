@@ -480,8 +480,8 @@ private struct OverviewInboxFilters: View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 6) {
         chip(.all, Text("All"), counts[.all] ?? 0)
-        chip(.permissions, Text("Permissions"), counts[.permissions] ?? 0)
-        chip(.questions, Text("Questions"), counts[.questions] ?? 0)
+        chip(.permissions, Text(LocalizedStringResource("Inbox filter: Permissions", defaultValue: "Permissions")), counts[.permissions] ?? 0)
+        chip(.questions, Text(LocalizedStringResource("Inbox filter: Questions", defaultValue: "Questions")), counts[.questions] ?? 0)
         chip(.plans, Text("Plans"), counts[.plans] ?? 0)
       }
       .padding(.horizontal, 20)
@@ -636,7 +636,7 @@ struct OverviewRequestRow: View {
     guard let ask else { return Text("Request") }
     switch ask {
     case .permission: return Text("Permission")
-    case .questions: return Text("Question")
+    case .questions: return Text(LocalizedStringResource("Inbox request kind: Question", defaultValue: "Question"))
     case .plan: return Text("Plan")
     case .settings: return Text("Settings")
     case .surface(let e): return e.surface == .terminal ? Text("Terminal") : Text("Browser")
