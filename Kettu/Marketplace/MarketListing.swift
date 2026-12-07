@@ -652,13 +652,30 @@ struct MarketSkillFilesSection: View {
 
 /// Full read-only viewer for a skill's `SKILL.md` and bundled file list.
 struct SkillFilesViewerPage: View {
-  let files: SkillFilesResult
+  let name: String
+  let skillMd: String
+  let files: [SkillFileEntry]
+  var truncated = false
+
+  init(files result: SkillFilesResult) {
+    self.name = result.name
+    self.skillMd = result.skillMd
+    self.files = result.files
+    self.truncated = result.truncated == true
+  }
+
+  init(name: String, skillMd: String, files: [SkillFileEntry], truncated: Bool = false) {
+    self.name = name
+    self.skillMd = skillMd
+    self.files = files
+    self.truncated = truncated
+  }
 
   var body: some View {
     Form {
-      if !files.skillMd.isEmpty {
+      if !skillMd.isEmpty {
         Section {
-          Text(verbatim: files.skillMd)
+          Text(verbatim: skillMd)
             .font(Typography.mono(13, relativeTo: .footnote))
             .foregroundStyle(Palette.ink)
             .textSelection(.enabled)
@@ -667,14 +684,14 @@ struct SkillFilesViewerPage: View {
         } header: {
           Text("SKILL.md")
         } footer: {
-          if files.truncated == true {
+          if truncated {
             Text("Showing the beginning of SKILL.md because the file is large.")
           }
         }
       }
-      if !files.files.isEmpty {
+      if !files.isEmpty {
         Section {
-          ForEach(files.files) { entry in
+          ForEach(files) { entry in
             HStack {
               Text(verbatim: entry.path)
                 .font(Typography.mono(13, relativeTo: .footnote))
@@ -687,12 +704,12 @@ struct SkillFilesViewerPage: View {
             }
           }
         } header: {
-          MarketCountHeader(title: Text("Files"), count: files.files.count)
+          MarketCountHeader(title: Text("Files"), count: files.count)
         }
       }
     }
     .deskForm()
-    .navigationTitle(Text(verbatim: MarketText.title(files.name)))
+    .navigationTitle(Text(verbatim: MarketText.title(name)))
     .navigationBarTitleDisplayMode(.inline)
   }
 }

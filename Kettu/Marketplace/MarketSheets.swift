@@ -28,7 +28,8 @@ struct MarketSheetView: View {
     case .toolReview(let id, let title):
       McpToolReviewSheet(
         host: model.host, serverId: id, title: title, changes: McpLibrary.of(model.host).toolChanges[id])
-    case .skillFolder: SkillFolderSheet(model: model)
+    case .skillFolder: SkillFolderSheet(model: model, follow: follow)
+    case .importAll: MarketUnifiedImportSheet(model: model)
     case .bundle(let plan, let kept): BundleSheet(model: model, plan: plan, kept: kept)
     case .pluginInstall(let source, let title): PluginConsentSheet(model: model, source: source, title: title)
     case .pluginUpdate(let id): PluginUpdateSheet(model: model, pluginId: id)
@@ -52,6 +53,7 @@ struct MarketSheetView: View {
       case .skillAgents(let skill): AgentsSheet(model: model, kind: .skill(skill))
       case .keys(let server): KeysSheet(model: model, server: server)
       case .addSkill: AddSkillSheet(model: model)
+      case .addFromGitHub: MarketGitHubAddSheet(model: model, follow: follow)
       case .addPlugin: AddPluginSheet(model: model, follow: follow)
       case .addWorkflow: AddWorkflowSheet(model: model)
       case .added(let added): AddedServerSheet(model: model, added: added)

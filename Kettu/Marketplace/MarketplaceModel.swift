@@ -281,6 +281,7 @@ final class MarketplaceModel {
     async let h: Void = loadCommunityInstalled()
     async let i: Void = loadAccount()
     _ = await (a, b, c, d, e, f, g, h, i, j)
+    Task { await checkSkillUpdates() }
     for await event in host.events() {
       if let change = MarketConnectionChange(event: event) {
         connections[change.serverId] = change.connection
@@ -512,19 +513,18 @@ final class MarketplaceModel {
     return skill.isEnabled
   }
 
-  /// 切换单个 Kettu 内置 Skill 的启停状态，并回写宿主设置与本地列表快照。
-  func setBuiltInSkill(_ skill: BuiltInSkill, on: Bool) async {
+  /// Toggles a built-in Kettu skill by name and updates the host settings and local snapshot.
+  func setBuiltInSkill(name: String, on: Bool) async {
     var off: Set<String>
     if let keptOff = kept?.disabledBuiltinSkills {
       off = Set(keptOff)
     } else {
       off = Set((skills?.builtIn ?? []).filter { !$0.isEnabled }.map(\.name))
     }
-    if on { off.remove(skill.name) } else { off.insert(skill.name) }
+    if on { off.remove(name) } else { off.insert(name) }
     do {
       let updated = try await host.client.setDisabledBuiltinSkills(off.sorted())
       kept = updated
-      // 桌面端在全部开启时会删除 disabledBuiltinSkills 键返回 nil，需同步刷新本地 builtIn 快照防回弹。
       let resolvedOff = Set(updated.disabledBuiltinSkills ?? [])
       if var currentSkills = skills, var builtIn = currentSkills.builtIn {
         for idx in builtIn.indices {
@@ -534,14 +534,130 @@ final class MarketplaceModel {
         skills = currentSkills
       }
     } catch {
-      show(String(localized: "Couldn't change \(skill.name): \(error.localizedDescription)"), ok: false)
+      show(String(localized: "Couldn't change \(name): \(error.localizedDescription)"), ok: false)
+    }
+  }
+
+  /// Toggles a single built-in Kettu skill.
+  func setBuiltInSkill(_ skill: BuiltInSkill, on: Bool) async {
+    await setBuiltInSkill(name: skill.name, on: on)
+  }
+
+  /// External agent skills discovered on disk that are not yet in Kettu's managed skill library.
+  var ownSkillsNotKept: [AgentOwnSkill] {
+    let keptNames = Set((kept?.skills ?? []).map { $0.name.lowercased() })
+    var seenPaths: Set<String> = []
+    return (skills?.own ?? []).filter { skill in
+      guard skill.plugin == nil else { return false }
+      guard !keptNames.contains(skill.name.lowercased()) else { return false }
+      return seenPaths.insert(skill.path).inserted
+    }
+  }
+
+  /// Names of installed items that have an upstream update available on this host.
+  var pendingUpdateNames: [String] {
+    var names: [String] = []
+    for plugin in kettuPlugins.installed {
+      guard plugin.held == nil, case .kettu(let listingId) = plugin.source,
+        communityInstalled?.standings[listingId]?.update(from: plugin.contents.version) != nil
+      else { continue }
+      names.append(pluginName(plugin))
+    }
+    for skill in kept?.skills ?? [] {
+      if update(forKept: skill.id, version: skill.version) != nil || skillUpdates[skill.id]?.hasUpdate == true {
+        names.append(MarketText.title(skill.name))
+      }
+    }
+    for server in kept?.mcp ?? [] {
+      if update(forKept: server.id, version: server.version) != nil {
+        names.append(server.title)
+      }
+    }
+    for entry in WorkflowLibrary.of(host).entries {
+      if case .community(let listingId, let version, _, _)? = entry.origin,
+        communityInstalled?.standings[listingId]?.update(from: version) != nil
+      {
+        names.append(entry.shownName)
+      }
+    }
+    return names
+  }
+
+  /// Updates every installed plugin, skill, MCP server and workflow that has an available update.
+  func updateAll() async {
+    guard !busy.contains("update-all") else { return }
+    busy.insert("update-all")
+    defer { busy.remove("update-all") }
+
+    var updatedCount = 0
+    for plugin in kettuPlugins.installed {
+      guard plugin.held == nil, case .kettu(let listingId) = plugin.source,
+        communityInstalled?.standings[listingId]?.update(from: plugin.contents.version) != nil
+      else { continue }
+      await checkPluginUpdate(plugin)
+      updatedCount += 1
+    }
+    for skill in kept?.skills ?? [] {
+      if update(forKept: skill.id, version: skill.version) != nil {
+        await updateCommunitySkill(skill)
+        updatedCount += 1
+      } else if skillUpdates[skill.id]?.hasUpdate == true {
+        if let reloaded = try? await host.client.reloadSkill(skill.id) {
+          try? await saveSkills((kept?.skills ?? []).map { $0.id == reloaded.id ? reloaded : $0 })
+          updatedCount += 1
+        }
+      }
+    }
+    for entry in WorkflowLibrary.of(host).entries {
+      if case .community(let listingId, let version, _, _)? = entry.origin,
+        communityInstalled?.standings[listingId]?.update(from: version) != nil
+      {
+        if await addCommunityWorkflow(listingId, name: entry.shownName, update: true, approve: true) != nil {
+          updatedCount += 1
+        }
+      }
+    }
+    await checkSkillUpdates()
+    await loadCommunityInstalled(refresh: true)
+    if updatedCount > 0 {
+      show(String(localized: "Updated ^[\(updatedCount) item](inflect: true)."))
+    }
+  }
+
+  /// Imports an external agent skill into Kettu's managed library via `market.importExternalSkill`,
+  /// falling back to `market.addSkill` on older hosts.
+  func importExternalSkill(
+    _ skill: AgentOwnSkill, agents: MarketAgents = .all, conflict: ExternalSkillConflictStrategy = .check,
+    newName: String? = nil
+  ) async -> ExternalSkillImportResult? {
+    let key = "own-skill:\(skill.path)"
+    guard !busy.contains(key) else { return nil }
+    busy.insert(key)
+    defer { busy.remove(key) }
+    do {
+      let result = try await host.client.importExternalSkill(
+        path: skill.path, agents: agents, conflict: conflict, newName: newName)
+      if case .imported = result {
+        await loadKept()
+        await loadSkills()
+      }
+      return result
+    } catch {
+      let ok = await installSkill(.local(path: skill.path), agents: agents, key: "fallback-\(key)")
+      if ok, let keptSkill = kept?.skills.first(where: { $0.name.caseInsensitiveCompare(skill.name) == .orderedSame }) {
+        return .imported(skill: keptSkill, replacedId: nil)
+      }
+      return nil
     }
   }
 
   /// 一键将外部 Agent 目录中发现的 Skill 导入到 Kettu 统一库。
   @discardableResult
   func importOwnSkill(_ skill: AgentOwnSkill) async -> Bool {
-    await installSkill(.local(path: skill.path), agents: .all, key: "own-skill:\(skill.path)")
+    if case .imported? = await importExternalSkill(skill, agents: .all, conflict: .rename) {
+      return true
+    }
+    return false
   }
 
   // MARK: Servers
