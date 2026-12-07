@@ -133,6 +133,10 @@ final class AppModel {
   var chosenDeviceName = UserDefaults.standard.string(forKey: "deviceName") {
     didSet { defaults.set(chosenDeviceName, forKey: "deviceName") }
   }
+  /// 本机已保存的自建中继发现配置摘要（不含完整访问密钥，密钥仅保存在 Keychain）。
+  private(set) var ownRelayDiscovery: OwnRelayDiscoverySummary?
+  /// 自建中继发现配置变更版本号，用于触发首页与发现页刷新。
+  private(set) var ownRelayDiscoveryRevision = 0
   /// Local, chosen in the onboarding: this device goes through none of Kettu's servers, so it
   /// signs in to no account and gives its hosts no push target. Signing in ends it.
   var localMode = UserDefaults.standard.bool(forKey: "localMode") {
@@ -144,6 +148,7 @@ final class AppModel {
 
   @ObservationIgnored private let defaults = UserDefaults.standard
   @ObservationIgnored let knownHosts = KnownHostStore()
+  @ObservationIgnored let ownRelayDiscoveryStore = OwnRelayDiscoveryStore()
   @ObservationIgnored private let deviceKeys = DeviceKeyStore.shared
   @ObservationIgnored let deviceCache = DeviceCache()
   @ObservationIgnored let draftStore = DraftStore()
@@ -204,6 +209,7 @@ final class AppModel {
     pairingRequests.app = self
     LegacyDefaults.remove(from: defaults)
     ShownLanguage.show(language.localization)
+    ownRelayDiscovery = try? ownRelayDiscoveryStore.summary()
     if defaults.bool(forKey: "welcomeFinished") { phase = .main }
     startKnownHosts()
     followAccount()
@@ -588,8 +594,31 @@ final class AppModel {
     )
   }
 
+  /// 保存本机用于自建中继免账号发现的连接链接（密钥安全写入 Keychain，仅对外暴露非敏感摘要）。
+  func saveOwnRelayDiscovery(_ link: OwnRelay.Link) throws {
+    ownRelayDiscovery = try ownRelayDiscoveryStore.save(link)
+    ownRelayDiscoveryRevision += 1
+  }
+
+  /// 清除本机保存在 Keychain 中的自建中继发现凭据。
+  func clearOwnRelayDiscovery() {
+    try? ownRelayDiscoveryStore.clear()
+    ownRelayDiscovery = nil
+    ownRelayDiscoveryRevision += 1
+  }
+
+  /// 使用本机 Keychain 中保存的自建中继链接查询在线可发现电脑（免登录、不受官方中继开关限制）。
+  /// 严禁将自建中继发现结果传入官方 `healOfflineHosts`，以免污染官方中继 `urls`。
+  func ownRelayHosts(includePaired: Bool = false) async -> OwnRelayHosts {
+    guard let link = try? ownRelayDiscoveryStore.read() else { return .unreachable }
+    let paired: Set<Data> =
+      includePaired ? [] : Set(knownHosts.hosts.filter { !$0.wasRemoved }.map(\.publicKey))
+    return await Discovery.ownRelayHosts(link: link, paired: paired)
+  }
+
   /// Pairs with one of the account's computers through the relay, comparing a code; the computer
   /// is kept once its owner adds this device. With `group`, its code is one of several shown as one.
+  /// 同样支持自建中继免账号发现来源（未登录时 `client.account == nil`）。
   func accountPairing(_ host: AccountHost, group: PairGroup? = nil) -> AccountPairing {
     let deviceKeys = deviceKeys
     var client = client

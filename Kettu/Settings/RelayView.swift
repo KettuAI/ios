@@ -198,6 +198,7 @@ final class RelayRegionStatus {
 struct ConnectionView: View {
   @Environment(AppModel.self) private var app
   @State private var showingRegionPicker = false
+  @State private var confirmingClearOwnRelay = false
 
   private var main: String { app.account.services.relay }
   private var regions: RelayRegionStatus { app.account.regionStatus }
@@ -234,8 +235,9 @@ struct ConnectionView: View {
               TwoLineLabel(
                 title: Text("Official relay region"),
                 note: Text(verbatim: officialPreferenceSummary(use: use)),
-                icon: .globe)
-                .foregroundStyle(Palette.ink)
+                icon: .globe
+              )
+              .foregroundStyle(Palette.ink)
               Spacer(minLength: 8)
               HStack(spacing: 4) {
                 Text("Choose")
@@ -300,6 +302,10 @@ struct ConnectionView: View {
         }
       }
 
+      SelfHostedRelayDiscoverySection {
+        confirmingClearOwnRelay = true
+      }
+
       if !app.hosts.isEmpty {
         Section {
           ForEach(app.hosts) { computerRouteRow($0) }
@@ -346,6 +352,18 @@ struct ConnectionView: View {
     }
     .sheet(isPresented: $showingRegionPicker) {
       OfficialRelayRegionSheet(use: use)
+    }
+    .confirmationDialog(
+      Text("Remove saved relay?"),
+      isPresented: $confirmingClearOwnRelay,
+      titleVisibility: .visible
+    ) {
+      Button("Remove saved relay", role: .destructive) {
+        app.clearOwnRelayDiscovery()
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text("The access key will be removed from this device's Keychain. Paired computers stay on this device.")
     }
   }
 
@@ -431,7 +449,8 @@ struct ConnectionView: View {
   }
 
   private func hostRouteSummary(_ host: HostModel) -> (detail: String, pillText: Text, pillTone: Tone) {
-    let officialPaused = app.account.isSignedIn && !app.account.relayOn && host.usesKettuRelay && host.ownRelayEndpoint == nil
+    let officialPaused =
+      app.account.isSignedIn && !app.account.relayOn && host.usesKettuRelay && host.ownRelayEndpoint == nil
     switch (host.state, host.reach) {
     case (.connected, .direct?):
       return (String(localized: "Direct (LAN)"), Text("Direct"), .ok)
@@ -652,5 +671,60 @@ extension RelayUse {
     case .unreachable: String(localized: "Can't reach the relay")
     case .standby: String(localized: "Not in use")
     }
+  }
+}
+
+/// 连接设置页的自建中继免账号发现配置与管理区块（拆分为独立子视图以保持视图层级扁平）。
+private struct SelfHostedRelayDiscoverySection: View {
+  @Environment(AppModel.self) private var app
+  let onRemove: () -> Void
+
+  var body: some View {
+    Section {
+      if let summary = app.ownRelayDiscovery {
+        NavigationLink(value: AppRoute.ownRelayDiscovery) {
+          TwoLineLabel(
+            title: Text(verbatim: summary.name),
+            note: Text(verbatim: detailLine(for: summary)),
+            icon: .relay
+          )
+        }
+        Button(role: .destructive, action: onRemove) {
+          Label("Remove saved relay", image: .trash)
+            .foregroundStyle(Palette.dangerStrong)
+        }
+      } else {
+        NavigationLink(value: AppRoute.ownRelayDiscovery) {
+          HStack(spacing: 10) {
+            TwoLineLabel(
+              title: Text("Self-hosted relay discovery"),
+              note: Text("Find computers on your own relay without a Kettu account"),
+              icon: .relay
+            )
+            Spacer(minLength: 8)
+            Text("Configure")
+              .font(Typography.scaled(14, relativeTo: .subheadline))
+              .foregroundStyle(Palette.ink3)
+              .fixedSize()
+          }
+        }
+      }
+    } header: {
+      Text("Self-hosted relay discovery")
+    } footer: {
+      FormFootnoteMark {
+        Text(
+          "Saved securely in this device's Keychain. Works without signing in to a Kettu account and even when the official Kettu relay is off."
+        )
+      }
+    }
+  }
+
+  /// 组合脱敏密钥尾号与证书锁定状态。
+  private func detailLine(for summary: OwnRelayDiscoverySummary) -> String {
+    if summary.isPinned {
+      return [summary.maskedKey, String(localized: "Pinned certificate")].joined(separator: " · ")
+    }
+    return summary.maskedKey
   }
 }
