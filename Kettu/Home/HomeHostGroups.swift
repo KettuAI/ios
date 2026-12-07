@@ -572,10 +572,9 @@ extension HostModel {
     if state != .connected && isRestartingForUpdate { return String(localized: "Updating…") }
     switch signal {
     case .online:
-      let main = app?.account.services.relay ?? CloudServices.current.relay
       switch reach {
       case .direct?: return String(localized: "Same network")
-      case .relay(let origin, let region)? where RelayUse.isOwnReach(origin: origin, region: region, main: main):
+      case .relay(_, _, _, true)?:
         return String(localized: "Your relay")
       case .relay?: return String(localized: "Relay")
       default: return HostSignal.online.name
