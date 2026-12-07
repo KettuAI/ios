@@ -793,6 +793,8 @@ struct NameEditPage: View {
   let title: String
   let initial: String
   let note: String
+  /// 可选严格字符上限；设置后按智能体名称规则校验（超长禁用保存并给出提示），缺省沿用设备名截断规则。
+  var maxLength: Int? = nil
   let save: (String) async throws -> Void
   @State private var name = ""
   @State private var saving = false
@@ -800,7 +802,17 @@ struct NameEditPage: View {
   @FocusState private var focused: Bool
   @Environment(\.dismiss) private var dismiss
 
-  private var cleaned: String? { normalizedDeviceName(name) }
+  private var cleaned: String? {
+    if let maxLength {
+      return normalizedAgentName(name, maxLength: maxLength)
+    }
+    return normalizedDeviceName(name)
+  }
+
+  private var tooLong: Bool {
+    guard let maxLength else { return false }
+    return isAgentNameTooLong(name, maxLength: maxLength)
+  }
 
   var body: some View {
     Form {
@@ -811,6 +823,16 @@ struct NameEditPage: View {
           .onSubmit(commit)
       } footer: {
         FormFootnoteMark {
+          if let maxLength, tooLong {
+            Group {
+              if maxLength == maxAgentName {
+                Text("At most 40 characters.")
+              } else {
+                Text("At most \(maxLength) characters.")
+              }
+            }
+            .foregroundStyle(Palette.danger)
+          }
           Text(note)
         }
       }
