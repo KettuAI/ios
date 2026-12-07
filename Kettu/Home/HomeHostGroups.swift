@@ -212,7 +212,6 @@ struct HomeProjectsDisplayMenu: View {
   let onDoneEditing: () -> Void
   let onToggleCollapseAll: () -> Void
   @Environment(AppModel.self) private var app
-  @Environment(\.colorScheme) private var scheme
 
   var body: some View {
     if editing {
@@ -221,9 +220,6 @@ struct HomeProjectsDisplayMenu: View {
         .foregroundStyle(Palette.control)
         .buttonStyle(.plain)
     } else {
-      let ink = UIColor(Palette.ink).resolvedColor(
-        with: UITraitCollection(userInterfaceStyle: scheme == .dark ? .dark : .light)
-      )
       Menu {
         // 首段：单机与多机均常驻显示，支持在两层项目列表与桌面展开树之间自由切换。
         Section {
@@ -234,18 +230,8 @@ struct HomeProjectsDisplayMenu: View {
               set: { next in withAnimation(.snappy) { app.homeProjectStyle = next } }
             )
           ) {
-            Label {
-              Text("Project list")
-            } icon: {
-              Image(icon: .folder, tint: ink)
-            }
-            .tag(HomeProjectStyle.drilldown)
-            Label {
-              Text("Expandable tree")
-            } icon: {
-              Image(icon: .folderOpen, tint: ink)
-            }
-            .tag(HomeProjectStyle.tree)
+            Label("Project list", image: .folder).tag(HomeProjectStyle.drilldown)
+            Label("Expandable tree", image: .folderOpen).tag(HomeProjectStyle.tree)
           }
           .pickerStyle(.inline)
         }
@@ -259,18 +245,8 @@ struct HomeProjectsDisplayMenu: View {
                 set: { next in withAnimation(.snappy) { app.homeProjectLayout = next } }
               )
             ) {
-              Label {
-                Text("By computer")
-              } icon: {
-                Image(icon: .computer, tint: ink)
-              }
-              .tag(HomeProjectLayout.computer)
-              Label {
-                Text("Flat list")
-              } icon: {
-                Image(icon: .list, tint: ink)
-              }
-              .tag(HomeProjectLayout.flat)
+              Label("By computer", image: .computer).tag(HomeProjectLayout.computer)
+              Label("Flat list", image: .list).tag(HomeProjectLayout.flat)
             }
             .pickerStyle(.inline)
           }
@@ -290,12 +266,8 @@ struct HomeProjectsDisplayMenu: View {
               Text("Name").tag(HomeProjectSort.name)
             }
           } label: {
-            Label {
-              Text("Sort by")
-              Text(sortSubtitle(app.homeProjectSort))
-            } icon: {
-              Image(icon: .sort, tint: ink)
-            }
+            Label("Sort by", image: .sort)
+            Text(sortSubtitle(app.homeProjectSort))
           }
 
           Toggle(
@@ -304,28 +276,27 @@ struct HomeProjectsDisplayMenu: View {
               set: { next in withAnimation(.snappy) { app.homeShowEmptyProjects = next } }
             )
           ) {
-            Label {
-              Text("Show empty projects")
-            } icon: {
-              Image(icon: .eye, tint: ink)
-            }
+            Label("Show empty projects", image: .eye)
           }
+          // App 根节点全局应用了 `.toggleStyle(.soft)`（自定义行内开关）；
+          // 系统 Menu 内必须恢复 `.automatic`，否则 SoftToggleStyle 的 HStack 会被拆成两个禁用行与空白勾。
+          .toggleStyle(.automatic)
 
           if app.homeProjectStyle == .tree {
             Button(action: onToggleCollapseAll) {
-              Label {
-                allCollapsed ? Text("Expand all projects") : Text("Collapse all projects")
-              } icon: {
-                Image(icon: allCollapsed ? .expand : .shrink, tint: ink)
+              if allCollapsed {
+                Label("Expand all projects", image: .expand)
+              } else {
+                Label("Collapse all projects", image: .shrink)
               }
             }
             .disabled(!canToggleCollapseAll)
           } else if grouped && hosts.count > 1 {
             Button(action: onToggleCollapseAll) {
-              Label {
-                allCollapsed ? Text("Expand all") : Text("Collapse all")
-              } icon: {
-                Image(icon: allCollapsed ? .expand : .shrink, tint: ink)
+              if allCollapsed {
+                Label("Expand all", image: .expand)
+              } else {
+                Label("Collapse all", image: .shrink)
               }
             }
           }
@@ -333,22 +304,14 @@ struct HomeProjectsDisplayMenu: View {
 
         Section {
           Button(action: onEnterEditOrder) {
-            Label {
-              Text("Edit order")
-            } icon: {
-              Image(icon: .drag, tint: ink)
-            }
+            Label("Edit order", image: .drag)
           }
 
           if hosts.count == 1, let host = hosts.first {
             Button {
               app.open(.archivedSessions(host.id))
             } label: {
-              Label {
-                Text("Archived sessions")
-              } icon: {
-                Image(icon: .archive, tint: ink)
-              }
+              Label("Archived sessions", image: .archive)
             }
           } else {
             Menu {
@@ -364,11 +327,7 @@ struct HomeProjectsDisplayMenu: View {
                 }
               }
             } label: {
-              Label {
-                Text("Archived sessions")
-              } icon: {
-                Image(icon: .archive, tint: ink)
-              }
+              Label("Archived sessions", image: .archive)
             }
           }
         }
@@ -379,7 +338,9 @@ struct HomeProjectsDisplayMenu: View {
           .frame(width: 36, height: 22)
           .contentShape(Rectangle())
       }
+      .menuOrder(.fixed)
       .buttonStyle(.plain)
+      .tint(nil)
       .accessibilityLabel("Project options")
     }
   }
