@@ -84,6 +84,14 @@ struct HomeView: View {
       ? (!nonEmptyDisplayed.isEmpty && nonEmptyDisplayed.allSatisfy { treeStates[$0.foldKey] != true })
       : allHostsCollapsed
     let canToggleCollapseAll = isTreeStyle ? !nonEmptyDisplayed.isEmpty : (isGrouped && hosts.count > 1)
+    let hasVisibleBots = hosts.contains { !$0.bots.isEmpty }
+    let hasOnlineHost = hosts.contains { $0.state.isConnected }
+    let showBotsInMenu = HomeBotsVisibility.resolve(preference: app.homeShowBots, hasBots: hasVisibleBots)
+    let showBotsSection = HomeBotsVisibility.shouldShowSection(
+      preference: app.homeShowBots,
+      hasBots: hasVisibleBots,
+      hasOnlineHost: hasOnlineHost
+    )
     List {
       Group {
         if !app.pairingRequests.dismissedCards.isEmpty {
@@ -100,12 +108,14 @@ struct HomeView: View {
         if let filtered, filtered.isOffline {
           offline(filtered)
         }
-        HomeBotsSection(
-          hosts: hosts,
-          editing: editing,
-          several: several,
-          onEditOrder: { enterEditOrder(snapshot: snapshot) }
-        )
+        if showBotsSection {
+          HomeBotsSection(
+            hosts: hosts,
+            editing: editing,
+            several: several,
+            onEditOrder: { enterEditOrder(snapshot: snapshot) }
+          )
+        }
         if empty {
           HomeEmpty()
         } else {
@@ -114,6 +124,7 @@ struct HomeView: View {
             several: several,
             grouped: isGrouped,
             editing: editing,
+            showBots: showBotsInMenu,
             hiddenEmptyCount: snapshot.hiddenEmptyCount,
             allCollapsed: allCollapsed,
             canToggleCollapseAll: canToggleCollapseAll,
@@ -483,12 +494,26 @@ private struct HomeBars: ViewModifier {
           ToolbarItem(placement: .principal) { Text(verbatim: "") }
           AccountToolbarItem()
           ToolbarItem(placement: .topBarTrailing) {
+            let badge = OverviewBadgeState.resolve(
+              waitingCount: app.requests.items(in: app).count,
+              readyCount: OverviewRow.readyCount(app.hosts))
             Button {
               app.open(.overview)
             } label: {
               Image(icon: .overview)
+                .overlay(alignment: .topTrailing) {
+                  switch badge {
+                  case .waiting(let count):
+                    CountBadge(count: count, style: .attention).offset(x: 8, y: -6).allowsHitTesting(false)
+                  case .ready(let count):
+                    CountBadge(count: count, style: .muted).offset(x: 8, y: -6).allowsHitTesting(false)
+                  case .hidden:
+                    EmptyView()
+                  }
+                }
             }
             .accessibilityLabel("Overview")
+            .accessibilityValue(badge.displayText.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
           }
           ToolbarItem(placement: .topBarTrailing) {
             Button {

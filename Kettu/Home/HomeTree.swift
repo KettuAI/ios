@@ -354,6 +354,8 @@ struct HomeTotals: Equatable {
   var needsYou = 0
   /// The parents ready to look at or waiting for the user, as the Overview marks them.
   var overview = 0
+  /// The parents ready to deliver, for the Overview badge fallback when nothing waits.
+  var ready = 0
 
   init(_ nodes: [HomeNode] = []) {
     for node in nodes { add(node, 1) }
@@ -366,7 +368,9 @@ struct HomeTotals: Equatable {
 
   private mutating func add(_ node: HomeNode, _ sign: Int) {
     if node.needsYou { needsYou += sign * node.requests }
-    if OverviewRow.state(node).map({ $0 == .ready || $0 == .you }) ?? false { overview += sign }
+    let state = OverviewRow.state(node)
+    if state == .ready || state == .you { overview += sign }
+    if state == .ready { ready += sign }
   }
 }
 

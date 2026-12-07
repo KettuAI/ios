@@ -75,6 +75,7 @@ final class HostModel: Identifiable {
   /// 按项目维度统计的等待权限审批可见会话数（nil 表示无项目），供项目页返回键角标扣减本页计数。
   private(set) var cachedPermissionCountByProject: [String?: Int] = [:]
   private(set) var cachedOverviewBadge = 0
+  private(set) var cachedReadyCount = 0
   private(set) var projects: [Project] = []
   /// The No project group's orders; nil until a host that keeps them has said.
   private(set) var noProject: NoProject?
@@ -313,6 +314,19 @@ final class HostModel: Identifiable {
   private func refreshHomeTotals() {
     if cachedNeedsYouCount != homeTotals.needsYou { cachedNeedsYouCount = homeTotals.needsYou }
     if cachedOverviewBadge != homeTotals.overview { cachedOverviewBadge = homeTotals.overview }
+    if cachedReadyCount != homeTotals.ready { cachedReadyCount = homeTotals.ready }
+  }
+
+  /// Returns the latest non-empty agent message from an already-loaded session thread, if any.
+  func lastAgentMessage(in sessionId: String) -> String? {
+    guard let entries = sessionModels[sessionId]?.thread?.entries else { return nil }
+    for entry in entries.reversed() {
+      if case .agent(let message) = entry {
+        let trimmed = message.markdown.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !trimmed.isEmpty { return trimmed }
+      }
+    }
+    return nil
   }
 
   /// The prepared session as the host answered with it, should its event not have come yet, for
@@ -991,6 +1005,13 @@ final class HostModel: Identifiable {
   func refreshAgentOptions() async {
     guard state.isConnected, let options = try? await client.agentOptions() else { return }
     for item in options { cache.apply(.agentOptions(item)) }
+    saveLists()
+  }
+
+  /// 主动拉取主机最新智能体列表并写入缓存，作为重命名等管理操作后事件广播的兜底同步。
+  func refreshAgents() async {
+    guard state.isConnected, let latest = try? await client.agents() else { return }
+    for item in latest { cache.apply(.agentStatus(item)) }
     saveLists()
   }
 
