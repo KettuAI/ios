@@ -994,6 +994,13 @@ final class HostModel: Identifiable {
     saveLists()
   }
 
+  /// 主动拉取主机最新智能体列表并写入缓存，作为重命名等管理操作后事件广播的兜底同步。
+  func refreshAgents() async {
+    guard state.isConnected, let latest = try? await client.agents() else { return }
+    for item in latest { cache.apply(.agentStatus(item)) }
+    saveLists()
+  }
+
   func refreshBots() async {
     async let listTask = try? client.bots()
     async let targetsTask = try? client.botTargets()
