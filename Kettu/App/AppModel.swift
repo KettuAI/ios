@@ -90,6 +90,19 @@ final class AppModel {
   {
     didSet { defaults.set(homeShowEmptyProjects, forKey: HomeDisplayStorageKeys.showEmptyProjects) }
   }
+  /// 首页是否显示顶部 Bots 区块的显式偏好：`nil` 为默认自动态（有 Bot 显示、0 个 Bot 不占位），
+  /// 手动切换后持久化为 `true` 或 `false`。
+  var homeShowBots: Bool? =
+    UserDefaults.standard.object(forKey: HomeDisplayStorageKeys.showBots) as? Bool
+  {
+    didSet {
+      if let homeShowBots {
+        defaults.set(homeShowBots, forKey: HomeDisplayStorageKeys.showBots)
+      } else {
+        defaults.removeObject(forKey: HomeDisplayStorageKeys.showBots)
+      }
+    }
+  }
   /// 平铺模式下本机保存的跨主机项目自定义拖拽顺序（key 为 `hostId/projectPath` 或 `hostId/:none`）。
   var homeFlatProjectOrder: [String] =
     UserDefaults.standard.stringArray(forKey: HomeDisplayStorageKeys.flatProjectOrder) ?? []
