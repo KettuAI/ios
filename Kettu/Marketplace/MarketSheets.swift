@@ -43,8 +43,10 @@ struct MarketSheetView: View {
   private var short: some View {
     Group {
       switch sheet {
-      case .connect(let server, let kept): ConnectSheet(model: model, server: server, kept: kept)
-      case .install(let server): InstallServerSheet(model: model, server: server)
+      case .connect(let server, let kept):
+        MarketInstallFlowSheet(model: model, server: server, kept: kept, startImmediately: kept != nil)
+      case .install(let server):
+        MarketInstallFlowSheet(model: model, server: server, kept: nil)
       case .installSkill(let skill): InstallSkillSheet(model: model, skill: skill)
       case .serverAgents(let server): AgentsSheet(model: model, kind: .server(server))
       case .skillAgents(let skill): AgentsSheet(model: model, kind: .skill(skill))
@@ -227,6 +229,8 @@ private struct ConnectSheet: View {
         }
         SheetButton(title: flow == "device" ? Text("Get a new code") : Text("Try again")) { start() }
         cancel
+      case .ready?:
+        EmptyView()
       case nil:
         choose
       }
