@@ -486,14 +486,35 @@ final class HostModel: Identifiable {
 
   /// The host's id on the relay, which a group's requests name it by.
   private(set) var relayId: String?
-  /// The owner-hosted relay endpoint configured by this host, if any.
-  private(set) var ownRelayEndpoint: OwnRelayEndpoint?
-  /// Whether this host can also be reached over official Kettu relays.
-  private(set) var usesKettuRelay = false
+  /// Last `HostRelay` remembered from `KnownHost`, classified dynamically against verified official origins.
+  private var knownRelay: HostRelay?
   /// Per-host relay route preference (`auto`, `own`, or `official`).
   private(set) var relayRoutePreference: RelayRoutePreference = .auto
   /// Direct LAN/VPN addresses last reported by this host.
   private(set) var directAddresses: [DirectAddress] = []
+
+  /// The owner-hosted relay endpoint configured by this host, if any.
+  var ownRelayEndpoint: OwnRelayEndpoint? {
+    let main = app?.account.services.relay ?? CloudServices.current.relay
+    let officialOrigins = app?.account.regionStatus.snapshot.officialOrigins ?? []
+    return knownRelay?.ownEndpoint(main: main, officialOrigins: officialOrigins)
+  }
+
+  /// Normalized owner-hosted relay origin for this host, never matching a verified official relay.
+  var ownRelayOrigin: String? {
+    if knownRelay != nil { return ownRelayEndpoint?.url }
+    guard let raw = info.ownRelay else { return nil }
+    let normalized = Relay.origin(of: raw) ?? raw
+    let officialOrigins = app?.account.regionStatus.snapshot.officialOrigins ?? []
+    return officialOrigins.contains(normalized) ? nil : raw
+  }
+
+  /// Whether this host can also be reached over official Kettu relays.
+  var usesKettuRelay: Bool {
+    let main = app?.account.services.relay ?? CloudServices.current.relay
+    let officialOrigins = app?.account.regionStatus.snapshot.officialOrigins ?? []
+    return knownRelay?.usesOfficialRelay(main: main, officialOrigins: officialOrigins) ?? false
+  }
 
   /// Whether both an official Kettu relay and an owner-hosted relay are available for this host.
   var isDualRelay: Bool { ownRelayEndpoint != nil && usesKettuRelay }
@@ -510,11 +531,8 @@ final class HostModel: Identifiable {
     }
     if refusedAccount != known.refusedAccount { refusedAccount = known.refusedAccount }
     if relayId != known.relay?.id { relayId = known.relay?.id }
-    let main = app?.account.services.relay ?? CloudServices.current.relay
-    let endpoint = known.relay?.ownEndpoint(main: main)
-    if ownRelayEndpoint != endpoint { ownRelayEndpoint = endpoint }
-    let official = known.relay?.usesOfficialRelay(main: main) ?? false
-    if usesKettuRelay != official { usesKettuRelay = official }
+    if knownRelay != known.relay { knownRelay = known.relay }
+    let endpoint = ownRelayEndpoint
     if relayRoutePreference != known.relayRoutePreference { relayRoutePreference = known.relayRoutePreference }
     if directAddresses != known.addresses { directAddresses = known.addresses }
     if info.ownRelay != endpoint?.url { info.ownRelay = endpoint?.url }
@@ -527,30 +545,54 @@ final class HostModel: Identifiable {
     Task { await remote.setRelayRoutePreference(preference) }
   }
 
-  /// Localized display name for an official relay origin, never exposing raw official hostnames or IPs.
-  func officialRelayRegionName(for origin: String) -> String {
+  /// Localized display label for an official relay origin (`"Main relay"`, region name, or `nil`
+  /// when a non-main official node has no name yet), never exposing raw hostnames or IPs.
+  func officialRelayRegionLabel(
+    for origin: String,
+    region: String? = nil,
+    regionNames: [String: String] = [:]
+  ) -> String? {
     let main = app?.account.services.relay ?? CloudServices.current.relay
     if let status = app?.account.regionStatus {
-      return status.name(origin, main: main)
+      return status.regionLabel(origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
     }
-    if origin == main { return String(localized: "Main relay") }
-    if let region = Relay.region(of: origin, main: main) {
-      return String(localized: "Region \(region.uppercased())")
+    let normalized = Relay.origin(of: origin) ?? origin
+    let normalizedMain = Relay.origin(of: main) ?? main
+    if normalized == normalizedMain { return String(localized: "Main relay") }
+    if let region, RelayRegionStatus.isSafeRegionLabel(region) {
+      let safeNames = regionNames.filter { RelayRegionStatus.isSafeRegionLabel($0.value) }
+      let lang = ShownLanguage.code ?? Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first
+      return RelayRegions.localizedName(fallback: region, names: safeNames, language: lang)
     }
-    return String(localized: "Main relay")
+    if let code = Relay.region(of: normalized, main: normalizedMain) {
+      return String(localized: "Region \(code.uppercased())")
+    }
+    return nil
+  }
+
+  /// Localized display name for an official relay origin, falling back to safe reach metadata or a
+  /// generic official label (never `"Main relay"` for non-main nodes, never raw hostnames or IPs).
+  func officialRelayRegionName(
+    for origin: String,
+    region: String? = nil,
+    regionNames: [String: String] = [:]
+  ) -> String {
+    officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames)
+      ?? String(localized: "Official relay")
   }
 
   /// Privacy-safe localized description of how this device currently reaches the host.
   var reachLabel: String? {
-    let main = app?.account.services.relay ?? CloudServices.current.relay
     switch reach {
     case .direct(let address)?:
       return String(localized: "Direct · \(address.host)")
-    case .relay(let origin, let region)? where RelayUse.isOwnReach(origin: origin, region: region, main: main):
+    case .relay(let origin, _, _, true)?:
       return String(localized: "Own relay · \(OwnRelay.name(origin))")
-    case .relay(let origin, _)?:
-      let regionName = officialRelayRegionName(for: origin)
-      return String(localized: "Official relay · \(regionName)")
+    case .relay(let origin, let region, let regionNames, false)?:
+      if let label = officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames) {
+        return String(localized: "Official relay · \(label)")
+      }
+      return String(localized: "Official relay")
     case .missed?, nil:
       return nil
     }
@@ -577,7 +619,7 @@ final class HostModel: Identifiable {
     if state == .unreachable && remote != nil {
       if case .missed(let relay?) = reach {
         let usesOfficial = usesKettuRelay && (app?.account.isSignedIn ?? true) && (app?.account.relayOn ?? true)
-        return relay.notice(ownRelay: info.ownRelay, usesKettu: usesOfficial)
+        return relay.notice(ownRelay: ownRelayOrigin, usesKettu: usesOfficial)
       }
       return String(localized: "Can't reach this computer")
     }
@@ -585,7 +627,7 @@ final class HostModel: Identifiable {
   }
 
   /// The name of the relay its owner runs, as "relay.example.com", when the host is on one.
-  var ownRelayName: String? { info.ownRelay.map(OwnRelay.name) }
+  var ownRelayName: String? { ownRelayOrigin.map(OwnRelay.name) }
 
   /// The connection state, or the notice in its place.
   var statusLabel: String { notice ?? state.label }

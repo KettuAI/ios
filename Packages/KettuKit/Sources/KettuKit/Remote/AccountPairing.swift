@@ -418,6 +418,7 @@ public actor AccountPairing {
   private let client: ClientInfo
   private let deviceKey: @Sendable () throws -> NoiseKeyPair
   private let store: KnownHostStore?
+  private let mainRelay: String
   private let connect: Connect
   private let continuation: AsyncStream<Step>.Continuation
   private let stream: AsyncStream<Step>
@@ -433,7 +434,8 @@ public actor AccountPairing {
   /// - Parameter group: the computers this one is connected with under one code, its own among them.
   public init(
     host: AccountHost, group: PairGroup? = nil, device: PairingDevice, client: ClientInfo,
-    deviceKey: @escaping @Sendable () throws -> NoiseKeyPair, store: KnownHostStore?, connect: @escaping Connect
+    deviceKey: @escaping @Sendable () throws -> NoiseKeyPair, store: KnownHostStore?,
+    mainRelay: String = Relay.main, connect: @escaping Connect
   ) {
     self.host = host
     self.group = group
@@ -441,6 +443,7 @@ public actor AccountPairing {
     self.client = client
     self.deviceKey = deviceKey
     self.store = store
+    self.mainRelay = mainRelay
     self.connect = connect
     (stream, continuation) = AsyncStream.makeStream()
   }
@@ -455,7 +458,10 @@ public actor AccountPairing {
   ) {
     let endpoints = host.relayEndpoints.isEmpty ? host.relays.map { RelayEndpoint(origin: $0) } : host.relayEndpoints
     let (relays, id) = (endpoints, host.relayId)
-    self.init(host: host, group: group, device: device, client: client, deviceKey: deviceKey, store: store) {
+    self.init(
+      host: host, group: group, device: device, client: client, deviceKey: deviceKey, store: store,
+      mainRelay: access.main
+    ) {
       guard access.allowed() else { throw Unreached(.unreachable) }
       guard let token = await access.token(nil) else { throw Unreached(.signedOut) }
       let dial = { (token: String) in
@@ -463,13 +469,14 @@ public actor AccountPairing {
           relays: relays, id: id, token: token, timeout: timeout, stagger: access.stagger, open: access.open)
       }
       var result = try await dial(token)
-      if case .forbidden = result, let fresh = await access.token(token), fresh != token {
+      if result.isOfficialAuthRefusal, let fresh = await access.token(token), fresh != token {
         result = try await dial(fresh)
       }
       switch result {
       case .joined(let socket, let origin): return (RelayTransport(socket), origin)
       case .offline: throw Unreached(.hostOffline)
       case .forbidden: throw Unreached(.wrongAccount)
+      case .unauthorized: throw Unreached(.signedOut)
       case .refused, .unreachable: throw Unreached(.unreachable)
       }
     }
@@ -591,7 +598,7 @@ public actor AccountPairing {
   private func added(_ welcome: Welcome, via origin: String) {
     guard !done else { return }
     let fallbackUrls = host.relayEndpoints.filter { $0.pin == nil }.map(\.origin)
-    let fallbackRelay = HostRelay(id: host.relayId, urls: fallbackUrls.isEmpty ? [Relay.main] : fallbackUrls)
+    let fallbackRelay = HostRelay(id: host.relayId, urls: fallbackUrls.isEmpty ? [mainRelay] : fallbackUrls)
     var known = KnownHost(
       name: welcome.name, publicKey: host.publicKey, addresses: welcome.addresses, platform: welcome.platform,
       version: welcome.hostVersion, deviceName: welcome.deviceName,

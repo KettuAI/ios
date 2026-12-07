@@ -10,7 +10,7 @@ extension RelayUse {
       kettuRelayOn: app.account.relayOn,
       hosts: app.hosts.map {
         RelayHostSnapshot(
-          state: $0.state, reach: $0.reach, ownRelay: $0.info.ownRelay, usesKettuRelay: $0.usesKettuRelay)
+          state: $0.state, reach: $0.reach, ownRelay: $0.ownRelayOrigin, usesKettuRelay: $0.usesKettuRelay)
       },
       main: app.account.services.relay)
   }
@@ -58,18 +58,71 @@ final class RelayRegionStatus {
     override ?? ShownLanguage.code ?? Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first
   }
 
-  /// "Main relay", or the localized official region name from verified lists; never exposes
-  /// raw official hostnames or IP addresses.
-  func name(_ origin: String, main: String, language: String? = nil) -> String {
-    if origin == main { return String(localized: "Main relay") }
-    if let fallback = snapshot.names[origin] {
+  /// Whether `text` is a safe human-readable region label rather than a raw URL, hostname, or IP:port.
+  static func isSafeRegionLabel(_ text: String) -> Bool {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return false }
+    if trimmed.contains("://") || trimmed.contains(":") || trimmed.hasPrefix("[") { return false }
+    if trimmed.contains(".") && !trimmed.contains(" ") { return false }
+    return true
+  }
+
+  /// Returns `"Main relay"` or the localized official region label from verified lists or safe
+  /// `HostReach` fallback metadata; returns `nil` when a non-main official origin is still unnamed.
+  func regionLabel(
+    _ origin: String,
+    main: String,
+    fallbackRegion: String? = nil,
+    fallbackNames: [String: String] = [:],
+    language: String? = nil
+  ) -> String? {
+    let normalized = Relay.origin(of: origin) ?? origin
+    let normalizedMain = Relay.origin(of: main) ?? main
+    if normalized == normalizedMain { return String(localized: "Main relay") }
+    let lang = activeLanguage(language)
+    if let fallback = snapshot.names[normalized], Self.isSafeRegionLabel(fallback) {
       return RelayRegions.localizedName(
         fallback: fallback,
-        names: snapshot.localizedNames[origin] ?? [:],
-        language: activeLanguage(language))
+        names: snapshot.localizedNames[normalized] ?? [:],
+        language: lang)
     }
-    return Relay.region(of: origin, main: main).map { String(localized: "Region \($0.uppercased())") }
-      ?? String(localized: "Main relay")
+    if let fallbackRegion, Self.isSafeRegionLabel(fallbackRegion) {
+      let safeNames = fallbackNames.filter { Self.isSafeRegionLabel($0.value) }
+      return RelayRegions.localizedName(fallback: fallbackRegion, names: safeNames, language: lang)
+    }
+    return Relay.region(of: normalized, main: normalizedMain).map { String(localized: "Region \($0.uppercased())") }
+  }
+
+  /// "Main relay", the localized official region name from verified lists or safe reach metadata,
+  /// or a generic official label when unnamed; never exposes raw official hostnames or IP addresses.
+  func name(
+    _ origin: String,
+    main: String,
+    fallbackRegion: String? = nil,
+    fallbackNames: [String: String] = [:],
+    language: String? = nil
+  ) -> String {
+    regionLabel(
+      origin,
+      main: main,
+      fallbackRegion: fallbackRegion,
+      fallbackNames: fallbackNames,
+      language: language
+    ) ?? String(localized: "Official relay")
+  }
+
+  /// Extracts safe fallback region metadata from any connected official host using `origin`.
+  @MainActor
+  static func reachFallback(for origin: String, in hosts: [HostModel]) -> (region: String?, names: [String: String]) {
+    let normalized = Relay.origin(of: origin) ?? origin
+    for host in hosts {
+      if case .relay(let rawOrigin, let region, let regionNames, false)? = host.reach,
+        (Relay.origin(of: rawOrigin) ?? rawOrigin) == normalized
+      {
+        return (region, regionNames)
+      }
+    }
+    return (nil, [:])
   }
 
   /// Localized display name for a host-reported official relay status (`"Main relay"` or the
@@ -105,12 +158,15 @@ final class RelayRegionStatus {
     snapshot.ownRoundTrips[origin].map { "\($0) ms" }
   }
 
-  /// Resolves the canonical region identifier for an official relay origin (`"main"` for the main relay).
-  func regionId(for origin: String, main: String) -> String {
-    if origin == main { return "main" }
-    return snapshot.regions.first { $0.origin == origin }?.id
-      ?? Relay.region(of: origin, main: main)
-      ?? "main"
+  /// Resolves the canonical region identifier for an official relay origin (`"main"` for the main
+  /// relay), or `nil` when a non-main official origin is not yet present in verified region lists.
+  func regionId(for origin: String, main: String) -> String? {
+    let normalized = Relay.origin(of: origin) ?? origin
+    let normalizedMain = Relay.origin(of: main) ?? main
+    if normalized == normalizedMain { return "main" }
+    return snapshot.regions.first { $0.origin == normalized }?.id
+      ?? snapshot.idsByOrigin[normalized]
+      ?? Relay.region(of: normalized, main: normalizedMain)
   }
 
   /// Resolves an official region identifier (`"main"` or region id) to its origin when known.
@@ -308,7 +364,9 @@ struct ConnectionView: View {
     switch officialPreference {
     case .automatic, .own:
       if let currentOrigin = activeOrFastestOfficialOrigin(use: use) {
-        let label = regions.name(currentOrigin, main: main)
+        let fallback = RelayRegionStatus.reachFallback(for: currentOrigin, in: app.hosts)
+        let label = regions.name(
+          currentOrigin, main: main, fallbackRegion: fallback.region, fallbackNames: fallback.names)
         if let rtt = regions.roundTrip(currentOrigin) {
           return String(localized: "Automatic · Current: \(label) · \(rtt)")
         }
@@ -377,8 +435,7 @@ struct ConnectionView: View {
     switch (host.state, host.reach) {
     case (.connected, .direct?):
       return (String(localized: "Direct (LAN)"), Text("Direct"), .ok)
-    case (.connected, .relay(let origin, let region)?)
-    where RelayUse.isOwnReach(origin: origin, region: region, main: main):
+    case (.connected, .relay(let origin, _, _, true)?):
       let detail: String =
         if host.isDualRelay && host.relayRoutePreference == .own {
           String(localized: "Own relay · Prefer own")
@@ -389,9 +446,9 @@ struct ConnectionView: View {
         return (detail, Text(verbatim: rtt), .blue)
       }
       return (detail, Text("Own relay"), .blue)
-    case (.connected, .relay(let origin, _)?):
-      let name = regions.name(origin, main: main)
-      let detail = String(localized: "Official relay · \(name)")
+    case (.connected, .relay(let origin, let region, let regionNames, false)?):
+      let label = regions.regionLabel(origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
+      let detail = label.map { String(localized: "Official relay · \($0)") } ?? String(localized: "Official relay")
       if let rtt = regions.roundTrip(origin) {
         let tone: Tone = (regions.roundTripMs(origin) ?? Int.max) < 80 ? .ok : .neutral
         return (detail, Text(verbatim: rtt), tone)
@@ -458,7 +515,7 @@ private struct OfficialRelayRegionSheet: View {
               origin: origin,
               regionId: regionId,
               inUse: use.kettuOrigins.contains(origin),
-              isSelected: currentSelection == .official(id: regionId))
+              isSelected: regionId.map { currentSelection == .official(id: $0) } ?? false)
           }
         } header: {
           Text("Official Kettu regions")
@@ -526,16 +583,19 @@ private struct OfficialRelayRegionSheet: View {
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }
 
-  private func officialRegionRow(origin: String, regionId: String, inUse: Bool, isSelected: Bool) -> some View {
+  private func officialRegionRow(origin: String, regionId: String?, inUse: Bool, isSelected: Bool) -> some View {
     let rttText = regions.roundTrip(origin)
     let rttMs = regions.roundTripMs(origin)
+    let fallback = RelayRegionStatus.reachFallback(for: origin, in: app.hosts)
+    let label = regions.name(origin, main: main, fallbackRegion: fallback.region, fallbackNames: fallback.names)
     return Button {
+      guard let regionId else { return }
       app.setPreferredRelay(.official(id: regionId))
     } label: {
       HStack(spacing: 12) {
         radioIcon(selected: isSelected)
         HStack(spacing: 7) {
-          Text(verbatim: regions.name(origin, main: main))
+          Text(verbatim: label)
             .foregroundStyle(Palette.ink)
             .lineLimit(1)
           if inUse {
@@ -552,6 +612,7 @@ private struct OfficialRelayRegionSheet: View {
       }
       .contentShape(Rectangle())
     }
+    .disabled(regionId == nil)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(isSelected ? .isSelected : [])
   }

@@ -280,11 +280,15 @@ struct RemoteAccessPage: View {
       let main = app.account.services.relay
       switch host.reach {
       case .direct?: return String(localized: "Online · direct, LAN")
-      case .relay(let origin, let region)? where RelayUse.isOwnReach(origin: origin, region: region, main: main):
+      case .relay(let origin, _, _, true)?:
         return String(localized: "Online · Own relay · \(OwnRelay.name(origin))")
-      case .relay(let origin, _)?:
-        let regionName = app.account.regionStatus.name(origin, main: main)
-        return String(localized: "Online · Official relay · \(regionName)")
+      case .relay(let origin, let region, let regionNames, false)?:
+        if let label = app.account.regionStatus.regionLabel(
+          origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
+        {
+          return String(localized: "Online · Official relay · \(label)")
+        }
+        return String(localized: "Online · Official relay")
       default: return String(localized: "Online")
       }
     }
@@ -909,10 +913,15 @@ struct DevicePage: View {
     guard isThis else { return String(localized: "Online") }
     let main = app.account.services.relay
     switch host.reach {
-    case .relay(let origin, let region) where RelayUse.isOwnReach(origin: origin, region: region, main: main):
+    case .relay(_, _, _, true):
       return String(localized: "Online · Own relay")
-    case .relay(let origin, _):
-      return String(localized: "Online · Official relay · \(app.account.regionStatus.name(origin, main: main))")
+    case .relay(let origin, let region, let regionNames, false):
+      if let label = app.account.regionStatus.regionLabel(
+        origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
+      {
+        return String(localized: "Online · Official relay · \(label)")
+      }
+      return String(localized: "Online · Official relay")
     case .direct: return String(localized: "Online · Direct")
     default: return String(localized: "Online")
     }
