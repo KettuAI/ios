@@ -64,6 +64,7 @@ struct TaskTimeline: View {
         .padding(.horizontal, 16)
         .padding(.top, 2)
         .padding(.bottom, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.3), value: items.map(\.id))
       } else {
         TaskEndedSummary(view: view, model: model, actions: actions)
@@ -111,6 +112,7 @@ private struct TaskOrigin: View {
       Text(TaskTime.clock(view.createdAt))
         .font(.system(size: 12.5))
         .monospacedDigit()
+        .lineLimit(1)
         .frame(maxHeight: .infinity, alignment: .top)
     }
     .font(.system(size: 13.5))
@@ -374,13 +376,14 @@ private struct TaskEndedSummary: View {
         .padding(.horizontal, 16)
       }
       SectionTitle(text: Text("Steps"), count: view.workflow.steps.count) {
-        if let total { Text(total).fontWeight(.regular) }
+        if let total { Text(total).fontWeight(.regular).lineLimit(1) }
       }
       .padding(.top, delivered.isEmpty && view.branch == nil ? -16 : 0)
       ForEach(view.workflow.steps) { step in
         stepRow(step)
       }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   /// From its start to its end, "48 min".
@@ -423,9 +426,10 @@ private struct TaskEndedSummary: View {
         .foregroundStyle(Palette.ink3)
         .monospacedDigit()
         .lineLimit(1)
+        .truncationMode(.tail)
       }
       .padding(.horizontal, 20)
-      .frame(height: 40)
+      .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
