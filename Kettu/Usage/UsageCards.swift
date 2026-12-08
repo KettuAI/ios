@@ -8,6 +8,7 @@ import SwiftUI
 /// many are set.
 struct UsageRangeRow: View {
   @Bindable var model: UsagePageModel
+  var page: UsagePage? = nil
 
   static let segments: [UsageRange] = [.days(1), .days(7), .days(30)]
 
@@ -26,7 +27,7 @@ struct UsageRangeRow: View {
       .accessibilityLabel("Range")
       button(.calendar, size: 19, on: other, count: 0) { model.choosingRange = true }
         .accessibilityLabel("Time range")
-        .accessibilityValue(other ? Text(UsageNaming.long(model.range, page: model.page)) : Text(verbatim: ""))
+        .accessibilityValue(other ? Text(UsageNaming.long(model.range, page: page ?? model.page)) : Text(verbatim: ""))
       button(.filter, size: 18, on: false, count: model.filterCount) { model.filtering = true }
         .accessibilityLabel("Filters")
         .accessibilityValue(model.filterCount > 0 ? Text("\(model.filterCount) set") : Text(verbatim: ""))
@@ -64,9 +65,11 @@ struct UsageRangeRow: View {
 struct UsageFilterLine: View {
   let model: UsagePageModel
   let names: UsageNames
+  var status: UsageStatus? = nil
 
   var body: some View {
-    let fromComputer = model.status?.fromComputer == true
+    let activeStatus = status ?? model.status
+    let fromComputer = activeStatus?.fromComputer == true
     let parts = [
       model.agent.map(names.agentName) ?? String(localized: "All agents"),
       fromComputer
@@ -76,13 +79,13 @@ struct UsageFilterLine: View {
     HStack(spacing: 6) {
       Text(verbatim: parts.compactMap(\.self).joined(separator: " · ")).lineLimit(1)
       Spacer(minLength: 8)
-      if fromComputer && model.scope == .computer { sync }
+      if fromComputer && model.scope == .computer { sync(activeStatus) }
     }
     .font(Typography.scaled(13, relativeTo: .footnote))
     .foregroundStyle(Palette.ink3)
   }
 
-  @ViewBuilder private var sync: some View {
+  @ViewBuilder private func sync(_ activeStatus: UsageStatus?) -> some View {
     if model.syncing {
       HStack(spacing: 4) {
         ProgressView().controlSize(.mini)
@@ -92,7 +95,7 @@ struct UsageFilterLine: View {
     } else if model.syncError != nil {
       Text("Couldn't sync").foregroundStyle(Palette.dangerStrong).fixedSize()
         .accessibilityHint(Text(model.syncError ?? ""))
-    } else if let synced = model.status?.syncedAt {
+    } else if let synced = activeStatus?.syncedAt {
       HStack(spacing: 4) {
         Image(icon: .refresh).font(Typography.icon(13))
         Text("Synced \(UsageFormat.readAt(synced))")
@@ -414,12 +417,23 @@ private struct TokenComposition: View {
 // MARK: Breakdown
 
 /// A share of a breakdown.
-struct UsageSlice: Identifiable {
+nonisolated struct UsageSlice: Identifiable, Sendable {
   var id: String
   var name: String
   var value: Double
   var priced: Bool
   var color: Color
+}
+
+nonisolated struct BreakdownMarks: ChartContent {
+  let slices: [UsageSlice]
+
+  var body: some ChartContent {
+    ForEach(slices) { slice in
+      SectorMark(angle: .value("Amount", slice.value), innerRadius: .ratio(0.727), angularInset: 1)
+        .foregroundStyle(slice.color)
+    }
+  }
 }
 
 /// The range by agent, model or project: a donut with the total inside, the five largest beside
@@ -428,6 +442,7 @@ struct BreakdownCard: View {
   let model: UsagePageModel
   let page: UsagePage
   let names: UsageNames
+  var scopeId = ""
   @State private var grouping = Grouping.model
 
   enum Grouping: Hashable { case agent, model, project }
@@ -436,7 +451,8 @@ struct BreakdownCard: View {
 
   var body: some View {
     let slices = slices(grouping)
-    let total = slices.reduce(0) { $0 + $1.value }
+    let chartSlices = slices.filter { $0.value.isFinite && $0.value > 0 }
+    let total = UsageChartSafety.positiveTotal(of: chartSlices.map(\.value))
     VStack(alignment: .leading, spacing: 0) {
       UsageCardHeader(title: Text("Breakdown")) {
         Segmented(selection: $grouping, options: [.agent, .model, .project], small: true) { grouping in
@@ -449,11 +465,11 @@ struct BreakdownCard: View {
         .accessibilityLabel("Breakdown")
         .frame(width: 200)
       }
-      if slices.isEmpty || total <= 0 {
+      if chartSlices.isEmpty || !total.isFinite || total <= 0 {
         UsageNothing(cost: kind == .cost)
       } else {
         HStack(spacing: 14) {
-          donut(slices, total: total)
+          donut(chartSlices, total: total)
           VStack(spacing: 7) {
             ForEach(slices) { slice in
               UsageLegendRow(
@@ -470,11 +486,12 @@ struct BreakdownCard: View {
   }
 
   private func donut(_ slices: [UsageSlice], total: Double) -> some View {
-    Chart(slices) { slice in
-      SectorMark(angle: .value("Amount", slice.value), innerRadius: .ratio(0.727), angularInset: 1)
-        .foregroundStyle(slice.color)
+    Chart {
+      BreakdownMarks(slices: slices)
     }
     .chartLegend(.hidden)
+    .id("\(scopeId)-\(grouping)")
+    .transaction { $0.animation = nil }
     .frame(width: 132, height: 132)
     .overlay {
       VStack(spacing: 0) {
@@ -509,14 +526,16 @@ struct BreakdownCard: View {
         case .model: row.name ?? String(localized: "Unknown model")
         case .project: row.path.map(names.projectName) ?? String(localized: "No project")
         }
+      let safeValue = GeometrySafety.nonNegativeFinite(row.value ?? 0)
       return UsageSlice(
-        id: row.key, name: name, value: row.value ?? 0, priced: row.value != nil,
+        id: "row:\(row.key)", name: name, value: safeValue, priced: row.value != nil,
         color: grouping == .agent ? Palette.series(row.key, order: order) : Palette.share[index % Palette.share.count])
     }
     if let rest = folded.rest {
+      let safeValue = GeometrySafety.nonNegativeFinite(rest.value ?? 0)
       slices.append(
         UsageSlice(
-          id: "\n", name: String(localized: "\(rest.count) others"), value: rest.value ?? 0, priced: rest.value != nil,
+          id: "rest", name: String(localized: "\(rest.count) others"), value: safeValue, priced: rest.value != nil,
           color: Palette.rest))
     }
     return slices
@@ -528,9 +547,10 @@ struct BreakdownCard: View {
 /// How costs are estimated, under the cards while the page counts cost.
 struct UsageFooter: View {
   let model: UsagePageModel
+  var page: UsagePage? = nil
 
   var body: some View {
-    if model.metric == .cost, let asOf = model.page?.summary.pricesAsOf, !asOf.isEmpty {
+    if model.metric == .cost, let asOf = (page ?? model.page)?.summary.pricesAsOf, !asOf.isEmpty {
       let date = (try? Date(asOf, strategy: .iso8601.year().month().day()))?.formatted(
         .dateTime.month(.abbreviated).day())
       Text("Costs are estimates at API prices of \(date ?? asOf); on a subscription they are not what you pay.")

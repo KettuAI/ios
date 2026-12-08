@@ -137,7 +137,13 @@ struct UsageView: View {
   #endif
 
   @ViewBuilder private func content(_ hosts: [HostModel], names: UsageNames) -> some View {
-    let cards = PlanCard.cards(hosts, readings: app.planReadings, used: model.used, reads: model.limitReads)
+    let shownPage = model.displayPage(for: hosts)
+    let shownStatus = model.displayStatus(for: hosts)
+    let shownError = model.displayError(for: hosts)
+    let shownLoading = model.displayLoading(for: hosts)
+    let shownUsed = model.displayUsed(for: hosts)
+    let scopeId = hosts.map(\.id).joined(separator: "|")
+    let cards = PlanCard.cards(hosts, readings: app.planReadings, used: shownUsed, reads: model.limitReads)
     UsageHello(model: model, hosts: hosts, cards: cards.cards)
     ForEach(hosts.filter { !$0.state.isConnected }) { host in
       UsageHostLine(
@@ -149,56 +155,60 @@ struct UsageView: View {
     ForEach(hosts.filter { $0.state.isConnected && model.late.contains($0.id) }) { host in
       UsageHostLine(host: host, text: Text("has not answered yet"))
     }
-    notices(hosts, names: names)
+    notices(hosts, names: names, page: shownPage, status: shownStatus, error: shownError)
     PlanLimitsSection(cards: cards.cards, unreported: cards.unreported) { card in
       spending = ResetRequest(card: card, title: PlanCard.title(card, among: cards.cards))
     }
-    if model.page != nil || !live.isEmpty {
-      UsageRangeRow(model: model)
+    if shownPage != nil || !live.isEmpty {
+      UsageRangeRow(model: model, page: shownPage)
         .padding(.horizontal, 16)
         .padding(.top, 22)
-      UsageFilterLine(model: model, names: names)
+      UsageFilterLine(model: model, names: names, status: shownStatus)
         .padding(.horizontal, 20)
         .padding(.top, 10)
-      if let page = model.page {
-        dashboard(page, names: names)
-      } else if model.loading {
+      if let page = shownPage {
+        dashboard(page, names: names, status: shownStatus, scopeId: scopeId)
+      } else if shownLoading {
         ProgressView().frame(maxWidth: .infinity).padding(.vertical, 60)
       }
-      UsageFooter(model: model)
+      UsageFooter(model: model, page: shownPage)
         .padding(.horizontal, 20)
         .padding(.top, 14)
     }
   }
 
-  @ViewBuilder private func notices(_ hosts: [HostModel], names: UsageNames) -> some View {
-    if let status = model.status, status.unavailable {
+  @ViewBuilder private func notices(
+    _ hosts: [HostModel], names: UsageNames, page: UsagePage?, status: UsageStatus?, error: String?
+  ) -> some View {
+    if let status, status.unavailable {
       UsageNotice(
         text: Text(
           "The usage database on \(names.place) can't be read. Restart Kettu there; if it still can't, report the problem."
         ))
-    } else if let error = model.error {
+    } else if let error {
       UsageNotice(
-        text: model.page == nil
+        text: page == nil
           ? Text("The usage could not be read: \(error)")
           : Text("The usage could not be read. The figures below are the last ones read."),
         action: ("Try again", { reload() }))
     }
-    if let scanning = model.status?.scanning, scanning.bytes > 0 {
-      UsageImporting(progress: scanning, logs: model.status?.logs ?? [], names: names)
+    if let scanning = status?.scanning, scanning.bytes > 0 {
+      UsageImporting(progress: scanning, logs: status?.logs ?? [], names: names)
     }
   }
 
-  @ViewBuilder private func dashboard(_ page: UsagePage, names: UsageNames) -> some View {
+  @ViewBuilder private func dashboard(
+    _ page: UsagePage, names: UsageNames, status: UsageStatus?, scopeId: String
+  ) -> some View {
     let days = page.days(agent: model.agent)
     if page.summary.days.isEmpty && page.summary.first == nil {
-      UsageEmpty(names: names, fromComputer: model.status?.fromComputer == true)
+      UsageEmpty(names: names, fromComputer: status?.fromComputer == true)
     } else {
       Group {
         OverviewCard(model: model, page: page, days: days)
-        TrendCard(model: model, page: page, days: days, names: names)
-        BreakdownCard(model: model, page: page, names: names)
-        TimeOfDayCard(model: model, page: page)
+        TrendCard(model: model, page: page, days: days, names: names, scopeId: scopeId)
+        BreakdownCard(model: model, page: page, names: names, scopeId: scopeId)
+        TimeOfDayCard(model: model, page: page, scopeId: scopeId)
         HeatmapCard(model: model, page: page, days: days)
       }
       .padding(.horizontal, 16)
@@ -365,29 +375,6 @@ private struct UsageHostLine: View {
   }
 }
 
-/// The figures read for one range and source, with the days they were read for.
-struct UsagePage {
-  var calendar: UsageCalendar
-  var today: Double
-  /// The day starts the summary's `day` indexes into, plus the end of the last day.
-  var starts: [Double]
-  var range: DayRange
-  var summary: UsageSummary
-  /// A one-day range's sums per hour, for its trend.
-  var hours: (starts: [Double], summary: UsageSummary)?
-  /// The days the summary's hours of the day cover: the range, or the last 30 days for one day.
-  var clock: DayRange
-
-  func days(agent: String?) -> [DayTotal] {
-    calendar.dayTotals(summary, starts: starts, agent: agent)
-  }
-
-  /// A one-day range's hours, each with its sums.
-  func hourTotals(agent: String?) -> [DayTotal]? {
-    hours.map { calendar.dayTotals($0.summary, starts: $0.starts, agent: agent) }
-  }
-}
-
 /// The page's filters and figures; the filters last while the app runs, as on the desktop. Each
 /// computer keeps its own usage, so the page reads every one shown and adds the answers up.
 @Observable
@@ -459,6 +446,8 @@ final class UsagePageModel {
   private(set) var today = UsagePageModel.todayKept
   /// The hosts whose read has gone unanswered for a while.
   private(set) var late: Set<String> = []
+  /// Host selection and connectivity key that `page`/`status` currently belong to.
+  private(set) var activeHostKey: [String] = []
 
   @ObservationIgnored private var pages: [String: UsagePage] = [:]
   @ObservationIgnored private var statuses: [String: UsageStatus] = [:]
@@ -501,22 +490,75 @@ final class UsagePageModel {
     return kept.total
   }
 
+  /// Resolves the page for `hosts` synchronously before `.task(id:)` executes `open(_:)`, so
+  /// switching to an offline host never renders the previous online host's charts for a frame.
+  func displayPage(for hosts: [HostModel]) -> UsagePage? {
+    activeHostKey == Self.hostKey(hosts) ? page : Self.savedMerge(for: hosts).page
+  }
+
+  /// Resolves the usage status for `hosts` synchronously across host switches.
+  func displayStatus(for hosts: [HostModel]) -> UsageStatus? {
+    activeHostKey == Self.hostKey(hosts) ? status : Self.savedMerge(for: hosts).status
+  }
+
+  /// Resolves the error banner for `hosts` synchronously across host switches.
+  func displayError(for hosts: [HostModel]) -> String? {
+    activeHostKey == Self.hostKey(hosts) ? error : nil
+  }
+
+  /// Resolves the loading indicator state for `hosts` synchronously across host switches.
+  func displayLoading(for hosts: [HostModel]) -> Bool {
+    activeHostKey == Self.hostKey(hosts) ? loading : hosts.contains { $0.state.isConnected }
+  }
+
+  /// Resolves per-host used agent lists synchronously across host switches.
+  func displayUsed(for hosts: [HostModel]) -> [String: [String]] {
+    activeHostKey == Self.hostKey(hosts) ? used : Self.savedMerge(for: hosts).used
+  }
+
+  private static func hostSlots(_ hosts: [HostModel]) -> [UsageHostSlot] {
+    hosts.map { UsageHostSlot(id: $0.id, isConnected: $0.state.isConnected) }
+  }
+
+  private static func hostKey(_ hosts: [HostModel]) -> [String] {
+    UsagePageMerge.hostKey(hostSlots(hosts))
+  }
+
+  private static func savedMerge(for hosts: [HostModel]) -> UsagePageMerge.Result {
+    var savedPages: [String: UsagePage] = [:]
+    var savedStatuses: [String: UsageStatus] = [:]
+    for host in hosts {
+      savedPages[host.id] = saved[host.id]?.page
+      savedStatuses[host.id] = saved[host.id]?.status
+    }
+    return UsagePageMerge.merge(hosts: hostSlots(hosts), pages: savedPages, statuses: savedStatuses, latest: nil)
+  }
+
   /// Shows what was last read of the hosts, then reads those online again and follows their
   /// changes while the page shows. Each host is read on its own, so one that is slow or silent
   /// holds back only its own figures.
   func open(_ hosts: [HostModel]) async {
+    // Cancel in-flight reads from the previous host selection so late completions cannot overwrite
+    // an offline computer's cached or empty state.
+    for reader in readers.values { reader.cancel() }
+    readers = [:]
+    stale = []
+    late = []
+    loading = false
+
     self.hosts = hosts
+    activeHostKey = Self.hostKey(hosts)
     pages = [:]
     statuses = [:]
     failures = [:]
     caughtUp = [:]
     latest = nil
+    selected = nil
     for host in hosts {
       pages[host.id] = Self.saved[host.id]?.page
       statuses[host.id] = Self.saved[host.id]?.status
     }
     show()
-    selected = nil
     let live = hosts.filter { $0.state.isConnected }
     guard !live.isEmpty else { return }
     // The page opens again each time a connection comes or goes; the limits are not asked each time.
@@ -542,7 +584,7 @@ final class UsagePageModel {
   private func follow(_ host: HostModel) async {
     for await event in host.events() {
       // A closed page's stream still hands over what it holds; none of it is read.
-      guard !Task.isCancelled else { return }
+      guard !Task.isCancelled, self.hosts.contains(where: { $0.id == host.id }) else { return }
       switch event["type"]?.stringValue {
       case "usage.changed":
         read(host)
@@ -572,7 +614,9 @@ final class UsagePageModel {
   }
 
   private func readStatus(_ host: HostModel) async {
-    guard let status = try? await host.client.usageStatus() else { return }
+    guard let status = try? await host.client.usageStatus(), !Task.isCancelled,
+      self.hosts.contains(where: { $0.id == host.id })
+    else { return }
     statuses[host.id] = status
     keep(host)
     merge()
@@ -657,7 +701,7 @@ final class UsagePageModel {
   /// Reads a host's figures for the filters: at once when none is under way, otherwise once more
   /// after the one under way, with the filters of then.
   private func read(_ host: HostModel) {
-    guard host.state.isConnected else { return }
+    guard host.state.isConnected, hosts.contains(where: { $0.id == host.id }) else { return }
     guard readers[host.id] == nil else {
       stale.insert(host.id)
       return
@@ -667,7 +711,9 @@ final class UsagePageModel {
       repeat {
         stale.remove(host.id)
         await readOnce(host)
-      } while stale.contains(host.id) && host.state.isConnected
+      } while !Task.isCancelled && stale.contains(host.id) && host.state.isConnected
+        && self.hosts.contains(where: { $0.id == host.id })
+      guard !Task.isCancelled else { return }
       readers[host.id] = nil
       loading = !readers.isEmpty
       catchUp()
@@ -718,26 +764,28 @@ final class UsagePageModel {
           dayStarts: starts, from: range.from, to: range.to, scope: scope,
           clock: ClockRequest(
             from: clock.from, to: clock.to, zones: calendar.clockZones(from: clock.from, to: clock.to)))
+        guard !Task.isCancelled, self.hosts.contains(where: { $0.id == host.id }) else { return }
         guard current() else {
           stale.insert(host.id)
           return
         }
         // This host's first day with usage is known only from its answer.
-        let known = [first, summary.first].compactMap(\.self).min()
+        let known = [first, summary.first].compactMap(\.self).filter(\.isFinite).min()
         if pass == 0, calendar.range(choice, today: today, first: known).from != range.from {
           first = known
           continue
         }
-        var hours: (starts: [Double], summary: UsageSummary)?
+        var hours: UsagePage.HourlySummary?
         if calendar.isOneDay(range) {
           let hourStarts = calendar.hourStarts(range)
           let byHour = try? await client.usageSummary(
             dayStarts: hourStarts, from: range.from, to: range.to, scope: scope)
+          guard !Task.isCancelled, self.hosts.contains(where: { $0.id == host.id }) else { return }
           guard current() else {
             stale.insert(host.id)
             return
           }
-          hours = byHour.map { (hourStarts, $0) }
+          hours = byHour.map { UsagePage.HourlySummary(starts: hourStarts, summary: $0) }
         }
         pages[host.id] = UsagePage(
           calendar: calendar, today: today, starts: starts, range: range, summary: summary, hours: hours,
@@ -749,6 +797,7 @@ final class UsagePageModel {
         return
       }
     } catch {
+      guard !Task.isCancelled, self.hosts.contains(where: { $0.id == host.id }) else { return }
       guard current() else {
         stale.insert(host.id)
         return
@@ -790,41 +839,11 @@ final class UsagePageModel {
   /// Adds up the hosts' pages that cover the same days: those just read, and an offline host's
   /// when it was last read for the same range.
   private func merge() {
-    let found = hosts.compactMap { pages[$0.id] }
-    let used = pages.mapValues(\.summary.agents)
-    if used != self.used { self.used = used }
-    let online = hosts.filter { $0.state.isConnected && pages[$0.id] != nil }
-    let fresh = (online.first { $0.id == latest } ?? online.first).flatMap { pages[$0.id] }
-    if var merged = fresh ?? found.first {
-      let same = found.filter {
-        $0.starts == merged.starts && $0.range == merged.range && $0.hours?.starts == merged.hours?.starts
-      }
-      merged.summary = Self.sum(same.map(\.summary))
-      if let hours = merged.hours { merged.hours = (hours.starts, Self.sum(same.compactMap { $0.hours?.summary })) }
-      page = merged
-    } else {
-      page = nil
-    }
-    let list = hosts.compactMap { statuses[$0.id] }
-    status =
-      list.count < 2
-      ? list.first
-      : UsageStatus(
-        fromComputer: list.contains(where: \.fromComputer), scanning: list.compactMap(\.scanning).first,
-        recordSince: list.compactMap(\.recordSince).min(), logs: list.flatMap(\.logs),
-        unavailable: list.allSatisfy(\.unavailable))
-  }
-
-  /// Several hosts' rows as one summary; the page's sums add rows of the same day, agent, model
-  /// or project together.
-  private static func sum(_ list: [UsageSummary]) -> UsageSummary {
-    var seen: Set<String> = []
-    return UsageSummary(
-      days: list.flatMap(\.days), clock: list.flatMap(\.clock), models: list.flatMap(\.models),
-      projects: list.flatMap(\.projects),
-      sources: list.reduce(into: [:]) { $0.merge($1.sources) { first, _ in first } },
-      first: list.compactMap(\.first).min(), agents: list.flatMap(\.agents).filter { seen.insert($0).inserted },
-      pricesAsOf: list.map(\.pricesAsOf).max() ?? "")
+    let result = UsagePageMerge.merge(
+      hosts: Self.hostSlots(hosts), pages: pages, statuses: statuses, latest: latest)
+    if result.used != used { used = result.used }
+    page = result.page
+    status = result.status
   }
 }
 
@@ -859,7 +878,9 @@ private struct UsageImporting: View {
     VStack(alignment: .leading, spacing: 8) {
       Text("Reading the agents' logs: \(progress.doneFiles) of \(progress.files) files")
         .font(.footnote.weight(.semibold))
-      ProgressView(value: Double(progress.doneBytes), total: Double(max(progress.bytes, 1)))
+      let totalBytes = Double(max(progress.bytes, 1))
+      let doneBytes = min(max(0, Double(progress.doneBytes)), totalBytes)
+      ProgressView(value: doneBytes, total: totalBytes)
       Text(since).font(.caption).foregroundStyle(Palette.ink2)
     }
     .kitCard()
@@ -873,7 +894,8 @@ private struct UsageImporting: View {
       return String(localized: "The page fills in as the logs are read.")
     }
     let agentNames = found.map(\.0).formatted(.list(type: .and))
-    return String(localized: "\(agentNames), since \(UsageFormat.day(earliest)). The page fills in as the logs are read.")
+    return String(
+      localized: "\(agentNames), since \(UsageFormat.day(earliest)). The page fills in as the logs are read.")
   }
 }
 
