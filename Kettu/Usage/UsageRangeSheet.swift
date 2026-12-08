@@ -210,8 +210,8 @@ private struct MonthCalendar: View {
         }
       }
       .accessibilityHidden(true)
-      let lead = calendar.days(from: calendar.weekStart(of: month), to: month)
-      let count = calendar.days(from: month, to: next)
+      let lead = max(0, calendar.days(from: calendar.weekStart(of: month), to: month))
+      let count = max(0, calendar.days(from: month, to: next))
       LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 0) {
         ForEach(0..<(lead + count), id: \.self) { index in
           if index < lead {
