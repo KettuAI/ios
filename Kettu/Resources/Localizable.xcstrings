@@ -24231,16 +24231,6 @@
         }
       }
     },
-    "Install it again to use it; its configuration and sessions were kept.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重新安装后即可使用；配置和会话都保留着。"
-          }
-        }
-      }
-    },
     "Install it and sign in as %@": {
       "localizations": {
         "zh-Hans": {
@@ -38859,16 +38849,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已从 %2$lld 台电脑移除 %1$@"
-          }
-        }
-      }
-    },
-    "Removed from Kettu": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已从 Kettu 移除"
           }
         }
       }
