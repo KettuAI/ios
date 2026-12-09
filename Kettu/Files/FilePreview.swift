@@ -20,6 +20,12 @@ struct FilePreview: View {
   @State private var viewingMedia: MediaTarget?
   /// Another project file opened from a link inside a Markdown preview.
   @State private var linkedFile: FileTarget?
+  /// Downloaded local copy of a document/binary/audio file for QuickLook preview or Share sheet.
+  @State private var downloadedFile: URL?
+  @State private var downloading = false
+  @State private var downloadProgress: Double?
+  @State private var downloadError: String?
+  @State private var sharingFile: SharedFileItem?
   /// The choice between rendered and source holds for every Markdown file.
   @AppStorage("files.markdownSource") private var markdownSource = false
 
@@ -34,7 +40,8 @@ struct FilePreview: View {
   private enum Loaded {
     case loading
     case code(CodeLines, CodeChanges?, size: Int)
-    case notShown(title: Text, detail: Text)
+    case quickLook(URL, size: Int)
+    case downloadable(icon: ImageResource, title: Text, detail: Text, size: Int?, openViewer: Bool)
     case failed(String)
   }
 
@@ -47,7 +54,13 @@ struct FilePreview: View {
           ToolbarItem(placement: .topBarTrailing) { viewPicker }
           KettuToolbarSpacer(placement: .topBarTrailing)
         }
-        if let text {
+        if let downloadedFile {
+          ToolbarItem(placement: .topBarTrailing) {
+            ShareLink(item: downloadedFile, preview: SharePreview(FilePath.name(target.path))) {
+              Label("Share", image: .share)
+            }
+          }
+        } else if let text {
           // The system's share sheet stands in for the desktop's copy and save as.
           ToolbarItem(placement: .topBarTrailing) {
             ShareLink(
@@ -57,9 +70,27 @@ struct FilePreview: View {
               Label("Share", image: .share)
             }
           }
+        } else if case .downloadable = state {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button {
+              Task { await downloadAndShare() }
+            } label: {
+              if downloading {
+                ProgressView()
+              } else {
+                Label("Download", image: .download)
+              }
+            }
+            .disabled(downloading)
+          }
         }
       }
       .task(id: target) { await load() }
+      .onDisappear { cleanupDownloadedFile() }
+      .sheet(item: $sharingFile) { item in
+        ActivityShareSheet(url: item.url)
+      }
+      .failureAlert($downloadError)
       .navigationDestination(item: $linkedFile) { next in
         FilePreview(host: host, projectPath: projectPath, target: next, change: nil)
       }
@@ -108,8 +139,44 @@ struct FilePreview: View {
       } else {
         CodeView(code: code, marked: target.line, changes: changes, facts: facts(code, changes, size: size))
       }
-    case .notShown(let title, let detail):
-      PanelEmpty(icon: .file, title: title, detail: detail).frame(maxHeight: .infinity, alignment: .top)
+    case .quickLook(let url, _):
+      QuickLookPreview(url: url)
+        .ignoresSafeArea(edges: .bottom)
+    case .downloadable(let icon, let title, let detail, _, let openViewer):
+      PanelEmpty(icon: icon, title: title, detail: detail) {
+        VStack(spacing: 10) {
+          if openViewer,
+            let mediaItem = MediaItem(path: target.path, projectPath: projectPath, sessionId: nil)
+          {
+            Button {
+              viewingMedia = MediaTarget(items: [mediaItem], index: 0)
+            } label: {
+              Label("Open in viewer", image: .fileView)
+            }
+            .buttonStyle(.borderedProminent)
+          }
+          if downloading {
+            HStack(spacing: 8) {
+              ProgressView()
+              if let downloadProgress {
+                Text("\(Int(downloadProgress * 100))%").monospacedDigit()
+              } else {
+                Text("Downloading…")
+              }
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+          } else {
+            Button {
+              Task { await downloadAndShare() }
+            } label: {
+              Label("Download & Share", image: .download)
+            }
+            .buttonStyle(.bordered)
+          }
+        }
+      }
+      .frame(maxHeight: .infinity, alignment: .top)
     case .failed(let message):
       PanelEmpty(icon: .alert, title: Text("Couldn't open this file"), detail: Text(message)) {
         Button("Try again") { Task { await load() } }
@@ -201,26 +268,132 @@ struct FilePreview: View {
         blocks = parsedBlocks
         state = .code(code, changes, size: size)
       case .media(_, let media):
-        // The list and file-link router open pictures and videos in the viewer, so sound is what comes here.
-        state =
-          media.kind == .image || media.kind == .video
-          ? .notShown(
-            title: Text("A picture or a video"),
-            detail: Text("Pictures and videos open in the viewer from the file list."))
-          : .notShown(title: Text("Can't play this here"), detail: Text("Sound plays only on the host for now."))
+        switch media.kind {
+        case .document:
+          // PDF / Office / iWork documents download to a temp file and preview natively via QuickLook (ios#102).
+          if let url = await fetchDocumentForQuickLook(media: media) {
+            downloadedFile = url
+            state = .quickLook(url, size: media.size)
+          } else {
+            state = .downloadable(
+              icon: .pdf,
+              title: Text(verbatim: media.name),
+              detail: Text("\(Self.bytes(media.size)) · Download to preview or open in another app."),
+              size: media.size, openViewer: false)
+          }
+        case .audio:
+          if let url = await fetchDocumentForQuickLook(media: media) {
+            downloadedFile = url
+            state = .quickLook(url, size: media.size)
+          } else {
+            state = .downloadable(
+              icon: .music,
+              title: Text(verbatim: media.name),
+              detail: Text("\(Self.bytes(media.size)) · Download to play or share."),
+              size: media.size, openViewer: false)
+          }
+        case .image, .video:
+          state = .downloadable(
+            icon: media.kind == .video ? .video : .image,
+            title: Text(verbatim: media.name),
+            detail: Text("\(Self.bytes(media.size)) · Open in the full-screen viewer or download."),
+            size: media.size, openViewer: true)
+        case .other:
+          state = .downloadable(
+            icon: .file,
+            title: Text(verbatim: media.name),
+            detail: Text("\(Self.bytes(media.size)) · Download to preview or share."),
+            size: media.size, openViewer: false)
+        }
       case .binary(_, let size):
-        state = .notShown(title: Text("Binary file"), detail: Text("\(Self.bytes(size)), not shown."))
+        if FilePath.isDocument(path),
+          let url = await fetchRawToTemp()
+        {
+          downloadedFile = url
+          state = .quickLook(url, size: size)
+        } else {
+          state = .downloadable(
+            icon: .file,
+            title: Text("Binary file"),
+            detail: Text("\(Self.bytes(size)) · Download to open or share."),
+            size: size, openViewer: false)
+        }
       case .tooLarge(_, let size, let limit):
-        state = .notShown(
-          title: Text("Too large to preview"),
-          detail: Text("\(Self.bytes(size)); the preview shows files up to \(Self.bytes(limit))."))
+        state = .downloadable(
+          icon: .file,
+          title: Text("Too large for text preview"),
+          detail: Text("\(Self.bytes(size)); inline text preview supports up to \(Self.bytes(limit)). You can still download the full file."),
+          size: size, openViewer: false)
       case .unsupported:
-        state = .notShown(
-          title: Text("Can't show this file"), detail: Text("This kind of file isn't shown on the phone."))
+        state = .downloadable(
+          icon: .file,
+          title: Text("Preview unavailable"),
+          detail: Text("Download this file to open it in another app."),
+          size: nil, openViewer: false)
       }
     } catch {
       state = .failed(error.localizedDescription)
     }
+  }
+
+  /// Auto-downloads a document or audio file up to 64 MiB for instant native QuickLook preview.
+  private func fetchDocumentForQuickLook(media: MediaFile) async -> URL? {
+    guard media.size <= 64 * 1024 * 1024 else { return nil }
+    if let url = await fetchRawToTemp() { return url }
+    // Fallback to `media.read` for hosts prior to `file.read`.
+    let reader = MediaRangeReader(client: host.client, projectPath: projectPath, path: target.path)
+    var data = Data()
+    while data.count < media.size {
+      guard
+        case .granted(_, _, let got, let bytes) = try? await reader.read(
+          offset: data.count, length: 2 * 1024 * 1024),
+        got > 0
+      else { break }
+      data.append(bytes)
+    }
+    guard !data.isEmpty else { return nil }
+    let folder = FileManager.default.temporaryDirectory.appending(
+      path: "kettu-ql-\(UUID().uuidString)", directoryHint: .isDirectory)
+    guard (try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)) != nil else {
+      return nil
+    }
+    let url = folder.appending(path: FilePath.name(target.path))
+    guard (try? data.write(to: url)) != nil else { return nil }
+    return url
+  }
+
+  private func fetchRawToTemp() async -> URL? {
+    try? await host.client.downloadFileToTemp(path: target.path, projectPath: projectPath).url
+  }
+
+  private func downloadAndShare() async {
+    downloading = true
+    downloadProgress = 0
+    defer {
+      downloading = false
+      downloadProgress = nil
+    }
+    do {
+      let downloaded = try await host.client.downloadFileToTemp(
+        path: target.path, projectPath: projectPath
+      ) { received, total in
+        guard total > 0 else { return }
+        let ratio = min(1, Double(received) / Double(total))
+        Task { @MainActor in self.downloadProgress = ratio }
+      }
+      cleanupDownloadedFile()
+      downloadedFile = downloaded.url
+      sharingFile = SharedFileItem(url: downloaded.url, name: downloaded.name)
+    } catch {
+      downloadError = error.localizedDescription
+    }
+  }
+
+  private func cleanupDownloadedFile() {
+    guard let url = downloadedFile else { return }
+    downloadedFile = nil
+    let folder = url.deletingLastPathComponent()
+    Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: folder) }
   }
 
   static func bytes(_ count: Int) -> String {

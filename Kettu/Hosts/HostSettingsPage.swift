@@ -57,11 +57,16 @@ struct HostSettingsPage: View {
       link(Text("Terminal"), icon: .terminal, value: shellName(settings)) {
         shellPage(settings)
       }
+      if admin.supportsConfigSync {
+        link(Text("Cloud & Sync"), icon: .cloud, value: syncValue) {
+          HostSyncPage(host: host)
+        }
+      }
       NavigationLink(value: AppRoute.manage(host.id, .remote)) {
         LabeledContent {
           Text(verbatim: remoteValue(settings)).lineLimit(1)
         } label: {
-          Label("Remote access", image: .devices)
+          Label("Remote & Relay", image: .devices)
         }
       }
     }
@@ -84,6 +89,12 @@ struct HostSettingsPage: View {
         Text("Kept on \(host.displayName), as in its own Settings. Only you can change them.")
       }
     }
+  }
+
+  private var syncValue: String? {
+    guard let sync = admin.syncState else { return nil }
+    if !sync.keyInitialized { return String(localized: "Not set up") }
+    return sync.enabled ? String(localized: "On") : String(localized: "Off")
   }
 
   /// "On · 2 devices".

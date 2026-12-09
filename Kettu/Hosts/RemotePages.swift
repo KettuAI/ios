@@ -11,6 +11,8 @@ struct RemoteAccessPage: View {
   @State private var failure: String?
   @State private var renaming = false
   @State private var measuringRelays = false
+  @State private var scannedPorts: [DiscoveredLoopbackPort] = []
+  @State private var scanningPorts = false
 
   private var admin: HostAdminModel { host.admin }
 
@@ -22,7 +24,8 @@ struct RemoteAccessPage: View {
         Section { LoadingRow(host: host) }
       }
     }
-    .formPage(Text("Remote access"), computer: host)
+    .formPage(Text("Remote & Relay"), computer: host)
+    .task { await admin.refreshForwardsAndInbox() }
     .sheet(isPresented: $renaming) {
       NavigationStack {
         NameEditPage(
@@ -259,6 +262,10 @@ struct RemoteAccessPage: View {
       }
     }
 
+    if admin.supportsRemoteDataControl {
+      remoteDataSections(settings)
+    }
+
     if admin.details?.remoteReset != false {
       Section {
         Text("To reset remote access and replace keys, open Settings › Remote access on \(host.displayName).")
@@ -272,6 +279,116 @@ struct RemoteAccessPage: View {
 
   private func statusBadge(on: Bool) -> some View {
     Text(on ? "On" : "Off").foregroundStyle(on ? Palette.ink2 : Palette.ink3)
+  }
+
+  @ViewBuilder private func remoteDataSections(_ settings: HostSettings) -> some View {
+    Section {
+      NavigationLink {
+        HostFileBrowserPage(host: host)
+      } label: {
+        Label("Browse host files", image: .folderOpen)
+      }
+    } header: {
+      Text("Host files")
+    } footer: {
+      FormFootnoteMark {
+        Text("Browse, preview, edit, zip and download files anywhere on \(host.displayName).")
+      }
+    }
+
+    Section {
+      HostSettingSwitch(
+        host: host,
+        title: String(localized: "Allow loopback port forwarding"),
+        detail: String(localized: "Paired devices can tunnel localhost ports on \(host.displayName)."),
+        value: settings.remote.allowUserForwards ?? true
+      ) { HostSettingsPatch().allowUserForwards($0) }
+
+      HostSettingSwitch(
+        host: host,
+        title: String(localized: "Allow LAN port forwarding"),
+        detail: String(localized: "Also allow forwarding private LAN targets reachable from \(host.displayName)."),
+        value: settings.remote.allowLanForwards ?? false
+      ) { HostSettingsPatch().allowLanForwards($0) }
+        .disabled(settings.remote.allowUserForwards == false)
+
+      if let fw = admin.forwards {
+        LabeledContent("Active tunnels", value: "\(fw.activeTunnels.count)")
+        if !fw.activeTunnels.isEmpty {
+          Button(role: .destructive) {
+            change { try await admin.disconnectAllForwards() }
+          } label: {
+            Text("Disconnect all tunnels")
+          }
+        }
+      }
+
+      Button {
+        scanningPorts = true
+        Task {
+          defer { scanningPorts = false }
+          do {
+            scannedPorts = try await admin.listLoopbackPorts()
+          } catch {
+            failure = error.localizedDescription
+          }
+        }
+      } label: {
+        HStack {
+          Label("Scan listening ports", image: .network)
+          Spacer()
+          if scanningPorts { ProgressView().controlSize(.small) }
+        }
+      }
+      .disabled(scanningPorts || settings.remote.allowUserForwards == false)
+
+      ForEach(scannedPorts) { port in
+        LabeledContent {
+          Text(verbatim: port.process ?? port.label ?? port.address)
+            .font(Typography.facts)
+            .foregroundStyle(Palette.ink3)
+            .lineLimit(1)
+        } label: {
+          Text(verbatim: "\(port.address):\(port.port)").font(Typography.mono(13.5))
+        }
+      }
+    } header: {
+      Text("Port tunnels")
+    }
+
+    Section {
+      if let inbox = admin.inbox {
+        LabeledContent {
+          Text(verbatim: inbox.dir)
+            .font(Typography.mono(12.5))
+            .foregroundStyle(Palette.ink2)
+            .lineLimit(1)
+            .truncationMode(.head)
+        } label: {
+          Text("Inbox folder")
+        }
+        if let free = inbox.availableBytes {
+          LabeledContent("Free space", value: FilePreview.bytes(free))
+        }
+      }
+      HostSettingSwitch(
+        host: host,
+        title: String(localized: "Confirm incoming files"),
+        detail: String(localized: "Ask before saving files pushed to \(host.displayName)’s inbox."),
+        value: settings.remote.inbox?.requireConfirm ?? false
+      ) { HostSettingsPatch().inboxRequireConfirm($0) }
+      if let recent = admin.inbox?.recent, !recent.isEmpty {
+        ForEach(recent.prefix(5)) { item in
+          LabeledContent {
+            Text(verbatim: FilePreview.bytes(item.sizeBytes)).font(Typography.facts).foregroundStyle(Palette.ink3)
+          } label: {
+            Text(verbatim: item.fileName).lineLimit(1).truncationMode(.middle)
+          }
+        }
+      }
+    } header: {
+      Text("File inbox")
+    }
   }
 
   /// The device's tile, its name with This iPhone, how it is connected, and what it is.

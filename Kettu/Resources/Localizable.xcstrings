@@ -68287,6 +68287,526 @@
           }
         }
       }
+    },
+    "Auto-trust paired key handoff": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动信任已配对设备密钥交接"
+          }
+        }
+      }
+    },
+    "Automatically approve sync master key transfers to already-paired devices over Noise.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动批准通过 Noise 向已配对设备传输同步主密钥。"
+          }
+        }
+      }
+    },
+    "Backend": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后端"
+          }
+        }
+      }
+    },
+    "Browse files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览文件"
+          }
+        }
+      }
+    },
+    "Browse host files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览主机文件"
+          }
+        }
+      }
+    },
+    "Browse, preview, edit, zip and download files anywhere on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上浏览、预览、编辑、打包并下载任意文件。"
+          }
+        }
+      }
+    },
+    "Cloud & Sync": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云与同步"
+          }
+        }
+      }
+    },
+    "Disconnect all tunnels": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "断开所有隧道"
+          }
+        }
+      }
+    },
+    "Download & Share": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载并分享"
+          }
+        }
+      }
+    },
+    "Download as ZIP…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打包下载 ZIP…"
+          }
+        }
+      }
+    },
+    "Download folder as ZIP…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打包下载目录 ZIP…"
+          }
+        }
+      }
+    },
+    "Download this file to open it in another app.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下载此文件以在其他应用中打开。"
+          }
+        }
+      }
+    },
+    "Downloading…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在下载…"
+          }
+        }
+      }
+    },
+    "E2EE Cloud Sync": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端到端加密云同步"
+          }
+        }
+      }
+    },
+    "Edit as text": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "作为文本编辑"
+          }
+        }
+      }
+    },
+    "End-to-end encrypted across Free (1 GB), Pro (20 GB), self-hosted kettu-relay, or storage plugins. Keys never leave your devices.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持 Free (1 GB)、Pro (20 GB)、自建 kettu-relay 或存储插件端到端加密同步，密钥永不离开你的设备。"
+          }
+        }
+      }
+    },
+    "File inbox": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件收件箱"
+          }
+        }
+      }
+    },
+    "Hold newly synced stdio MCP servers, script plugins, and workflows until reviewed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新同步的 stdio MCP 服务、脚本插件和工作流需确认后再启用。"
+          }
+        }
+      }
+    },
+    "Host files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机文件"
+          }
+        }
+      }
+    },
+    "Inbox folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收件箱目录"
+          }
+        }
+      }
+    },
+    "Initialize E2EE Cloud Sync on %@ (desktop Settings or `kettu sync init`), or transfer the key from an online paired computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上初始化端到端加密云同步（桌面端设置或 `kettu sync init`），或从在线的已配对电脑传输密钥。"
+          }
+        }
+      }
+    },
+    "Key fingerprint": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密钥指纹"
+          }
+        }
+      }
+    },
+    "Master key not initialized on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 尚未初始化同步主密钥"
+          }
+        }
+      }
+    },
+    "New folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建文件夹"
+          }
+        }
+      }
+    },
+    "Open in viewer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在查看器中打开"
+          }
+        }
+      }
+    },
+    "Optional domains": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选同步域"
+          }
+        }
+      }
+    },
+    "Paired device trust": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已配对设备信任"
+          }
+        }
+      }
+    },
+    "Port tunnels": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端口隧道"
+          }
+        }
+      }
+    },
+    "Preview unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法预览"
+          }
+        }
+      }
+    },
+    "Remote & Relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "远程与中继"
+          }
+        }
+      }
+    },
+    "Require approval for executable items": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可执行配置项需确认"
+          }
+        }
+      }
+    },
+    "Save or share video": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存或分享视频"
+          }
+        }
+      }
+    },
+    "Scan listening ports": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫描监听端口"
+          }
+        }
+      }
+    },
+    "Storage backend": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存储后端"
+          }
+        }
+      }
+    },
+    "Sync now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即同步"
+          }
+        }
+      }
+    },
+    "Synced domains": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步域"
+          }
+        }
+      }
+    },
+    "This moves the item to Trash on %@ when available.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用时会将该项目移至 %@ 的废纸篓。"
+          }
+        }
+      }
+    },
+    "Too large for text preview": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件过大，无法文本预览"
+          }
+        }
+      }
+    },
+    "Transfer key from paired computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从已配对电脑传输密钥"
+          }
+        }
+      }
+    },
+    "Active tunnels": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活跃隧道"
+          }
+        }
+      }
+    },
+    "Allow LAN port forwarding": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许局域网端口转发"
+          }
+        }
+      }
+    },
+    "Allow port tunnels": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许端口转发隧道"
+          }
+        }
+      }
+    },
+    "Confirm incoming files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接收文件前确认"
+          }
+        }
+      }
+    },
+    "Hide hidden": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐藏隐藏文件"
+          }
+        }
+      }
+    },
+    "Show hidden": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示隐藏文件"
+          }
+        }
+      }
+    },
+    "Filter files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "筛选文件"
+          }
+        }
+      }
+    },
+    "No listening ports found.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未发现监听端口。"
+          }
+        }
+      }
+    },
+    "No files received yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未收到文件。"
+          }
+        }
+      }
+    },
+    "Recent transfers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近传输"
+          }
+        }
+      }
+    },
+    "Listening ports": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "监听端口"
+          }
+        }
+      }
+    },
+    "Folder name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件夹名称"
+          }
+        }
+      }
+    },
+    "New name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新名称"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

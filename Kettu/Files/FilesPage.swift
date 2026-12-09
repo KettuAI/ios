@@ -318,12 +318,40 @@ struct FilesPage: View {
     }
     .buttonStyle(PanelRowStyle(selected: model.selected == row.path))
     .contextMenu {
-      if !row.isFolder && change != .deleted { fileActions(row.path) }
+      if row.isFolder {
+        folderActions(row.path)
+      } else if change != .deleted {
+        fileActions(row.path)
+      }
     } preview: {
       LiftedRow(path: row.path, change: change)
     }
     .accessibilityValue(row.isFolder ? (open ? Text("Expanded") : Text("Collapsed")) : Text(verbatim: ""))
     .id(row.path)
+  }
+
+  @ViewBuilder private func folderActions(_ path: String) -> some View {
+    Button {
+      UIPasteboard.general.string = Self.absolute(path, in: model.projectPath)
+    } label: {
+      Label("Copy path", image: .copy)
+    }
+    Button {
+      UIPasteboard.general.string = path
+    } label: {
+      Label("Copy relative path", image: .copy)
+    }
+    if !model.offline {
+      Divider()
+      ShareLink(
+        item: HostFolderArchiveExport(
+          client: host.client, projectPath: model.projectPath, paths: [path],
+          archiveName: "\(FilePath.name(path)).zip"),
+        preview: SharePreview("\(FilePath.name(path)).zip")
+      ) {
+        Label("Download as ZIP…", image: .download)
+      }
+    }
   }
 
   @ViewBuilder private func fileActions(_ path: String) -> some View {
