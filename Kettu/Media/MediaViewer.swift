@@ -47,6 +47,13 @@ struct MediaViewer: View {
   @State private var topBarHeight: CGFloat = 0
   @State private var bottomBarHeight: CGFloat = 0
   @State private var zoom: ZoomCommand?
+  /// Token unlocking landscape rotation while a video is active (`ios#76`).
+  @State private var orientationToken = UUID()
+  @State private var landscapeUnlocked = false
+  @State private var downloadingVideo = false
+  @State private var videoDownloadProgress: Double?
+  @State private var sharedVideo: SharedFileItem?
+  @State private var videoExportError: String?
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dismiss) private var dismiss
 
@@ -146,6 +153,7 @@ struct MediaViewer: View {
     // Activate only the current video and schedule current/neighbor picture loads.
     .onChange(of: current, initial: true) {
       syncActiveVideo()
+      syncOrientationLock()
       preloadAdjacentIfNeeded()
       pruneDistantPictures()
     }
@@ -153,7 +161,15 @@ struct MediaViewer: View {
       preloadAdjacentIfNeeded()
       pruneDistantPictures()
     }
+    .sheet(item: $sharedVideo) { file in
+      ActivityShareSheet(url: file.url)
+    }
+    .failureAlert($videoExportError)
     .onDisappear {
+      if landscapeUnlocked {
+        OrientationLock.disallowLandscape(orientationToken)
+        landscapeUnlocked = false
+      }
       pictureTasks.values.forEach { $0.task.cancel() }
       pictureTasks = [:]
       videos.values.forEach { $0.stop() }
@@ -186,7 +202,37 @@ struct MediaViewer: View {
         }
       }
       .frame(maxWidth: .infinity, alignment: .leading)
-      if let item, case .ready(_, let file) = pictures[item.source] {
+      if let item, item.kind == .video {
+        if UIDevice.current.userInterfaceIdiom == .phone {
+          Button {
+            OrientationLock.toggleOrientation()
+          } label: {
+            Image(icon: .screenRotate).font(Typography.icon(20)).frame(width: 40, height: 40)
+          }
+          .kettuGlass(in: Circle(), interactive: true, fallback: .darkOverlay)
+          .accessibilityLabel("Rotate screen")
+        }
+        Button {
+          Task { await exportCurrentVideo(item) }
+        } label: {
+          Group {
+            if downloadingVideo {
+              if let progress = videoDownloadProgress {
+                Text("\(Int(progress * 100))%")
+                  .font(.system(size: 11, weight: .semibold).monospacedDigit())
+              } else {
+                ProgressView().tint(ViewerPalette.text)
+              }
+            } else {
+              Image(icon: .download).font(Typography.icon(20))
+            }
+          }
+          .frame(width: 40, height: 40)
+        }
+        .disabled(downloadingVideo)
+        .kettuGlass(in: Circle(), interactive: true, fallback: .darkOverlay)
+        .accessibilityLabel("Save or share video")
+      } else if let item, case .ready(_, let file) = pictures[item.source] {
         ShareLink(item: file) {
           Image(icon: .share).font(Typography.icon(20)).frame(width: 40, height: 40)
         }
@@ -294,6 +340,87 @@ struct MediaViewer: View {
     }
     guard let active = item, active.kind == .video, videos[active.source] == nil else { return }
     videos[active.source] = VideoModel(item: active, client: host.client, resumeAt: videoTimes[active.source])
+  }
+
+  /// Unlocks landscape orientation on iPhone whenever a video is in view (`ios#76`).
+  private func syncOrientationLock() {
+    let wantsLandscape = item?.kind == .video
+    if wantsLandscape && !landscapeUnlocked {
+      OrientationLock.allowLandscape(orientationToken)
+      landscapeUnlocked = true
+    } else if !wantsLandscape && landscapeUnlocked {
+      OrientationLock.disallowLandscape(orientationToken)
+      landscapeUnlocked = false
+    }
+  }
+
+  /// Downloads the active video to a temp file via `file.read` (falling back to `media.read`) and
+  /// opens the iOS share sheet so users can Save Video to Photos or Save to Files (`ios#76`).
+  private func exportCurrentVideo(_ media: MediaItem) async {
+    downloadingVideo = true
+    videoDownloadProgress = 0
+    defer {
+      downloadingVideo = false
+      videoDownloadProgress = nil
+    }
+    do {
+      let fileURL: URL
+      switch media.source {
+      case .file(let projectPath, let path, let sessionId):
+        if let downloaded = try? await host.client.downloadFileToTemp(
+          path: path,
+          projectPath: projectPath,
+          onProgress: { received, total in
+            guard total > 0 else { return }
+            let ratio = min(1, Double(received) / Double(total))
+            Task { @MainActor in self.videoDownloadProgress = ratio }
+          }
+        ) {
+          fileURL = downloaded.url
+        } else {
+          // Fallback to `media.read` for hosts prior to `file.read`.
+          let first = try await host.client.readMediaResolvingFallback(
+            projectPath: projectPath, path: path, sessionId: sessionId, offset: 0, length: 2 * 1024 * 1024)
+          guard case .granted(let info, _, _, let firstBytes) = first.read else {
+            throw HostRequestError(code: "unavailable", message: String(localized: "Couldn't download this video."))
+          }
+          let resolvedPath = first.resolvedPath ?? path
+          let folder = FileManager.default.temporaryDirectory.appending(
+            path: "kettu-vid-\(UUID().uuidString)", directoryHint: .isDirectory)
+          try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+          let url = folder.appending(path: media.name)
+          FileManager.default.createFile(atPath: url.path, contents: nil)
+          let handle = try FileHandle(forWritingTo: url)
+          defer { try? handle.close() }
+          if !firstBytes.isEmpty { try handle.write(contentsOf: firstBytes) }
+          var received = firstBytes.count
+          while received < info.size {
+            try Task.checkCancellation()
+            let next = try await host.client.readMedia(
+              projectPath: projectPath, path: resolvedPath, sessionId: sessionId,
+              offset: received, length: 2 * 1024 * 1024)
+            guard case .granted(_, _, let got, let bytes) = next, got > 0 else { break }
+            try handle.write(contentsOf: bytes)
+            received += got
+            if info.size > 0 { videoDownloadProgress = min(1, Double(received) / Double(info.size)) }
+          }
+          fileURL = url
+        }
+      case .blob(let sessionId, let hash):
+        let blob = try await host.client.blob(sessionId, hash: hash)
+        fileURL = try TemporaryFiles.write(blob.bytes, name: media.name)
+      case .carried(let key):
+        guard let bytes = await CarriedBytes.dataAsync(key) else {
+          throw MediaFailure.unreadable
+        }
+        fileURL = try TemporaryFiles.write(bytes, name: media.name)
+      }
+      tempFolders.append(fileURL.deletingLastPathComponent())
+      sharedVideo = SharedFileItem(url: fileURL, name: media.name)
+    } catch is CancellationError {
+    } catch {
+      videoExportError = error.localizedDescription
+    }
   }
 
   /// Retries a failed video by clearing cached availability and rebuilding its player.

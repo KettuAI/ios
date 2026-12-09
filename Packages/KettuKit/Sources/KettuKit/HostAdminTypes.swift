@@ -149,6 +149,12 @@ public struct HostSettings: Codable, Hashable, Sendable {
     public var relayChoice: RelayChoice?
     /// The owner's own relay, kept while turned off; never its access key.
     public var ownRelay: OwnRelaySettings?
+    /// Whether paired devices may open loopback port forwards (defaults true on hosts with remoteDataControl).
+    public var allowUserForwards: Bool?
+    /// Whether paired devices may also forward LAN hosts via this computer (defaults false).
+    public var allowLanForwards: Bool?
+    /// Built-in streaming file inbox settings on the host; absent from older hosts.
+    public var inbox: RemoteInboxSettings?
 
     /// Whether the official Kettu relay is selected, compatible with both dual-relay and legacy hosts.
     public var kettuRelayEnabled: Bool {
@@ -425,6 +431,9 @@ public struct HostSettingsPatch: Hashable, Sendable {
   }
   public func usageFromComputer(_ on: Bool) -> Self { setting("usage", ["fromComputer": .bool(on)]) }
   public func automaticUpdates(_ mode: String) -> Self { setting("updates", ["automatic": .string(mode)]) }
+  public func allowUserForwards(_ on: Bool) -> Self { setting("remote", ["allowUserForwards": .bool(on)]) }
+  public func allowLanForwards(_ on: Bool) -> Self { setting("remote", ["allowLanForwards": .bool(on)]) }
+  public func inboxRequireConfirm(_ on: Bool) -> Self { setting("remote", ["inbox": ["requireConfirm": .bool(on)]]) }
   /// Turns detailed records on until `until` (Unix milliseconds), or off when nil.
   public func verboseUntil(_ until: Double?) -> Self {
     let value: JSONValue
@@ -1025,12 +1034,16 @@ public struct HostDetails: Codable, Hashable, Sendable {
   /// Reaching the host's diagnostics (`diagnostics.*` RPCs, `diagnostics.verboseUntil` and
   /// `diagnostics.changed` events); absent from hosts before it.
   public var diagnostics: Bool?
+  /// Supports remote control of port forwards & file inbox (`forwards.*`, `inbox.status`, writable `allowUserForwards`/`inbox`).
+  public var remoteDataControl: Bool?
+  /// Supports remote E2EE Cloud Sync management (`sync.*`, `sync.changed`).
+  public var configSync: Bool?
 
   public init(
     name: String, version: String, system: String, sharing: Bool, updates: Bool, remoteUpdateFlow: Bool? = nil,
     remoteSwitch: Bool, remoteReset: Bool, ownRelay: Bool? = nil, dualRelay: Bool? = nil,
     relayMeasure: Bool? = nil, drives: Bool? = nil, computerUse: Bool? = nil, logsPath: String? = nil,
-    diagnostics: Bool? = nil
+    diagnostics: Bool? = nil, remoteDataControl: Bool? = nil, configSync: Bool? = nil
   ) {
     self.name = name
     self.version = version
@@ -1047,6 +1060,8 @@ public struct HostDetails: Codable, Hashable, Sendable {
     self.computerUse = computerUse
     self.logsPath = logsPath
     self.diagnostics = diagnostics
+    self.remoteDataControl = remoteDataControl
+    self.configSync = configSync
   }
 }
 
@@ -1906,6 +1921,9 @@ public enum HostAdminEvent: Hashable, Sendable {
   case sharingChanged(SharingStatus)
   case updatesChanged(HostUpdateStatus)
   case diagnosticsChanged(HostDiagnosticsStatus)
+  case forwardsChanged(UserForwardsStatus)
+  case inboxChanged(HostInboxStatus)
+  case syncChanged(HostConfigSyncState)
   /// A device of the account asks to join the host, or its request ended.
   case discovery(DiscoveryRequest)
   /// A device joined the host, by any path; not to the device that joined.
@@ -1934,6 +1952,15 @@ public enum HostAdminEvent: Hashable, Sendable {
     case "diagnostics.changed":
       guard let status = try? (json["status"] ?? .null).decode(as: HostDiagnosticsStatus.self) else { return nil }
       self = .diagnosticsChanged(status)
+    case "forwards.changed":
+      guard let status = try? (json["status"] ?? .null).decode(as: UserForwardsStatus.self) else { return nil }
+      self = .forwardsChanged(status)
+    case "inbox.changed":
+      guard let status = try? (json["status"] ?? .null).decode(as: HostInboxStatus.self) else { return nil }
+      self = .inboxChanged(status)
+    case "sync.changed":
+      guard let state = try? (json["state"] ?? .null).decode(as: HostConfigSyncState.self) else { return nil }
+      self = .syncChanged(state)
     case "remote.discovery":
       guard let request = DiscoveryRequest(json: json["event"] ?? .null) else { return nil }
       self = .discovery(request)

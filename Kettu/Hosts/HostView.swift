@@ -526,7 +526,27 @@ private struct HostPageContent: View {
       }
       .disabled(!online)
       if isOwner {
-        manageLink(.manage(host.id, .remote), "Remote access and devices", .devices) {
+        NavigationLink {
+          HostFileBrowserPage(host: host)
+        } label: {
+          Label("Browse files", image: .folderOpen)
+        }
+        .disabled(!online)
+        if admin.supportsConfigSync {
+          NavigationLink {
+            HostSyncPage(host: host)
+          } label: {
+            LabeledContent {
+              if let sync = admin.syncState {
+                Text(sync.keyInitialized ? (sync.enabled ? "On" : "Off") : "Not set up")
+              }
+            } label: {
+              Label("Cloud & Sync", image: .cloud)
+            }
+          }
+          .disabled(!online)
+        }
+        manageLink(.manage(host.id, .remote), "Remote & Relay", .devices) {
           if let devices = admin.remote?.devices.count { Text("^[\(devices) device](inflect: true)") }
         }
         .disabled(!online)
