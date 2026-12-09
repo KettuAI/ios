@@ -136,7 +136,11 @@ struct RequestDock: View {
             Text(verbatim: entry.requestedProjectName ?? entry.hostName)
               .font(Typography.scaled(14, .semibold, relativeTo: .callout))
             Spacer()
-            BotGrantLevelPill(level: entry.requestedLevel, compact: true)
+            if entry.registerProjectOnly {
+              BotMiniTag("Register project")
+            } else {
+              BotGrantLevelPill(level: entry.requestedLevel, compact: true)
+            }
           }
           if !entry.reason.isEmpty {
             Text(verbatim: entry.reason)

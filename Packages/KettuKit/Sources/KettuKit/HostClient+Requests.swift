@@ -133,10 +133,12 @@ extension HostClient {
     return settings["cloud"]?["enabled"] != .bool(false)
   }
 
-  /// 回答会话内 Bot 就地放行项目/文件夹/整台电脑的请求（`sessions.answerBotTargetAccess`）。
+  /// Answers a Bot just-in-time target authorization request (`sessions.answerBotTargetAccess`).
+  /// Passing `registerProject: true` with `.allowPermanent` promotes an unregistered local folder into a sidebar project.
   public func answerBotTargetAccess(
     _ sessionId: String, entryId: String, decision: BotTargetAccessDecision,
-    projectMode: BotHostProjectMode? = nil, projectPaths: [String]? = nil, level: BotGrantLevel? = nil
+    projectMode: BotHostProjectMode? = nil, projectPaths: [String]? = nil, level: BotGrantLevel? = nil,
+    registerProject: Bool? = nil
   ) async throws {
     var params: JSONObject = [
       "sessionId": .string(sessionId),
@@ -146,6 +148,7 @@ extension HostClient {
     if let projectMode { params["projectMode"] = .string(projectMode.rawValue) }
     if let projectPaths { params["projectPaths"] = .array(projectPaths.map(JSONValue.string)) }
     if let level { params["level"] = .string(level.rawValue) }
+    if registerProject == true { params["registerProject"] = .bool(true) }
     try await send("sessions.answerBotTargetAccess", .object(params))
   }
 

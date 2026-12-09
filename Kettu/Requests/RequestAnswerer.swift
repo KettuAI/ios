@@ -8,6 +8,11 @@ import SwiftUI
 struct RequestAnswerer {
   let host: HostModel
   let sessionId: String
+  /// Optional fallback target used when an older host rejects direct `bot_work` approval with `restricted`.
+  var fallbackHost: HostModel? = nil
+  var fallbackSessionId: String? = nil
+  /// Invoked when direct submission fails with `restricted` and either no fallback exists or fallback fails.
+  var onRestricted: (@MainActor () -> Void)? = nil
   /// Says what went wrong, in `FailureWords`, where the answer was given: on Home's card or the
   /// session's page; nil for a failure that needs no word.
   var failed: @MainActor (String?) -> Void
@@ -15,11 +20,16 @@ struct RequestAnswerer {
   var sent: @MainActor () -> Void = {}
 
   init(
-    host: HostModel, sessionId: String, failed: (@MainActor (String?) -> Void)? = nil,
-    sent: @escaping @MainActor () -> Void = {}
+    host: HostModel, sessionId: String, fallbackHost: HostModel? = nil, fallbackSessionId: String? = nil,
+    failed: (@MainActor (String?) -> Void)? = nil,
+    sent: @escaping @MainActor () -> Void = {},
+    onRestricted: (@MainActor () -> Void)? = nil
   ) {
     self.host = host
     self.sessionId = sessionId
+    self.fallbackHost = fallbackHost
+    self.fallbackSessionId = fallbackSessionId
+    self.onRestricted = onRestricted
     self.failed = failed ?? { [host] in host.actionError = $0 }
     self.sent = sent
   }
@@ -31,6 +41,27 @@ struct RequestAnswerer {
       do {
         try await call(host.client, sessionId)
       } catch let error as HostRequestError where error.answeredAlready || error.code == "not_found" {
+      } catch let error as HostRequestError where BotWorkApprovalRouting.shouldFallback(from: error) {
+        if let fallbackHost, let fallbackSessionId {
+          do {
+            try await call(fallbackHost.client, fallbackSessionId)
+            return
+          } catch let fbError as HostRequestError where fbError.answeredAlready || fbError.code == "not_found" {
+            return
+          } catch {
+            if let onRestricted {
+              onRestricted()
+            } else {
+              failed(fallbackHost.words(for: error))
+            }
+            return
+          }
+        }
+        if let onRestricted {
+          onRestricted()
+        } else {
+          failed(host.words(for: error))
+        }
       } catch {
         failed(host.words(for: error))
       }
@@ -45,6 +76,10 @@ struct RequestAnswerer {
 
   func questions(_ requestId: String, _ answers: [QuestionAnswer]) {
     send(allows: false) { try await $0.respondToQuestions($1, requestId: requestId, answers: answers) }
+  }
+
+  func form(_ requestId: String, values: [String: FormValue]) {
+    send(allows: true) { try await $0.respondWithValues($1, requestId: requestId, values: values) }
   }
 
   func settings(_ entryId: String, _ decision: SettingsChangeEntry.Decision) {
@@ -77,12 +112,14 @@ struct RequestAnswerer {
 
   func botTargetAccess(
     _ entryId: String, decision: BotTargetAccessDecision,
-    projectMode: BotHostProjectMode? = nil, projectPaths: [String]? = nil, level: BotGrantLevel? = nil
+    projectMode: BotHostProjectMode? = nil, projectPaths: [String]? = nil, level: BotGrantLevel? = nil,
+    registerProject: Bool? = nil
   ) {
     send(allows: decision != .decline) {
       try await $0.answerBotTargetAccess(
         $1, entryId: entryId, decision: decision,
-        projectMode: projectMode, projectPaths: projectPaths, level: level)
+        projectMode: projectMode, projectPaths: projectPaths, level: level,
+        registerProject: registerProject)
     }
   }
 

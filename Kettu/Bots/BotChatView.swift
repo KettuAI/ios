@@ -40,6 +40,10 @@ struct BotChatView: View {
   @State private var selectedWaitingId: String?
   @State private var messageInstead = false
   @State private var firstDraft = ""
+  @State private var firstAttachments: DraftAttachments?
+  @State private var firstChoosingPhotos = false
+  @State private var firstTakingPhoto = false
+  @State private var firstChoosingFiles = false
   @State private var sendingFirst = false
   @State private var sendError: String?
   @State private var activeSessionId: String?
@@ -55,6 +59,13 @@ struct BotChatView: View {
   @State private var renameTarget: BotChat?
   @State private var renameDraft = ""
   @State private var deleteTarget: BotChat?
+
+  private var activeFirstAttachments: DraftAttachments? {
+    firstAttachments?.host === host ? firstAttachments : nil
+  }
+
+  /// Long pastes above this threshold attach as a "Pasted text" file, matching ComposerArea.
+  private static let pastedTextChars = 10_000
 
   private var bot: BotView? { host.bot(botId) }
 
@@ -269,11 +280,15 @@ struct BotChatView: View {
       await asks.refresh(askSources)
     }
     .onAppear {
+      ensureFirstAttachments()
       if let draftQuote, !didApplyQuote, resolvedSessionId == nil {
         firstDraft = draftQuote
         didApplyQuote = true
         firstFocused = true
       }
+    }
+    .onChange(of: host.id, initial: true) {
+      ensureFirstAttachments()
     }
     .onChange(of: resolvedSessionId) { _, sid in
       if sid != nil { firstCard = nil }
@@ -293,6 +308,26 @@ struct BotChatView: View {
     .onChange(of: botId) {
       pendingModel = nil
       firstCard = nil
+      firstAttachments?.removeAll()
+      firstAttachments = DraftAttachments(host: host, kept: false)
+    }
+    .attachmentPickers(
+      activeFirstAttachments, photos: $firstChoosingPhotos, camera: $firstTakingPhoto, files: $firstChoosingFiles
+    )
+    .onChange(of: firstChoosingPhotos) { wasOpen, open in
+      if wasOpen && !open { firstKeyboard.scheduleReconcileAfterModalDismiss() }
+    }
+    .onChange(of: firstTakingPhoto) { wasOpen, open in
+      if wasOpen && !open { firstKeyboard.scheduleReconcileAfterModalDismiss() }
+    }
+    .onChange(of: firstChoosingFiles) { wasOpen, open in
+      if wasOpen && !open { firstKeyboard.scheduleReconcileAfterModalDismiss() }
+    }
+  }
+
+  private func ensureFirstAttachments() {
+    if firstAttachments?.host !== host {
+      firstAttachments = DraftAttachments(host: host, kept: false)
     }
   }
 
@@ -573,7 +608,7 @@ struct BotChatView: View {
         VStack(spacing: 7) {
           ForEach(Array(suggestions.enumerated()), id: \.offset) { _, item in
             Button {
-              sendFirstMessage(bot: bot, text: item.text)
+              sendFirstMessage(bot: bot, text: item.text, includeAttachments: false)
             } label: {
               HStack(spacing: 9) {
                 Image(icon: item.icon)
@@ -672,7 +707,10 @@ struct BotChatView: View {
   private func firstMessageComposer(_ bot: BotView, header: BotChatHeaderContext) -> some View {
     let connected = host.state.isConnected
     let trimmed = firstDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-    let canSend = !trimmed.isEmpty && !sendingFirst && connected
+    let attachments = activeFirstAttachments
+    let hasAttachments = !(attachments?.isEmpty ?? true)
+    let attachmentsReady = attachments?.isReady ?? true
+    let canSend = (!trimmed.isEmpty || hasAttachments) && attachmentsReady && !sendingFirst && connected
     let placeholderText: LocalizedStringResource =
       bot.handle.isEmpty
       ? "Message \(bot.name)…"
@@ -687,6 +725,15 @@ struct BotChatView: View {
     )
     return ComposerTray(dimmed: !connected, folded: trayFolded) {
       VStack(alignment: .leading, spacing: 10) {
+        if let attachments, AttachmentTray.shows(attachments) {
+          AttachmentTray(
+            attachments: attachments,
+            pasteAsText: { pasted in
+              firstDraft = firstDraft.isEmpty ? pasted : "\(firstDraft)\n\(pasted)"
+            }
+          )
+          .padding(.horizontal, 8)
+        }
         Group {
           if connected {
             PlainTextEditor(
@@ -695,6 +742,10 @@ struct BotChatView: View {
               lines: 2...6,
               isFocused: $firstFocused,
               style: .callout,
+              onPaste: { text in
+                (text as NSString).length > Self.pastedTextChars
+                  && (activeFirstAttachments?.attachPastedText(text) ?? false)
+              },
               returnToSend: returnToSend,
               canSubmit: canSend,
               onSubmit: { sendFirstMessage(bot: bot, text: trimmed) }
@@ -710,6 +761,19 @@ struct BotChatView: View {
         .padding(.horizontal, 8)
 
         HStack(spacing: 6) {
+          AttachMenu(
+            attachments: attachments,
+            commands: [],
+            addCommand: { _ in },
+            choosePhotos: { firstChoosingPhotos = true },
+            takePhoto: { firstTakingPhoto = true },
+            chooseFiles: { firstChoosingFiles = true },
+            quickDispatch: header.onQuickDispatch
+          )
+          .layoutPriority(3)
+          .disabled(!connected)
+          .opacity(connected ? 1 : 0.38)
+
           if let modeOption {
             Button {
               toggleFirstCard(.mode, for: bot)
@@ -1041,11 +1105,25 @@ struct BotChatView: View {
     app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: botId, tab: .tasks)))
   }
 
-  private func sendFirstMessage(bot: BotView, text: String) {
-    guard !text.isEmpty else { return }
+  private func sendFirstMessage(bot: BotView, text: String, includeAttachments: Bool = true) {
+    let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+    let attachments = activeFirstAttachments
+    let shouldTakeAttachments =
+      includeAttachments && (attachments?.isReady ?? false) && !(attachments?.isEmpty ?? true)
+    let taken = shouldTakeAttachments ? (attachments?.take() ?? .empty) : .empty
+    let attachmentBlocks = taken.content
+    guard !trimmed.isEmpty || !attachmentBlocks.isEmpty else { return }
+
+    let content: [UserContent]? =
+      attachmentBlocks.isEmpty
+      ? nil
+      : (trimmed.isEmpty ? [] : [.text(trimmed)]) + attachmentBlocks
+    let previousDraft = firstDraft
     sendingFirst = true
     sendError = nil
-    firstDraft = ""
+    if includeAttachments {
+      firstDraft = ""
+    }
     let chosenStart = pendingModel.map {
       BotChatStart(agentId: $0.agentId, model: $0.model, effort: $0.effort, mode: $0.mode)
     }
@@ -1053,15 +1131,19 @@ struct BotChatView: View {
     Task {
       do {
         let result: BotSendMainResult
-        if chosenStart == nil && isDefaultChat && targetChatId == "main" {
-          result = try await host.sendBotMain(botId: bot.id, text: text)
+        if isDefaultChat && targetChatId == "main" {
+          result = try await host.sendBotMain(
+            botId: bot.id, text: trimmed, content: content, start: chosenStart)
         } else {
           result = try await host.sendBotChat(
-            botId: bot.id, chatId: targetChatId, text: text, start: chosenStart)
+            botId: bot.id, chatId: targetChatId, text: trimmed, content: content, start: chosenStart)
         }
         activeSessionId = result.sessionId
       } catch {
-        firstDraft = text
+        if includeAttachments && firstDraft.isEmpty {
+          firstDraft = previousDraft
+        }
+        attachments?.putBack(taken)
         sendError = host.words(for: error)
       }
       sendingFirst = false

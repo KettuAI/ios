@@ -44,11 +44,20 @@ extension OpenRequest {
       let once = options.first { $0.kind == .allowOnce }
       let always = isDestructive ? nil : options.first { $0.kind == .allowAlways }
       let shown = Set([deny?.id, once?.id, always?.id].compactMap(\.self))
+      func allowTitle(_ option: PendingPermission.Option, isOnce: Bool) -> Text {
+        if option.id == kettuAllowBotMcpOptionId { return Text("Always allow for this Bot") }
+        if option.id == kettuAllowSessionOptionId { return Text("Always allow in this session") }
+        return isOnce ? Text("Allow once") : Text("Always allow")
+      }
+      func allowIcon(_ option: PendingPermission.Option, defaultIcon: ImageResource) -> ImageResource {
+        option.id == kettuAllowBotMcpOptionId ? .bot : defaultIcon
+      }
       var out: [RequestAnswer] = []
       if let first = once ?? always {
         out.append(
           RequestAnswer(
-            id: first.id, title: first == once ? Text("Allow once") : Text("Always allow"), icon: .check,
+            id: first.id, title: allowTitle(first, isOnce: first == once),
+            icon: allowIcon(first, defaultIcon: .check),
             role: .main, outlineDanger: isDestructive
           ) {
             answerer.permission(requestId, first)
@@ -56,14 +65,38 @@ extension OpenRequest {
       }
       if let deny { out.append(decline(deny.id, Text("Deny")) { answerer.permission(requestId, deny) }) }
       if let always, once != nil {
-        out.append(alwaysAnswer(always.id, Text("Always allow")) { answerer.permission(requestId, always) })
+        out.append(
+          RequestAnswer(
+            id: always.id, title: allowTitle(always, isOnce: false),
+            icon: allowIcon(always, defaultIcon: .checkDouble), role: .more, tint: Palette.ok
+          ) {
+            answerer.permission(requestId, always)
+          })
       }
       for option in options where !shown.contains(option.id) {
         if isDestructive && option.kind == .allowAlways { continue }
+        let isBotMcp = option.id == kettuAllowBotMcpOptionId
+        let isSessionAllow = option.id == kettuAllowSessionOptionId
+        let title: Text =
+          if isBotMcp {
+            Text("Always allow for this Bot")
+          } else if isSessionAllow {
+            Text("Always allow in this session")
+          } else {
+            Text(verbatim: option.name)
+          }
+        let icon: ImageResource =
+          if isBotMcp {
+            .bot
+          } else if isSessionAllow {
+            .checkDouble
+          } else {
+            option.kind.allows ? .check : .close
+          }
         out.append(
           RequestAnswer(
-            id: option.id, title: Text(verbatim: option.name), icon: option.kind.allows ? .check : .close,
-            role: .extra, tint: Palette.ink3
+            id: option.id, title: title, icon: icon,
+            role: .extra, tint: (isBotMcp || isSessionAllow) ? Palette.ok : Palette.ink3
           ) { answerer.permission(requestId, option) })
       }
       return out
@@ -110,17 +143,42 @@ extension OpenRequest {
     case .botTargetAccess(let e):
       let mode: BotHostProjectMode = e.requestedProjectPath == nil ? .allProjects : .selectedProjects
       let paths: [String]? = e.requestedProjectPath.map { [$0] }
-      return [
+      if e.registerProjectOnly {
+        return [
+          main("register", Text("Register folder as project"), icon: .folderAdd) {
+            answerer.botTargetAccess(
+              e.id, decision: .allowPermanent, projectMode: mode, projectPaths: paths, level: e.requestedLevel,
+              registerProject: true)
+          },
+          decline("decline", Text("Deny")) { answerer.botTargetAccess(e.id, decision: .decline) },
+        ]
+      }
+      var items: [RequestAnswer] = [
         main("once", Text("Just this once")) {
           answerer.botTargetAccess(
             e.id, decision: .allowOnce, projectMode: mode, projectPaths: paths, level: e.requestedLevel)
         },
         decline("decline", Text("Deny")) { answerer.botTargetAccess(e.id, decision: .decline) },
-        alwaysAnswer("perm", Text("Add to grants")) {
+        alwaysAnswer(
+          "perm",
+          e.requestedFolder == true ? Text("Add folder to grants") : Text("Add to grants")
+        ) {
           answerer.botTargetAccess(
             e.id, decision: .allowPermanent, projectMode: mode, projectPaths: paths, level: e.requestedLevel)
         },
       ]
+      if e.canPromoteLocalFolderToProject {
+        items.append(
+          RequestAnswer(
+            id: "promote", title: Text("Add as project & allow"), icon: .folderAdd, role: .extra,
+            tint: Palette.primaryInk
+          ) {
+            answerer.botTargetAccess(
+              e.id, decision: .allowPermanent, projectMode: mode, projectPaths: paths, level: e.requestedLevel,
+              registerProject: true)
+          })
+      }
+      return items
     case .botSshAccess(let e):
       return [
         main("once", Text("Just this once")) {
@@ -345,6 +403,9 @@ extension OpenRequest {
       }
     case .botTargetAccess(let e):
       let target = e.requestedProjectName ?? e.hostName
+      if e.registerProjectOnly {
+        return Text("Register \(bold(target)) as project")
+      }
       return Text("Allow \(bold(e.botName)) access to \(bold(target))")
     case .botSshAccess(let e):
       let name = e.alias.isEmpty ? e.endpoint : e.alias

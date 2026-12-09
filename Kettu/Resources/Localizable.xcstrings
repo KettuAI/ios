@@ -68807,6 +68807,506 @@
           }
         }
       }
+    },
+    "Authentication": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "认证方式"
+          }
+        }
+      }
+    },
+    "HMAC signature": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HMAC 签名"
+          }
+        }
+      }
+    },
+    "Static token": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "静态 Token"
+          }
+        }
+      }
+    },
+    "No auth (URL only)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无认证（仅 URL）"
+          }
+        }
+      }
+    },
+    "HMAC": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HMAC"
+          }
+        }
+      }
+    },
+    "Token": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token"
+          }
+        }
+      }
+    },
+    "No auth": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无认证"
+          }
+        }
+      }
+    },
+    "Requires Kettu HMAC-SHA256 timestamp signature, GitHub X-Hub-Signature-256, or Gitee signature.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要 Kettu HMAC-SHA256 时间戳签名、GitHub X-Hub-Signature-256 或 Gitee 签名。"
+          }
+        }
+      }
+    },
+    "Accepts X-Codeup-Token, X-Projex-Signature, X-Gitlab-Token, X-Gitee-Token, Authorization: Bearer, a custom header, or ?token= / ?secret= (also compatible with HMAC).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持 X-Codeup-Token、X-Projex-Signature、X-Gitlab-Token、X-Gitee-Token、Authorization: Bearer、自定义请求头或 ?token= / ?secret=（同时兼容 HMAC 签名）。"
+          }
+        }
+      }
+    },
+    "Accepts requests without signature or secret verification. Anyone with this URL can trigger this Bot.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接收请求时不校验签名或密钥，任何知道此 URL 的人都能触发此 Bot。"
+          }
+        }
+      }
+    },
+    "Custom header (optional, e.g. X-Codeup-Token)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义请求头（可选，如 X-Codeup-Token）"
+          }
+        }
+      }
+    },
+    "Header name may only contain letters, digits, and hyphens (max 64 characters).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求头名称仅支持字母、数字和连字符（最多 64 个字符）。"
+          }
+        }
+      }
+    },
+    "Leave empty to accept built-in token headers, Authorization: Bearer, or ?token= / ?secret=.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留空则接受内置平台 Token 请求头、Authorization: Bearer 或 ?token= / ?secret=。"
+          }
+        }
+      }
+    },
+    "Anyone with this URL can trigger this Bot without a secret. Keep the maximum permission level as low as possible.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任何知道此 URL 的人无需密钥即可触发此 Bot，建议将最高权限级别设为最低。"
+          }
+        }
+      }
+    },
+    "Webhook token": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Webhook Token"
+          }
+        }
+      }
+    },
+    "Callback secret": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回调签名密钥"
+          }
+        }
+      }
+    },
+    "Rotate webhook token": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轮换 Webhook Token"
+          }
+        }
+      }
+    },
+    "Rotate callback secret": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轮换回调签名密钥"
+          }
+        }
+      }
+    },
+    "No-auth mode does not require a secret for incoming calls; the secret is only used to sign callback responses.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无认证模式下接收调用无需密钥，下方密钥仅用于签名回调响应。"
+          }
+        }
+      }
+    },
+    "URL with token": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "携带 Token 的 URL"
+          }
+        }
+      }
+    },
+    "Copy URL with token": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制携带 Token 的 URL"
+          }
+        }
+      }
+    },
+    "Save your webhook token": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存 Webhook Token"
+          }
+        }
+      }
+    },
+    "Webhook URL ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Webhook URL 已就绪"
+          }
+        }
+      }
+    },
+    "This token is shown only once. Send it in the %@ header, Authorization: Bearer, or ?token=.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 Token 仅显示一次。调用时可通过 %@ 请求头、Authorization: Bearer 或 ?token= 传入。"
+          }
+        }
+      }
+    },
+    "This token is shown only once. Send it in a supported token header, Authorization: Bearer, or ?token=.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 Token 仅显示一次。调用时可通过支持的 Token 请求头、Authorization: Bearer 或 ?token= 传入。"
+          }
+        }
+      }
+    },
+    "No-auth mode accepts requests to this URL without verification. Save the secret below only if you verify callback responses.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无认证模式下会直接接收发往此 URL 的请求。仅在你需要校验回调签名时才需保存下方密钥。"
+          }
+        }
+      }
+    },
+    "Default chat level": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认对话级别"
+          }
+        }
+      }
+    },
+    "Direct chats start at this default permission level; dispatched project work stays within Access.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建的 Bot 直接对话默认以此权限级别启动；派发到项目的工作仍受「访问权限」约束。"
+          }
+        }
+      }
+    },
+    "MCP tool grants (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已授权的 MCP 工具（%lld）"
+          }
+        }
+      }
+    },
+    "No MCP tools permanently allowed yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未永久允许任何 MCP 工具。"
+          }
+        }
+      }
+    },
+    "MCP tools allowed for this Bot run without asking again. Revoke any tool to require confirmation again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为此 Bot 永久允许的 MCP 工具之后运行将不再询问；撤销后下次调用会重新确认。"
+          }
+        }
+      }
+    },
+    "Allowed %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许于 %@"
+          }
+        }
+      }
+    },
+    "Always allow for this Bot": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为此 Bot 始终允许"
+          }
+        }
+      }
+    },
+    "Always allowed for this Bot": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已为此 Bot 始终允许"
+          }
+        }
+      }
+    },
+    "Always allow in this session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此会话中始终允许"
+          }
+        }
+      }
+    },
+    "Always allowed in this session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在此会话中始终允许"
+          }
+        }
+      }
+    },
+    "Register folder as project · tap to review in chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将文件夹登记为项目 · 点此在对话中处理"
+          }
+        }
+      }
+    },
+    "Register %@ as project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将 %@ 登记为项目"
+          }
+        }
+      }
+    },
+    "Register folder as project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将文件夹登记为项目"
+          }
+        }
+      }
+    },
+    "Register project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登记为项目"
+          }
+        }
+      }
+    },
+    "register %@ as a project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将 %@ 登记为项目"
+          }
+        }
+      }
+    },
+    "Add as project & allow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加为项目并允许"
+          }
+        }
+      }
+    },
+    "Add folder to grants": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加文件夹到授权"
+          }
+        }
+      }
+    },
+    "Added %@ as project & authorized (%@)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已将 %1$@ 添加为项目并授权（%2$@）"
+          }
+        }
+      }
+    },
+    "Answer in Bot chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Bot 对话中处理"
+          }
+        }
+      }
+    },
+    "%@ is running this session · Watch-only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 正在运行此会话 · 仅观看"
+          }
+        }
+      }
+    },
+    "%@ ran this session · Watch-only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 运行过此会话 · 仅观看"
+          }
+        }
+      }
+    },
+    "You can only watch here. Guide the Bot in chat or copy this session to take over.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里只能观看。可在 Bot 对话中调整方向，或复制此会话自行接管。"
+          }
+        }
+      }
+    },
+    "Runs at %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行级别：%@"
+          }
+        }
+      }
+    },
+    "Ran at %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "曾运行于：%@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
