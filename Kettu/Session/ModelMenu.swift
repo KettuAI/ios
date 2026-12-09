@@ -55,6 +55,11 @@ struct ModelMenu: View {
     case main, more, agents
   }
 
+  private enum AgentScrollID: Hashable {
+    case role(String)
+    case agent(String)
+  }
+
   private static let mainRows = 4
   private let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
@@ -261,33 +266,50 @@ struct ModelMenu: View {
   private var agents: some View {
     let list = host.agents.menuAgents.filter { $0.disabled != true }
     let shown = filtered(list) { host.agentName($0.id) }
-    let listMaxHeight = FloatingMenuLayout.scrollRegionMaxHeight(
-      cardMaxHeight: maxHeight,
-      fixedHeaderHeight: list.count > 7 ? 88 : 48,
-      fixedFooterHeight: 28
-    )
-    return VStack(alignment: .leading, spacing: 0) {
-      backRow(Text(agentTitle)) { EmptyView() }
-      // A long list of agents can be searched; a short one shows whole.
-      if list.count > 7 { SearchBox(prompt: "Search agents", text: $query, focused: $searching) }
-      ScrollView {
-        VStack(spacing: 0) {
-          let roles = shownRoles
-          if !roles.isEmpty {
-            groupHead(String(localized: "Roles"))
-            ForEach(roles) { roleRow($0) }
-            groupHead(String(localized: "Agents"))
+    let searchable = list.count > 7
+    let scrollTarget = AnyHashable(activeRole.map(AgentScrollID.role) ?? .agent(agentId))
+    // Keep header/footer chrome pinned whenever the search field is shown (so opening the keyboard
+    // never swaps view branches and drops focus) or when there is enough room for a usable list.
+    let pinChrome =
+      searchable
+      || FloatingMenuLayout.keepsPinnedChrome(
+        cardMaxHeight: maxHeight,
+        fixedChromeHeight: 76
+      )
+    return MenuMaxHeightCapLayout(maxHeight: maxHeight) {
+      VStack(alignment: .leading, spacing: 0) {
+        if pinChrome {
+          backRow(Text(agentTitle)) { EmptyView() }
+          // A long list of agents can be searched; a short one shows whole.
+          if searchable { SearchBox(prompt: "Search agents", text: $query, focused: $searching) }
+          MenuAdaptiveScroll(scrollToID: scrollTarget) {
+            agentList(shown)
           }
-          ForEach(shown) { agentRow($0) }
+          foot(agentNote.map { Text($0) } ?? Text("Agents on \(host.displayName)"))
+        } else {
+          MenuAdaptiveScroll(scrollToID: scrollTarget) {
+            backRow(Text(agentTitle)) { EmptyView() }
+            agentList(shown)
+            foot(agentNote.map { Text($0) } ?? Text("Agents on \(host.displayName)"))
+          }
         }
       }
-      .scrollBounceBehavior(.basedOnSize)
-      .frame(maxHeight: listMaxHeight)
-      .fixedSize(horizontal: false, vertical: true)
-      foot(agentNote.map { Text($0) } ?? Text("Agents on \(host.displayName)"))
+      .padding(6)
     }
-    .padding(6)
-    .frame(maxHeight: maxHeight)
+  }
+
+  @ViewBuilder private func agentList(_ shown: [AgentStatus]) -> some View {
+    let roles = shownRoles
+    if !roles.isEmpty {
+      groupHead(String(localized: "Roles"))
+      ForEach(roles) { role in
+        roleRow(role).id(AgentScrollID.role(role.ref))
+      }
+      groupHead(String(localized: "Agents"))
+    }
+    ForEach(shown) { item in
+      agentRow(item).id(AgentScrollID.agent(item.id))
+    }
   }
 
   /// A second level keeps the main level's height, so the card does not jump; the keyboard takes
