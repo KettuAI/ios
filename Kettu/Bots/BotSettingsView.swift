@@ -344,7 +344,7 @@ private struct BotBrainSettingsContent: View {
     }
   }
 
-  /// 默认对话引擎：前置至首屏，支持 Agent / Model / Effort，彻底移除残留 chatLevel。
+  /// Default chat engine: Agent, Model, Reasoning effort, and persistent Default chat level.
   private var defaultEngineSection: some View {
     let agents = host.botAgentChoices
     let agentEntry = host.agentOptions.first(where: { $0.agentId == bot.agentId })
@@ -412,10 +412,23 @@ private struct BotBrainSettingsContent: View {
         }
         .disabled(!online)
       }
+
+      Picker(
+        "Default chat level",
+        selection: Binding(
+          get: { bot.chatLevel ?? BotView.defaultChatLevel },
+          set: { onSave(BotChanges(chatLevel: $0)) }
+        )
+      ) {
+        ForEach(BotGrantLevel.allCases, id: \.self) { level in
+          Text(verbatim: BotV2Labels.grantLevelTitle(level)).tag(level)
+        }
+      }
+      .disabled(!online)
     } header: {
       Text("Default engine")
     } footer: {
-      Text("Direct chats follow the composer’s native permission mode; dispatched project work stays within Access.")
+      Text("Direct chats start at this default permission level; dispatched project work stays within Access.")
     }
   }
 
@@ -715,17 +728,15 @@ private struct BotAccessSettingsContent: View {
 
   var body: some View {
     let grants = bot.effectiveGrants
-    let hostGrants = grants.filter {
-      if case .ssh = $0 { return false }
-      return true
-    }
+    let hostGrants = grants.filter(\.isPlaceGrant)
     let sshGrants = grants.filter {
       if case .ssh = $0 { return true }
       return false
     }
+    let mcpToolGrants = grants.filter(\.isMcpToolGrant)
 
     return Group {
-      // 两层权限边界轻说明条
+      // Two-layer permission boundary overview
       Section {
         HStack(alignment: .top, spacing: 11) {
           Image(icon: .shieldCheck)
@@ -774,6 +785,22 @@ private struct BotAccessSettingsContent: View {
             grantRow(grant)
           }
         }
+      }
+
+      Section {
+        if mcpToolGrants.isEmpty {
+          Text("No MCP tools permanently allowed yet.")
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.ink3)
+        } else {
+          ForEach(mcpToolGrants) { grant in
+            mcpToolGrantRow(grant)
+          }
+        }
+      } header: {
+        Text("MCP tool grants (\(mcpToolGrants.count))")
+      } footer: {
+        Text("MCP tools allowed for this Bot run without asking again. Revoke any tool to require confirmation again.")
       }
 
       Section {
@@ -874,10 +901,49 @@ private struct BotAccessSettingsContent: View {
           BotGrantLevelPill(level: lvl, compact: true)
         }
         .disabled(!online)
+
+      case .mcpTool:
+        Button("Revoke", role: .destructive) {
+          removeGrant(grant)
+        }
+        .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
+        .buttonStyle(.plain)
+        .disabled(!online)
       }
     }
     .swipeActions(edge: .trailing) {
       Button("Remove", role: .destructive) {
+        removeGrant(grant)
+      }
+      .disabled(!online)
+    }
+  }
+
+  private func mcpToolGrantRow(_ grant: BotGrant) -> some View {
+    HStack(spacing: 10) {
+      Image(icon: .mcp)
+        .font(Typography.icon(16))
+        .foregroundStyle(Palette.iconInk)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(verbatim: grant.displayName)
+          .font(Typography.scaled(14.5, .medium, relativeTo: .callout))
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
+        Text(verbatim: grantSubtitle(grant))
+          .font(Typography.scaled(12, relativeTo: .caption))
+          .foregroundStyle(Palette.ink3)
+          .lineLimit(1)
+      }
+      Spacer(minLength: 6)
+      Button("Revoke", role: .destructive) {
+        removeGrant(grant)
+      }
+      .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
+      .buttonStyle(.plain)
+      .disabled(!online)
+    }
+    .swipeActions(edge: .trailing) {
+      Button("Revoke", role: .destructive) {
         removeGrant(grant)
       }
       .disabled(!online)
@@ -890,6 +956,7 @@ private struct BotAccessSettingsContent: View {
     case .folder: .folderOpen
     case .computer: .computer
     case .ssh: .server
+    case .mcpTool: .mcp
     }
   }
 
@@ -903,6 +970,12 @@ private struct BotAccessSettingsContent: View {
       String(localized: "Whole computer · all projects")
     case .ssh(let serverId, _, _):
       host.sshServers.first { $0.id == serverId }?.endpoint ?? serverId
+    case .mcpTool(let server, _, let grantedAt):
+      if let grantedAt, grantedAt > 0 {
+        "\(server) · \(String(localized: "Allowed \(BotV2Labels.relativeTime(Double(grantedAt)))"))"
+      } else {
+        server.isEmpty ? String(localized: "Always allow") : server
+      }
     }
   }
 
@@ -1043,7 +1116,7 @@ private struct BotTriggersSettingsContent: View {
           NavigationLink {
             BotWebhookDetailPage(host: host, botId: bot.id, webhookId: hook.id)
           } label: {
-            HStack {
+            HStack(spacing: 6) {
               VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: hook.name)
                   .font(Typography.scaled(15, .medium, relativeTo: .body))
@@ -1052,6 +1125,7 @@ private struct BotTriggersSettingsContent: View {
                   .foregroundStyle(Palette.ink3)
               }
               Spacer()
+              BotWebhookAuthModePill(mode: hook.authMode)
               BotGrantLevelPill(level: hook.maxLevel, compact: true)
               if !hook.enabled {
                 BotMiniTag("Off")

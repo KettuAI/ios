@@ -97,6 +97,8 @@ final class SessionModel {
   var switchSummarize = false
   /// The last request that failed, said over the composer or the dock until it is closed.
   var actionFailure: ActionFailure?
+  /// Tracks whether an older host rejected direct `bot_work` approval with `restricted` without a usable fallback.
+  var botWorkDirectRestricted = false
   /// A session forked from this one, to open.
   var forked: String?
   /// The pictures and videos the viewer shows over the conversation.
@@ -349,7 +351,12 @@ final class SessionModel {
     if firstEntryId != entries.first?.id { firstEntryId = entries.first?.id }
     let facts = turns.turns.map(\.facts)
     let requests = facts.flatMap(\.requests)
-    if self.requests != requests { self.requests = requests }
+    if self.requests != requests {
+      self.requests = requests
+      if requests.isEmpty && botWorkDirectRestricted {
+        botWorkDirectRestricted = false
+      }
+    }
     let plan = facts.last { $0.plan != nil }?.plan
     if latestPlan != plan { latestPlan = plan }
     let users = facts.reduce(0) { $0 + $1.users }

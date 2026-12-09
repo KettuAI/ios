@@ -372,6 +372,12 @@ public enum PermissionRisk: String, Codable, Hashable, Sendable {
   }
 }
 
+/// Kettu-synthesized option id for session-scoped "Always allow in this session".
+public let kettuAllowSessionOptionId = "__kettu_allow_session__"
+
+/// Kettu-synthesized option id for Bot-scoped persistent MCP tool authorization ("Always allow for this Bot").
+public let kettuAllowBotMcpOptionId = "__kettu_allow_bot_mcp__"
+
 public struct PendingPermission: Codable, Hashable, Sendable {
   public struct Option: Codable, Hashable, Sendable, Identifiable {
     public var id: String

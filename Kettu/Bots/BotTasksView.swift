@@ -596,6 +596,13 @@ struct BotTasksView: View {
             Text("\(ask.hostName) · \(BotV2Labels.sshLevelTitle(ssh.level))")
               .font(Typography.scaled(12.5, relativeTo: .caption))
               .foregroundStyle(Palette.ink2)
+          } else if ask.registerProjectOnly {
+            Text(ask.projectName ?? ask.hostName)
+              .font(Typography.scaled(14.5, .semibold, relativeTo: .callout))
+              .foregroundStyle(Palette.ink)
+            Text("Register folder as project · tap to review in chat")
+              .font(Typography.scaled(12.5, relativeTo: .caption))
+              .foregroundStyle(Palette.ink2)
           } else {
             Text(ask.projectName ?? ask.hostName)
               .font(Typography.scaled(14.5, .semibold, relativeTo: .callout))

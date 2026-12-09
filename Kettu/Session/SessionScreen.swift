@@ -543,6 +543,10 @@ struct SessionScreen: View {
         listScroller: listScroller
       )
     )
+    .environment(
+      \.requestAnswerer,
+      thread.session.origin == .botWork ? BotWorkApprovalContext.resolve(model: model, app: app).answerer : nil
+    )
     .modifier(
       SessionListScrollModifier(
         scrollState: scrollState,
@@ -632,8 +636,14 @@ struct SessionScreen: View {
         } else if thread.session.heldOutside == true {
           HeldOutsideBar()
         } else if thread.session.origin == .botWork {
-          // Bot 工作会话严格只读，禁止弹出 RequestDock 对 workSessionId 直接审批。
-          BotWorkReadOnlyBar(model: model, session: thread.session)
+          let approval = BotWorkApprovalContext.resolve(model: model, app: app)
+          if case .direct = approval.route, let request = botWorkDockRequest {
+            dock(request, answerer: approval.answerer, allowReplyInstead: false)
+              .environment(\.requestAnswerer, approval.answerer)
+              .transition(.move(edge: .bottom).combined(with: .opacity))
+          } else {
+            BotWorkReadOnlyBar(model: model, session: thread.session)
+          }
         } else if let request = model.dockRequest, !model.replyingInstead {
           dock(request)
             .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -645,6 +655,7 @@ struct SessionScreen: View {
         }
       }
       .animation(.easeOut(duration: 0.22), value: model.dockRequest?.id)
+      .animation(.easeOut(duration: 0.22), value: model.botWorkDirectRestricted)
       .animation(.easeOut(duration: 0.22), value: model.replyingInstead)
       .onChange(of: model.dockRequests.map(\.id)) { old, new in
         // A new request brings the dock back over a reply being written.
@@ -659,40 +670,64 @@ struct SessionScreen: View {
     .frame(maxWidth: .infinity)
   }
 
-  /// Whether the session's requests are answered in the dock: not for a sub-agent, whose requests
-  /// are answered on their cards, nor for a read-only Bot work session, nor where the bottom holds no composer.
-  private func docks(_ session: SessionView) -> Bool {
-    session.origin != .subagent && session.origin != .botWork && !model.host.isArchived(model.id)
-      && summary?.worktree?.state != "gone" && session.status != .authRequired
+  /// Pending approval request eligible for direct in-place approval in a `bot_work` session.
+  private var botWorkDockRequest: OpenRequest? {
+    guard let request = model.dockRequest else { return nil }
+    switch request {
+    case .permission, .questions, .plan, .mcpAsk: return request
+    default: return nil
+    }
   }
 
-  private func dock(_ request: OpenRequest) -> some View {
+  /// Whether the session's requests are answered in the dock: not for a sub-agent, whose requests
+  /// are answered on their cards, nor where the bottom holds no composer. In `bot_work`, docks only
+  /// when an escalated approval is actively being answered directly in place.
+  private func docks(_ session: SessionView) -> Bool {
+    guard session.origin != .subagent, !model.host.isArchived(model.id),
+      summary?.worktree?.state != "gone", session.status != .authRequired
+    else { return false }
+    if session.origin == .botWork {
+      guard botWorkDockRequest != nil else { return false }
+      if case .direct = BotWorkApprovalContext.resolve(model: model, app: app).route {
+        return true
+      }
+      return false
+    }
+    return true
+  }
+
+  private func dock(
+    _ request: OpenRequest, answerer: RequestAnswerer? = nil, allowReplyInstead: Bool = true
+  ) -> some View {
     let open = model.dockRequests
     let index = open.firstIndex { $0.id == request.id } ?? 0
     return RequestDock(
-      request: request, answerer: model.answerer, agentName: model.agentName,
+      request: request, answerer: answerer ?? model.answerer, agentName: model.agentName,
       computer: model.host.displayName, folder: model.folder, drafts: model.requestDrafts,
       page: (index, open.count),
       turnPage: { by in withAnimation(.easeOut(duration: 0.2)) { model.turnDock(by) } },
-      replyInstead: replyAnswers(request)
+      replyInstead: (allowReplyInstead && replyAnswers(request))
         ? { withAnimation(.easeOut(duration: 0.22)) { model.replyingInstead = true } } : nil,
-      connected: model.host.state.isConnected,
-      own: { ownDock($0) }
+      connected: (answerer ?? model.answerer).host.state.isConnected,
+      own: { ownDock($0, answerer: answerer) }
     )
     .id(request.id)
     .padding(.bottom, 4)
   }
 
   /// The docks of the requests whose cards hold fields of their own.
-  private func ownDock(_ request: OpenRequest) -> AnyView? {
+  private func ownDock(_ request: OpenRequest, answerer: RequestAnswerer? = nil) -> AnyView? {
     switch request {
     case .mcpAsk(let tool):
       switch tool.permission?.elicitation {
       case .form(let server, let message, let fields):
         AnyView(
-          ElicitationFormCard(tool: tool, server: server, message: message, fields: fields, model: model, dock: true))
+          ElicitationFormCard(tool: tool, server: server, message: message, fields: fields, model: model, dock: true)
+            .environment(\.requestAnswerer, answerer))
       case .url(let server, let message, let url):
-        AnyView(ElicitationLinkCard(tool: tool, server: server, message: message, url: url, model: model, dock: true))
+        AnyView(
+          ElicitationLinkCard(tool: tool, server: server, message: message, url: url, model: model, dock: true)
+            .environment(\.requestAnswerer, answerer))
       default: nil
       }
     case .publish(let entry): AnyView(PublishCard(entry: entry, model: model, dock: true))

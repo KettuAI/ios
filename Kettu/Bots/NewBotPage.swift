@@ -142,6 +142,8 @@ struct NewBotPage: View {
             switch grant {
             case .ssh(_, _, let lvl):
               BotSshLevelPill(level: lvl)
+            case .mcpTool:
+              BotMiniTag("Always allow")
             case .project(_, _, _, _, let lvl), .folder(_, _, _, _, let lvl), .computer(_, _, let lvl):
               BotGrantLevelPill(level: lvl, compact: true)
             }
