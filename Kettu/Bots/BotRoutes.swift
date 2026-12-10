@@ -26,7 +26,7 @@ struct BotPanelRoute: Hashable, Codable {
       switch self {
       case .tasks: "Tasks"
       case .memory: "Memory"
-      case .space: "Workspace"
+      case .space: "Files"
       }
     }
 

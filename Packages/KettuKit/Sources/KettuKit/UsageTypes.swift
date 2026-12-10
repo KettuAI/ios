@@ -1038,8 +1038,8 @@ public enum UsageRange: Hashable, Sendable {
   case custom(from: Double, to: Double)
 
   public static let presets: [UsageRange] = [.days(1), .days(7), .days(30), .days(90), .days(365), .all]
-  /// The ranges a phone's segmented control has room for; the rest are in the calendar's sheet.
-  public static let segments: [UsageRange] = [.days(1), .days(7), .days(30), .days(90), .days(365)]
+  /// The six quick ranges filling the Usage range bar (`Today · 7d · 30d · 90d · 1y · All`).
+  public static let segments: [UsageRange] = [.days(1), .days(7), .days(30), .days(90), .days(365), .all]
 }
 
 /// Local days as [from, to): day starts, `to` the day after the last.

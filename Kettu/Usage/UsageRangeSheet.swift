@@ -110,7 +110,7 @@ struct UsageRangeSheet: View {
       return .custom(from: item?.from ?? today, to: item?.to ?? today)
     }
     let items: [(LocalizedStringKey, UsageRange)] = [
-      ("90 days", .days(90)), ("A year", .days(365)), ("All time", .all), ("Yesterday", period(.yesterday)),
+      ("Yesterday", period(.yesterday)),
       ("This week", period(.thisWeek)), ("Last week", period(.lastWeek)), ("This month", period(.thisMonth)),
       ("Last month", period(.lastMonth)), ("This year", period(.thisYear)),
     ]

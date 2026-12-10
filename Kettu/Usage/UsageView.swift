@@ -67,7 +67,8 @@ struct UsageView: View {
     .modifier(
       UsageBars(
         pushed: pushed, host: pushed && hosts.count == 1 ? hosts.first : nil,
-        busy: model.readingLimits || model.syncing
+        busy: model.readingLimits || model.syncing,
+        canRefresh: !live.isEmpty
       ) {
         Task { await model.refresh(live) }
       }
@@ -231,7 +232,9 @@ private struct UsageBars: ViewModifier {
   let host: HostModel?
   /// Reading the limits or syncing the logs.
   let busy: Bool
+  let canRefresh: Bool
   let refresh: () -> Void
+  @Environment(AppModel.self) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
 
   func body(content: Content) -> some View {
@@ -248,11 +251,19 @@ private struct UsageBars: ViewModifier {
         .toolbar {
           AccountToolbarItem()
           ToolbarItem(placement: .topBarTrailing) { barButton }
+          ToolbarItem(placement: .topBarTrailing) {
+            Button {
+              app.open(.search)
+            } label: {
+              Image(icon: .search)
+            }
+            .accessibilityLabel("Search")
+          }
         }
     } else {
       content.tabTopBar {
         GlassButton(action: refresh) { face }
-          .disabled(busy)
+          .disabled(busy || !canRefresh)
           .accessibilityLabel("Refresh")
           .accessibilityHint("Reads the plan limits again and syncs the agents' logs")
       }
@@ -261,7 +272,7 @@ private struct UsageBars: ViewModifier {
 
   private var barButton: some View {
     Button(action: refresh) { face }
-      .disabled(busy)
+      .disabled(busy || !canRefresh)
       .accessibilityLabel("Refresh")
       .accessibilityHint("Reads the plan limits again and syncs the agents' logs")
   }
@@ -307,9 +318,10 @@ private struct UsageHello: View {
   @AppStorage(PlanLimitDisplayMode.storageKey) private var displayMode = PlanLimitDisplayMode.used
 
   var body: some View {
-    let totals = hosts.compactMap { model.todayTotal($0.id) }
+    let anyOnline = hosts.contains { $0.state.isConnected }
+    let totals = hosts.filter { $0.state.isConnected }.compactMap { model.todayTotal($0.id) }
     let tokens = totals.reduce(0) { $0 + $1.total }
-    TabHello(title: title(totals: totals, tokens: tokens)) {
+    TabHello(title: title(anyOnline: anyOnline, totals: totals, tokens: tokens)) {
       TimelineView(.periodic(from: .now, by: 60)) { context in
         if let fullest = fullest(now: context.date.timeIntervalSince1970 * 1000) {
           HStack(spacing: 5) {
@@ -335,11 +347,12 @@ private struct UsageHello: View {
     .padding(.top, 6)
   }
 
-  private func title(totals: [UsageTotal], tokens: Int) -> Text {
+  private func title(anyOnline: Bool, totals: [UsageTotal], tokens: Int) -> Text {
+    guard anyOnline else {
+      return Text("No computer is online").foregroundStyle(Palette.ink3)
+    }
     if totals.isEmpty {
-      return hosts.contains(where: { $0.state.isConnected })
-        ? Text("Reading today's usage…").foregroundStyle(Palette.ink3)
-        : Text("No computer is online").foregroundStyle(Palette.ink3)
+      return Text("Reading today's usage…").foregroundStyle(Palette.ink3)
     }
     return tokens == 0 ? Text("Nothing used today") : Text("\(UsageFormat.count(tokens)) tokens today")
   }
@@ -493,12 +506,12 @@ final class UsagePageModel {
   /// Resolves the page for `hosts` synchronously before `.task(id:)` executes `open(_:)`, so
   /// switching to an offline host never renders the previous online host's charts for a frame.
   func displayPage(for hosts: [HostModel]) -> UsagePage? {
-    activeHostKey == Self.hostKey(hosts) ? page : Self.savedMerge(for: hosts).page
+    activeHostKey == Self.hostKey(hosts) ? page : Self.savedMerge(for: hosts, range: range).page
   }
 
   /// Resolves the usage status for `hosts` synchronously across host switches.
   func displayStatus(for hosts: [HostModel]) -> UsageStatus? {
-    activeHostKey == Self.hostKey(hosts) ? status : Self.savedMerge(for: hosts).status
+    activeHostKey == Self.hostKey(hosts) ? status : Self.savedMerge(for: hosts, range: range).status
   }
 
   /// Resolves the error banner for `hosts` synchronously across host switches.
@@ -513,7 +526,7 @@ final class UsagePageModel {
 
   /// Resolves per-host used agent lists synchronously across host switches.
   func displayUsed(for hosts: [HostModel]) -> [String: [String]] {
-    activeHostKey == Self.hostKey(hosts) ? used : Self.savedMerge(for: hosts).used
+    activeHostKey == Self.hostKey(hosts) ? used : Self.savedMerge(for: hosts, range: range).used
   }
 
   private static func hostSlots(_ hosts: [HostModel]) -> [UsageHostSlot] {
@@ -524,14 +537,33 @@ final class UsagePageModel {
     UsagePageMerge.hostKey(hostSlots(hosts))
   }
 
-  private static func savedMerge(for hosts: [HostModel]) -> UsagePageMerge.Result {
+  private static func savedMerge(for hosts: [HostModel], range: UsageRange) -> UsagePageMerge.Result {
+    let allOffline = !hosts.contains { $0.state.isConnected }
     var savedPages: [String: UsagePage] = [:]
     var savedStatuses: [String: UsageStatus] = [:]
     for host in hosts {
-      savedPages[host.id] = saved[host.id]?.page
+      if let cached = saved[host.id]?.page {
+        savedPages[host.id] = allOffline ? offlineCachedPage(from: cached, range: range) : cached
+      }
       savedStatuses[host.id] = saved[host.id]?.status
     }
     return UsagePageMerge.merge(hosts: hostSlots(hosts), pages: savedPages, statuses: savedStatuses, latest: nil)
+  }
+
+  /// Re-slices a cached page's 53-week daily array when every selected computer is offline,
+  /// defaulting `.days(1)` to a 7-day cached view so yesterday's figures are never shown as "Today".
+  private static func offlineCachedPage(from saved: UsagePage, range: UsageRange) -> UsagePage {
+    let effective = range == .days(1) ? .days(7) : range
+    let sliced = saved.calendar.range(effective, today: saved.today, first: saved.summary.first)
+    return UsagePage(
+      calendar: saved.calendar,
+      today: saved.today,
+      starts: saved.starts,
+      range: sliced,
+      summary: saved.summary,
+      hours: nil,
+      clock: saved.clock
+    )
   }
 
   /// Shows what was last read of the hosts, then reads those online again and follows their
@@ -554,12 +586,18 @@ final class UsagePageModel {
     caughtUp = [:]
     latest = nil
     selected = nil
+    let live = hosts.filter { $0.state.isConnected }
+    let allOffline = live.isEmpty
+    if allOffline && range == .days(1) {
+      range = .days(7)
+    }
     for host in hosts {
-      pages[host.id] = Self.saved[host.id]?.page
+      if let cached = Self.saved[host.id]?.page {
+        pages[host.id] = allOffline ? Self.offlineCachedPage(from: cached, range: range) : cached
+      }
       statuses[host.id] = Self.saved[host.id]?.status
     }
     show()
-    let live = hosts.filter { $0.state.isConnected }
     guard !live.isEmpty else { return }
     // The page opens again each time a connection comes or goes; the limits are not asked each time.
     let due = live.filter { host in Self.limitsAsked[host.id].map { Date.now.timeIntervalSince($0) > 60 } ?? true }
@@ -691,11 +729,22 @@ final class UsagePageModel {
     self.today[host.id] = Today(day: today, total: total)
   }
 
-  /// Reads the figures for the filters from the hosts online.
+  /// Reads the figures for the filters from the hosts online, or re-slices cached figures when all
+  /// selected hosts are offline.
   func load(_ hosts: [HostModel]) {
     self.hosts = hosts
     caughtUp = [:]
-    for host in hosts where host.state.isConnected { read(host) }
+    let live = hosts.filter { $0.state.isConnected }
+    if live.isEmpty {
+      for host in hosts {
+        if let cached = Self.saved[host.id]?.page {
+          pages[host.id] = Self.offlineCachedPage(from: cached, range: range)
+        }
+      }
+      show()
+      return
+    }
+    for host in live { read(host) }
   }
 
   /// Reads a host's figures for the filters: at once when none is under way, otherwise once more

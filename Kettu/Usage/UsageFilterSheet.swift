@@ -69,7 +69,7 @@ struct UsageFilterSheet: View {
   private var agents: [String] { model.displayPage(for: hosts)?.summary.agents ?? [] }
 
   private var computers: some View {
-    let all = app.hosts.compactMap { model.todayTotal($0.id) }
+    let all = app.hosts.filter { $0.state.isConnected }.compactMap { model.todayTotal($0.id) }
     return OptionList {
       OptionRow(
         on: app.hostFilter == nil, value: all.isEmpty ? "—" : UsageFormat.count(all.reduce(0) { $0 + $1.total })
