@@ -16,8 +16,11 @@ struct SwarmLiveDock: View {
 
   var body: some View {
     Group {
-      if let snapshot = swarm.snapshot, snapshot.status != .done || !snapshot.activeMembers.isEmpty {
+      if let snapshot = swarm.snapshot ?? session.thread?.swarm,
+        snapshot.status != .done || !snapshot.activeMembers.isEmpty
+      {
         dockCard(snapshot)
+          .padding(.bottom, 6)
       }
     }
     .task { await swarm.follow() }

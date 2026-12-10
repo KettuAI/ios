@@ -14,11 +14,14 @@ struct ComposerArea: View {
   var botContext: BotChatHeaderContext? = nil
   /// 真实底部停靠键盘观察器，用于控制托盘底行与排队栈的折叠态，避免无键盘时因焦点滞留误隐藏主机与项目信息。
   var keyboard: KeyboardInsetObserver? = nil
+  /// Whether the enclosing `SessionScreen` is currently visible and should accept hardware keyboard shortcuts.
+  var isActiveScreen: Bool = true
   @State private var focused = false
   @State private var highlighted = 0
   @State private var choosingPhotos = false
   @State private var takingPhoto = false
   @State private var choosingFiles = false
+  @State private var attachDialogOpen = false
   @State private var card: ComposerCard?
   /// Model & agent picker bottom sheet state (`g3-session/model.html`).
   @State private var modelSheetOpen = false
@@ -198,6 +201,36 @@ struct ComposerArea: View {
     .attachmentPickers(model.attachments, photos: $choosingPhotos, camera: $takingPhoto, files: $choosingFiles)
     .onChange(of: model.choosingAgent) { _, asked in
       if asked { openModelMenu() }
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .kettuAddFiles)) { _ in
+      guard isActiveScreen, connected, model.attachments.canAttach else { return }
+      choosingFiles = true
+    }
+    .onReceive(NotificationCenter.default.publisher(for: .kettuOpenAttachMenu)) { _ in
+      guard isActiveScreen, connected else { return }
+      attachDialogOpen = true
+    }
+    .confirmationDialog("Attach", isPresented: $attachDialogOpen, titleVisibility: .hidden) {
+      if model.attachments.canAttach {
+        Button("Photos") { choosingPhotos = true }
+        if CameraPicker.isAvailable {
+          Button("Take photo") { takingPhoto = true }
+        }
+        Button("Choose files") { choosingFiles = true }
+      }
+      if let mentionAction {
+        Button("Mention", action: mentionAction)
+      }
+      if let commandAction {
+        Button("Commands", action: commandAction)
+      }
+      if let historyAction {
+        Button("History", action: historyAction)
+      }
+      if session.sideChat != nil {
+        Button("Side chat") { model.sideChatOpen = true }
+      }
+      Button("Cancel", role: .cancel) {}
     }
   }
 

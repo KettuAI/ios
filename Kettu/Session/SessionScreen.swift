@@ -27,6 +27,7 @@ struct SessionScreen: View {
   @Environment(\.dismiss) private var dismiss
   @Environment(\.inSplitLayout) private var inSplitLayout
   @Environment(\.splitSidebarVisible) private var splitSidebarVisible
+  @Environment(\.tabletWorkbench) private var tabletWorkbench
   @Namespace private var mediaZoom
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   /// The bar's menu that is open over the page: the session's, under the title, or the panel's.
@@ -108,6 +109,8 @@ struct SessionScreen: View {
   @State private var branchesSheetOpen = false
   @State private var exportSheetOpen = false
   @State private var delegateSheetOpen = false
+  @State private var workbenchSheetOpen = false
+  @State private var isActiveScreen = false
   @State private var forkChoice: ForkChoiceTarget?
   @State private var nativeBranchCount: Int?
   @Environment(\.taskBelow) private var taskBelow
@@ -263,7 +266,7 @@ struct SessionScreen: View {
     if let onOpenSwarmPanel {
       onOpenSwarmPanel()
     } else {
-      open(.subSessions)
+      openWorkbench(.swarm)
     }
   }
 
@@ -271,7 +274,7 @@ struct SessionScreen: View {
     if let onOpenComputerPanel {
       onOpenComputerPanel()
     } else {
-      open(.surfaces)
+      openWorkbench(.computer)
     }
   }
 
@@ -362,7 +365,7 @@ struct SessionScreen: View {
       ToolbarItem(placement: .topBarTrailing) {
         if let botHeader {
           BotNavTrailingActions(context: botHeader)
-        } else {
+        } else if !(tabletWorkbench?.isOpen == true && tabletWorkbench?.isDocked == true) {
           panelButton
         }
       }
@@ -443,15 +446,28 @@ struct SessionScreen: View {
         track: track,
         drawnLive: drawnLive,
         supportsNativeBranches: supportsNativeBranches,
+        panelSummary: panelSummary,
         outlineSheetOpen: $outlineSheetOpen,
         branchesSheetOpen: $branchesSheetOpen,
         exportSheetOpen: $exportSheetOpen,
         delegateSheetOpen: $delegateSheetOpen,
+        workbenchSheetOpen: $workbenchSheetOpen,
         forkChoice: $forkChoice,
         nativeBranchCount: $nativeBranchCount,
         toast: $toast,
         messageTime: messageTime,
-        reveal: reveal
+        reveal: reveal,
+        openWorkbench: openWorkbench
+      )
+    )
+    .modifier(
+      SessionKeyboardShortcutsModifier(
+        model: model,
+        isActiveScreen: isActiveScreen,
+        hasTabletWorkbench: tabletWorkbench != nil,
+        outlineSheetOpen: $outlineSheetOpen,
+        closeFind: closeFind,
+        openWorkbench: openWorkbench
       )
     )
     .modifier(
@@ -483,6 +499,7 @@ struct SessionScreen: View {
         mediaZoom: mediaZoom,
         deleting: $deleting,
         onWindowPresence: { inWindow in
+          isActiveScreen = inWindow
           if inWindow {
             app.sessionFocused(screen, ref: ref)
             keyboard.scheduleReconcile()
@@ -831,10 +848,14 @@ struct SessionScreen: View {
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else {
           VStack(spacing: 0) {
-            if let swarm = thread.swarm {
-              SwarmLiveDockSlot(swarm: swarm, customDock: swarmLiveDock, onOpenSwarm: openSwarmPanel)
+            if let swarmLiveDock, thread.swarm != nil {
+              swarmLiveDock
+            } else {
+              SwarmLiveDock(session: model, onOpen: openSwarmPanel)
             }
-            ComposerArea(model: model, session: thread.session, botContext: botHeader, keyboard: keyboard)
+            ComposerArea(
+              model: model, session: thread.session, botContext: botHeader, keyboard: keyboard,
+              isActiveScreen: isActiveScreen)
           }
         }
       }
@@ -1245,17 +1266,27 @@ struct SessionScreen: View {
     withAnimation(.easeOut(duration: 0.15)) { menu = nil }
   }
 
-  /// The panel button; a long press opens the part last used.
+  /// The panel button; on iPad toggles Column 3 Workbench, on iPhone opens `SessionWorkbenchSheet`.
+  /// A long press opens the part last used.
   private var panelButton: some View {
     Button {
-      toggle(.panel)
+      if let tabletWorkbench {
+        planOpen = false
+        menu = nil
+        tabletWorkbench.toggle()
+      } else {
+        planOpen = false
+        menu = nil
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        workbenchSheetOpen = true
+      }
     } label: {
       PanelButtonLabel(dot: panelSummary.hasNew)
     }
     .simultaneousGesture(
       LongPressGesture(minimumDuration: 0.5).onEnded { _ in openLastPart() }
     )
-    .accessibilityLabel("Side panel")
+    .accessibilityLabel("Workbench")
     .accessibilityAction(named: Text("Open the last part used")) { openLastPart() }
   }
 
@@ -1305,9 +1336,17 @@ struct SessionScreen: View {
   }
 
   private func open(_ item: SessionPanel) {
-    item.remember(on: model.host.id)
-    panelSummary.opened(item)
-    app.open(.sessionPanel(ref, item))
+    openWorkbench(item.workbenchPanel)
+  }
+
+  private func openWorkbench(_ panel: WorkbenchPanel) {
+    panelSummary.opened(panel)
+    if let legacy = panel.legacyPanel { legacy.remember(on: model.host.id) }
+    if let tabletWorkbench {
+      tabletWorkbench.open(panel)
+    } else {
+      app.open(.workbenchPanel(ref, panel))
+    }
   }
 
   private var panels: [SessionPanel] {
@@ -2283,7 +2322,7 @@ private struct SessionSecondarySheetsModifier: ViewModifier {
   }
 }
 
-/// Extended session sheets (Outline, Native Branches, Export, Delegate, Fork Choice).
+/// Extended session sheets (Workbench, Outline, Native Branches, Export, Delegate, Fork Choice).
 private struct SessionExtendedSheetsModifier: ViewModifier {
   let model: SessionModel
   let app: AppModel
@@ -2291,18 +2330,52 @@ private struct SessionExtendedSheetsModifier: ViewModifier {
   let track: OutlineTrack
   let drawnLive: String?
   let supportsNativeBranches: Bool
+  let panelSummary: PanelSummary
   @Binding var outlineSheetOpen: Bool
   @Binding var branchesSheetOpen: Bool
   @Binding var exportSheetOpen: Bool
   @Binding var delegateSheetOpen: Bool
+  @Binding var workbenchSheetOpen: Bool
   @Binding var forkChoice: ForkChoiceTarget?
   @Binding var nativeBranchCount: Int?
   @Binding var toast: MarketToast?
   let messageTime: (String) -> Double?
   let reveal: (String, Int?) -> Void
+  let openWorkbench: (WorkbenchPanel) -> Void
 
   func body(content: Content) -> some View {
     content
+      .sheet(isPresented: $workbenchSheetOpen) {
+        SessionWorkbenchSheet(
+          session: model,
+          summary: panelSummary,
+          onOpenPanel: { panel in
+            openWorkbench(panel)
+          },
+          onSideChat: {
+            model.sideChatOpen = true
+          },
+          onOutline: {
+            outlineSheetOpen = true
+          },
+          onFind: {
+            withAnimation(.easeOut(duration: 0.18)) { model.finding = true }
+          },
+          onInfo: {
+            model.infoOpen = true
+          },
+          onOpenMarketplace: {
+            app.open(.marketplace(hostId: model.host.id, tab: .plugins))
+          },
+          onOpenMemberSession: { memberSessionId in
+            app.open(.session(SessionRef(hostId: model.host.id, sessionId: memberSessionId)))
+          },
+          onPrefillCoordinator: { prompt in
+            model.draft = prompt
+            model.focusComposer = true
+          }
+        )
+      }
       .sheet(isPresented: $outlineSheetOpen) {
         SessionOutlineSheet(
           rows: outline.rows,
@@ -2341,6 +2414,56 @@ private struct SessionExtendedSheetsModifier: ViewModifier {
         if let result = try? await model.host.client.branches(model.id), !result.nodes.isEmpty {
           nativeBranchCount = result.nodes.count
         }
+      }
+  }
+}
+
+/// Wires iPadOS/iOS hardware keyboard shortcut notifications to the active `SessionScreen`.
+private struct SessionKeyboardShortcutsModifier: ViewModifier {
+  let model: SessionModel
+  let isActiveScreen: Bool
+  let hasTabletWorkbench: Bool
+  @Binding var outlineSheetOpen: Bool
+  let closeFind: () -> Void
+  let openWorkbench: (WorkbenchPanel) -> Void
+
+  func body(content: Content) -> some View {
+    content
+      .onReceive(NotificationCenter.default.publisher(for: .kettuFocusComposer)) { _ in
+        guard isActiveScreen else { return }
+        model.focusComposer = true
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .kettuToggleFind)) { _ in
+        guard isActiveScreen else { return }
+        if model.finding {
+          closeFind()
+        } else {
+          withAnimation(.easeOut(duration: 0.18)) { model.finding = true }
+        }
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .kettuStopSession)) { _ in
+        guard isActiveScreen, model.session?.status.isRunning == true else { return }
+        model.stop()
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .kettuToggleSideChat)) { _ in
+        guard isActiveScreen, model.session?.sideChat != nil else { return }
+        model.sideChatOpen.toggle()
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .kettuToggleTerminal)) { _ in
+        guard isActiveScreen, !hasTabletWorkbench else { return }
+        openWorkbench(.terminal)
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .kettuNewTerminal)) { _ in
+        guard isActiveScreen, !hasTabletWorkbench else { return }
+        openWorkbench(.terminal)
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .kettuJumpToMessage)) { _ in
+        guard isActiveScreen else { return }
+        outlineSheetOpen.toggle()
+      }
+      .onReceive(NotificationCenter.default.publisher(for: .kettuShowSessionInfo)) { _ in
+        guard isActiveScreen else { return }
+        model.infoOpen = true
       }
   }
 }

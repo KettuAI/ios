@@ -397,6 +397,16 @@
         }
       }
     },
+    "%@ and %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 与 %2$@"
+          }
+        }
+      }
+    },
     "%@ and %@ have each gained commits. Please rebase %@ onto %@ and resolve any conflicts.": {
       "localizations": {
         "zh-Hans": {
@@ -999,16 +1009,16 @@
     },
     "%@ free (disk space)": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ 可用"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%@ free"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 可用"
           }
         }
       }
@@ -4191,12 +4201,6 @@
     },
     "%@ · %lld tools": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ · %2$lld 个工具"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -4223,6 +4227,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld 个工具"
           }
         }
       }
@@ -4283,6 +4293,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ · 输入时不显示，%2$@ 也看不到"
+          }
+        }
+      }
+    },
+    "%@ · Official relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 官方中继"
           }
         }
       }
@@ -5170,12 +5190,6 @@
     },
     "%lld active days": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 天有用量"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -5193,17 +5207,17 @@
               }
             }
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 天有用量"
+          }
         }
       }
     },
     "%lld active hours": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个活跃小时"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -5220,6 +5234,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个活跃小时"
           }
         }
       }
@@ -5256,12 +5276,6 @@
     },
     "%lld agents": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个智能体"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -5278,6 +5292,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个智能体"
           }
         }
       }
@@ -5514,12 +5534,6 @@
     },
     "%lld commits": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个提交"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -5536,6 +5550,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个提交"
           }
         }
       }
@@ -5598,12 +5618,6 @@
     },
     "%lld cores": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 核"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -5620,6 +5634,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 核"
           }
         }
       }
@@ -5760,12 +5780,6 @@
     },
     "%lld entries changed outside Kettu": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个条目在 Kettu 之外被改过"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -5782,6 +5796,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个条目在 Kettu 之外被改过"
           }
         }
       }
@@ -6058,12 +6078,6 @@
     },
     "%lld installs": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 次安装"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -6080,6 +6094,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 次安装"
           }
         }
       }
@@ -6114,12 +6134,6 @@
     },
     "%lld items": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 项"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -6136,6 +6150,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 项"
           }
         }
       }
@@ -6698,12 +6718,6 @@
     },
     "%lld others": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "其他 %lld 项"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -6720,6 +6734,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他 %lld 项"
           }
         }
       }
@@ -6766,12 +6786,6 @@
     },
     "%lld people have it installed and get it on their next update. Nothing uploads until you tap Publish.": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 人装了它，会在下次更新时收到。点发布之前什么都不会上传。"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -6788,6 +6802,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 人装了它，会在下次更新时收到。点发布之前什么都不会上传。"
           }
         }
       }
@@ -6880,12 +6900,6 @@
     },
     "%lld rate-limit resets": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 次限额重置"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -6902,6 +6916,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 次限额重置"
           }
         }
       }
@@ -7028,12 +7048,6 @@
     },
     "%lld resets": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 次重置"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -7050,6 +7064,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 次重置"
           }
         }
       }
@@ -7100,12 +7120,6 @@
     },
     "%lld running sessions stop.": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个运行中的会话会停止。"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -7122,6 +7136,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个运行中的会话会停止。"
           }
         }
       }
@@ -7148,12 +7168,6 @@
     },
     "%lld seconds": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 秒"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -7170,6 +7184,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 秒"
           }
         }
       }
@@ -7216,12 +7236,6 @@
     },
     "%lld servers through Kettu": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "经过 Kettu 的 %lld 个服务器"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -7239,43 +7253,23 @@
               }
             }
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "经过 Kettu 的 %lld 个服务器"
+          }
         }
       }
     },
     "%lld sessions from %lld agents": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "来自 %2$lld 个智能体的 %1$lld 个会话"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%#@sessions@ from %#@agents@"
           },
           "substitutions": {
-            "sessions": {
-              "argNum": 1,
-              "formatSpecifier": "lld",
-              "variations": {
-                "plural": {
-                  "one": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%arg session"
-                    }
-                  },
-                  "other": {
-                    "stringUnit": {
-                      "state": "translated",
-                      "value": "%arg sessions"
-                    }
-                  }
-                }
-              }
-            },
             "agents": {
               "argNum": 2,
               "formatSpecifier": "lld",
@@ -7295,7 +7289,33 @@
                   }
                 }
               }
+            },
+            "sessions": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg session"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg sessions"
+                    }
+                  }
+                }
+              }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %2$lld 个智能体的 %1$lld 个会话"
           }
         }
       }
@@ -7360,12 +7380,6 @@
     },
     "%lld skills, handed with the server": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个 Skill，随服务器一起交给智能体"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -7382,6 +7396,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个 Skill，随服务器一起交给智能体"
           }
         }
       }
@@ -7566,12 +7586,6 @@
     },
     "%lld tools changed": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个工具有变化"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -7589,17 +7603,17 @@
               }
             }
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个工具有变化"
+          }
         }
       }
     },
     "%lld tools changed on %@. Each agent runs this server itself, so Kettu cannot hold them back.": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld 个工具在 %2$@ 变了。这个服务器由各个智能体自己跑，Kettu 拦不住。"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -7627,17 +7641,17 @@
               }
             }
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个工具在 %2$@ 变了。这个服务器由各个智能体自己跑，Kettu 拦不住。"
+          }
         }
       }
     },
     "%lld tools changed on %@. Their source is trusted, so agents already have them.": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld 个工具在 %2$@ 变了。来源可信，只提示，智能体照常能用。"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -7665,17 +7679,17 @@
               }
             }
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个工具在 %2$@ 变了。来源可信，只提示，智能体照常能用。"
+          }
         }
       }
     },
     "%lld tools changed on %@; agents don't get them until you accept them.": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld 个工具在 %2$@ 变了，接受之前不交给智能体"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -7702,6 +7716,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个工具在 %2$@ 变了，接受之前不交给智能体"
           }
         }
       }
@@ -7736,12 +7756,6 @@
     },
     "%lld tools turned off, in %@": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 %2$@ 里关掉 %1$lld 个工具"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -7768,6 +7782,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %2$@ 里关掉 %1$lld 个工具"
           }
         }
       }
@@ -7852,12 +7872,6 @@
     },
     "%lld updates": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个更新"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -7875,17 +7889,17 @@
               }
             }
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个更新"
+          }
         }
       }
     },
     "%lld versions · newest first": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 个版本 · 最新在前"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -7902,6 +7916,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个版本 · 最新在前"
           }
         }
       }
@@ -7928,12 +7948,6 @@
     },
     "%lld wait for you": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 步等你处理"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -7950,6 +7964,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 步等你处理"
           }
         }
       }
@@ -8226,12 +8246,6 @@
     },
     "**%@** can send it back to **%@** (%@), up to %lld times.": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%1$@** 可以退回给 **%2$@**（%3$@），最多 %4$lld 次。"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -8259,17 +8273,17 @@
               }
             }
           }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%1$@** 可以退回给 **%2$@**（%3$@），最多 %4$lld 次。"
+          }
         }
       }
     },
     "**%@** can send it back to **%@**, up to %lld times.": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "**%1$@** 可以退回给 **%2$@**，最多 %3$lld 次。"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -8296,6 +8310,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**%1$@** 可以退回给 **%2$@**，最多 %3$lld 次。"
           }
         }
       }
@@ -10166,16 +10186,16 @@
     },
     "Active days of days": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$lld / %2$lld 天"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld 天"
           }
         }
       }
@@ -11150,12 +11170,6 @@
     },
     "Added %lld servers. Checking their connections…": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已添加 %lld 个服务器，正在检查连接…"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -11172,6 +11186,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加 %lld 个服务器，正在检查连接…"
           }
         }
       }
@@ -11758,12 +11778,6 @@
     },
     "All %lld steps": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "全部 %lld 步"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -11780,6 +11794,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部 %lld 步"
           }
         }
       }
@@ -14244,6 +14264,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "同时在做"
+          }
+        }
+      }
+    },
+    "Attach": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加附件"
           }
         }
       }
@@ -22054,6 +22084,16 @@
         }
       }
     },
+    "Couldn't reach %@ through the Official relay. Check that it is on and signed in, then try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法通过官方中继连接 %@。请检查电脑是否在线且已登录，然后重试。"
+          }
+        }
+      }
+    },
     "Couldn't reach %@.": {
       "localizations": {
         "zh-Hans": {
@@ -22996,16 +23036,16 @@
     },
     "Critical (memory)": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "危急"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Critical"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "危急"
           }
         }
       }
@@ -27198,6 +27238,16 @@
         }
       }
     },
+    "Enter the 8-character code or pairing link shown in Add device or `kettu pair`.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入在“添加设备”或 `kettu pair` 中显示的 8 位配对码或配对链接。"
+          }
+        }
+      }
+    },
     "Enter the access key the relay printed.": {
       "localizations": {
         "zh-Hans": {
@@ -29386,12 +29436,6 @@
     },
     "Found %lld servers in %@": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 %2$@ 里找到 %1$lld 个服务器"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -29418,6 +29462,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %2$@ 里找到 %1$lld 个服务器"
           }
         }
       }
@@ -31826,12 +31876,6 @@
     },
     "Import %lld sessions": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "导入 %lld 个会话"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -31848,6 +31892,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导入 %lld 个会话"
           }
         }
       }
@@ -32004,12 +32054,6 @@
     },
     "In %@, %lld entries Kettu wrote were changed outside Kettu. Kettu won’t change them back on its own.": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%1$@ 里有 %2$lld 个 Kettu 写的条目在 Kettu 之外被改过。Kettu 不会自己改回去。"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
@@ -32036,6 +32080,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 里有 %2$lld 个 Kettu 写的条目在 Kettu 之外被改过。Kettu 不会自己改回去。"
           }
         }
       }
@@ -32956,6 +33006,16 @@
         }
       }
     },
+    "Installed (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装 (%lld)"
+          }
+        }
+      }
+    },
     "Installed at start": {
       "localizations": {
         "zh-Hans": {
@@ -33546,6 +33606,16 @@
         }
       }
     },
+    "It ended before your computer answered. Try again while Add device is still open.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接在电脑响应前中断。请在电脑保持“添加设备”开启时重试。"
+          }
+        }
+      }
+    },
     "It has %lld sub-sessions:": {
       "localizations": {
         "en": {
@@ -34104,12 +34174,6 @@
     },
     "Its %lld sessions leave Kettu.": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它的 %lld 个会话会从 Kettu 里移除。"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -34126,6 +34190,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它的 %lld 个会话会从 Kettu 里移除。"
           }
         }
       }
@@ -34242,12 +34312,6 @@
     },
     "Its own %lld servers": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自己的 %lld 个服务器"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -34264,6 +34328,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自己的 %lld 个服务器"
           }
         }
       }
@@ -35090,12 +35160,6 @@
     },
     "Kettu changes %lld files:": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Kettu 会改 %lld 个文件："
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -35112,6 +35176,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 会改 %lld 个文件："
           }
         }
       }
@@ -35512,6 +35582,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kettu 无法使用相机。请在“设置 › App › Kettu”中允许，或改为粘贴“添加设备”中的链接。"
+          }
+        }
+      }
+    },
+    "Kettu may not use the camera. Allow it in Settings › Apps › Kettu, or paste the link from Add device instead.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 暂无相机权限。请在“设置 › App › Kettu”中开启，或改为粘贴“添加设备”中的链接。"
           }
         }
       }
@@ -36078,12 +36158,6 @@
     },
     "Keys differ in %lld places": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%lld 处的密钥不一样"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -36100,6 +36174,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 处的密钥不一样"
           }
         }
       }
@@ -36936,12 +37016,6 @@
     },
     "Limited to %lld cores": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "限制为 %lld 核"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -36958,6 +37032,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限制为 %lld 核"
           }
         }
       }
@@ -37438,6 +37518,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "优先走本地网络直连；否则在官方中继与自建中继之间自动选择最快线路。"
+          }
+        }
+      }
+    },
+    "Local network or %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "局域网或 %@"
           }
         }
       }
@@ -38492,16 +38582,16 @@
     },
     "Memory (RAM)": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "内存"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Memory"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "内存"
           }
         }
       }
@@ -44382,12 +44472,6 @@
     },
     "On · %lld devices": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "开 · %lld 台设备"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -44404,6 +44488,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开 · %lld 台设备"
           }
         }
       }
@@ -45252,6 +45342,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "在电脑上打开“添加设备”获取新的代码，然后扫描。"
+          }
+        }
+      }
+    },
+    "Open Add device on your computer for a new code, then scan it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在电脑上打开“添加设备”获取新配对码后再扫描。"
           }
         }
       }
@@ -50770,16 +50870,16 @@
     },
     "Read %@ (disk)": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "读 %@"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Read %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读 %@"
           }
         }
       }
@@ -55150,12 +55250,6 @@
     },
     "Running · %lld tools": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "运行中 · %lld 个工具"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -55172,6 +55266,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行中 · %lld 个工具"
           }
         }
       }
@@ -56818,6 +56918,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "集中查看已发布、审核中、未通过与仅自己可见的全部状态。"
+          }
+        }
+      }
+    },
+    "See all": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看全部"
+          }
+        }
+      }
+    },
+    "See all %lld tools": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看全部 %lld 个工具"
           }
         }
       }
@@ -64698,12 +64818,6 @@
     },
     "The project folder has %lld uncommitted changes; the worktree starts without them.": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "项目文件夹里有 %lld 处未提交的改动，工作树不会带上它们。"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -64720,6 +64834,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目文件夹里有 %lld 处未提交的改动，工作树不会带上它们。"
           }
         }
       }
@@ -66192,6 +66312,16 @@
         }
       }
     },
+    "This code reaches your computer only through the Official relay. Sign in with the account your computer uses.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此配对码仅通过官方中继连接电脑。请登录电脑所使用的账号。"
+          }
+        }
+      }
+    },
     "This command is gone": {
       "localizations": {
         "zh-Hans": {
@@ -66398,6 +66528,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "这台设备没有能读取代码的相机，请改为粘贴“添加设备”中的链接。"
+          }
+        }
+      }
+    },
+    "This device has no camera that can read the code, so paste the link from Add device instead.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此设备没有可扫码的相机，请改为粘贴“添加设备”中的链接。"
           }
         }
       }
@@ -69724,12 +69864,6 @@
     },
     "Up to %lld times each": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "每处最多 %lld 次"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -69746,6 +69880,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每处最多 %lld 次"
           }
         }
       }
@@ -69822,12 +69962,6 @@
     },
     "Update %lld harnesses?": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "更新 %lld 个 Harness？"
-          }
-        },
         "en": {
           "variations": {
             "plural": {
@@ -69844,6 +69978,12 @@
                 }
               }
             }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 %lld 个 Harness？"
           }
         }
       }
@@ -74234,16 +74374,16 @@
     },
     "Write %@ (disk)": {
       "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "写 %@"
-          }
-        },
         "en": {
           "stringUnit": {
             "state": "translated",
             "value": "Write %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "写 %@"
           }
         }
       }

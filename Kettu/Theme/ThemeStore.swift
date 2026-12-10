@@ -180,6 +180,14 @@ final class ThemeStore {
     }
   }
 
+  /// Applies the current theme generation trait to all connected window scenes (needed on cold start
+  /// once the first `UIWindowScene` finishes connecting, as well as after live theme switches).
+  func syncWindowScenes() {
+    for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
+      scene.traitOverrides[KettuThemeGenerationTrait.self] = generation
+    }
+  }
+
   private func applyCurrentSelection(crossFade: Bool) {
     let apply = {
       if let active = self.activeInstalledTheme {
@@ -190,9 +198,7 @@ final class ThemeStore {
         Palette.clearThemeOverrides()
       }
       self.generation &+= 1
-      for scene in UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }) {
-        scene.traitOverrides[KettuThemeGenerationTrait.self] = self.generation
-      }
+      self.syncWindowScenes()
     }
     if crossFade {
       WindowCrossFade.run(apply)

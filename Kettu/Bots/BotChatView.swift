@@ -33,6 +33,7 @@ struct BotChatView: View {
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.tabletWorkbench) private var tabletWorkbench
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
 
@@ -504,7 +505,11 @@ struct BotChatView: View {
         showChatSwitcher = true
       },
       onOpenColumn: {
-        showBotColumn = true
+        if let tabletWorkbench {
+          tabletWorkbench.toggle()
+        } else {
+          showBotColumn = true
+        }
       }
     )
   }
@@ -1391,6 +1396,7 @@ struct BotNavTitleView: View {
 /// Bot chat trailing Desktop Status Capsule opening the Bot Column large sheet.
 struct BotNavTrailingActions: View {
   let context: BotChatHeaderContext
+  @Environment(\.tabletWorkbench) private var tabletWorkbench
 
   init(context: BotChatHeaderContext) {
     self.context = context
@@ -1411,13 +1417,15 @@ struct BotNavTrailingActions: View {
   }
 
   var body: some View {
-    BotStatusCapsuleButton(
-      online: context.host.state.isConnected,
-      paused: context.bot.paused,
-      waitingCount: context.waitingCount,
-      activeCount: max(context.activeTasksCount, context.bot.activeCount),
-      action: context.onOpenColumn ?? context.onOpenInfo
-    )
+    if !(tabletWorkbench?.isOpen == true && tabletWorkbench?.isDocked == true) {
+      BotStatusCapsuleButton(
+        online: context.host.state.isConnected,
+        paused: context.bot.paused,
+        waitingCount: context.waitingCount,
+        activeCount: max(context.activeTasksCount, context.bot.activeCount),
+        action: context.onOpenColumn ?? context.onOpenInfo
+      )
+    }
   }
 }
 

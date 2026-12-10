@@ -825,6 +825,14 @@ final class AppModel {
       (parts.queryItems ?? []).compactMap { item in item.value.map { (item.name, $0) } },
       uniquingKeysWith: { a, _ in a })
     switch url.host() {
+    case "home":
+      section = .sessions
+      popToRoot()
+    case "overview":
+      section = .sessions
+      open(.overview)
+    case "pairing":
+      openedPairing = PairingStart()
     case "usage":
       openExternalUsage(hostId: query["host"])
     case "routines":
@@ -1123,6 +1131,10 @@ final class AppModel {
   /// the scanner when there is none.
   @discardableResult
   func openPairing(_ url: URL) -> Bool {
+    if url.scheme == "kettu", url.host() == "pairing" {
+      openedPairing = PairingStart()
+      return true
+    }
     guard url.scheme == "https", url.host() == "kettu.sh", url.path() == "/pair" || url.path().hasPrefix("/pair/")
     else { return false }
     openedPairing = PairingStart(link: url.fragment().flatMap { $0.isEmpty ? nil : $0 })

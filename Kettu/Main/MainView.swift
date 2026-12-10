@@ -31,6 +31,8 @@ enum AppRoute: Hashable {
   case session(SessionRef)
   /// A session's side-panel page (files, changes, sub-sessions, board, etc.) pushed on the root stack.
   case sessionPanel(SessionRef, SessionPanel)
+  /// Any Workbench panel (including Browser, Computer, Swarm, Plugin panels, focused Terminal/Devices).
+  case workbenchPanel(SessionRef, WorkbenchPanel)
   /// A workflow task's page.
   case task(TaskRef)
   /// A Bot's home page (Plan C: metric strip + multi-chat list).
@@ -137,7 +139,12 @@ struct MainView: View {
     @Bindable var requests = app.requests
     Group {
       if sizeClass == .regular {
-        SplitMain().environment(\.inSplitLayout, true)
+        TabletWorkbenchHost(gridBuilder: { session, onSelect in
+          AnyView(TabletSessionWorkbenchGrid(session: session, onSelectPanel: onSelect))
+        }) {
+          SplitMain()
+        }
+        .environment(\.inSplitLayout, true)
       } else {
         TabsMain()
       }
@@ -426,6 +433,27 @@ struct RouteView: View {
       if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
     case .sessionPanel(let ref, let panel):
       if let host = app.host(ref.hostId) { SessionPanelPage(panel: panel, session: host.session(ref.sessionId)) }
+    case .workbenchPanel(let ref, let panel):
+      if let host = app.host(ref.hostId) {
+        SessionPanelPage(
+          workbench: panel,
+          session: host.session(ref.sessionId),
+          onOpenMemberSession: { memberSessionId in
+            app.open(.session(SessionRef(hostId: host.id, sessionId: memberSessionId)))
+          },
+          onPrefillCoordinator: { prompt in
+            let session = host.session(ref.sessionId)
+            session.draft = prompt
+            session.focusComposer = true
+            let key = app.regular ? AppSection.sessions : app.section
+            var path = app.paths[key] ?? []
+            if path.last == route {
+              path.removeLast()
+              app.paths[key] = path
+            }
+          }
+        )
+      }
     case .task(let ref):
       if let host = app.host(ref.hostId) { TaskScreen(host: host, taskId: ref.taskId) }
     case .bot(let ref):
@@ -533,7 +561,7 @@ private struct SplitMain: View {
   @State private var showingShortcuts = false
   @State private var splitFrame: CGRect = .zero
 
-  private var isWide: Bool { splitFrame.width == 0 || splitFrame.width >= 1024 }
+  private var isWide: Bool { splitFrame.width == 0 || splitFrame.width >= 1100 }
   private var topRoute: AppRoute? { app.paths[.sessions]?.last }
   private var isArtifactFullScreen: Bool {
     if case .artifact = topRoute { return true }
@@ -584,19 +612,10 @@ private struct SplitMain: View {
         detailPane
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .overlay(alignment: .topLeading) {
-            if !showsDockedSidebar && !isArtifactFullScreen {
+            if !isArtifactFullScreen && (app.paths[.sessions]?.isEmpty ?? true) {
               sidebarToggleButton
                 .padding(.leading, 14)
                 .padding(.top, 8)
-            }
-          }
-          .overlay(alignment: .topTrailing) {
-            if canOpenColumn3 && !showsDockedColumn3 && !showsFloatingColumn3 {
-              TabletWorkbenchToggleButton(isOpen: false, hasAttention: column3HasAttention) {
-                workbench.toggle()
-              }
-              .padding(.trailing, 14)
-              .padding(.top, 8)
             }
           }
 
@@ -654,6 +673,9 @@ private struct SplitMain: View {
     .animation(.snappy(duration: 0.24), value: showsDockedColumn3)
     .animation(.snappy(duration: 0.24), value: showsFloatingColumn3)
     .animation(.snappy(duration: 0.22), value: showingYou)
+    .onChange(of: showsDockedColumn3, initial: true) { _, docked in
+      workbench.isDocked = docked
+    }
     .onChange(of: column3Context) { old, next in
       if old != next {
         workbench.selectedPanel = nil
@@ -727,7 +749,7 @@ private struct SplitMain: View {
         case .usage: UsageView()
         }
       }
-      .requestBarInset()
+      .requestBarInset(!showsDockedSidebar)
     }
   }
 
@@ -778,16 +800,16 @@ private struct SplitMain: View {
       nextSession: { stepSession(delta: 1) },
       toggleTerminal: {
         if case .session = column3Context {
-          if workbench.isOpen && workbench.selectedPanel == .surfaces {
+          if workbench.isOpen && (workbench.selectedPanel == .terminal || workbench.selectedPanel == .surfaces) {
             workbench.close()
           } else {
-            workbench.open(.surfaces)
+            workbench.open(.terminal)
           }
         }
         NotificationCenter.default.post(name: .kettuToggleTerminal, object: nil)
       },
       newTerminal: {
-        if case .session = column3Context { workbench.open(.surfaces) }
+        if case .session = column3Context { workbench.open(.terminal) }
         NotificationCenter.default.post(name: .kettuNewTerminal, object: nil)
       },
       answerRequest: { _ in }
@@ -841,12 +863,13 @@ struct AccountToolbarItem: ToolbarContent {
   var column: Column = .detail
   @Environment(\.inSplitLayout) private var inSplitLayout
   @Environment(\.splitSidebarVisible) private var splitSidebarVisible
+  @Environment(\.tabletWorkbench) private var tabletWorkbench
 
   private var shown: Bool {
     guard inSplitLayout else { return false }
     switch column {
     case .sidebar: return true
-    case .detail: return !splitSidebarVisible
+    case .detail: return !splitSidebarVisible && tabletWorkbench == nil
     }
   }
 
@@ -900,5 +923,48 @@ struct SearchButton: View {
       Image(icon: .search)
     }
     .accessibilityLabel("Search")
+  }
+}
+
+/// Hosts Workstream 3's live `SessionWorkbenchView` inside iPad Column 3, maintaining its own
+/// `PanelSummary` subscription and forwarding session actions to the active `SessionScreen`.
+private struct TabletSessionWorkbenchGrid: View {
+  let session: SessionModel
+  let onSelectPanel: (WorkbenchPanel) -> Void
+  @Environment(AppModel.self) private var app
+  @State private var summary = PanelSummary()
+
+  private var projectPath: String? {
+    session.summary?.projectPath ?? session.session?.projectPath ?? session.folder
+  }
+
+  var body: some View {
+    SessionWorkbenchView(
+      session: session,
+      summary: summary,
+      onSelectPanel: { panel in
+        summary.opened(panel)
+        onSelectPanel(panel)
+      },
+      onSideChat: {
+        NotificationCenter.default.post(name: .kettuToggleSideChat, object: nil)
+      },
+      onOutline: {
+        NotificationCenter.default.post(name: .kettuJumpToMessage, object: nil)
+      },
+      onFind: {
+        NotificationCenter.default.post(name: .kettuToggleFind, object: nil)
+      },
+      onInfo: {
+        NotificationCenter.default.post(name: .kettuShowSessionInfo, object: nil)
+      },
+      onOpenMarketplace: {
+        app.open(.marketplace(hostId: session.host.id, tab: .plugins))
+      }
+    )
+    .task(id: "\(session.id):\(session.folder ?? "")") {
+      guard let folder = session.folder, let projectPath else { return }
+      await summary.follow(session.host, folder: folder, projectPath: projectPath, sessionId: session.id)
+    }
   }
 }

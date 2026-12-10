@@ -15,8 +15,10 @@ struct OverviewSelection: Hashable {
 @MainActor
 final class TabletWorkbenchState {
   var isOpen = false
+  /// Whether Column 3 is currently docked beside Column 2 (wide landscape) rather than floating.
+  var isDocked = false
   /// The tool page open inside Column 3 (`nil` shows the Workbench grid).
-  var selectedPanel: SessionPanel? = nil
+  var selectedPanel: WorkbenchPanel? = nil
   /// Active Bot panel tab when viewing a Bot in Column 2.
   var selectedBotTab: BotPanelRoute.Tab = .tasks
   /// Active Overview item displayed in Column 3 when Overview is open in Column 2.
@@ -28,11 +30,15 @@ final class TabletWorkbenchState {
     }
   }
 
-  func open(_ panel: SessionPanel? = nil) {
+  func open(_ panel: WorkbenchPanel? = nil) {
     withAnimation(.snappy(duration: 0.24)) {
       selectedPanel = panel
       isOpen = true
     }
+  }
+
+  func open(_ panel: SessionPanel) {
+    open(panel.workbenchPanel)
   }
 
   func close() {
@@ -54,7 +60,7 @@ extension EnvironmentValues {
 
   /// Optional custom Workbench grid builder hook for Workstream 3 (`w3-session-workbench`).
   /// When provided, `TabletWorkbenchColumn` renders this builder whenever `selectedPanel == nil`.
-  @Entry var tabletWorkbenchGridBuilder: ((SessionModel, @escaping (SessionPanel) -> Void) -> AnyView)? = nil
+  @Entry var tabletWorkbenchGridBuilder: ((SessionModel, @escaping (WorkbenchPanel) -> Void) -> AnyView)? = nil
 
   /// Hook injected on iPad when Overview is open in Column 2 so tapping an inbox row displays
   /// `OverviewDetail` side-by-side in Column 3 instead of pushing over the list.
@@ -63,7 +69,7 @@ extension EnvironmentValues {
 
 /// Convenience host modifier for Workstream 3 to plug its hi-fi Workbench grid into iPad Column 3.
 struct TabletWorkbenchHost<Content: View>: View {
-  let gridBuilder: (SessionModel, @escaping (SessionPanel) -> Void) -> AnyView
+  let gridBuilder: (SessionModel, @escaping (WorkbenchPanel) -> Void) -> AnyView
   @ViewBuilder let content: () -> Content
 
   var body: some View {
@@ -157,7 +163,7 @@ struct TabletWorkbenchColumn: View {
           }
           .buttonStyle(.plain)
           Spacer(minLength: 4)
-          Text(panel.title)
+          panelTitleView(panel, hostId: ref.hostId)
             .font(Typography.scaled(15, .semibold, relativeTo: .subheadline))
             .foregroundStyle(Palette.ink)
             .lineLimit(1)
@@ -209,6 +215,17 @@ struct TabletWorkbenchColumn: View {
     .background(Palette.card)
   }
 
+  @ViewBuilder private func panelTitleView(_ panel: WorkbenchPanel, hostId: String) -> some View {
+    if case .pluginPanel(let raw) = panel,
+      let host = app.host(hostId),
+      let entry = OpenedPluginPanels.openedEntries(on: host).first(where: { $0.id == raw })
+    {
+      Text(verbatim: entry.pluginTitle)
+    } else {
+      Text(panel.title)
+    }
+  }
+
   @ViewBuilder private var bodyContent: some View {
     switch context {
     case .session(let ref):
@@ -216,12 +233,22 @@ struct TabletWorkbenchColumn: View {
         let session = host.session(ref.sessionId)
         if let panel = state.selectedPanel {
           NavigationStack {
-            SessionPanelPage(panel: panel, session: session)
+            SessionPanelPage(
+              workbench: panel,
+              session: session,
+              onOpenMemberSession: { memberSessionId in
+                app.open(.session(SessionRef(hostId: host.id, sessionId: memberSessionId)))
+              },
+              onPrefillCoordinator: { prompt in
+                session.draft = prompt
+                session.focusComposer = true
+              }
+            )
           }
-          .id("\(ref.hostId)/\(ref.sessionId)/\(panel.rawValue)")
+          .id("\(ref.hostId)/\(ref.sessionId)/\(panel.id)")
         } else if let customGridBuilder {
           customGridBuilder(session) { panel in
-            panel.remember(on: host.id)
+            if let legacy = panel.legacyPanel { legacy.remember(on: host.id) }
             state.open(panel)
           }
         } else {
