@@ -40,6 +40,9 @@ struct ModelMenu: View {
   var maxHeight: CGFloat = 640
   /// The model button's slide, where the menu opens over a session's composer.
   var slide: ModelSlide?
+  /// When true, renders as a bottom sheet with sheet header (`Model` + agent/account subtitle + close)
+  /// instead of a floating bordered card.
+  var sheetMode = false
   @State private var level = Level.main
   @State private var forward = true
   @State private var query = ""
@@ -72,7 +75,10 @@ struct ModelMenu: View {
 
   var body: some View {
     let level = startsOnAgents && level == .main ? Level.agents : level
-    VStack(alignment: .leading, spacing: 0) {
+    let content = VStack(alignment: .leading, spacing: 0) {
+      if sheetMode && level == .main {
+        sheetHeader
+      }
       Group {
         switch level {
         case .main: main
@@ -86,16 +92,6 @@ struct ModelMenu: View {
     .background(alignment: .bottom) {
       if ultracode && level == .main { UltraFloor().frame(height: 170).transition(.opacity) }
     }
-    .background(Palette.raised)
-    .clipShape(shape)
-    .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
-    // Cast by the card's shape rather than its contents, so a switch or bar moving inside does not
-    // draw the shadow again on every frame.
-    .background {
-      shape.fill(Palette.raised)
-        .shadow(color: .black.opacity(0.2), radius: 28, y: 16)
-        .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
-    }
     .animation(.easeInOut(duration: 0.5), value: ultracode)
     .animation(reduceMotion ? .easeOut(duration: 0.15) : .snappy(duration: 0.28), value: level)
     .simultaneousGesture(
@@ -107,6 +103,51 @@ struct ModelMenu: View {
     .sensoryFeedback(.selection, trigger: modelOption?.stringValue)
     .sensoryFeedback(.selection, trigger: slide?.pressed) { _, now in now != nil }
     .onDisappear { slide?.frames = [:] }
+
+    if sheetMode {
+      content
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Palette.raised)
+    } else {
+      content
+        .background(Palette.raised)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
+        // Cast by the card's shape rather than its contents, so a switch or bar moving inside does not
+        // draw the shadow again on every frame.
+        .background {
+          shape.fill(Palette.raised)
+            .shadow(color: .black.opacity(0.2), radius: 28, y: 16)
+            .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+        }
+    }
+  }
+
+  /// Sheet header shown when presented as a bottom sheet from the session composer (`g3-session/model.html`).
+  private var sheetHeader: some View {
+    let subtitleParts = [
+      host.agentName(agentId),
+      agent?.account?.planTier ?? agent?.account?.label,
+    ].compactMap(\.self).filter { !$0.isEmpty }
+    return HStack(spacing: 10) {
+      VStack(alignment: .leading, spacing: 1) {
+        Text("Model")
+          .font(Typography.navTitle)
+          .foregroundStyle(Palette.ink)
+        if !subtitleParts.isEmpty {
+          Text(verbatim: subtitleParts.joined(separator: " · "))
+            .font(Typography.facts)
+            .foregroundStyle(Palette.ink3)
+            .lineLimit(1)
+        }
+      }
+      Spacer(minLength: 0)
+      SheetCloseButton()
+    }
+    .padding(.leading, 20)
+    .padding(.trailing, 16)
+    .padding(.top, 16)
+    .padding(.bottom, 6)
   }
 
   private var levelTransition: AnyTransition {
@@ -198,8 +239,8 @@ struct ModelMenu: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .scrollIndicators(.hidden)
-    .frame(maxHeight: maxHeight)
-    .fixedSize(horizontal: false, vertical: true)
+    .frame(maxHeight: sheetMode ? .infinity : maxHeight)
+    .fixedSize(horizontal: false, vertical: !sheetMode)
   }
 
   /// Effort, model-config selects, the agent's switches and Switch agent, under a hairline.
@@ -323,7 +364,7 @@ struct ModelMenu: View {
   /// Model, and the three columns over the bars.
   private func head(rated: Bool) -> some View {
     HStack(spacing: 12) {
-      Text("Model")
+      if !sheetMode { Text("Model") }
       Spacer(minLength: 0)
       if rated {
         HStack(spacing: Self.barGap) {
