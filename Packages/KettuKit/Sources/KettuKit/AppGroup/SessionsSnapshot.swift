@@ -149,7 +149,9 @@ public struct SessionsSnapshot: Codable, Hashable, Sendable {
         map[row.hostId] = name
       }
     }
-    return map.map { (id: $0.key, name: $0.value) }.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    return map.map { (id: $0.key, name: $0.value) }.sorted {
+      $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+    }
   }
 
   /// 待处理优先排前，其次是运行中，各自按时间倒序并截断至展示上限。

@@ -192,7 +192,8 @@ private func base64URLDecoded(_ text: String) -> Data? {
     let file = try #require(RelayVectors.file)
     let pin = file.ownRelay.pin
     let id = file.key.id
-    #expect(HostRelay(json: ["id": .string(id), "urls": ["https://203.0.113.7:7443"], "pin": .string(pin)])?.pin == pin)
+    #expect(
+      HostRelay(json: ["id": .string(id), "urls": ["https://203.0.113.7:7443"], "pin": .string(pin)])?.pin == pin)
     #expect(HostRelay(json: ["id": .string(id), "urls": ["http://203.0.113.7:7443"], "pin": .string(pin)])?.pin == nil)
     #expect(HostRelay(json: ["id": .string(id), "urls": ["https://203.0.113.7"], "pin": "AAAA"])?.pin == nil)
   }

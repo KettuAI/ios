@@ -419,7 +419,9 @@ private struct AccountSetup {
     #expect(id == "KR-7ZQ4MX")
     let sent = try #require(setup.service.state.withLock { $0.reports.first })
     #expect(sent["bundle"] == bundle)
-    #expect(sent["description"].map { String(decoding: $0, as: UTF8.self) } == "Kettu quit while I opened a session.\nAgain today.")
+    #expect(
+      sent["description"].map { String(decoding: $0, as: UTF8.self) }
+        == "Kettu quit while I opened a session.\nAgain today.")
     #expect(sent["version"].map { String(decoding: $0, as: UTF8.self) } == "0.0.9 (131)")
     #expect(sent["platform"].map { String(decoding: $0, as: UTF8.self) } == "ios")
 

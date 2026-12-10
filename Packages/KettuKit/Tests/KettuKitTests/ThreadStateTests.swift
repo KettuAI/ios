@@ -735,7 +735,8 @@ private func markdown(_ state: ThreadState, _ id: String) -> String? {
   }
 
   @Test func extractsCleanTailPreviewLinesStrippingFencesAndANSI() {
-    let fenced = fenceToolOutput("first line\n\u{1B}[32m✓ passed 12 tests\u{1B}[0m\n   \n\u{1B}[33mbuilding target...\u{1B}[0m\n")
+    let fenced = fenceToolOutput(
+      "first line\n\u{1B}[32m✓ passed 12 tests\u{1B}[0m\n   \n\u{1B}[33mbuilding target...\u{1B}[0m\n")
     let preview = toolOutputTailPreview(from: [.markdown(fenced, trailingNewline: true)], maxLines: 2)
     #expect(preview == ["✓ passed 12 tests", "building target..."])
   }
