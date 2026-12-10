@@ -1210,8 +1210,6 @@ public actor RelayRegionService {
       times[region.origin] = (rtt, now())
       if let rtt {
         count(region.origin) { $0.sample($1, rtt: rtt, at: $2) }
-      } else {
-        count(region.origin) { $0.connected($1, ok: false, at: $2) }
       }
     }
     if differs { changed() }
