@@ -1,0 +1,424 @@
+import KettuKit
+import Observation
+import SwiftUI
+
+/// Selected Overview inbox item displayed side-by-side in iPad Column 3.
+struct OverviewSelection: Hashable {
+  let hostId: String
+  let parentId: String
+}
+
+/// Shared state for iPad's 3rd column (Workbench / Bot panel / Overview detail).
+/// Exposed via `@Environment(\.tabletWorkbench)` so Session screens and Workstream 3's Workbench
+/// grid plug straight into Column 3 without modifying `MainView.swift`.
+@Observable
+@MainActor
+final class TabletWorkbenchState {
+  var isOpen = false
+  /// The tool page open inside Column 3 (`nil` shows the Workbench grid).
+  var selectedPanel: SessionPanel? = nil
+  /// Active Bot panel tab when viewing a Bot in Column 2.
+  var selectedBotTab: BotPanelRoute.Tab = .tasks
+  /// Active Overview item displayed in Column 3 when Overview is open in Column 2.
+  var overviewDetail: OverviewSelection? = nil
+
+  func toggle() {
+    withAnimation(.snappy(duration: 0.24)) {
+      isOpen.toggle()
+    }
+  }
+
+  func open(_ panel: SessionPanel? = nil) {
+    withAnimation(.snappy(duration: 0.24)) {
+      selectedPanel = panel
+      isOpen = true
+    }
+  }
+
+  func close() {
+    withAnimation(.snappy(duration: 0.22)) {
+      isOpen = false
+    }
+  }
+
+  func backToGrid() {
+    withAnimation(.snappy(duration: 0.2)) {
+      selectedPanel = nil
+    }
+  }
+}
+
+extension EnvironmentValues {
+  /// Live state for iPad's 3rd column Workbench (`nil` on compact iPhone layouts).
+  @Entry var tabletWorkbench: TabletWorkbenchState? = nil
+
+  /// Optional custom Workbench grid builder hook for Workstream 3 (`w3-session-workbench`).
+  /// When provided, `TabletWorkbenchColumn` renders this builder whenever `selectedPanel == nil`.
+  @Entry var tabletWorkbenchGridBuilder: ((SessionModel, @escaping (SessionPanel) -> Void) -> AnyView)? = nil
+
+  /// Hook injected on iPad when Overview is open in Column 2 so tapping an inbox row displays
+  /// `OverviewDetail` side-by-side in Column 3 instead of pushing over the list.
+  @Entry var tabletOverviewSelect: ((String, String) -> Void)? = nil
+}
+
+/// Convenience host modifier for Workstream 3 to plug its hi-fi Workbench grid into iPad Column 3.
+struct TabletWorkbenchHost<Content: View>: View {
+  let gridBuilder: (SessionModel, @escaping (SessionPanel) -> Void) -> AnyView
+  @ViewBuilder let content: () -> Content
+
+  var body: some View {
+    content()
+      .environment(\.tabletWorkbenchGridBuilder, gridBuilder)
+  }
+}
+
+/// What iPad Column 3 currently presents, derived from Column 2's active route/selection.
+enum TabletColumn3Context: Equatable {
+  case session(SessionRef)
+  case bot(hostId: String, botId: String)
+  case overview
+  case none
+}
+
+/// Top-right Workbench panel toggle button that stays anchored in the exact same top-right corner
+/// whether Column 3 is open or closed.
+struct TabletWorkbenchToggleButton: View {
+  let isOpen: Bool
+  let hasAttention: Bool
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Image(icon: .panel)
+        .font(Typography.icon(17))
+        .foregroundStyle(isOpen ? Palette.control : Palette.ink)
+        .frame(width: 36, height: 36)
+        .background(isOpen ? Palette.controlTint : Color.clear, in: Circle())
+        .kettuGlass(in: Circle(), interactive: true)
+        .overlay(alignment: .topTrailing) {
+          if hasAttention && !isOpen {
+            Circle()
+              .fill(Palette.attDot)
+              .frame(width: 7, height: 7)
+              .offset(x: -2, y: 2)
+          }
+        }
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(isOpen ? Text("Close Workbench") : Text("Open Workbench"))
+  }
+}
+
+/// iPad Column 3 (402pt wide in landscape, floating card in portrait / half split):
+/// - For a session: Workbench 3-column tile grid + quick actions, drilling into any `SessionPanelPage`
+///   with a `<` back button returning to the grid.
+/// - For a Bot: Tasks / Memory / Space panel via `BotPanelView`.
+/// - For Overview: `OverviewDetail` side-by-side with the inbox list.
+struct TabletWorkbenchColumn: View {
+  let context: TabletColumn3Context
+  @Bindable var state: TabletWorkbenchState
+  var floating = false
+  @Environment(AppModel.self) private var app
+  @Environment(\.tabletWorkbenchGridBuilder) private var customGridBuilder
+
+  var body: some View {
+    VStack(spacing: 0) {
+      header
+      Rectangle().fill(Palette.line).frame(height: 0.5)
+      bodyContent
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    .background(Palette.desk)
+    .clipShape(RoundedRectangle(cornerRadius: floating ? 22 : 0, style: .continuous))
+    .overlay {
+      if floating {
+        RoundedRectangle(cornerRadius: 22, style: .continuous)
+          .strokeBorder(Palette.line, lineWidth: 0.5)
+      }
+    }
+    .shadow(color: floating ? .black.opacity(0.18) : .clear, radius: floating ? 24 : 0, y: floating ? 10 : 0)
+  }
+
+  @ViewBuilder private var header: some View {
+    HStack(spacing: 10) {
+      switch context {
+      case .session(let ref):
+        if let panel = state.selectedPanel {
+          Button {
+            state.backToGrid()
+          } label: {
+            HStack(spacing: 4) {
+              Image(icon: .chevronLeft).font(Typography.icon(15, .semibold))
+              Text("Workbench")
+                .font(Typography.scaled(14, .medium, relativeTo: .subheadline))
+            }
+            .foregroundStyle(Palette.control)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          Spacer(minLength: 4)
+          Text(panel.title)
+            .font(Typography.scaled(15, .semibold, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+          Spacer(minLength: 4)
+        } else {
+          VStack(alignment: .leading, spacing: 1) {
+            Text("Workbench")
+              .font(Typography.scaled(16, .semibold, relativeTo: .callout))
+              .foregroundStyle(Palette.ink)
+            if let title = app.host(ref.hostId)?.summary(ref.sessionId)?.shownTitle {
+              Text(verbatim: title)
+                .font(Typography.scaled(12, relativeTo: .caption))
+                .foregroundStyle(Palette.ink3)
+                .lineLimit(1)
+            }
+          }
+          Spacer(minLength: 8)
+        }
+      case .bot(let hostId, let botId):
+        let botName = app.host(hostId)?.bot(botId)?.name ?? String(localized: "Bot")
+        VStack(alignment: .leading, spacing: 1) {
+          Text(verbatim: botName)
+            .font(Typography.scaled(15.5, .semibold, relativeTo: .callout))
+            .foregroundStyle(Palette.ink)
+            .lineLimit(1)
+          Text(state.selectedBotTab.title)
+            .font(Typography.scaled(12, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+        }
+        Spacer(minLength: 8)
+      case .overview:
+        Text("Details")
+          .font(Typography.scaled(16, .semibold, relativeTo: .callout))
+          .foregroundStyle(Palette.ink)
+        Spacer(minLength: 8)
+      case .none:
+        Text("Workbench")
+          .font(Typography.scaled(16, .semibold, relativeTo: .callout))
+          .foregroundStyle(Palette.ink)
+        Spacer(minLength: 8)
+      }
+
+      TabletWorkbenchToggleButton(isOpen: true, hasAttention: false) {
+        state.close()
+      }
+    }
+    .padding(.horizontal, 14)
+    .frame(height: 52)
+    .background(Palette.card)
+  }
+
+  @ViewBuilder private var bodyContent: some View {
+    switch context {
+    case .session(let ref):
+      if let host = app.host(ref.hostId) {
+        let session = host.session(ref.sessionId)
+        if let panel = state.selectedPanel {
+          NavigationStack {
+            SessionPanelPage(panel: panel, session: session)
+          }
+          .id("\(ref.hostId)/\(ref.sessionId)/\(panel.rawValue)")
+        } else if let customGridBuilder {
+          customGridBuilder(session) { panel in
+            panel.remember(on: host.id)
+            state.open(panel)
+          }
+        } else {
+          DefaultWorkbenchGrid(session: session) { panel in
+            panel.remember(on: host.id)
+            state.open(panel)
+          }
+        }
+      } else {
+        placeholder(icon: .panel, text: "Session unavailable")
+      }
+
+    case .bot(let hostId, let botId):
+      if let host = app.host(hostId) {
+        VStack(spacing: 0) {
+          Segmented(
+            selection: $state.selectedBotTab,
+            options: [BotPanelRoute.Tab.tasks, .memory, .space],
+            small: true
+          ) { tab in
+            Text(tab.title)
+          }
+          .padding(.horizontal, 14)
+          .padding(.vertical, 10)
+          .background(Palette.card)
+          Rectangle().fill(Palette.line).frame(height: 0.5)
+          NavigationStack {
+            BotPanelView(host: host, botId: botId, initialTab: state.selectedBotTab)
+          }
+          .id("\(hostId)/\(botId)/\(state.selectedBotTab)")
+        }
+      } else {
+        placeholder(icon: .bot, text: "Bot unavailable")
+      }
+
+    case .overview:
+      if let detail = state.overviewDetail, let host = app.host(detail.hostId) {
+        NavigationStack {
+          OverviewDetail(host: host, parentId: detail.parentId)
+        }
+        .id("\(detail.hostId)/\(detail.parentId)")
+      } else {
+        placeholder(icon: .overview, text: "Select an item to inspect")
+      }
+
+    case .none:
+      placeholder(icon: .panel, text: "Open a session to use Workbench")
+    }
+  }
+
+  private func placeholder(icon: ImageResource, text: LocalizedStringKey) -> some View {
+    VStack(spacing: 12) {
+      Tile(icon: icon, size: .large)
+      Text(text)
+        .font(Typography.scaled(14.5, relativeTo: .subheadline))
+        .foregroundStyle(Palette.ink3)
+        .multilineTextAlignment(.center)
+    }
+    .padding(32)
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
+}
+
+/// Default 3-column Workbench grid + session actions matching `g14-tablet-wb.png`.
+/// Automatically superseded if Workstream 3 injects `tabletWorkbenchGridBuilder`.
+private struct DefaultWorkbenchGrid: View {
+  let session: SessionModel
+  let onOpen: (SessionPanel) -> Void
+
+  private struct TileSpec: Identifiable {
+    let id: String
+    let title: LocalizedStringKey
+    let icon: ImageResource
+    let panel: SessionPanel
+    var badge: String? = nil
+    var attention: Bool = false
+  }
+
+  private var tiles: [TileSpec] {
+    let summary = session.host.summary(session.id)
+    let waitingCount = summary?.permissionCount ?? 0
+    return [
+      TileSpec(id: "files", title: "Files", icon: .folder, panel: .files),
+      TileSpec(id: "changes", title: "Changes", icon: .gitCompare, panel: .changes),
+      TileSpec(id: "terminal", title: "Terminal", icon: .terminal, panel: .surfaces),
+      TileSpec(id: "browser", title: "Browser", icon: .browser, panel: .surfaces),
+      TileSpec(id: "devices", title: "Devices", icon: .devices, panel: .surfaces),
+      TileSpec(id: "board", title: "Board", icon: .board, panel: .board),
+      TileSpec(id: "subSessions", title: "Sub-sessions", icon: .subsession, panel: .subSessions),
+      TileSpec(
+        id: "requests",
+        title: "Requests",
+        icon: .inbox,
+        panel: .requests,
+        badge: waitingCount > 0 ? "\(waitingCount)" : nil,
+        attention: waitingCount > 0
+      ),
+      TileSpec(id: "artifacts", title: "Artifacts", icon: .artifacts, panel: .artifacts),
+    ]
+  }
+
+  var body: some View {
+    ScrollView {
+      VStack(alignment: .leading, spacing: 18) {
+        LazyVGrid(
+          columns: [
+            GridItem(.flexible(), spacing: 10),
+            GridItem(.flexible(), spacing: 10),
+            GridItem(.flexible(), spacing: 10),
+          ],
+          spacing: 10
+        ) {
+          ForEach(tiles) { tile in
+            Button {
+              onOpen(tile.panel)
+            } label: {
+              VStack(spacing: 8) {
+                ZStack(alignment: .topTrailing) {
+                  Image(icon: tile.icon)
+                    .font(Typography.icon(22))
+                    .foregroundStyle(tile.attention ? Palette.att : Palette.ink)
+                    .frame(width: 34, height: 34)
+                  if let badge = tile.badge {
+                    Text(verbatim: badge)
+                      .font(.system(size: 10.5, weight: .bold))
+                      .foregroundStyle(.white)
+                      .padding(.horizontal, 5)
+                      .frame(minWidth: 16, minHeight: 16)
+                      .background(Palette.attDot, in: Capsule())
+                      .offset(x: 8, y: -4)
+                  }
+                }
+                Text(tile.title)
+                  .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
+                  .foregroundStyle(Palette.ink)
+                  .lineLimit(1)
+              }
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 14)
+              .padding(.horizontal, 6)
+              .background(Palette.card, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                  .strokeBorder(tile.attention ? Palette.attRing : Palette.line, lineWidth: tile.attention ? 1 : 0.5)
+              )
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+          }
+        }
+
+        VStack(spacing: 0) {
+          actionRow(icon: .sideChat, title: "Side chat", shortcut: "⌘J") {
+            NotificationCenter.default.post(name: .kettuToggleSideChat, object: nil)
+          }
+          Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 46)
+          actionRow(icon: .search, title: "Find in session", shortcut: "⌘F") {
+            NotificationCenter.default.post(name: .kettuToggleFind, object: nil)
+          }
+          Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 46)
+          actionRow(icon: .info, title: "Session info", shortcut: nil) {
+            NotificationCenter.default.post(name: .kettuShowSessionInfo, object: nil)
+          }
+        }
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 15, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5)
+        )
+      }
+      .padding(16)
+    }
+  }
+
+  private func actionRow(
+    icon: ImageResource,
+    title: LocalizedStringKey,
+    shortcut: String?,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      HStack(spacing: 11) {
+        Image(icon: icon).font(Typography.icon(17)).foregroundStyle(Palette.iconInk).frame(width: 22)
+        Text(title)
+          .font(Typography.scaled(15, relativeTo: .subheadline))
+          .foregroundStyle(Palette.ink)
+        Spacer(minLength: 6)
+        if let shortcut {
+          Text(verbatim: shortcut)
+            .font(Typography.mono(12, relativeTo: .caption2))
+            .foregroundStyle(Palette.faint)
+        }
+        Image(icon: .chevronRight).font(Typography.icon(14)).foregroundStyle(Palette.faint)
+      }
+      .padding(.horizontal, 14)
+      .frame(minHeight: 46)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+}
