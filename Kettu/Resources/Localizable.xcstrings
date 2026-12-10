@@ -69307,6 +69307,1966 @@
           }
         }
       }
+    },
+    "Workbench": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作台"
+          }
+        }
+      }
+    },
+    "Swarm": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "蜂群"
+          }
+        }
+      }
+    },
+    "%lld/%lld active": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld/%2$lld 活跃"
+          }
+        }
+      }
+    },
+    "%lld changed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 处改动"
+          }
+        }
+      }
+    },
+    "None open": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未打开"
+          }
+        }
+      }
+    },
+    "Agent is using": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 正在使用"
+          }
+        }
+      }
+    },
+    "No page": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无页面"
+          }
+        }
+      }
+    },
+    "%lld members": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 名成员"
+          }
+        }
+      }
+    },
+    "Add a panel": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加面板"
+          }
+        }
+      }
+    },
+    "From plugins": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自插件"
+          }
+        }
+      }
+    },
+    "Outline": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大纲"
+          }
+        }
+      }
+    },
+    "^[%lld turn](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 轮对话"
+          }
+        }
+      }
+    },
+    "Panel unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "面板不可用"
+          }
+        }
+      }
+    },
+    "This plugin panel couldn’t be found.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到此插件面板。"
+          }
+        }
+      }
+    },
+    "Pages, documents, and slides agents write for this work show here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 为当前工作生成的页面、文档和幻灯片会显示在这里。"
+          }
+        }
+      }
+    },
+    "New file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建文件"
+          }
+        }
+      }
+    },
+    "Move to Trash": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移到废纸篓"
+          }
+        }
+      }
+    },
+    "Delete for good": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永久删除"
+          }
+        }
+      }
+    },
+    "Delete for good?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "永久删除？"
+          }
+        }
+      }
+    },
+    "Delete?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除？"
+          }
+        }
+      }
+    },
+    "Delete “%@” for good?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要永久删除“%@”吗？"
+          }
+        }
+      }
+    },
+    "You can put it back from the Trash on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你可以从 %@ 的废纸篓中还原。"
+          }
+        }
+      }
+    },
+    "%@ couldn't move it to the Trash. Deleting it for good can't be undone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 无法将其移到废纸篓。永久删除后无法恢复。"
+          }
+        }
+      }
+    },
+    "Enter a new name for “%@”.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入“%@”的新名称。"
+          }
+        }
+      }
+    },
+    "It opens in the editor once it is made.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "创建后会在编辑器中打开。"
+          }
+        }
+      }
+    },
+    "Use a single name without slashes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请使用不含斜杠的单个名称。"
+          }
+        }
+      }
+    },
+    "“%@” already exists here. Choose another name.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”已存在于此位置，请换一个名称。"
+          }
+        }
+      }
+    },
+    "Read-only · not valid UTF-8": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只读 · 非有效 UTF-8"
+          }
+        }
+      }
+    },
+    "Read-only · over 1 MB": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只读 · 超过 1 MB"
+          }
+        }
+      }
+    },
+    "Unsaved changes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未保存的更改"
+          }
+        }
+      }
+    },
+    "Save changes to %@?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要保存对 %@ 的更改吗？"
+          }
+        }
+      }
+    },
+    "Don't save": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不保存"
+          }
+        }
+      }
+    },
+    "Your changes are lost if you don't save them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果不保存，你的更改将会丢失。"
+          }
+        }
+      }
+    },
+    "%@ changed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已更改"
+          }
+        }
+      }
+    },
+    "Keep mine": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留我的版本"
+          }
+        }
+      }
+    },
+    "This file is larger than 1 MB and can't be saved from here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件超过 1 MB，无法在此保存。"
+          }
+        }
+      }
+    },
+    "Find": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找"
+          }
+        }
+      }
+    },
+    "Find and replace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查找和替换"
+          }
+        }
+      }
+    },
+    "Match case": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "区分大小写"
+          }
+        }
+      }
+    },
+    "Whole word": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全字匹配"
+          }
+        }
+      }
+    },
+    "Regex": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正则表达式"
+          }
+        }
+      }
+    },
+    "0 of 0": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0 / 0"
+          }
+        }
+      }
+    },
+    "Previous match": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一处匹配"
+          }
+        }
+      }
+    },
+    "Next match": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一处匹配"
+          }
+        }
+      }
+    },
+    "Close find and replace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭查找和替换"
+          }
+        }
+      }
+    },
+    "Redo": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重做"
+          }
+        }
+      }
+    },
+    "Indent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "增加缩进"
+          }
+        }
+      }
+    },
+    "Outdent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "减少缩进"
+          }
+        }
+      }
+    },
+    "Dismiss keyboard": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收起键盘"
+          }
+        }
+      }
+    },
+    "Get %@ ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "准备 %@"
+          }
+        }
+      }
+    },
+    "Connect with a cable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用数据线连接"
+          }
+        }
+      }
+    },
+    "Connect %@ to %@ with a USB cable.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用 USB 数据线将 %1$@ 连接到 %2$@。"
+          }
+        }
+      }
+    },
+    "Trust this computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "信任此电脑"
+          }
+        }
+      }
+    },
+    "Unlock the device and tap Trust on the prompt about %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁设备，在关于 %@ 的提示上轻点“信任”。"
+          }
+        }
+      }
+    },
+    "Developer Mode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开发者模式"
+          }
+        }
+      }
+    },
+    "Developer disk image": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开发者磁盘镜像"
+          }
+        }
+      }
+    },
+    "Keep the device unlocked while Kettu mounts the developer disk image.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请保持设备解锁，等待 Kettu 挂载开发者磁盘镜像。"
+          }
+        }
+      }
+    },
+    "Enable UI Automation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启 UI 自动化"
+          }
+        }
+      }
+    },
+    "Sign the runner": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "签名自动化程序"
+          }
+        }
+      }
+    },
+    "Sign in to Xcode on %@ with your Apple ID so Kettu can sign the automation app.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 的 Xcode 中登录你的 Apple ID，以便 Kettu 为自动化程序签名。"
+          }
+        }
+      }
+    },
+    "Trust the developer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "信任开发者"
+          }
+        }
+      }
+    },
+    "Allow USB debugging": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许 USB 调试"
+          }
+        }
+      }
+    },
+    "Unlock the phone and allow USB debugging for %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解锁手机并允许 %@ 进行 USB 调试。"
+          }
+        }
+      }
+    },
+    "Take over to touch and type on it yourself": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接管后即可自行点按和输入"
+          }
+        }
+      }
+    },
+    "Take over to touch and type on it yourself.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接管后即可自行点按和输入。"
+          }
+        }
+      }
+    },
+    "All tabs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部标签页"
+          }
+        }
+      }
+    },
+    "All tabs, %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部标签页，%lld 个"
+          }
+        }
+      }
+    },
+    "^[%lld tab](inflect: true) · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个标签页 · %2$@"
+          }
+        }
+      }
+    },
+    "Opened by %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "由 %@ 打开"
+          }
+        }
+      }
+    },
+    "Released to save memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已释放以节省内存"
+          }
+        }
+      }
+    },
+    "New tab": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建标签页"
+          }
+        }
+      }
+    },
+    "Tap a tab to show it. Touch and hold one to reference it in the conversation, copy its link or close it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点标签页即可查看；长按可引用到对话、复制链接或关闭。"
+          }
+        }
+      }
+    },
+    "Page size": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "页面尺寸"
+          }
+        }
+      }
+    },
+    "Fits the panel": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自适应面板"
+          }
+        }
+      }
+    },
+    "Tablet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "平板"
+          }
+        }
+      }
+    },
+    "Forward": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前进"
+          }
+        }
+      }
+    },
+    "Close tab": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭标签页"
+          }
+        }
+      }
+    },
+    "Reference": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引用"
+          }
+        }
+      }
+    },
+    "Enter an address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入网址"
+          }
+        }
+      }
+    },
+    "No page open": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未打开页面"
+          }
+        }
+      }
+    },
+    "Open here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在此打开"
+          }
+        }
+      }
+    },
+    "Open in Kettu’s browser on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 的 Kettu 浏览器中打开"
+          }
+        }
+      }
+    },
+    "Pages %@ opens show here too, with the sign-ins you make or bring into this browser.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 打开的页面也会显示在这里，并共用你在此浏览器中登录的状态。"
+          }
+        }
+      }
+    },
+    "The browser runs in Kettu on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览器运行在 %@ 的 Kettu 上。"
+          }
+        }
+      }
+    },
+    "Select or reload this tab in Kettu on %@ to wake it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 的 Kettu 中选中或刷新此标签页即可唤醒。"
+          }
+        }
+      }
+    },
+    "%@ is viewing this page on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 正在 %2$@ 上查看此页面"
+          }
+        }
+      }
+    },
+    "%@ is using this tab": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 正在使用此标签页"
+          }
+        }
+      }
+    },
+    "%@ is using it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 正在使用"
+          }
+        }
+      }
+    },
+    "%@ can use it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 可以使用"
+          }
+        }
+      }
+    },
+    "You have this tab": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你正在控制此标签页"
+          }
+        }
+      }
+    },
+    "Take over to click and type here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接管后即可在此点击和输入。"
+          }
+        }
+      }
+    },
+    "Take over to tap and type here yourself": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接管后即可自行点按和输入"
+          }
+        }
+      }
+    },
+    "Sign in to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录 %@"
+          }
+        }
+      }
+    },
+    "Sign in here, then press Done": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在此登录，完成后轻点“完成”"
+          }
+        }
+      }
+    },
+    "Complete this step, then press Done": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成此步骤后轻点“完成”"
+          }
+        }
+      }
+    },
+    "Enter a verification code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入验证码"
+          }
+        }
+      }
+    },
+    "Complete the check": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成验证"
+          }
+        }
+      }
+    },
+    "Action needed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要你操作"
+          }
+        }
+      }
+    },
+    "Live browser control needs a newer Kettu on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实时控制浏览器需要更新 %@ 上的 Kettu。"
+          }
+        }
+      }
+    },
+    "Navigating from phone needs a newer Kettu on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从手机跳转网址需要更新 %@ 上的 Kettu。"
+          }
+        }
+      }
+    },
+    "Opening new browser tabs from phone needs a newer Kettu on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从手机新建标签页需要更新 %@ 上的 Kettu。"
+          }
+        }
+      }
+    },
+    "Closing tabs from phone needs a newer Kettu on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从手机关闭标签页需要更新 %@ 上的 Kettu。"
+          }
+        }
+      }
+    },
+    "Revoking tab access needs a newer Kettu on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销标签页访问权限需要更新 %@ 上的 Kettu。"
+          }
+        }
+      }
+    },
+    "Browser navigation needs a newer Kettu on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览器导航需要更新 %@ 上的 Kettu。"
+          }
+        }
+      }
+    },
+    "%@ is working in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 正在操作 %2$@"
+          }
+        }
+      }
+    },
+    "%@ isn’t using the computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 当前未使用电脑"
+          }
+        }
+      }
+    },
+    "%@’s actions are paused until you hand it back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在你交还之前，%@ 的操作已暂停。"
+          }
+        }
+      }
+    },
+    "Only the window %@ uses shows here. Your other windows stay out of it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里仅显示 %@ 正在使用的窗口，你的其他窗口不会展示。"
+          }
+        }
+      }
+    },
+    "The window runs live on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该窗口正在 %@ 上实时运行。"
+          }
+        }
+      }
+    },
+    "You control %@ on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你正在控制 %2$@ 上的 %1$@"
+          }
+        }
+      }
+    },
+    "Take over to click and type in it yourself": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接管后即可自行点击和输入"
+          }
+        }
+      }
+    },
+    "Take over to click and type in it yourself.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接管后即可自行点击和输入。"
+          }
+        }
+      }
+    },
+    "Operating": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在操作"
+          }
+        }
+      }
+    },
+    "Reading window": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取窗口"
+          }
+        }
+      }
+    },
+    "Type in window": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向窗口输入"
+          }
+        }
+      }
+    },
+    "Type into %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入到 %@…"
+          }
+        }
+      }
+    },
+    "Last used %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次使用：%@"
+          }
+        }
+      }
+    },
+    "Stopped using the computer at %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "于 %@ 停止使用电脑"
+          }
+        }
+      }
+    },
+    "Computer use on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的电脑控制"
+          }
+        }
+      }
+    },
+    "Change Computer use in Settings on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 %@ 的设置中更改电脑控制开关。"
+          }
+        }
+      }
+    },
+    "Remote typing into desktop apps needs a newer Kettu on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "向桌面应用远程输入需要更新 %@ 上的 Kettu。"
+          }
+        }
+      }
+    },
+    "an app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "某个应用"
+          }
+        }
+      }
+    },
+    "From your plugins on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@ 上已安装的插件"
+          }
+        }
+      }
+    },
+    "No plugin panels installed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未安装插件面板"
+          }
+        }
+      }
+    },
+    "Install a plugin with a session panel from Marketplace to add it to your Workbench.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "前往应用市场安装支持会话面板的插件，即可添加到工作台。"
+          }
+        }
+      }
+    },
+    "Only the views a plugin marks as panels are listed. A plugin’s own status and tests stay on its page in Marketplace.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里仅列出插件声明为面板的视图。插件自身的状态与测试保留在应用市场的详情页中。"
+          }
+        }
+      }
+    },
+    "Find plugins in Marketplace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在应用市场查找插件"
+          }
+        }
+      }
+    },
+    "Opened": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加"
+          }
+        }
+      }
+    },
+    "Nothing to show": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无内容"
+          }
+        }
+      }
+    },
+    "This plugin view returned no content.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此插件视图未返回内容。"
+          }
+        }
+      }
+    },
+    "Nothing here yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里还没有内容"
+          }
+        }
+      }
+    },
+    "Pull down to check again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下拉刷新重试。"
+          }
+        }
+      }
+    },
+    "Showing the first %lld items.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅显示前 %lld 项。"
+          }
+        }
+      }
+    },
+    "From the %@ plugin": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@ 插件"
+          }
+        }
+      }
+    },
+    "Plugin settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "插件设置"
+          }
+        }
+      }
+    },
+    "Set up %@ to see %@ here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完成 %1$@ 的设置即可在此查看 %2$@"
+          }
+        }
+      }
+    },
+    "%@ needs %@, set once on the plugin’s page.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 需要配置 %2$@，在插件页面设置一次即可。"
+          }
+        }
+      }
+    },
+    "Finish setting up %@ on its plugin page.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在插件页面完成 %@ 的设置。"
+          }
+        }
+      }
+    },
+    "Set up %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置 %@"
+          }
+        }
+      }
+    },
+    "Couldn’t load %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载 %@"
+          }
+        }
+      }
+    },
+    "Couldn’t load %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法加载 %@。"
+          }
+        }
+      }
+    },
+    "This view isn’t available on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此视图在 %@ 上不可用。"
+          }
+        }
+      }
+    },
+    "%@’s script stopped running.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的插件脚本已停止运行。"
+          }
+        }
+      }
+    },
+    "%@ took too long to answer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 响应超时。"
+          }
+        }
+      }
+    },
+    "The plugin host isn’t running on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的插件服务未运行。"
+          }
+        }
+      }
+    },
+    "Update Kettu to view this panel": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 Kettu 以查看此面板"
+          }
+        }
+      }
+    },
+    "This plugin view uses “%@”, which this version of Kettu doesn’t draw yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此插件视图使用了“%@”，当前版本的 Kettu 暂不支持渲染。"
+          }
+        }
+      }
+    },
+    "Action failed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "操作失败。"
+          }
+        }
+      }
+    },
+    "Swarm · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "蜂群 · %@"
+          }
+        }
+      }
+    },
+    "%lld active · %lld standby": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 活跃 · %2$lld 待命"
+          }
+        }
+      }
+    },
+    "%lld / %lld done": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成 %1$lld / %2$lld"
+          }
+        }
+      }
+    },
+    "Follow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随"
+          }
+        }
+      }
+    },
+    "Graph": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "协作图"
+          }
+        }
+      }
+    },
+    "All channels": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部频道"
+          }
+        }
+      }
+    },
+    "New messages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新消息"
+          }
+        }
+      }
+    },
+    "No Swarm in this session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前会话没有蜂群"
+          }
+        }
+      }
+    },
+    "Start a Swarm with /swarm to watch its shared board, members, and collaboration graph here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用 /swarm 启动蜂群后，可在此查看共享消息板、成员和协作图。"
+          }
+        }
+      }
+    },
+    "No matching posts": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的消息"
+          }
+        }
+      }
+    },
+    "Clear the filter to see all posts on the shared board.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除筛选条件以查看共享消息板上的全部消息。"
+          }
+        }
+      }
+    },
+    "Search posts, @member or #seq…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索消息、@成员或 #序号…"
+          }
+        }
+      }
+    },
+    "Search members, roles or models…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索成员、角色或模型…"
+          }
+        }
+      }
+    },
+    "Coordinator (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "协调者 (%lld)"
+          }
+        }
+      }
+    },
+    "Working (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作中 (%lld)"
+          }
+        }
+      }
+    },
+    "Standby · idle at zero cost (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待命 · 零消耗空闲 (%lld)"
+          }
+        }
+      }
+    },
+    "Removed (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移除 (%lld)"
+          }
+        }
+      }
+    },
+    "Switch model and Remove go to @coordinator as a message you check before sending.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“切换模型”和“移除”会填入 @coordinator 的输入框，待你确认后再发送。"
+          }
+        }
+      }
+    },
+    "Switch model…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换模型…"
+          }
+        }
+      }
+    },
+    "Drafted message for @coordinator": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已为 @coordinator 拟好消息"
+          }
+        }
+      }
+    },
+    "Latest #%lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最新 #%lld"
+          }
+        }
+      }
+    },
+    "Tap a node to focus its links": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点节点以高亮其通信连线"
+          }
+        }
+      }
+    },
+    "Coordinator": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "协调者"
+          }
+        }
+      }
+    },
+    "Worker": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "执行者"
+          }
+        }
+      }
+    },
+    "Verifier": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "校验者"
+          }
+        }
+      }
+    },
+    "Monitor": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "监控者"
+          }
+        }
+      }
+    },
+    "Shared workspace": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享工作区"
+          }
+        }
+      }
+    },
+    "Shared copy": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "独立副本"
+          }
+        }
+      }
+    },
+    "Isolated clone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隔离克隆"
+          }
+        }
+      }
+    },
+    "shared": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享"
+          }
+        }
+      }
+    },
+    "share": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "副本"
+          }
+        }
+      }
+    },
+    "clone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "克隆"
+          }
+        }
+      }
+    },
+    "Quota paused": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "额度已暂停"
+          }
+        }
+      }
+    },
+    "Brief": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "任务简报"
+          }
+        }
+      }
+    },
+    "Stall": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卡住"
+          }
+        }
+      }
+    },
+    "Direct message · @%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私信 · @%@"
+          }
+        }
+      }
+    },
+    "Direct message · only @%@ sees it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私信 · 仅 @%@ 可见"
+          }
+        }
+      }
+    },
+    "Only this member sees it, not the shared board": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅此成员可见，不会发到共享消息板"
+          }
+        }
+      }
+    },
+    "Direct message @%@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给 @%@ 发私信…"
+          }
+        }
+      }
+    },
+    "Send direct message": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送私信"
+          }
+        }
+      }
+    },
+    "Brief from @coordinator": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 @coordinator 的简报"
+          }
+        }
+      }
+    },
+    "@%@ is working…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ 正在工作…"
+          }
+        }
+      }
+    },
+    "Request model switch": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请求切换模型"
+          }
+        }
+      }
+    },
+    "Back to Coordinator": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回协调者"
+          }
+        }
+      }
+    },
+    "@%@ was permanently removed by the Coordinator and its workspace was cleaned up.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ 已被协调者永久移除，其工作区也已清理。"
+          }
+        }
+      }
+    },
+    "@%@ doesn’t have an active direct session yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "@%@ 还没有可用的私信会话。"
+          }
+        }
+      }
+    },
+    "Pause replay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停回放"
+          }
+        }
+      }
+    },
+    "Play replay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "播放回放"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
