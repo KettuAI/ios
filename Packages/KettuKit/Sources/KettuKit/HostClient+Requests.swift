@@ -231,4 +231,28 @@ extension HostClient {
     let result = try await channel.request("ssh.revokeLease", .object(params))
     return result["revoked"]?.intValue ?? 0
   }
+
+  // MARK: - Visual Decision Requests
+
+  /// Submits the user's choice for a visual decision entry (`decisions.answer`).
+  @discardableResult
+  public func answerDecision(
+    _ sessionId: String, entryId: String, kind: DecisionAnswerKind,
+    optionId: String? = nil, note: String? = nil
+  ) async throws -> DecisionAnswerResult {
+    var params: JSONObject = [
+      "sessionId": .string(sessionId),
+      "entryId": .string(entryId),
+      "kind": .string(kind.rawValue),
+    ]
+    if let optionId, !optionId.isEmpty { params["optionId"] = .string(optionId) }
+    if let note, !note.isEmpty { params["note"] = .string(note) }
+    return try await call("decisions.answer", .object(params))
+  }
+
+  /// Undoes the latest decision answer (`decisions.undo`).
+  @discardableResult
+  public func undoDecision(_ sessionId: String, entryId: String) async throws -> DecisionUndoResult {
+    try await call("decisions.undo", ["sessionId": .string(sessionId), "entryId": .string(entryId)])
+  }
 }

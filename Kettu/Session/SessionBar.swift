@@ -24,12 +24,16 @@ struct SessionTitleLabel: View {
   var back = false
   /// How many clients have the session open, this one included, once another has.
   var openOn = 0
+  /// When true, viewers are shown in the `AlsoOpenOnCapsule` glass pill below the title instead of inline here.
+  var hideViewersInSubtitle = false
   var showViewers: (() -> Void)? = nil
+
+  private var inlineOpenOn: Int { hideViewersInSubtitle ? 0 : openOn }
 
   private var showsGitSubtitle: Bool { branch != nil || pr != nil }
 
   private var showsContextSubtitle: Bool {
-    projectName != nil || hostName != nil || openOn > 1
+    projectName != nil || hostName != nil || inlineOpenOn > 1
   }
 
   var body: some View {
@@ -84,7 +88,7 @@ struct SessionTitleLabel: View {
             .foregroundStyle(PullRequestLook.color(pr.state))
             .fixedSize()
           }
-          if openOn > 1 {
+          if inlineOpenOn > 1 {
             Text(verbatim: "·").opacity(0.5)
             viewersButton
           }
@@ -116,7 +120,7 @@ struct SessionTitleLabel: View {
               Text(verbatim: hostName).lineLimit(1)
             }
           }
-          if openOn > 1 {
+          if inlineOpenOn > 1 {
             if projectName != nil || hostName != nil {
               Text(verbatim: "·").opacity(0.5).fixedSize()
             }
@@ -198,16 +202,106 @@ enum PullRequestLook {
   }
 }
 
-/// The panel button: three dots, with a blue dot when something new landed in a part since it was
+/// The panel button: side panel icon, with a blue dot when something new landed in a part since it was
 /// last opened.
 struct PanelButtonLabel: View {
   let dot: Bool
 
   var body: some View {
-    Image(icon: .more)
+    Image(icon: .panel)
       .overlay(alignment: .topTrailing) {
         if dot { Circle().fill(Palette.control).frame(width: 7, height: 7).offset(x: 6, y: -7) }
       }
+  }
+}
+
+/// Centered glass pill under the title naming another client that also has this session open.
+struct AlsoOpenOnCapsule: View {
+  let host: HostModel
+  let viewers: [SessionViewer]
+  let action: () -> Void
+
+  private var primaryName: String {
+    guard let first = viewers.first else { return host.displayName }
+    if first.kind == "host" { return host.displayName }
+    return first.name ?? String(localized: "another device")
+  }
+
+  var body: some View {
+    Button(action: action) {
+      HStack(spacing: 6) {
+        Image(icon: .eye)
+          .font(Typography.icon(14))
+          .foregroundStyle(Palette.ink2)
+        if viewers.count == 1 {
+          Text("Also open on \(Text(verbatim: primaryName).fontWeight(.semibold).foregroundStyle(Palette.ink))")
+        } else {
+          Text(
+            "Also open on \(Text(verbatim: primaryName).fontWeight(.semibold).foregroundStyle(Palette.ink)) +\(viewers.count - 1)"
+          )
+        }
+        Image(icon: .chevronDown)
+          .font(Typography.icon(11.5, .semibold))
+          .foregroundStyle(Palette.ink3)
+      }
+      .font(Typography.scaled(13, relativeTo: .footnote))
+      .foregroundStyle(Palette.ink2)
+      .lineLimit(1)
+      .padding(.horizontal, 12)
+      .frame(height: 32)
+      .kettuGlass(in: Capsule())
+      .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .padding(.horizontal, 16)
+    .accessibilityLabel(Text("Open on \(viewers.count + 1) devices"))
+    .accessibilityHint(Text("Shows devices with this session open"))
+  }
+}
+
+/// Centered pill under the title identifying a watch-only Bot work session and linking to its Bot chat.
+struct BotWorkHeaderPill: View {
+  let bot: BotView?
+  let botName: String
+  let homeHost: HostModel
+  let openBotChat: (() -> Void)?
+
+  var body: some View {
+    Button {
+      openBotChat?()
+    } label: {
+      HStack(spacing: 7) {
+        if let bot {
+          BotAvatarView(
+            avatar: bot.avatar, size: 18, status: bot.status, host: homeHost, botId: bot.id,
+            fallbackName: bot.name, ground: Palette.card
+          )
+        } else {
+          Image(icon: .bot)
+            .font(Typography.icon(13))
+            .foregroundStyle(Palette.ink2)
+        }
+        Text(
+          "Bot work · \(Text(verbatim: botName).fontWeight(.semibold).foregroundStyle(Palette.ink)) runs this session"
+        )
+        .lineLimit(1)
+        if openBotChat != nil {
+          Image(icon: .chevronRight)
+            .font(Typography.icon(11.5, .semibold))
+            .foregroundStyle(Palette.ink3)
+        }
+      }
+      .font(Typography.scaled(12.5, relativeTo: .caption))
+      .foregroundStyle(Palette.ink2)
+      .padding(.horizontal, 12)
+      .frame(height: 32)
+      .kettuGlass(in: Capsule())
+      .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .disabled(openBotChat == nil)
+    .padding(.horizontal, 16)
+    .accessibilityLabel(Text("Bot work, \(botName) runs this session"))
   }
 }
 

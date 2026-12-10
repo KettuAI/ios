@@ -46,6 +46,8 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
   case sshExec(SshExecEntry)
   case sshAlert(SshAlertEntry)
   case genui(GenUiEntry)
+  case decision(DecisionEntry)
+  case swarmReceipt(SwarmReceiptEntry)
   case unsupported(id: String, kind: String)
 
   public var id: String {
@@ -92,6 +94,8 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
     case .sshExec(let e): e.id
     case .sshAlert(let e): e.id
     case .genui(let e): e.id
+    case .decision(let e): e.id
+    case .swarmReceipt(let e): e.id
     case .unsupported(let id, _): id
     }
   }
@@ -145,6 +149,8 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
     case "ssh_exec": self = decode(ThreadEntry.sshExec)
     case "ssh_alert": self = decode(ThreadEntry.sshAlert)
     case "genui": self = decode(ThreadEntry.genui)
+    case "decision": self = decode(ThreadEntry.decision)
+    case "swarm_receipt": self = decode(ThreadEntry.swarmReceipt)
     // A session the agent started draws as one of its sub-sessions does.
     case "session_started": self = decode(ThreadEntry.subagent)
     case "session_message":
@@ -154,6 +160,69 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
     case "browser_origin", "computer_app", "computer_setup":
       self = HostRequestEntry(kind: kind, json: json).map(ThreadEntry.hostRequest) ?? .unsupported(id: id, kind: kind)
     default: self = .unsupported(id: id, kind: kind)
+    }
+  }
+}
+
+/// Structured Kettu system event carried on `user.from.event` (or `user.event`), matching `FromKettuEvent`
+/// in `src/shared/thread.ts`.
+public enum FromKettuEvent: Hashable, Sendable {
+  case resumed(reason: String, waiting: String?, version: String?)
+  case retried
+  case fileAccessReopened
+  case fileAccessAllowed(label: String)
+  case workAsks(ask: String, label: String)
+  case decisionAnswer(
+    decisionId: String, answer: DecisionAnswerKind, optionId: String?, optionLabel: String?, note: String?)
+  case decisionUndo(decisionId: String, title: String?)
+  case other(kind: String)
+
+  /// True when this event renders as a full-width Kettu divider rather than a user bubble or inline event line.
+  public var isKettuDivider: Bool {
+    switch self {
+    case .retried, .fileAccessReopened, .fileAccessAllowed:
+      return true
+    case .resumed(let reason, _, _):
+      return reason == "update" || reason == "restart" || reason == "crash"
+    default:
+      return false
+    }
+  }
+
+  public init?(json: JSONValue) {
+    guard let kind = json["kind"]?.stringValue else { return nil }
+    switch kind {
+    case "resumed":
+      let reason = json["reason"]?.stringValue ?? "restart"
+      self = .resumed(
+        reason: reason,
+        waiting: json["waiting"]?.stringValue,
+        version: json["version"]?.stringValue)
+    case "retried":
+      self = .retried
+    case "file_access_reopened":
+      self = .fileAccessReopened
+    case "file_access_allowed":
+      self = .fileAccessAllowed(label: json["label"]?.stringValue ?? "")
+    case "work_asks":
+      self = .workAsks(
+        ask: json["ask"]?.stringValue ?? "",
+        label: json["label"]?.stringValue ?? "")
+    case "decision_answer":
+      let rawKind = json["answer"]?.stringValue ?? "pick"
+      let answer = DecisionAnswerKind(rawValue: rawKind) ?? .pick
+      self = .decisionAnswer(
+        decisionId: json["decisionId"]?.stringValue ?? "",
+        answer: answer,
+        optionId: json["optionId"]?.stringValue,
+        optionLabel: json["optionLabel"]?.stringValue,
+        note: json["note"]?.stringValue)
+    case "decision_undo":
+      self = .decisionUndo(
+        decisionId: json["decisionId"]?.stringValue ?? "",
+        title: json["title"]?.stringValue)
+    default:
+      self = .other(kind: kind)
     }
   }
 }
@@ -177,10 +246,17 @@ public struct UserEntry: Codable, Hashable, Sendable {
   /// What plugins attached to the message before it went to the agent; the text stays as written.
   /// Hosts before plugins send none.
   public var attached: [PluginAttached]?
+  /// Structured Kettu system event parsed from `from.event` (e.g. update resume or retry divider).
+  public var kettuEvent: FromKettuEvent?
+
+  private enum CodingKeys: String, CodingKey {
+    case id, content, at, steered, from, device, approval, kettu, attached, event
+  }
 
   public init(
     id: String, content: [UserContent], at: Double? = nil, steered: Bool? = nil, from: FromSession? = nil,
-    device: FromDevice? = nil, approval: Bool? = nil, kettu: Bool? = nil, attached: [PluginAttached]? = nil
+    device: FromDevice? = nil, approval: Bool? = nil, kettu: Bool? = nil, attached: [PluginAttached]? = nil,
+    kettuEvent: FromKettuEvent? = nil
   ) {
     self.id = id
     self.content = content
@@ -191,6 +267,42 @@ public struct UserEntry: Codable, Hashable, Sendable {
     self.approval = approval
     self.kettu = kettu
     self.attached = attached
+    self.kettuEvent = kettuEvent
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    content = try c.decode([UserContent].self, forKey: .content)
+    at = try c.decodeIfPresent(Double.self, forKey: .at)
+    steered = try c.decodeIfPresent(Bool.self, forKey: .steered)
+    from = try c.decodeIfPresent(FromSession.self, forKey: .from)
+    device = try c.decodeIfPresent(FromDevice.self, forKey: .device)
+    approval = try c.decodeIfPresent(Bool.self, forKey: .approval)
+    kettu = try c.decodeIfPresent(Bool.self, forKey: .kettu)
+    attached = try c.decodeIfPresent([PluginAttached].self, forKey: .attached)
+    if let rawFrom = try? c.decodeIfPresent(JSONValue.self, forKey: .from),
+      let rawEvent = rawFrom["event"]
+    {
+      kettuEvent = FromKettuEvent(json: rawEvent)
+    } else if let rawEvent = try? c.decodeIfPresent(JSONValue.self, forKey: .event) {
+      kettuEvent = FromKettuEvent(json: rawEvent)
+    } else {
+      kettuEvent = nil
+    }
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(id, forKey: .id)
+    try c.encode(content, forKey: .content)
+    try c.encodeIfPresent(at, forKey: .at)
+    try c.encodeIfPresent(steered, forKey: .steered)
+    try c.encodeIfPresent(from, forKey: .from)
+    try c.encodeIfPresent(device, forKey: .device)
+    try c.encodeIfPresent(approval, forKey: .approval)
+    try c.encodeIfPresent(kettu, forKey: .kettu)
+    try c.encodeIfPresent(attached, forKey: .attached)
   }
 }
 
@@ -819,5 +931,367 @@ public struct FromDevice: Codable, Hashable, Sendable {
   public init(id: String, name: String) {
     self.id = id
     self.name = name
+  }
+}
+
+// MARK: - Swarm models (matching `src/shared/swarm.ts`)
+
+public enum SwarmMemberRole: String, Codable, Hashable, Sendable {
+  case coordinator, worker, verifier, monitor
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmMemberRole(rawValue: raw) ?? .worker
+  }
+}
+
+public enum SwarmMemberState: String, Codable, Hashable, Sendable {
+  case working, waiting, stopped, killed
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmMemberState(rawValue: raw) ?? .stopped
+  }
+}
+
+public enum SwarmWorkspaceMode: String, Codable, Hashable, Sendable {
+  case inherit, share, branch
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmWorkspaceMode(rawValue: raw) ?? .inherit
+  }
+}
+
+public enum SwarmPostKind: String, Codable, Hashable, Sendable {
+  case brief, done, stall, normal
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmPostKind(rawValue: raw) ?? .normal
+  }
+}
+
+public enum SwarmStatus: String, Codable, Hashable, Sendable {
+  case active, idle, done
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmStatus(rawValue: raw) ?? .idle
+  }
+}
+
+public enum SwarmSource: String, Codable, Hashable, Sendable {
+  case disk
+  case acpFallback = "acp_fallback"
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmSource(rawValue: raw) ?? .disk
+  }
+}
+
+/// One member participating in a Swarm session.
+public struct SwarmMember: Codable, Hashable, Sendable, Identifiable {
+  public var name: String
+  public var conversationId: String
+  public var sessionId: String?
+  public var role: SwarmMemberRole
+  public var state: SwarmMemberState
+  public var quotaPaused: Bool?
+  public var model: String?
+  public var workspaceMode: SwarmWorkspaceMode
+  public var channels: [String]
+  public var lastReadSeq: Int
+  public var lastPostSeq: Int
+  public var summary: String?
+
+  public var id: String { name }
+
+  private enum CodingKeys: String, CodingKey {
+    case name, conversationId, sessionId, role, state, quotaPaused, model, workspaceMode, channels, lastReadSeq,
+      lastPostSeq, summary
+  }
+
+  public init(
+    name: String, conversationId: String = "", sessionId: String? = nil, role: SwarmMemberRole = .worker,
+    state: SwarmMemberState = .waiting, quotaPaused: Bool? = nil, model: String? = nil,
+    workspaceMode: SwarmWorkspaceMode = .inherit, channels: [String] = [], lastReadSeq: Int = 0,
+    lastPostSeq: Int = 0, summary: String? = nil
+  ) {
+    self.name = name
+    self.conversationId = conversationId
+    self.sessionId = sessionId
+    self.role = role
+    self.state = state
+    self.quotaPaused = quotaPaused
+    self.model = model
+    self.workspaceMode = workspaceMode
+    self.channels = channels
+    self.lastReadSeq = lastReadSeq
+    self.lastPostSeq = lastPostSeq
+    self.summary = summary
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    name = try c.decode(String.self, forKey: .name)
+    conversationId = try c.decodeIfPresent(String.self, forKey: .conversationId) ?? ""
+    sessionId = try c.decodeIfPresent(String.self, forKey: .sessionId)
+    role = try c.decodeIfPresent(SwarmMemberRole.self, forKey: .role) ?? .worker
+    state = try c.decodeIfPresent(SwarmMemberState.self, forKey: .state) ?? .waiting
+    quotaPaused = try c.decodeIfPresent(Bool.self, forKey: .quotaPaused)
+    model = try c.decodeIfPresent(String.self, forKey: .model)
+    workspaceMode = try c.decodeIfPresent(SwarmWorkspaceMode.self, forKey: .workspaceMode) ?? .inherit
+    channels = try c.decodeIfPresent([String].self, forKey: .channels) ?? []
+    lastReadSeq = try c.decodeIfPresent(Int.self, forKey: .lastReadSeq) ?? 0
+    lastPostSeq = try c.decodeIfPresent(Int.self, forKey: .lastPostSeq) ?? 0
+    summary = try c.decodeIfPresent(String.self, forKey: .summary)
+  }
+}
+
+/// One post on a Swarm's shared message board.
+public struct SwarmPost: Codable, Hashable, Sendable, Identifiable {
+  public var seq: Int
+  public var agent: String
+  public var text: String
+  public var time: String
+  public var kind: SwarmPostKind
+  public var channel: String
+  public var mentions: [String]
+  public var refs: [Int]
+
+  public var id: Int { seq }
+
+  private enum CodingKeys: String, CodingKey {
+    case seq, agent, text, time, kind, channel, mentions, refs
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    seq = try c.decode(Int.self, forKey: .seq)
+    agent = try c.decodeIfPresent(String.self, forKey: .agent) ?? ""
+    text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
+    time = try c.decodeIfPresent(String.self, forKey: .time) ?? ""
+    kind = try c.decodeIfPresent(SwarmPostKind.self, forKey: .kind) ?? .normal
+    channel = try c.decodeIfPresent(String.self, forKey: .channel) ?? "general"
+    mentions = try c.decodeIfPresent([String].self, forKey: .mentions) ?? []
+    refs = try c.decodeIfPresent([Int].self, forKey: .refs) ?? []
+  }
+}
+
+/// A grouped workstream inside a Swarm overview.
+public struct SwarmWorkstream: Codable, Hashable, Sendable, Identifiable {
+  public var id: String
+  public var title: String
+  public var goal: String?
+  public var members: [String]
+  public var doneCount: Int
+  public var totalCount: Int
+  public var status: String
+
+  private enum CodingKeys: String, CodingKey {
+    case id, title, goal, members, doneCount, totalCount, status
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+    goal = try c.decodeIfPresent(String.self, forKey: .goal)
+    members = try c.decodeIfPresent([String].self, forKey: .members) ?? []
+    doneCount = try c.decodeIfPresent(Int.self, forKey: .doneCount) ?? 0
+    totalCount = try c.decodeIfPresent(Int.self, forKey: .totalCount) ?? 0
+    status = try c.decodeIfPresent(String.self, forKey: .status) ?? "pending"
+  }
+}
+
+/// Progress summary attached to a `SwarmSnapshot`.
+public struct SwarmOverview: Codable, Hashable, Sendable {
+  public var goal: String?
+  public var doneCount: Int
+  public var totalCount: Int
+  public var streams: [SwarmWorkstream]
+
+  private enum CodingKeys: String, CodingKey {
+    case goal, doneCount, totalCount, streams
+  }
+
+  public init(goal: String? = nil, doneCount: Int = 0, totalCount: Int = 0, streams: [SwarmWorkstream] = []) {
+    self.goal = goal
+    self.doneCount = doneCount
+    self.totalCount = totalCount
+    self.streams = streams
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    goal = try c.decodeIfPresent(String.self, forKey: .goal)
+    doneCount = try c.decodeIfPresent(Int.self, forKey: .doneCount) ?? 0
+    totalCount = try c.decodeIfPresent(Int.self, forKey: .totalCount) ?? 0
+    streams = try c.decodeIfPresent([SwarmWorkstream].self, forKey: .streams) ?? []
+  }
+}
+
+/// Full Swarm snapshot carried on `SessionView.swarm`.
+public struct SwarmSnapshot: Codable, Hashable, Sendable {
+  public var swarmId: String
+  public var title: String
+  public var status: SwarmStatus
+  public var createdAt: String?
+  public var source: SwarmSource
+  public var members: [SwarmMember]
+  public var posts: [SwarmPost]
+  public var channels: [String]
+  public var overview: SwarmOverview
+
+  private enum CodingKeys: String, CodingKey {
+    case swarmId, title, status, createdAt, source, members, posts, channels, overview
+  }
+
+  public init(
+    swarmId: String, title: String, status: SwarmStatus = .active, createdAt: String? = nil,
+    source: SwarmSource = .disk, members: [SwarmMember] = [], posts: [SwarmPost] = [],
+    channels: [String] = [], overview: SwarmOverview = SwarmOverview()
+  ) {
+    self.swarmId = swarmId
+    self.title = title
+    self.status = status
+    self.createdAt = createdAt
+    self.source = source
+    self.members = members
+    self.posts = posts
+    self.channels = channels
+    self.overview = overview
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    swarmId = try c.decodeIfPresent(String.self, forKey: .swarmId) ?? ""
+    title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+    status = try c.decodeIfPresent(SwarmStatus.self, forKey: .status) ?? .active
+    createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
+    source = try c.decodeIfPresent(SwarmSource.self, forKey: .source) ?? .disk
+    members = try c.decodeIfPresent([SwarmMember].self, forKey: .members) ?? []
+    posts = try c.decodeIfPresent([SwarmPost].self, forKey: .posts) ?? []
+    channels = try c.decodeIfPresent([String].self, forKey: .channels) ?? []
+    overview = try c.decodeIfPresent(SwarmOverview.self, forKey: .overview) ?? SwarmOverview()
+  }
+
+  /// Visible worker members (excluding the coordinator and killed workers).
+  public var workerMembers: [SwarmMember] {
+    members.filter { $0.role != .coordinator && $0.state != .killed }
+  }
+
+  /// Active working members (including coordinator if working).
+  public var activeCount: Int {
+    members.filter { $0.state == .working }.count
+  }
+
+  /// Total non-killed members.
+  public var livingCount: Int {
+    members.filter { $0.state != .killed }.count
+  }
+
+  /// Progress fraction in `[0, 1]`.
+  public var progressFraction: Double {
+    guard overview.totalCount > 0 else { return 0 }
+    return min(1, max(0, Double(overview.doneCount) / Double(overview.totalCount)))
+  }
+
+  /// Progress percentage in `0...100`.
+  public var progressPercent: Int {
+    Int((progressFraction * 100).rounded())
+  }
+}
+
+/// Optional standalone `swarm_receipt` thread entry for hosts or fixtures that emit a receipt entry directly.
+public struct SwarmReceiptEntry: Codable, Hashable, Sendable, Identifiable {
+  public var id: String
+  public var at: Double?
+  public var swarm: SwarmSnapshot
+
+  private enum CodingKeys: String, CodingKey {
+    case id, at, swarm, swarmId, title, status, createdAt, source, members, posts, channels, overview
+  }
+
+  public init(id: String, at: Double? = nil, swarm: SwarmSnapshot) {
+    self.id = id
+    self.at = at
+    self.swarm = swarm
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    at = try c.decodeIfPresent(Double.self, forKey: .at)
+    if let nested = try c.decodeIfPresent(SwarmSnapshot.self, forKey: .swarm) {
+      swarm = nested
+    } else {
+      swarm = try SwarmSnapshot(from: decoder)
+    }
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(id, forKey: .id)
+    try c.encodeIfPresent(at, forKey: .at)
+    try c.encode(swarm, forKey: .swarm)
+  }
+}
+
+/// Locates the thread entry ID after which a Swarm receipt card should be anchored, matching
+/// desktop `findSwarmReceiptAnchor` in `src/renderer/src/features/swarm/swarm-model.ts`.
+public enum SwarmReceiptAnchor {
+  /// Returns the entry ID after which the receipt card sits, or nil if no anchor exists yet.
+  public static func find(entries: [ThreadEntry]) -> String? {
+    var lastSwarmUserIndex: Int?
+    for (index, entry) in entries.enumerated() {
+      if case .user(let user) = entry {
+        let text = user.content.compactMap { part -> String? in
+          if case .text(let s) = part { return s }
+          return nil
+        }.joined(separator: "\n")
+        if text.range(of: #"(^|\s)/swarm(\s|$)"#, options: .regularExpression) != nil {
+          lastSwarmUserIndex = index
+        }
+      }
+    }
+    let scanStart = lastSwarmUserIndex ?? 0
+    for index in scanStart..<entries.count {
+      if case .tool(let tool) = entries[index], isSwarmTool(tool) {
+        // Anchor after the first agent reply following swarm setup if present, else after the tool.
+        for follow in (index + 1)..<entries.count {
+          switch entries[follow] {
+          case .agent(let agent) where !agent.markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
+            return agent.id
+          case .user:
+            return entries[follow - 1].id
+          default:
+            continue
+          }
+        }
+        return tool.id
+      }
+    }
+    if let userIdx = lastSwarmUserIndex {
+      for follow in (userIdx + 1)..<entries.count {
+        if case .agent(let agent) = entries[follow],
+          !agent.markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+          return agent.id
+        }
+        if case .user = entries[follow] {
+          return entries[follow - 1].id
+        }
+      }
+      return entries[userIdx].id
+    }
+    return entries.last?.id
+  }
+
+  private static func isSwarmTool(_ tool: ToolEntry) -> Bool {
+    let text = "\(tool.title) \(tool.label ?? "") \(tool.rawInput ?? "")".lowercased()
+    return text.contains("swarm") || text.contains("post_board") || text.contains("swarm_add")
   }
 }
