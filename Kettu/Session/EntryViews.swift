@@ -7,6 +7,7 @@ struct ConversationItemView: View, Equatable {
   /// The last item of a thread whose turn still runs.
   var latest = false
   @Environment(AppModel.self) private var app
+  @Environment(\.openSwarmPanel) private var openSwarmPanel
 
   static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.item == rhs.item && lhs.model === rhs.model && lhs.latest == rhs.latest
@@ -15,7 +16,9 @@ struct ConversationItemView: View, Equatable {
   var body: some View {
     switch item {
     case .user(let entry):
-      if model.origin == .subagent {
+      if let event = entry.kettuEvent, event.isKettuDivider {
+        KettuDividerRow(entry: entry, event: event)
+      } else if model.origin == .subagent {
         SubagentInstructions(entry: entry, model: model)
       } else if let from = entry.from, let ended = from.ended {
         ReportLine(from: from, ended: ended, host: model.host)
@@ -124,6 +127,14 @@ struct ConversationItemView: View, Equatable {
       SshAlertCard(entry: entry, hostName: model.host.displayName)
     case .genui(let entry):
       GenUiCardView(entry: entry, model: model)
+    case .decision(let entry):
+      if entry.isWaiting {
+        DecisionThreadCard(entry: entry, model: model)
+      } else {
+        DecisionDoneLine(entry: entry, model: model)
+      }
+    case .swarmReceipt(let entry):
+      SwarmReceiptCard(swarm: entry.swarm, onOpenSwarm: openSwarmPanel)
     case .projectHooks(let entry):
       if entry.decision == nil {
         ProjectHooksCard(entry: entry, agentName: model.agentName, model: model)
@@ -619,13 +630,14 @@ private struct RoutineSentLine: View {
   }
 }
 
-/// A finished turn's closing line: when its last reply came and how long the turn took, then Copy
-/// and Fork, always showing since a phone has no hover; Fork only for an agent that forks at a
-/// message. The host gives no tokens per turn.
+/// A finished turn's closing line: Copy and Fork on the left, followed by how long the turn took
+/// (matching Desktop order: `[Copy] [Fork] Worked for 1m 04s`). Fork shows only for an agent that
+/// forks at a message. The host gives no tokens per turn.
 struct TurnFooter: View {
   let reply: AgentEntry
   let durationMs: Double
   let model: SessionModel
+  @Environment(\.forkFromReply) private var forkFromReply
   @State private var copied = false
 
   /// A host that does not say keeps Fork, as before.
@@ -636,11 +648,6 @@ struct TurnFooter: View {
 
   var body: some View {
     HStack(spacing: 8) {
-      Text("Worked for \(Elapsed.text(durationMs / 1000))")
-        .threadFont(13, relativeTo: .footnote)
-        .foregroundStyle(Palette.threadFaint)
-        .lineLimit(1)
-      Spacer(minLength: 8)
       HStack(spacing: 0) {
         Button {
           UIPasteboard.general.string = reply.markdown
@@ -654,8 +661,12 @@ struct TurnFooter: View {
         .sensoryFeedback(.selection, trigger: copied)
         if model.origin != .subagent && forksAtMessage {
           Button {
-            Task {
-              if let id = await model.host.fork(model.id, entryId: reply.id) { model.forked = id }
+            if let forkFromReply {
+              forkFromReply(reply.id)
+            } else {
+              Task {
+                if let id = await model.host.fork(model.id, entryId: reply.id) { model.forked = id }
+              }
             }
           } label: {
             Image(icon: .gitFork).font(Typography.icon(16))
@@ -669,7 +680,14 @@ struct TurnFooter: View {
       }
       .buttonStyle(.plain)
       .foregroundStyle(Palette.threadMuted)
-      .padding(.trailing, -7)
+      .padding(.leading, -7)
+
+      Text("Worked for \(Elapsed.text(durationMs / 1000))")
+        .threadFont(13, relativeTo: .footnote)
+        .foregroundStyle(Palette.threadFaint)
+        .lineLimit(1)
+
+      Spacer(minLength: 0)
     }
     .frame(minHeight: 24)
     .padding(.top, -2)
@@ -1284,6 +1302,7 @@ struct ThreadArtifactCard: View {
 
   private var host: HostModel { model.host }
   private var live: Bool { standing == .live }
+  private var isWriting: Bool { live && artifact?.editing.contains(model.id) == true }
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -1303,7 +1322,9 @@ struct ThreadArtifactCard: View {
         card
       }
     }
-    .task(id: entry.artifactId + "\(entry.version ?? 0)") { await read() }
+    .task(id: "\(entry.artifactId):\(entry.version ?? 0):\(entry.writes):\(model.session?.isActivelyRunning == true)") {
+      await read()
+    }
   }
 
   private var card: some View {
@@ -1315,7 +1336,7 @@ struct ThreadArtifactCard: View {
           .threadFont(15, .semibold, relativeTo: .subheadline)
           .foregroundStyle(Palette.ink)
           .lineLimit(1)
-        Text(verbatim: detail).threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink3).lineLimit(1)
+        detailRow
         if let note, live {
           Text(verbatim: note).threadFont(12.5, relativeTo: .caption).foregroundStyle(Palette.ink2).lineLimit(1)
         }
@@ -1338,8 +1359,42 @@ struct ThreadArtifactCard: View {
     .padding(.trailing, 10)
     .padding(.vertical, 10)
     .raised(.card, in: shape)
+    .overlay {
+      if isWriting {
+        shape.strokeBorder(Palette.control.opacity(0.45), lineWidth: 1)
+      }
+    }
     .opacity(live ? 1 : 0.55)
     .contentShape(shape)
+  }
+
+  @ViewBuilder
+  private var detailRow: some View {
+    if isWriting {
+      HStack(spacing: 5) {
+        if let artifact {
+          Text(verbatim: artifact.kind.shortName)
+            .foregroundStyle(Palette.ink3)
+          Text(verbatim: "·")
+            .foregroundStyle(Palette.ink3)
+        }
+        DotMatrix(phase: .write, size: 10, tint: Palette.control)
+        Text("Writing…")
+          .fontWeight(.medium)
+          .foregroundStyle(Palette.control)
+        if let v = entry.version ?? artifact?.version {
+          Text(verbatim: "· v\(v)")
+            .foregroundStyle(Palette.ink3)
+        }
+      }
+      .threadFont(12.5, relativeTo: .caption)
+      .lineLimit(1)
+    } else {
+      Text(verbatim: detail)
+        .threadFont(12.5, relativeTo: .caption)
+        .foregroundStyle(Palette.ink3)
+        .lineLimit(1)
+    }
   }
 
   private func button(_ title: Text) -> some View {
@@ -1381,25 +1436,34 @@ struct ThreadArtifactCard: View {
     }
   }
 
-  /// The page lying over its kind's glow, over the page before for an update; a blank page until
-  /// the artifact is read, and a gray one once it is gone.
+  /// The page lying over its kind's glow, with distinct geometry per kind (Page, Canvas, Document,
+  /// Slides), stacked over the previous card on update; keeps the previous preview during `Writing…`.
   private var thumbnail: some View {
     let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
     let page = RoundedRectangle(cornerRadius: 4, style: .continuous)
-    return ZStack(alignment: .top) {
+    let kind = artifact?.kind ?? .web
+    let frameInsets: EdgeInsets =
+      switch kind {
+      case .slides: EdgeInsets(top: 10, leading: 7, bottom: 10, trailing: 7)
+      case .document: EdgeInsets(top: 8, leading: 18, bottom: -6, trailing: 18)
+      case .canvas: EdgeInsets(top: 8, leading: 10, bottom: 8, trailing: 10)
+      case .web: EdgeInsets(top: 9, leading: 14, bottom: -6, trailing: 14)
+      }
+    return ZStack(alignment: kind == .slides || kind == .canvas ? .center : .top) {
       Palette.codeBlock
       if let artifact, live {
         ArtifactGlow(kind: artifact.kind, blur: 10)
+        if kind == .canvas {
+          canvasDotBackdrop
+        }
         if stacked {
-          Color.clear.raised(.card, in: page).padding(.horizontal, 14).padding(.top, 9).padding(.bottom, -6)
+          Color.clear.raised(.card, in: page).padding(frameInsets)
             .rotationEffect(.degrees(-5)).offset(x: -4, y: 2)
         }
         ArtifactThumbnail(host: host, artifact: artifact)
           .clipShape(page)
           .overlay(page.strokeBorder(Palette.line, lineWidth: 0.5))
-          .padding(.horizontal, 14)
-          .padding(.top, 9)
-          .padding(.bottom, -6)
+          .padding(frameInsets)
       } else {
         if live {
           RadialGradient(
@@ -1407,15 +1471,42 @@ struct ThreadArtifactCard: View {
         }
         Color.clear
           .raised(.card, in: page)
-          .padding(.horizontal, 14)
-          .padding(.top, 9)
-          .padding(.bottom, -6)
+          .padding(frameInsets)
       }
     }
     .frame(width: 74, height: 54)
     .clipShape(shape)
+    .overlay(alignment: .bottomTrailing) {
+      if let artifact, live {
+        Image(icon: artifact.kind.tileIcon)
+          .font(Typography.icon(9.5, .semibold))
+          .foregroundStyle(artifact.kind.color)
+          .frame(width: 18, height: 18)
+          .background(Palette.card.opacity(0.92), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+          .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+          .padding(3)
+      }
+    }
     .saturation(live ? 1 : 0)
     .accessibilityHidden(true)
+  }
+
+  /// Subtle dotted grid behind Canvas thumbnails distinguishing them visually from Page/Document/Slides.
+  private var canvasDotBackdrop: some View {
+    Canvas { context, size in
+      let step: CGFloat = 7
+      var y: CGFloat = 4
+      while y < size.height {
+        var x: CGFloat = 4
+        while x < size.width {
+          context.fill(
+            Path(ellipseIn: CGRect(x: x, y: y, width: 1.2, height: 1.2)), with: .color(Palette.ink3.opacity(0.22)))
+          x += step
+        }
+        y += step
+      }
+    }
+    .allowsHitTesting(false)
   }
 
   /// An update lays its page over the one before.
@@ -1700,6 +1791,7 @@ struct RunActivity: Equatable {
       case .settingsChange(let change) where change.asked && change.outcome == nil: return .approval
       case .surfaceAccess(let access) where access.decision == nil: return .approval
       case .genui(let card) where card.status == .waiting: return .answer
+      case .decision(let decision) where decision.isWaiting: return .answer
       default: continue
       }
     }
