@@ -69307,6 +69307,1266 @@
           }
         }
       }
+    },
+    "Also open on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时打开于 %@"
+          }
+        }
+      }
+    },
+    "Also open on %@ +%lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同时打开于 %1$@ +%2$lld"
+          }
+        }
+      }
+    },
+    "another device": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另一台设备"
+          }
+        }
+      }
+    },
+    "Kettu on iPhone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "iPhone 上的 Kettu"
+          }
+        }
+      }
+    },
+    "Shows devices with this session open": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看同时打开此会话的设备"
+          }
+        }
+      }
+    },
+    "Merged pull request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已合并的 Pull Request"
+          }
+        }
+      }
+    },
+    "Closed pull request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已关闭的 Pull Request"
+          }
+        }
+      }
+    },
+    "Draft pull request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "草稿 Pull Request"
+          }
+        }
+      }
+    },
+    "Bot work · %@ runs this session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 工作会话 · 由 %@ 执行"
+          }
+        }
+      }
+    },
+    "Bot work, %@ runs this session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 工作会话，由 %@ 执行"
+          }
+        }
+      }
+    },
+    "Auto-edit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动编辑"
+          }
+        }
+      }
+    },
+    "Bypass": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "绕过审批"
+          }
+        }
+      }
+    },
+    "Face ID is required before switching to Full access.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换到完全访问前需要通过面容 ID 验证。"
+          }
+        }
+      }
+    },
+    "Compacts the conversation before sending": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送前先压缩对话上下文"
+          }
+        }
+      }
+    },
+    "Continues %@ · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 自动继续 · %2$@"
+          }
+        }
+      }
+    },
+    "5-hour limit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "5 小时限额"
+          }
+        }
+      }
+    },
+    "Weekly limit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每周限额"
+          }
+        }
+      }
+    },
+    "Monthly limit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每月限额"
+          }
+        }
+      }
+    },
+    "Don’t continue": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不自动继续"
+          }
+        }
+      }
+    },
+    "Use a reset…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用一次重置…"
+          }
+        }
+      }
+    },
+    "Use a rate-limit reset?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要使用一次限额重置吗？"
+          }
+        }
+      }
+    },
+    "You hold 1 reset, or another agent can carry on in this session.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你有 1 次重置额度，或者换一个 Agent 在此会话继续。"
+          }
+        }
+      }
+    },
+    "You hold %lld resets, or another agent can carry on in this session.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你有 %lld 次重置额度，或者换一个 Agent 在此会话继续。"
+          }
+        }
+      }
+    },
+    "No reset credits are left on this account.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该账号已无剩余重置额度。"
+          }
+        }
+      }
+    },
+    "This plan window is no longer at its limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前套餐周期已不再受限。"
+          }
+        }
+      }
+    },
+    "The reset couldn't be applied right now. Try again in a moment.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂时无法应用重置，请稍后再试。"
+          }
+        }
+      }
+    },
+    "Outline": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大纲"
+          }
+        }
+      }
+    },
+    "%lld messages · yours, top to bottom": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %lld 条消息 · 从上到下为你的提问"
+          }
+        }
+      }
+    },
+    "Filter messages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "筛选消息"
+          }
+        }
+      }
+    },
+    "Clear filter": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除筛选"
+          }
+        }
+      }
+    },
+    "No matching messages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的消息"
+          }
+        }
+      }
+    },
+    "Try a different filter.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "试试换个关键词筛选。"
+          }
+        }
+      }
+    },
+    "Your prompts in this session will appear here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在这个会话中发送的消息会显示在这里。"
+          }
+        }
+      }
+    },
+    "Tap a message to jump to it. Hold one to copy the prompt.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点消息即可跳转，长按可复制提示词。"
+          }
+        }
+      }
+    },
+    "Copy prompt": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制提示词"
+          }
+        }
+      }
+    },
+    "Copied prompt": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制提示词"
+          }
+        }
+      }
+    },
+    "Branches": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分支"
+          }
+        }
+      }
+    },
+    "1 branch in this session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此会话有 1 个分支"
+          }
+        }
+      }
+    },
+    "%lld branches in this session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此会话有 %lld 个分支"
+          }
+        }
+      }
+    },
+    "Switching branches is disabled while the agent is running.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 运行时无法切换分支。"
+          }
+        }
+      }
+    },
+    "Stop the turn, or wait for it to end, to switch.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先停止当前轮次，或等它结束后再切换。"
+          }
+        }
+      }
+    },
+    "Tap a branch to carry on from it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点任一分支即可从该处继续。"
+          }
+        }
+      }
+    },
+    "No branches yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无分支"
+          }
+        }
+      }
+    },
+    "This session has a single conversation path so far.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此会话目前只有一条对话路径。"
+          }
+        }
+      }
+    },
+    "Switched branch": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已切换分支"
+          }
+        }
+      }
+    },
+    "1 turn": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 轮"
+          }
+        }
+      }
+    },
+    "%lld turns": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 轮"
+          }
+        }
+      }
+    },
+    "Branch point": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分叉点"
+          }
+        }
+      }
+    },
+    "Assistant reply": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "助手回复"
+          }
+        }
+      }
+    },
+    "Compacted summary": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "压缩摘要"
+          }
+        }
+      }
+    },
+    "System branch": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统分支"
+          }
+        }
+      }
+    },
+    "Export conversation…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出对话…"
+          }
+        }
+      }
+    },
+    "Export conversation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出对话"
+          }
+        }
+      }
+    },
+    "As a Markdown file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出为 Markdown 文件"
+          }
+        }
+      }
+    },
+    "Conversation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对话"
+          }
+        }
+      }
+    },
+    "Messages and replies as written, each tool call as one line. Tool output and thinking stay out.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留原始消息和回复，每次工具调用记录为一行；不包含工具输出和思考过程。"
+          }
+        }
+      }
+    },
+    "Continue on another computer…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在另一台电脑上继续…"
+          }
+        }
+      }
+    },
+    "Continue on another computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在另一台电脑上继续"
+          }
+        }
+      }
+    },
+    "Starts a normal session on a paired computer under your Kettu account. Its result or failure reports back here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会在你 Kettu 账号下已配对的电脑上发起一个普通会话，结果或失败都会回报到这里。"
+          }
+        }
+      }
+    },
+    "Target project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标项目"
+          }
+        }
+      }
+    },
+    "Target agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标 Agent"
+          }
+        }
+      }
+    },
+    "Choose agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择 Agent"
+          }
+        }
+      }
+    },
+    "Start in a separate Git worktree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在独立的 Git worktree 中开始"
+          }
+        }
+      }
+    },
+    "Isolate edits on a new branch without touching the main checkout.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在新分支隔离修改，不影响主工作区。"
+          }
+        }
+      }
+    },
+    "Include context from this session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "带上当前会话的上下文"
+          }
+        }
+      }
+    },
+    "Review and edit the exact context before sending.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送前可查看并编辑携带的上下文。"
+          }
+        }
+      }
+    },
+    "Continue the work from session \"%@\".": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续处理会话“%@”中的工作。"
+          }
+        }
+      }
+    },
+    "Continued session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已接续的会话"
+          }
+        }
+      }
+    },
+    "Fork in a new worktree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在新的 worktree 中分叉"
+          }
+        }
+      }
+    },
+    "Its own folder and a new branch": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "独立目录与全新分支"
+          }
+        }
+      }
+    },
+    "Fork in the same worktree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在当前 worktree 中分叉"
+          }
+        }
+      }
+    },
+    "Shares this session’s folder and branch": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共用当前会话的目录与分支"
+          }
+        }
+      }
+    },
+    "this project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前项目"
+          }
+        }
+      }
+    },
+    "A new session in %@ on %@, with this conversation so far. It opens when it is ready.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会在 %2$@ 的 %1$@ 中创建一个包含目前对话的新会话，就绪后自动打开。"
+          }
+        }
+      }
+    },
+    "A new session in %@ on %@, with the conversation up to this reply. It opens when it is ready.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会在 %2$@ 的 %1$@ 中创建一个包含到此回复为止对话的新会话，就绪后自动打开。"
+          }
+        }
+      }
+    },
+    "Kettu updated to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 已更新至 %@"
+          }
+        }
+      }
+    },
+    "Kettu updated": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 已更新"
+          }
+        }
+      }
+    },
+    "Kettu recovered": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 已恢复"
+          }
+        }
+      }
+    },
+    "Kettu restarted": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 已重启"
+          }
+        }
+      }
+    },
+    "Checking background work": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在检查后台任务"
+          }
+        }
+      }
+    },
+    "Resuming where it waited": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在从等待处恢复"
+          }
+        }
+      }
+    },
+    "Continuing where it stopped": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从中断处继续"
+          }
+        }
+      }
+    },
+    "Retrying · Continuing where it stopped": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在重试 · 从中断处继续"
+          }
+        }
+      }
+    },
+    "File access reopened": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件访问已重新打开"
+          }
+        }
+      }
+    },
+    "File access allowed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已允许文件访问"
+          }
+        }
+      }
+    },
+    "Allowed file access · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已允许文件访问 · %@"
+          }
+        }
+      }
+    },
+    "Swarm": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swarm"
+          }
+        }
+      }
+    },
+    "Swarm %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Swarm %@"
+          }
+        }
+      }
+    },
+    "Open Swarm": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Swarm"
+          }
+        }
+      }
+    },
+    "%lld/%lld done": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成 %1$lld/%2$lld"
+          }
+        }
+      }
+    },
+    "1 message on the shared board": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享留言板有 1 条消息"
+          }
+        }
+      }
+    },
+    "%lld messages on the shared board": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享留言板有 %lld 条消息"
+          }
+        }
+      }
+    },
+    "Coordinator": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "协调者"
+          }
+        }
+      }
+    },
+    "Worker": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "执行者"
+          }
+        }
+      }
+    },
+    "Verifier": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证者"
+          }
+        }
+      }
+    },
+    "Monitor": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "监控者"
+          }
+        }
+      }
+    },
+    "Quota paused": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "额度受限已暂停"
+          }
+        }
+      }
+    },
+    "Watch it live and take over": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实时观看并接管"
+          }
+        }
+      }
+    },
+    "%@ asks you to pick": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 请你选择一个方案"
+          }
+        }
+      }
+    },
+    "%lld options": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个方案"
+          }
+        }
+      }
+    },
+    "Enlarge to compare": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放大对比"
+          }
+        }
+      }
+    },
+    "Decision request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "方案选择请求"
+          }
+        }
+      }
+    },
+    "Pick an option": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择一个方案"
+          }
+        }
+      }
+    },
+    "Compare": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "对比"
+          }
+        }
+      }
+    },
+    "Anything else? (optional) It goes with your choice…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还有其他补充吗？（可选）会随你的选择一起发送…"
+          }
+        }
+      }
+    },
+    "Pick %@ and go": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择 %@ 并继续"
+          }
+        }
+      }
+    },
+    "None of these": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "都不合适"
+          }
+        }
+      }
+    },
+    "Ask for another version": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让它再给一版"
+          }
+        }
+      }
+    },
+    "Swipe": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "滑动对比"
+          }
+        }
+      }
+    },
+    "Side by side": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "并排对比"
+          }
+        }
+      }
+    },
+    "Flip": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换对比"
+          }
+        }
+      }
+    },
+    "Tap to flip to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻点切换到 %@"
+          }
+        }
+      }
+    },
+    "Open in artifact": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在制品中打开"
+          }
+        }
+      }
+    },
+    "Picked %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选择 %@"
+          }
+        }
+      }
+    },
+    "Picked an option": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已选择方案"
+          }
+        }
+      }
+    },
+    "Asked for another version": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已要求再给一版"
+          }
+        }
+      }
+    },
+    "Decision expired": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择已过期"
+          }
+        }
+      }
+    },
+    "Decision withdrawn": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择已撤回"
+          }
+        }
+      }
+    },
+    "Waiting for your choice": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待你的选择"
+          }
+        }
+      }
+    },
+    "Rename terminal %@ to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将终端 %1$@ 重命名为 %2$@"
+          }
+        }
+      }
+    },
+    "your terminal %@ to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将你的终端 %1$@ 重命名为 %2$@"
+          }
+        }
+      }
+    },
+    "Keep the name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保持原名"
+          }
+        }
+      }
+    },
+    "Kept the name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保持原名"
+          }
+        }
+      }
+    },
+    "Continue anyway (^[%lld server](inflect: true))": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍然继续（%lld 台服务器）"
+          }
+        }
+      }
+    },
+    "Send 1 open comment to": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "把 1 条未解决的评论发给"
+          }
+        }
+      }
+    },
+    "No comments yet. Comments you leave here go back automatically if you send this step back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无评论。如果你退回这一步，在这里留下的评论会自动一并退回。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
