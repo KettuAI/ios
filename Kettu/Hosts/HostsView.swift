@@ -374,7 +374,7 @@ private struct ComputerRow: View {
     let regions = app.account.regionStatus
     switch host.reach {
     case .direct?:
-      return (Text("Direct"), .ok)
+      return (Text("Local network"), .ok)
     case .relay(let origin, _, _, true)?:
       if let rtt = regions.ownRoundTrip(origin) {
         return (Text("Own · \(rtt)"), .blue)
@@ -431,7 +431,7 @@ extension HostModel {
   /// How this device reaches the host now, for a row's end; never exposes official relay hostnames.
   var route: (icon: ImageResource, name: Text)? {
     switch reach {
-    case .direct: return (.swap, Text("Direct"))
+    case .direct: return (.swap, Text("Local network"))
     case .relay(_, _, _, true):
       return (.relay, Text("Own relay"))
     case .relay(let origin, let region, let regionNames, false):
@@ -450,7 +450,7 @@ extension HostModel {
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
   }
 
-  /// The list's connection line: "Direct (LAN)", "Official relay · Shanghai", "Own relay · Dual relay",
+  /// The list's connection line: "Local network", "Official relay · Shanghai", "Own relay · Dual relay",
   /// "Offline · yesterday, 18:20", or what the connection is doing.
   func listConnection(at now: Date) -> String {
     if !state.isConnected && isRestartingForUpdate {
@@ -460,7 +460,7 @@ extension HostModel {
     case .online:
       let base: String
       if case .direct? = reach {
-        base = String(localized: "Direct (LAN)")
+        base = String(localized: "Local network")
       } else {
         base = homeConnection
       }
