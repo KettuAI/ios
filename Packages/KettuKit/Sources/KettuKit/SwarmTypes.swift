@@ -74,9 +74,10 @@ public struct SwarmMember: Codable, Hashable, Sendable, Identifiable {
   public var id: String { name }
 
   public init(
-    name: String, conversationId: String, sessionId: String? = nil, role: SwarmMemberRole, state: SwarmMemberState,
-    quotaPaused: Bool? = nil, model: String? = nil, workspaceMode: SwarmWorkspaceMode = .inherit,
-    channels: [String] = [], lastReadSeq: Int = 0, lastPostSeq: Int = 0, summary: String? = nil
+    name: String, conversationId: String = "", sessionId: String? = nil, role: SwarmMemberRole = .worker,
+    state: SwarmMemberState = .waiting, quotaPaused: Bool? = nil, model: String? = nil,
+    workspaceMode: SwarmWorkspaceMode = .inherit, channels: [String] = [], lastReadSeq: Int = 0,
+    lastPostSeq: Int = 0, summary: String? = nil
   ) {
     self.name = name
     self.conversationId = conversationId
@@ -92,6 +93,11 @@ public struct SwarmMember: Codable, Hashable, Sendable, Identifiable {
     self.summary = summary
   }
 
+  private enum CodingKeys: String, CodingKey {
+    case name, conversationId, sessionId, role, state, quotaPaused, model, workspaceMode, workspace, channels,
+      lastReadSeq, lastPostSeq, summary
+  }
+
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     name = try c.decode(String.self, forKey: .name)
@@ -101,11 +107,30 @@ public struct SwarmMember: Codable, Hashable, Sendable, Identifiable {
     state = try c.decodeIfPresent(SwarmMemberState.self, forKey: .state) ?? .waiting
     quotaPaused = try c.decodeIfPresent(Bool.self, forKey: .quotaPaused)
     model = try c.decodeIfPresent(String.self, forKey: .model)
-    workspaceMode = try c.decodeIfPresent(SwarmWorkspaceMode.self, forKey: .workspaceMode) ?? .inherit
+    workspaceMode =
+      try c.decodeIfPresent(SwarmWorkspaceMode.self, forKey: .workspaceMode)
+      ?? c.decodeIfPresent(SwarmWorkspaceMode.self, forKey: .workspace)
+      ?? .inherit
     channels = try c.decodeIfPresent([String].self, forKey: .channels) ?? []
     lastReadSeq = try c.decodeIfPresent(Int.self, forKey: .lastReadSeq) ?? 0
     lastPostSeq = try c.decodeIfPresent(Int.self, forKey: .lastPostSeq) ?? 0
     summary = try c.decodeIfPresent(String.self, forKey: .summary)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(name, forKey: .name)
+    try c.encode(conversationId, forKey: .conversationId)
+    try c.encodeIfPresent(sessionId, forKey: .sessionId)
+    try c.encode(role, forKey: .role)
+    try c.encode(state, forKey: .state)
+    try c.encodeIfPresent(quotaPaused, forKey: .quotaPaused)
+    try c.encodeIfPresent(model, forKey: .model)
+    try c.encode(workspaceMode, forKey: .workspaceMode)
+    try c.encode(channels, forKey: .channels)
+    try c.encode(lastReadSeq, forKey: .lastReadSeq)
+    try c.encode(lastPostSeq, forKey: .lastPostSeq)
+    try c.encodeIfPresent(summary, forKey: .summary)
   }
 }
 
@@ -138,8 +163,8 @@ public struct SwarmPost: Codable, Hashable, Sendable, Identifiable {
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: CodingKeys.self)
     seq = try c.decode(Int.self, forKey: .seq)
-    agent = try c.decode(String.self, forKey: .agent)
-    text = try c.decode(String.self, forKey: .text)
+    agent = try c.decodeIfPresent(String.self, forKey: .agent) ?? ""
+    text = try c.decodeIfPresent(String.self, forKey: .text) ?? ""
     time = try c.decodeIfPresent(String.self, forKey: .time) ?? ""
     kind = try c.decodeIfPresent(SwarmPostKind.self, forKey: .kind) ?? .normal
     channel = try c.decodeIfPresent(String.self, forKey: .channel) ?? "general"
@@ -174,7 +199,8 @@ public struct SwarmWorkstream: Codable, Hashable, Sendable, Identifiable {
   public var status: Status
 
   public init(
-    id: String, title: String, goal: String? = nil, members: [String], doneCount: Int, totalCount: Int, status: Status
+    id: String, title: String, goal: String? = nil, members: [String] = [], doneCount: Int = 0, totalCount: Int = 0,
+    status: Status = .pending
   ) {
     self.id = id
     self.title = title
@@ -184,6 +210,17 @@ public struct SwarmWorkstream: Codable, Hashable, Sendable, Identifiable {
     self.totalCount = totalCount
     self.status = status
   }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+    goal = try c.decodeIfPresent(String.self, forKey: .goal)
+    members = try c.decodeIfPresent([String].self, forKey: .members) ?? []
+    doneCount = try c.decodeIfPresent(Int.self, forKey: .doneCount) ?? 0
+    totalCount = try c.decodeIfPresent(Int.self, forKey: .totalCount) ?? 0
+    status = try c.decodeIfPresent(Status.self, forKey: .status) ?? .pending
+  }
 }
 
 public struct SwarmOverview: Codable, Hashable, Sendable {
@@ -192,11 +229,34 @@ public struct SwarmOverview: Codable, Hashable, Sendable {
   public var totalCount: Int
   public var streams: [SwarmWorkstream]
 
+  private enum CodingKeys: String, CodingKey {
+    case goal, doneCount, totalCount, streams, workstreams
+  }
+
   public init(goal: String? = nil, doneCount: Int = 0, totalCount: Int = 0, streams: [SwarmWorkstream] = []) {
     self.goal = goal
     self.doneCount = doneCount
     self.totalCount = totalCount
     self.streams = streams
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    goal = try c.decodeIfPresent(String.self, forKey: .goal)
+    doneCount = try c.decodeIfPresent(Int.self, forKey: .doneCount) ?? 0
+    totalCount = try c.decodeIfPresent(Int.self, forKey: .totalCount) ?? 0
+    streams =
+      try c.decodeIfPresent([SwarmWorkstream].self, forKey: .streams)
+      ?? c.decodeIfPresent([SwarmWorkstream].self, forKey: .workstreams)
+      ?? []
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encodeIfPresent(goal, forKey: .goal)
+    try c.encode(doneCount, forKey: .doneCount)
+    try c.encode(totalCount, forKey: .totalCount)
+    try c.encode(streams, forKey: .streams)
   }
 
   public var progress: Double {
@@ -216,9 +276,14 @@ public struct SwarmSnapshot: Codable, Hashable, Sendable {
   public var channels: [String]
   public var overview: SwarmOverview
 
+  private enum CodingKeys: String, CodingKey {
+    case swarmId, id, title, status, createdAt, source, members, posts, channels, overview
+  }
+
   public init(
-    swarmId: String, title: String, status: SwarmStatus, createdAt: String? = nil, source: SwarmSource = .disk,
-    members: [SwarmMember], posts: [SwarmPost], channels: [String] = [], overview: SwarmOverview = SwarmOverview()
+    swarmId: String, title: String, status: SwarmStatus = .active, createdAt: String? = nil,
+    source: SwarmSource = .disk, members: [SwarmMember] = [], posts: [SwarmPost] = [],
+    channels: [String] = [], overview: SwarmOverview = SwarmOverview()
   ) {
     self.swarmId = swarmId
     self.title = title
@@ -231,12 +296,48 @@ public struct SwarmSnapshot: Codable, Hashable, Sendable {
     self.overview = overview
   }
 
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    swarmId =
+      try c.decodeIfPresent(String.self, forKey: .swarmId)
+      ?? c.decodeIfPresent(String.self, forKey: .id)
+      ?? ""
+    title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+    status = try c.decodeIfPresent(SwarmStatus.self, forKey: .status) ?? .active
+    createdAt = try c.decodeIfPresent(String.self, forKey: .createdAt)
+    source = try c.decodeIfPresent(SwarmSource.self, forKey: .source) ?? .disk
+    members = try c.decodeIfPresent([SwarmMember].self, forKey: .members) ?? []
+    posts = try c.decodeIfPresent([SwarmPost].self, forKey: .posts) ?? []
+    channels = try c.decodeIfPresent([String].self, forKey: .channels) ?? []
+    overview = try c.decodeIfPresent(SwarmOverview.self, forKey: .overview) ?? SwarmOverview()
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(swarmId, forKey: .swarmId)
+    try c.encode(title, forKey: .title)
+    try c.encode(status, forKey: .status)
+    try c.encodeIfPresent(createdAt, forKey: .createdAt)
+    try c.encode(source, forKey: .source)
+    try c.encode(members, forKey: .members)
+    try c.encode(posts, forKey: .posts)
+    try c.encode(channels, forKey: .channels)
+    try c.encode(overview, forKey: .overview)
+  }
+
   public var activeMembers: [SwarmMember] { members.filter { $0.state == .working } }
   public var liveMembers: [SwarmMember] { members.filter { $0.state != .killed } }
+  public var workerMembers: [SwarmMember] {
+    members.filter { $0.role != .coordinator && $0.state != .killed }
+  }
   public var standbyMembers: [SwarmMember] {
     members.filter { $0.role != .coordinator && ($0.state == .waiting || $0.state == .stopped) }
   }
   public var removedMembers: [SwarmMember] { members.filter { $0.state == .killed } }
+  public var activeCount: Int { members.filter { $0.state == .working }.count }
+  public var livingCount: Int { members.filter { $0.state != .killed }.count }
+  public var progressFraction: Double { overview.progress }
+  public var progressPercent: Int { Int((progressFraction * 100).rounded()) }
   public var latestPost: SwarmPost? { posts.max { $0.seq < $1.seq } }
   public var showsChannels: Bool { channels.count > 1 }
 
