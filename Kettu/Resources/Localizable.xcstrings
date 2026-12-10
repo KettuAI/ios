@@ -69307,6 +69307,246 @@
           }
         }
       }
+    },
+    "Reply with text…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打字回答…"
+          }
+        }
+      }
+    },
+    "Type an answer…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入回答…"
+          }
+        }
+      }
+    },
+    "Answer sent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已发送回答"
+          }
+        }
+      }
+    },
+    "What needs me": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "什么需要我"
+          }
+        }
+      }
+    },
+    "See the agent requests currently waiting for your answer in Kettu.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Kettu 中正在等待你处理的智能体请求。"
+          }
+        }
+      }
+    },
+    "All clear in Kettu. Nothing needs you right now.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 一切就绪，现在没有需要你处理的。"
+          }
+        }
+      }
+    },
+    "All clear in Kettu. Nothing needs you right now, and %lld running.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 一切就绪，现在没有需要你处理的，有 %lld 个正在运行。"
+          }
+        }
+      }
+    },
+    "1 request needs you in Kettu.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 中有 1 个请求需要你处理。"
+          }
+        }
+      }
+    },
+    "%lld requests need you in Kettu.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 中有 %lld 个请求需要你处理。"
+          }
+        }
+      }
+    },
+    "Open Kettu to start a new agent session.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Kettu 开始新的智能体会话。"
+          }
+        }
+      }
+    },
+    "See current agent subscription limits and when they reset.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看当前智能体订阅限额及重置时间。"
+          }
+        }
+      }
+    },
+    "%@ has reached its %@ limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 已达到 %2$@ 限额。"
+          }
+        }
+      }
+    },
+    "%@ is at %lld%% on its %@ limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 的 %3$@ 限额已用 %2$lld%%。"
+          }
+        }
+      }
+    },
+    "No plan limits reported yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂未收到套餐限额。"
+          }
+        }
+      }
+    },
+    "Open Kettu's pairing scanner to add a computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Kettu 扫码页面以添加电脑。"
+          }
+        }
+      }
+    },
+    "Open in Kettu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Kettu 中打开"
+          }
+        }
+      }
+    },
+    "Destination": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目标"
+          }
+        }
+      }
+    },
+    "Item": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目"
+          }
+        }
+      }
+    },
+    "All clear": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部就绪"
+          }
+        }
+      }
+    },
+    "1 needs you": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 个等你"
+          }
+        }
+      }
+    },
+    "Wants to run %@%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "想要运行 %1$@%2$@"
+          }
+        }
+      }
+    },
+    "No plan limits yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无套餐限额"
+          }
+        }
+      }
+    },
+    "Open Kettu once an agent on your computer reports its limits.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑上的智能体上报限额后，打开 Kettu 即可查看。"
+          }
+        }
+      }
+    },
+    "%@ used": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已用"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
