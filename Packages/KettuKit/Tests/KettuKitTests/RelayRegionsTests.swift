@@ -565,6 +565,40 @@ private final class FakeRegionRelays: Sendable {
     #expect(regions.first { $0["id"] == "hk-1" }?["connects"] == 1)
   }
 
+  @Test func doesNotCountFailedTimingProbesAsConnectionFailures() async throws {
+    let file = try #require(RegionVectors.file)
+    let relays = FakeRegionRelays(file)
+    // Only main answers pings; hk-1 and sh-1 fail background RTT probes.
+    relays.state.withLock { $0.pings = [relays.origin("main"): 80] }
+    var timing = RelayRegionService.Timing()
+    timing.firstReport = 0
+    let service = relays.service(timing: timing)
+    await service.setActive(true)
+    await service.setForeground(true)
+    try await waitFor { await service.snapshot.roundTrips[relays.origin("main")] == 80 }
+    // Wait briefly for the remaining concurrent probes to settle.
+    try await Task.sleep(for: .milliseconds(50))
+
+    // Only an explicit dial failure records a connection failure.
+    await service.dialed(relays.origin("sh-1"), .unreachable)
+    await service.dialed(relays.origin("main"), .joined)
+
+    await service.setForeground(false)
+    relays.clock.withLock { $0 += 86_400 }
+    await service.setForeground(true)
+    try await waitFor { relays.state.withLock { !$0.reports.isEmpty } }
+    let (_, body) = try #require(relays.state.withLock { $0.reports.first })
+    guard case .array(let regions)? = body["regions"] else {
+      Issue.record("No regions")
+      return
+    }
+    #expect(regions.first { $0["id"] == "hk-1" } == nil)
+    #expect(regions.first { $0["id"] == "sh-1" }?["failures"] == 1)
+    #expect(regions.first { $0["id"] == "sh-1" }?["connects"] == 0)
+    #expect(regions.first { $0["id"] == "main" }?["connects"] == 1)
+    #expect(regions.first { $0["id"] == "main" }?["failures"] == 0)
+  }
+
   @Test func retriesFailedRegionTimingAfterShortCooldownInsteadOfFullInterval() async throws {
     let file = try #require(RegionVectors.file)
     let relays = FakeRegionRelays(file)
@@ -1003,7 +1037,8 @@ private final class FakeRegionRelays: Sendable {
         serial: serial,
         regions: [
           [
-            "id": .string("r-\(serial)"), "name": .string("Node \(serial)"), "url": .string(origin), "pin": .string(pin),
+            "id": .string("r-\(serial)"), "name": .string("Node \(serial)"), "url": .string(origin),
+            "pin": .string(pin),
             "state": "active",
           ],
           [
