@@ -114,7 +114,7 @@ private struct MediumOverview: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      SessionsHeader(snapshot: snap, accented: accented, showNewButton: true)
+      SessionsHeader(snapshot: snap, accented: accented, showNewButton: !entry.sessionsEmpty)
 
       Spacer(minLength: 6)
 
@@ -248,11 +248,11 @@ private struct OverviewFocusRow: View {
         Button(intent: AllowRequestIntent(notice)) {
           Text("Allow")
             .font(.system(size: 10.5, weight: .semibold))
-            .foregroundStyle(accented ? Palette.ink : .white)
-            .padding(.horizontal, 9)
+            .foregroundStyle(accented ? Palette.ink : Palette.primaryInk)
+            .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .background(
-              accented ? Color.primary.opacity(0.22) : Palette.fox,
+              accented ? Color.primary.opacity(0.22) : Palette.primaryBg,
               in: RoundedRectangle(cornerRadius: 8, style: .continuous)
             )
         }
@@ -334,7 +334,7 @@ private struct LargeOverview: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      SessionsHeader(snapshot: snap, accented: accented, showNewButton: true)
+      SessionsHeader(snapshot: snap, accented: accented, showNewButton: !entry.sessionsEmpty)
 
       if snap.rows.isEmpty {
         HStack(spacing: 10) {
