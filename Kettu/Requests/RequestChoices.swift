@@ -106,6 +106,12 @@ extension OpenRequest {
         decline("keep", Text("Don't change")) { answerer.settings(e.id, .keep) },
       ]
     case .surface(let e):
+      if e.surface == .terminal && e.rename != nil {
+        return [
+          main("allow", Text("Rename")) { answerer.surface(e.id, .allow) },
+          decline("deny", Text("Keep the name")) { answerer.surface(e.id, .deny) },
+        ]
+      }
       return [
         main("allow", Text("Allow for this session")) { answerer.surface(e.id, .allow) },
         decline("deny", Text("Don't allow")) { answerer.surface(e.id, .deny) },
@@ -201,8 +207,8 @@ extension OpenRequest {
       if e.requestedLevel == .exec {
         items.append(
           RequestAnswer(
-            id: "allow_readonly", title: Text("Allow read-only"), icon: .shieldCheck, role: .more,
-            tint: Palette.ok
+            id: "allow_readonly", title: Text("Allow read-only"), icon: .eye, role: .more,
+            tint: Palette.ink2
           ) {
             answerer.sshAccess(e.id, decision: .allowReadOnly, durationMinutes: e.defaultDurationMinutes)
           })
@@ -237,11 +243,11 @@ extension OpenRequest {
       if e.canaryFailed {
         // 试跑失败时安全反转：默认主操作为「中止全量执行」，强行继续降为警示次按钮。
         return [
-          main("stop", Text("Abort rollout"), icon: .close) {
+          main("stop", Text("Abort rollout"), icon: .stopCircle) {
             answerer.sshRollout(e.id, decision: .stop)
           },
           RequestAnswer(
-            id: "continue", title: Text("Continue anyway (\(remaining))"), icon: .alert,
+            id: "continue", title: Text("Continue anyway (^[\(remaining) server](inflect: true))"), icon: .play,
             role: .decline, tint: Palette.dangerStrong, destructive: true
           ) {
             answerer.sshRollout(e.id, decision: .continue)
@@ -382,6 +388,9 @@ extension OpenRequest {
     case .settings(let e):
       return Text("Change \(bold(String(localized: "\(e.items.count) settings"))) on \(computer)")
     case .surface(let e):
+      if e.surface == .terminal, let rename = e.rename {
+        return Text("Rename terminal \(mono(e.targetName)) to \(mono(rename))")
+      }
       return e.surface == .terminal
         ? Text("Use your terminal \(mono(e.targetName))") : Text("Use your tab \(bold(e.targetName))")
     case .device(let e):

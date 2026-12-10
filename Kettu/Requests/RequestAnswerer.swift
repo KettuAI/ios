@@ -185,6 +185,20 @@ struct RequestAnswerer {
   func declineSetup(_ entryId: String) {
     send(allows: false) { try await $0.declineComputerSetup($1, entryId: entryId) }
   }
+
+  /// Submits a visual decision choice (`decisions.answer`); enforces Face ID when picking an option.
+  func decision(_ entryId: String, kind: DecisionAnswerKind, optionId: String?, note: String?) {
+    send(allows: kind == .pick) {
+      _ = try await $0.answerDecision($1, entryId: entryId, kind: kind, optionId: optionId, note: note)
+    }
+  }
+
+  /// Undoes the latest decision answer (`decisions.undo`).
+  func undoDecision(_ entryId: String) {
+    send(allows: false) {
+      _ = try await $0.undoDecision($1, entryId: entryId)
+    }
+  }
 }
 
 /// 提问草稿的可观察包装器：底层状态统一复用 `KettuKit.QuestionDraftState`，
@@ -269,6 +283,28 @@ final class RequestDrafts {
   var sshExecCanaryEnabled: [String: Bool] = [:]
   /// 普通会话 SSH 命令审批共享的试跑服务器别名。
   var sshExecCanaryAlias: [String: String] = [:]
+  /// Selected option id per visual decision entry, synced across thread card, dock, and compare sheet.
+  var decisionSelection: [String: String] = [:]
+  /// Optional note per visual decision entry.
+  var decisionNotes: [String: String] = [:]
+  /// Selected grant level per Bot target access request when downgraded in the dock.
+  var botTargetLevels: [String: BotGrantLevel] = [:]
+
+  /// Resolves the currently selected option id for a visual decision entry.
+  func decisionOption(for entry: DecisionEntry) -> String {
+    if let picked = decisionSelection[entry.id], entry.options.contains(where: { $0.id == picked }) {
+      return picked
+    }
+    return entry.defaultOptionId ?? ""
+  }
+
+  /// Resolves the chosen Bot grant level (never exceeding the requested level).
+  func botTargetLevel(for entry: BotTargetAccessEntry) -> BotGrantLevel {
+    if let picked = botTargetLevels[entry.id], BotGrantLevel.upTo(entry.requestedLevel).contains(picked) {
+      return picked
+    }
+    return entry.requestedLevel
+  }
 
   /// 读取某条 SSH 访问申请当前选中的授权时长，未修改过时回落到条目默认值。
   func sshAccessDuration(for entry: SshAccessEntry) -> Int {
