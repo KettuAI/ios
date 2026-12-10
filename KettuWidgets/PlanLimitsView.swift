@@ -256,6 +256,11 @@ struct LimitCardModel: Identifiable {
     return visible.contains(where: \.reached)
   }
 
+  /// True when this card should surface the High / Full alert badge (exhausted or >= 85% used).
+  var showsHighBadge: Bool {
+    severity == .bad || (severity == .warn && (tightest?.percent ?? 0) >= 85)
+  }
+
   /// Caption beneath the Small widget headline figure: "5h reached", "5-hour used", or "5-hour left".
   func primaryCaption(metric: LimitMetricMode = .used) -> String {
     guard let primary = primaryWindow else { return String(localized: "Plan limits") }
@@ -396,7 +401,7 @@ private struct SmallLimit: View {
           .foregroundStyle(Palette.ink)
           .lineLimit(1)
           Spacer(minLength: 4)
-          if card.severity == .bad && !accented {
+          if card.showsHighBadge && !accented {
             LimitAlertPill(reached: card.isReached)
           } else if let tier = card.tier {
             TierPill(text: tier, accented: accented)
@@ -817,7 +822,7 @@ private struct AccountLimitCard: View {
           .foregroundStyle(Palette.ink)
           .lineLimit(1)
         Spacer(minLength: 3)
-        if card.severity == .bad && !accented {
+        if card.showsHighBadge && !accented {
           LimitAlertPill(reached: card.isReached)
         } else if let tier = card.tier {
           TierPill(text: tier, accented: accented, onSubtle: true)
@@ -962,17 +967,16 @@ private struct TierPill: View {
 private struct NoLimits: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
-      HStack {
+      HStack(spacing: 6) {
+        Image(.kettuIcon)
+          .resizable()
+          .frame(width: 15, height: 15)
+          .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
         Text("Plan limits").font(.system(size: 13, weight: .semibold)).foregroundStyle(Palette.ink)
-        Spacer()
-        Text(verbatim: "Kettu").font(.system(size: 11)).foregroundStyle(Palette.faint)
+        Spacer(minLength: 4)
       }
       Spacer(minLength: 0)
-      Circle()
-        .stroke(Palette.ringTrack, lineWidth: 3)
-        .frame(width: 24, height: 24)
-        .padding(.bottom, 2)
-      Text("No plan limits yet").font(.system(size: 13.5, weight: .semibold)).foregroundStyle(Palette.ink)
+      Text("No plan limits yet").font(.system(size: 14, weight: .semibold)).foregroundStyle(Palette.ink)
       Text("Open Kettu once an agent on your computer reports its limits.")
         .font(.system(size: 11.5))
         .foregroundStyle(Palette.ink3)

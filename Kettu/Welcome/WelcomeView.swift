@@ -15,7 +15,7 @@ enum OnboardingStep: String {
     case .signIn: 450
     case .deviceLimit: 300
     case .install: 290
-    case .notifications: 256
+    case .notifications: 200
     case .localNetwork: 330
     case .scan: 320
     }
@@ -129,7 +129,7 @@ struct WelcomeView: View {
     case .deviceLimit: OnboardingStage(design: 300) { DevicesPicture() }
     case .computers: OnboardingStage(design: 180) { ComputersPicture() }
     case .install: OnboardingStage(design: 290) { DownloadPicture() }
-    case .notifications: OnboardingStage(design: 256, nearHill: false) { LockScreenPicture() }
+    case .notifications: OnboardingStage(design: 200, nearHill: false) { LockScreenPicture() }
     case .localNetwork: OnboardingStage(design: 330) { NetworkPicture() }
     case .scan: OnboardingStage(design: 320) { AddDevicePicture() }
     }
