@@ -27922,7 +27922,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本地网络"
+            "value": "局域网"
           }
         }
       }
@@ -51422,7 +51422,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更新这台电脑上的 Kettu 后才能连接"
+            "value": "在此电脑上更新 Kettu 以连接"
           }
         }
       }
@@ -69304,6 +69304,946 @@
           "stringUnit": {
             "state": "translated",
             "value": "曾运行于：%@"
+          }
+        }
+      }
+    },
+    "Update Kettu to connect": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新 Kettu 以连接"
+          }
+        }
+      }
+    },
+    "Shared · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享 · %@"
+          }
+        }
+      }
+    },
+    "Send the diagnostic log to help fix it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发送诊断日志以帮助修复问题。"
+          }
+        }
+      }
+    },
+    "Pin project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "置顶项目"
+          }
+        }
+      }
+    },
+    "Unpin project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消置顶项目"
+          }
+        }
+      }
+    },
+    "Edit project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑项目"
+          }
+        }
+      }
+    },
+    "Edit project…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑项目…"
+          }
+        }
+      }
+    },
+    "Archive project…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档项目…"
+          }
+        }
+      }
+    },
+    "Its sessions are archived and hidden from Home. The folder on %@ stays.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它的会话将被归档并从首页隐藏。%@ 上的文件夹会保留。"
+          }
+        }
+      }
+    },
+    "Its sessions and files on %@ stay.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的会话和文件都会保留。"
+          }
+        }
+      }
+    },
+    "Show archived": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示已归档"
+          }
+        }
+      }
+    },
+    "Show archived (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示已归档（%lld）"
+          }
+        }
+      }
+    },
+    "Display name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示名称"
+          }
+        }
+      }
+    },
+    "Leave blank to use the folder name (%@). Tap the icon to change it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留空则使用文件夹名称（%@）。轻点图标可更换。"
+          }
+        }
+      }
+    },
+    "Repositories & folders": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码仓库与文件夹"
+          }
+        }
+      }
+    },
+    "Primary root": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主根目录"
+          }
+        }
+      }
+    },
+    "Discovered": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动发现"
+          }
+        }
+      }
+    },
+    "Ignored": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已忽略"
+          }
+        }
+      }
+    },
+    "Ignored repositories": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已忽略的仓库"
+          }
+        }
+      }
+    },
+    "Ignore": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "忽略"
+          }
+        }
+      }
+    },
+    "Rescan": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新扫描"
+          }
+        }
+      }
+    },
+    "Add folder…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加文件夹…"
+          }
+        }
+      }
+    },
+    "Added folders stay available across sessions in %@ on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加的文件夹可在 %2$@ 上 %1$@ 的所有会话中使用。"
+          }
+        }
+      }
+    },
+    "Discovered child repositories stay synced from disk. Added folders stay available across sessions.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动发现的子仓库会与磁盘保持同步。添加的文件夹可在所有会话中使用。"
+          }
+        }
+      }
+    },
+    "That folder is already in this project.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该文件夹已在此项目中。"
+          }
+        }
+      }
+    },
+    "That folder already belongs to %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该文件夹已属于 %@。"
+          }
+        }
+      }
+    },
+    "Creates a folder in %@ on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %2$@ 的 %1$@ 中新建文件夹。"
+          }
+        }
+      }
+    },
+    "Worktrees %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作树 %lld"
+          }
+        }
+      }
+    },
+    "In a worktree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在工作树中"
+          }
+        }
+      }
+    },
+    "Notifications muted": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知已静音"
+          }
+        }
+      }
+    },
+    "Session type": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话类型"
+          }
+        }
+      }
+    },
+    "1 computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 台电脑"
+          }
+        }
+      }
+    },
+    "Search computers…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索电脑…"
+          }
+        }
+      }
+    },
+    "No computers match": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的电脑"
+          }
+        }
+      }
+    },
+    "Show why this computer is unreachable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看此电脑无法连接的原因"
+          }
+        }
+      }
+    },
+    "The project and agent stay if that computer has them. What you attached here is dropped.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "如果目标电脑上有相同的项目和智能体，会保留选择；当前附加的内容会被清除。"
+          }
+        }
+      }
+    },
+    "Choose a project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择项目"
+          }
+        }
+      }
+    },
+    "%lld on %@, or No project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 上有 %1$lld 个项目，或选择无项目"
+          }
+        }
+      }
+    },
+    "%lld on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 上有 %1$lld 个项目"
+          }
+        }
+      }
+    },
+    "Scratch folder on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的临时文件夹"
+          }
+        }
+      }
+    },
+    "Where it works": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作目录"
+          }
+        }
+      }
+    },
+    "After you choose a project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择项目后可用"
+          }
+        }
+      }
+    },
+    "Project folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目文件夹"
+          }
+        }
+      }
+    },
+    "Auto branch": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动分支"
+          }
+        }
+      }
+    },
+    "Auto branch from %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 %@ 自动创建分支"
+          }
+        }
+      }
+    },
+    "%@ from %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 %2$@ 创建 %1$@"
+          }
+        }
+      }
+    },
+    "%@ · %lld changed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$lld 处变更"
+          }
+        }
+      }
+    },
+    "Search projects…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索项目…"
+          }
+        }
+      }
+    },
+    "Matching projects": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "匹配的项目"
+          }
+        }
+      }
+    },
+    "No projects match": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的项目"
+          }
+        }
+      }
+    },
+    "Choose a project above to run a workflow.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在上方选择一个项目以运行工作流。"
+          }
+        }
+      }
+    },
+    "Choose a workflow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择工作流"
+          }
+        }
+      }
+    },
+    "Multi-step task on a new worktree": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在新工作树上运行多步骤任务"
+          }
+        }
+      }
+    },
+    "Each step runs on a new branch cut from %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每一步都会在从 %@ 切出的新分支上运行"
+          }
+        }
+      }
+    },
+    "Each step runs in its own session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每一步都在各自的会话中运行"
+          }
+        }
+      }
+    },
+    "1 agent on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上有 1 个智能体"
+          }
+        }
+      }
+    },
+    "%lld agents on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 上有 %1$lld 个智能体"
+          }
+        }
+      }
+    },
+    "%@ · API key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · API 密钥"
+          }
+        }
+      }
+    },
+    "Node.js is too old": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Node.js 版本过旧"
+          }
+        }
+      }
+    },
+    "Too old (needs %@)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本过旧（需要 %@）"
+          }
+        }
+      }
+    },
+    "Manage agents…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理智能体…"
+          }
+        }
+      }
+    },
+    "Choose agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择智能体"
+          }
+        }
+      }
+    },
+    "Starting as %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以 %@ 角色开始"
+          }
+        }
+      }
+    },
+    "%@ isn't on %@. Choose a project, or pick No project, to start.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 上没有 %1$@。请选择一个项目或选择“无项目”以开始。"
+          }
+        }
+      }
+    },
+    "%@ isn't on %@. Choose an agent to start.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 上没有 %1$@。请选择一个智能体以开始。"
+          }
+        }
+      }
+    },
+    "Choosing Full access asks for Face ID.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择“完全访问”时将请求面容 ID 验证。"
+          }
+        }
+      }
+    },
+    "Working · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作中 · %@"
+          }
+        }
+      }
+    },
+    "Error · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出错 · %@"
+          }
+        }
+      }
+    },
+    "Sign in · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需登录 · %@"
+          }
+        }
+      }
+    },
+    "Workbench": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "工作台"
+          }
+        }
+      }
+    },
+    "Open Workbench": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开工作台"
+          }
+        }
+      }
+    },
+    "Close Workbench": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭工作台"
+          }
+        }
+      }
+    },
+    "Session unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话不可用"
+          }
+        }
+      }
+    },
+    "Bot unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 不可用"
+          }
+        }
+      }
+    },
+    "Select an item to inspect": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择一项以查看详情"
+          }
+        }
+      }
+    },
+    "Open a session to use Workbench": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开会话以使用工作台"
+          }
+        }
+      }
+    },
+    "Keyboard shortcuts": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷键"
+          }
+        }
+      }
+    },
+    "Composer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入框"
+          }
+        }
+      }
+    },
+    "Toggle sidebar": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换侧边栏"
+          }
+        }
+      }
+    },
+    "This list": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此快捷键列表"
+          }
+        }
+      }
+    },
+    "Close tab or leave session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭标签页或退出会话"
+          }
+        }
+      }
+    },
+    "Show or hide terminal": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示或隐藏终端"
+          }
+        }
+      }
+    },
+    "Ask about selection": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "询问所选内容"
+          }
+        }
+      }
+    },
+    "Previous session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上一个会话"
+          }
+        }
+      }
+    },
+    "Next session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一个会话"
+          }
+        }
+      }
+    },
+    "Answer a request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回应请求"
+          }
+        }
+      }
+    },
+    "Stop active session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止当前会话"
+          }
+        }
+      }
+    },
+    "Jump to message": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳转到消息"
+          }
+        }
+      }
+    },
+    "Send now while running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行时立即发送"
+          }
+        }
+      }
+    },
+    "New line": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换行"
+          }
+        }
+      }
+    },
+    "Focus composer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聚焦输入框"
+          }
+        }
+      }
+    },
+    "Toggle side chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换侧边对话"
+          }
+        }
+      }
+    },
+    "Add files or photos": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加文件或照片"
+          }
+        }
+      }
+    },
+    "Open + menu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 + 菜单"
           }
         }
       }
