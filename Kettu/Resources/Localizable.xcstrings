@@ -69307,6 +69307,3976 @@
           }
         }
       }
+    },
+    "Themes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题"
+          }
+        }
+      }
+    },
+    "Library": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题库"
+          }
+        }
+      }
+    },
+    "More themes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更多主题"
+          }
+        }
+      }
+    },
+    "Search themes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索主题"
+          }
+        }
+      }
+    },
+    "Catalog": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目录"
+          }
+        }
+      }
+    },
+    "Custom theme": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义主题"
+          }
+        }
+      }
+    },
+    "Install from a file…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从文件安装…"
+          }
+        }
+      }
+    },
+    "Installs on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装到 %@"
+          }
+        }
+      }
+    },
+    "Installs on %@ and applies to this iPhone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将安装到 %@ 并应用到此 iPhone。"
+          }
+        }
+      }
+    },
+    "Active on this iPhone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前 iPhone 正在使用"
+          }
+        }
+      }
+    },
+    "Use this theme": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用此主题"
+          }
+        }
+      }
+    },
+    "Install and use": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装并使用"
+          }
+        }
+      }
+    },
+    "Update and use": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更新并使用"
+          }
+        }
+      }
+    },
+    "Remove theme": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除主题"
+          }
+        }
+      }
+    },
+    "Remove the theme \"%@\"?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要移除主题“%@”吗？"
+          }
+        }
+      }
+    },
+    "This removes \"%@\" from %@. This iPhone will switch back to Kettu.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这将从 %2$@ 移除“%1$@”，此 iPhone 将切回 Kettu 默认主题。"
+          }
+        }
+      }
+    },
+    "This removes \"%@\" from %@. Any device using it switches back to Kettu.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这将从 %2$@ 移除“%1$@”，正在使用它的设备将切回 Kettu 默认主题。"
+          }
+        }
+      }
+    },
+    "Installed \"%@\" and switched to it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装“%@”并已切换。"
+          }
+        }
+      }
+    },
+    "Removed \"%@\".": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移除“%@”。"
+          }
+        }
+      }
+    },
+    "Couldn't change theme": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法切换主题"
+          }
+        }
+      }
+    },
+    "Couldn't install theme": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法安装主题"
+          }
+        }
+      }
+    },
+    "Couldn't install": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法安装"
+          }
+        }
+      }
+    },
+    "Couldn't reach the theme catalog": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接主题目录"
+          }
+        }
+      }
+    },
+    "No computer online": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有在线的电脑"
+          }
+        }
+      }
+    },
+    "No computer is online right now.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前没有在线的电脑。"
+          }
+        }
+      }
+    },
+    "Connect to one of your computers to browse and install themes from the catalog.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接到你的任一电脑后，即可浏览并安装目录中的主题。"
+          }
+        }
+      }
+    },
+    "Connect to your computer to remove themes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接到电脑后才能移除主题"
+          }
+        }
+      }
+    },
+    "Themes are kept on %@. The one you pick here changes only this iPhone. Hold an installed theme to remove it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题保存在 %@ 上，此处选择仅改变此 iPhone 的外观。长按已安装的主题可将其移除。"
+          }
+        }
+      }
+    },
+    "Themes from %@ are cached on this iPhone. Connect to browse or install more themes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@ 的主题已缓存在此 iPhone 上。连接电脑后可浏览或安装更多主题。"
+          }
+        }
+      }
+    },
+    "Themes are kept on your computer. Connect to a computer to browse and install more themes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题保存在你的电脑上。连接电脑后可浏览并安装更多主题。"
+          }
+        }
+      }
+    },
+    "%@ couldn't reach the theme catalog. Check its connection and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 无法连接主题目录。请检查网络后重试。"
+          }
+        }
+      }
+    },
+    "Update Kettu on %@ to browse newer themes from the catalog.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先更新 %@ 上的 Kettu，再浏览新版目录主题。"
+          }
+        }
+      }
+    },
+    "The theme catalog returned an unreadable response.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题目录返回了无法读取的响应。"
+          }
+        }
+      }
+    },
+    "Theme files must be 256 KB or smaller.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题文件不能超过 256 KB。"
+          }
+        }
+      }
+    },
+    "This file isn't valid UTF-8 JSON.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该文件不是有效的 UTF-8 JSON。"
+          }
+        }
+      }
+    },
+    "Couldn't read this theme file.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取该主题文件。"
+          }
+        }
+      }
+    },
+    "Replace existing theme?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "替换现有主题？"
+          }
+        }
+      }
+    },
+    "A theme named \"%@\" is already installed. Replace it with this file?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已安装名为“%@”的主题，要用此文件替换它吗？"
+          }
+        }
+      }
+    },
+    "Couldn't replace this theme.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法替换该主题。"
+          }
+        }
+      }
+    },
+    "Pick a Kettu theme .json file (up to 256 KB) to install on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择一个不超过 256 KB 的 Kettu 主题 .json 文件安装到 %@。"
+          }
+        }
+      }
+    },
+    "Refresh catalog": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新目录"
+          }
+        }
+      }
+    },
+    "Install failed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装失败。"
+          }
+        }
+      }
+    },
+    "Model providers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型服务商"
+          }
+        }
+      }
+    },
+    "SSH servers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 服务器"
+          }
+        }
+      }
+    },
+    "Cloud sync": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云同步"
+          }
+        }
+      }
+    },
+    "Skills, MCP, plugins": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "技能、MCP、插件"
+          }
+        }
+      }
+    },
+    "Git, terminal, archived…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Git、终端、已归档…"
+          }
+        }
+      }
+    },
+    "Online · Local network": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在线 · 本地网络"
+          }
+        }
+      }
+    },
+    "Local network / VPN": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地网络 / VPN"
+          }
+        }
+      }
+    },
+    "Local network comes first; otherwise picks the fastest path between official and own relay.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优先走本地网络直连；否则在官方中继与自建中继之间自动选择最快线路。"
+          }
+        }
+      }
+    },
+    "Time window": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "时间范围"
+          }
+        }
+      }
+    },
+    "Filter projects": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "筛选项目"
+          }
+        }
+      }
+    },
+    "No matching projects.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有匹配的项目。"
+          }
+        }
+      }
+    },
+    "Default agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认智能体"
+          }
+        }
+      }
+    },
+    "Ask each time": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次询问"
+          }
+        }
+      }
+    },
+    "Pre-selected when starting a new session on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上新建会话时默认选中。"
+          }
+        }
+      }
+    },
+    "Idle sessions and workflows are under Agents.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空闲会话释放与工作流设置在“智能体”下。"
+          }
+        }
+      }
+    },
+    "Agents, model providers, SSH servers, cloud sync, memory, remote access and updates sit on %@'s page.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体、模型服务商、SSH 服务器、云同步、记忆、远程访问和更新已移至 %@ 的主页面。"
+          }
+        }
+      }
+    },
+    "Kept on %@. Cloud sync carries it to your other computers, end-to-end encrypted.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存在 %@ 上。云同步会以端到端加密方式同步到你的其他电脑。"
+          }
+        }
+      }
+    },
+    "Sign-in has expired": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录已过期"
+          }
+        }
+      }
+    },
+    "Sign in again on %@ to resume starting turns with %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 %1$@ 上重新登录，以继续使用 %2$@ 发起对话。"
+          }
+        }
+      }
+    },
+    "Log copied": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制日志"
+          }
+        }
+      }
+    },
+    "%lld pending": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 项待处理"
+          }
+        }
+      }
+    },
+    "%lld leased": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个活跃租约"
+          }
+        }
+      }
+    },
+    "^[%lld update](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个更新"
+          }
+        }
+      }
+    },
+    "Synced": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已同步"
+          }
+        }
+      }
+    },
+    "Syncing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在同步"
+          }
+        }
+      }
+    },
+    "Add a device…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加设备…"
+          }
+        }
+      }
+    },
+    "Changes apply on %@ right away and appear on all your devices.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改会立即在 %@ 上生效，并同步显示在你的所有设备上。"
+          }
+        }
+      }
+    },
+    "Only the owner of %@ can change remote access settings.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有 %@ 的拥有者可以修改远程访问设置。"
+          }
+        }
+      }
+    },
+    "%@ runs as a daemon, which keeps remote access on while it runs.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 以守护进程运行，运行期间始终保持远程访问开启。"
+          }
+        }
+      }
+    },
+    "A device that doesn’t connect for 90 days is removed automatically.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "超过 90 天未连接的设备会被自动移除。"
+          }
+        }
+      }
+    },
+    "Prevent idle sleep": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "防止空闲休眠"
+          }
+        }
+      }
+    },
+    "Keep %@ awake while remote access is on.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启远程访问期间保持 %@ 唤醒。"
+          }
+        }
+      }
+    },
+    "On power": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接通电源时"
+          }
+        }
+      }
+    },
+    "Always": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终"
+          }
+        }
+      }
+    },
+    "Turn on a relay to let devices find %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先开启中继，让设备能够发现 %@。"
+          }
+        }
+      }
+    },
+    "LAN web client": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "局域网网页端"
+          }
+        }
+      }
+    },
+    "Serve the web client over HTTP on the direct port.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在直连端口上通过 HTTP 提供网页端访问。"
+          }
+        }
+      }
+    },
+    "Devices on your local network or VPN connect without the relay.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同一本地网络或 VPN 内的设备无需经过中继即可直连。"
+          }
+        }
+      }
+    },
+    "Choose a TCP port from 1024 to 65535 for direct connections on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为 %@ 的直连选择一个 1024 至 65535 之间的 TCP 端口。"
+          }
+        }
+      }
+    },
+    "Enter a port between 1024 and 65535.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 1024 至 65535 之间的端口号。"
+          }
+        }
+      }
+    },
+    "Set up your own relay…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "配置自建中继…"
+          }
+        }
+      }
+    },
+    "Configure your own relay…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改自建中继…"
+          }
+        }
+      }
+    },
+    "Both relays run at once; pairing codes carry both routes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "两个中继会同时运行，配对码中会包含两条线路。"
+          }
+        }
+      }
+    },
+    "Used by this %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前 %@ 正在使用"
+          }
+        }
+      }
+    },
+    "Disconnects every paired device, including this %@, and gives %@ a new identity key.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会断开包括此 %1$@ 在内的所有已配对设备，并为 %2$@ 生成新的身份密钥。"
+          }
+        }
+      }
+    },
+    "This %@ and ^[%lld other device](inflect: true) will disconnect from %@ right away. To reconnect later, turn Remote access back on at %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 %1$@ 及另外 %2$lld 台设备将立即与 %3$@ 断开连接。之后需在 %4$@ 上重新开启远程访问才能连接。"
+          }
+        }
+      }
+    },
+    "Switch to no relay?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换为不使用中继？"
+          }
+        }
+      }
+    },
+    "Switch to no relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切为不使用中继"
+          }
+        }
+      }
+    },
+    "Turn off official Kettu relay?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭官方 Kettu 中继？"
+          }
+        }
+      }
+    },
+    "This %@ is connected through the official Kettu relay right now. Turning it off will disconnect this %@ immediately while it switches over to your own relay or local network.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 %1$@ 当前正通过官方 Kettu 中继连接。关闭后连接会立即中断，并尝试切往你的自建中继或本地网络。"
+          }
+        }
+      }
+    },
+    "This %@ is connected through the official Kettu relay right now and will disconnect immediately. To reconnect, join the same local network or VPN as %@, or turn the relay back on at %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 %1$@ 当前正通过官方 Kettu 中继连接，关闭后会立即断开。之后需接入与 %2$@ 相同的本地网络/VPN，或在 %3$@ 上重新开启中继。"
+          }
+        }
+      }
+    },
+    "Turn off your own relay?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭自建中继？"
+          }
+        }
+      }
+    },
+    "This %@ is connected through your own relay right now. Turning it off will disconnect this %@ immediately while it switches to the official Kettu relay or local network.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 %1$@ 当前正通过你的自建中继连接。关闭后连接会立即中断，并尝试切往官方中继或本地网络。"
+          }
+        }
+      }
+    },
+    "This %@ is connected through your own relay right now and will disconnect immediately. To reconnect, join the same local network or VPN as %@, or turn a relay back on at %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 %1$@ 当前正通过你的自建中继连接，关闭后会立即断开。之后需接入与 %2$@ 相同的本地网络/VPN，或在 %3$@ 上重新开启中继。"
+          }
+        }
+      }
+    },
+    "This %@ is connected over the local network right now. Turning off direct connections will drop this connection immediately and reconnect through a relay if one is reachable.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 %@ 当前正通过本地网络直连。关闭直连会立即中断当前连接，并在有可用中继时尝试通过中继重连。"
+          }
+        }
+      }
+    },
+    "All ^[%lld paired device](inflect: true) — including this %@ — will be cut off immediately and %@ will generate a new identity key. %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包括此 %2$@ 在内的全部 %1$lld 台已配对设备将立即断开，%3$@ 会生成新的身份密钥。%4$@"
+          }
+        }
+      }
+    },
+    "Run kettu pair on %@ or connect over SSH to pair again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上运行 kettu pair 或通过 SSH 连接来重新配对。"
+          }
+        }
+      }
+    },
+    "Open Settings › Remote access on %@ to pair devices again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 上打开“设置 › 远程访问”重新配对设备。"
+          }
+        }
+      }
+    },
+    "Remove this %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除此 %@…"
+          }
+        }
+      }
+    },
+    "Remove %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除 %@…"
+          }
+        }
+      }
+    },
+    "This %@ will disconnect from %@ right away and its saved sessions will be cleared. To use %@ again, pair it from Settings › Remote access or with kettu pair.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 %1$@ 将立即与 %2$@ 断开并清除本地缓存的会话。若需再次使用 %3$@，请在“设置 › 远程访问”中或运行 kettu pair 重新配对。"
+          }
+        }
+      }
+    },
+    "%@ will be cut off from %@ right away and will need a new pairing code to reconnect.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 将立即与 %2$@ 断开，需使用新的配对码重新配对。"
+          }
+        }
+      }
+    },
+    "%@ is disconnected immediately and must pair again to access %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 会立即断开，需要重新配对才能访问 %2$@。"
+          }
+        }
+      }
+    },
+    "Opening a pairing code on %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在 %@ 上生成配对码…"
+          }
+        }
+      }
+    },
+    "Open a new code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新生成配对码"
+          }
+        }
+      }
+    },
+    "8-character code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "8 位短配对码"
+          }
+        }
+      }
+    },
+    "Waiting for a device to scan · %d:%02d left": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待设备扫描 · 剩余 %d:%02d"
+          }
+        }
+      }
+    },
+    "Scan this code from Kettu on the new device, or enter the 8-character code.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在新设备的 Kettu 中扫描此二维码，或输入 8 位短配对码。"
+          }
+        }
+      }
+    },
+    "Copy pairing link": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制配对链接"
+          }
+        }
+      }
+    },
+    "Pairing link copied": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制配对链接"
+          }
+        }
+      }
+    },
+    "Share pairing link": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分享配对链接"
+          }
+        }
+      }
+    },
+    "Confirm new device": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认新设备"
+          }
+        }
+      }
+    },
+    "Check that both screens show this code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请核对两台屏幕显示的 6 位验证码是否一致"
+          }
+        }
+      }
+    },
+    "Adding this device lets it access %@ until you remove it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许后，该设备即可访问 %@，直到你将其移除。"
+          }
+        }
+      }
+    },
+    "%@ added": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加 %@"
+          }
+        }
+      }
+    },
+    "It can now connect to %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在可以连接到 %@ 了。"
+          }
+        }
+      }
+    },
+    "This pairing code expired.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此配对码已过期。"
+          }
+        }
+      }
+    },
+    "Pairing request declined.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拒绝配对请求。"
+          }
+        }
+      }
+    },
+    "Too many failed attempts; the code was closed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尝试次数过多，配对码已失效。"
+          }
+        }
+      }
+    },
+    "This pairing code is no longer active.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此配对码已失效。"
+          }
+        }
+      }
+    },
+    "Turn on Remote access on %@ first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在 %@ 上开启远程访问。"
+          }
+        }
+      }
+    },
+    "Add an address…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加地址…"
+          }
+        }
+      }
+    },
+    "Add address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加地址"
+          }
+        }
+      }
+    },
+    "Host or IP": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机名或 IP"
+          }
+        }
+      }
+    },
+    "Enter the hostname or IP and TCP port devices should try for %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入设备尝试连接 %@ 时的主机名/IP 和 TCP 端口。"
+          }
+        }
+      }
+    },
+    "Enter a valid host and port (1 – 65535).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入有效的主机名和端口（1 – 65535）。"
+          }
+        }
+      }
+    },
+    "Remove address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除地址"
+          }
+        }
+      }
+    },
+    "Such as a public hostname or IP that forwards to %@. Tried before auto-detected addresses.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如转发到 %@ 的公网域名或 IP，会优先于自动发现的地址尝试连接。"
+          }
+        }
+      }
+    },
+    "Update Kettu on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请更新 %@ 上的 Kettu"
+          }
+        }
+      }
+    },
+    "Model providers require a newer version of Kettu on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理模型服务商需要更新 %@ 上的 Kettu。"
+          }
+        }
+      }
+    },
+    "No model providers yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有模型服务商"
+          }
+        }
+      }
+    },
+    "Add an API key for an official vendor, coding plan, aggregator or local endpoint.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为官方接口、编程套餐、聚合平台或本地服务添加 API 密钥。"
+          }
+        }
+      }
+    },
+    "Add model provider": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加模型服务商"
+          }
+        }
+      }
+    },
+    "API keys are encrypted in %@'s system keychain and never leave the computer in read requests.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API 密钥加密保存在 %@ 的系统钥匙串中，读取配置时绝不会离开电脑。"
+          }
+        }
+      }
+    },
+    "Found in config files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在配置文件中发现"
+          }
+        }
+      }
+    },
+    "Found in existing agent configuration files on %@. Import to manage keys and models in Kettu.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 现有的智能体配置文件中发现，导入后即可在 Kettu 中统一管理密钥与模型。"
+          }
+        }
+      }
+    },
+    "Recognized as %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已识别为 %@"
+          }
+        }
+      }
+    },
+    "Not assigned to an agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未分配给智能体"
+          }
+        }
+      }
+    },
+    "Used by %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于 %@"
+          }
+        }
+      }
+    },
+    "^[%lld model](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个模型"
+          }
+        }
+      }
+    },
+    "Anthropic": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anthropic"
+          }
+        }
+      }
+    },
+    "OpenAI Chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI Chat"
+          }
+        }
+      }
+    },
+    "OpenAI Responses": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI Responses"
+          }
+        }
+      }
+    },
+    "Responses": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Responses"
+          }
+        }
+      }
+    },
+    "Preset": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "预设"
+          }
+        }
+      }
+    },
+    "Set · ends in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已设置 · 尾号 %@"
+          }
+        }
+      }
+    },
+    "Set key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置密钥"
+          }
+        }
+      }
+    },
+    "Not supported": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不支持"
+          }
+        }
+      }
+    },
+    "Not supported — Codex cannot connect": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不支持 — Codex 无法连接此服务商"
+          }
+        }
+      }
+    },
+    "Follow preset updates": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随预设更新"
+          }
+        }
+      }
+    },
+    "Automatically receive updated endpoints and pricing for this preset.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动同步此预设最新的接口地址和模型价格。"
+          }
+        }
+      }
+    },
+    "Balance": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "余额"
+          }
+        }
+      }
+    },
+    "Balance not loaded yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未加载余额"
+          }
+        }
+      }
+    },
+    "Unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂不可用"
+          }
+        }
+      }
+    },
+    "Models": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型"
+          }
+        }
+      }
+    },
+    "No models added yet. Sync from the provider or add a custom model ID.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未添加模型。可从服务商同步，或手动添加自定义模型 ID。"
+          }
+        }
+      }
+    },
+    "Context length unknown": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下文长度未知"
+          }
+        }
+      }
+    },
+    "Set context": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置上下文"
+          }
+        }
+      }
+    },
+    "Context length": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下文长度"
+          }
+        }
+      }
+    },
+    "Common context lengths": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常用上下文长度"
+          }
+        }
+      }
+    },
+    "Custom token count": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义 Token 数"
+          }
+        }
+      }
+    },
+    "No pricing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无价格信息"
+          }
+        }
+      }
+    },
+    "%@ in, %@ out / 1M": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "输入 %1$@、输出 %2$@ / 1M"
+          }
+        }
+      }
+    },
+    "Missing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上游已下线"
+          }
+        }
+      }
+    },
+    "Used in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用的智能体"
+          }
+        }
+      }
+    },
+    "Not assigned to any agent yet. Bind this provider in an agent's page on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未分配给任何智能体。可在 %@ 上对应智能体页面中绑定此服务商。"
+          }
+        }
+      }
+    },
+    "Remove this provider…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除此服务商…"
+          }
+        }
+      }
+    },
+    "Deletes this provider and its saved API key from %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 %@ 删除此服务商及其保存的 API 密钥。"
+          }
+        }
+      }
+    },
+    "This removes %@ and its saved API key from %@. Agents assigned to it will stop using it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这将从 %2$@ 移除 %1$@ 及其保存的 API 密钥，已绑定它的智能体将停止使用。"
+          }
+        }
+      }
+    },
+    "API key refused": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "API 密钥被拒绝"
+          }
+        }
+      }
+    },
+    "Unreachable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接"
+          }
+        }
+      }
+    },
+    "Not tested yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未测试"
+          }
+        }
+      }
+    },
+    "Connection test failed.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接测试失败。"
+          }
+        }
+      }
+    },
+    "Reachable (no /models list endpoint).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接口可达（未提供 /models 列表端点）。"
+          }
+        }
+      }
+    },
+    "Reachable (this endpoint doesn't expose a models list).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接口可达（该端点未开放模型列表）。"
+          }
+        }
+      }
+    },
+    "Connected · Read ^[%lld model](inflect: true); the key works.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连通 · 读取到 %lld 个模型，密钥有效。"
+          }
+        }
+      }
+    },
+    "Uses the models list endpoint at no cost.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅调用模型列表接口，不产生对话费用。"
+          }
+        }
+      }
+    },
+    "Couldn't verify this key or endpoint.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法验证此密钥或接口地址。"
+          }
+        }
+      }
+    },
+    "Search presets": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索预设"
+          }
+        }
+      }
+    },
+    "Loading presets…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载预设…"
+          }
+        }
+      }
+    },
+    "Official vendor APIs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方厂商 API"
+          }
+        }
+      }
+    },
+    "Coding plans": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编程套餐"
+          }
+        }
+      }
+    },
+    "Aggregators": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "聚合平台"
+          }
+        }
+      }
+    },
+    "Other": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "其他"
+          }
+        }
+      }
+    },
+    "Custom provider": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义服务商"
+          }
+        }
+      }
+    },
+    "OpenAI-compatible, Anthropic-compatible or local endpoint": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI 兼容、Anthropic 兼容或本地接口"
+          }
+        }
+      }
+    },
+    "Choose models": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择模型"
+          }
+        }
+      }
+    },
+    "Provider": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务商"
+          }
+        }
+      }
+    },
+    "Provider name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务商名称"
+          }
+        }
+      }
+    },
+    "Anthropic base URL (optional)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anthropic 接口地址（可选）"
+          }
+        }
+      }
+    },
+    "OpenAI Chat base URL (optional)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI Chat 接口地址（可选）"
+          }
+        }
+      }
+    },
+    "OpenAI Responses base URL (optional)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI Responses 接口地址（可选）"
+          }
+        }
+      }
+    },
+    "Anthropic base URL": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anthropic 接口地址"
+          }
+        }
+      }
+    },
+    "OpenAI Chat base URL": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI Chat 接口地址"
+          }
+        }
+      }
+    },
+    "OpenAI Responses base URL": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI Responses 接口地址"
+          }
+        }
+      }
+    },
+    "Bearer token": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearer 令牌"
+          }
+        }
+      }
+    },
+    "x-api-key header": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "x-api-key 请求头"
+          }
+        }
+      }
+    },
+    "None (local)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无（本地）"
+          }
+        }
+      }
+    },
+    "Paste": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴"
+          }
+        }
+      }
+    },
+    "Get an API key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "获取 API 密钥"
+          }
+        }
+      }
+    },
+    "Sent directly to %@ over the encrypted channel and stored in its keychain.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "经加密通道直接发送至 %@ 并保存在其系统钥匙串中。"
+          }
+        }
+      }
+    },
+    "Continue to models": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一步：选择模型"
+          }
+        }
+      }
+    },
+    "Enabled models": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已启用模型"
+          }
+        }
+      }
+    },
+    "No models were listed automatically. You can add model IDs after creating the provider.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未能自动读取模型列表，创建服务商后可手动添加模型 ID。"
+          }
+        }
+      }
+    },
+    "New API key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新 API 密钥"
+          }
+        }
+      }
+    },
+    "Encrypted in %@'s keychain.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加密保存在 %@ 的系统钥匙串中。"
+          }
+        }
+      }
+    },
+    "Clear saved key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "清除已保存的密钥"
+          }
+        }
+      }
+    },
+    "Edit provider": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑服务商"
+          }
+        }
+      }
+    },
+    "Endpoints": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接口地址"
+          }
+        }
+      }
+    },
+    "Add model": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加模型"
+          }
+        }
+      }
+    },
+    "Model ID (required)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型 ID（必填）"
+          }
+        }
+      }
+    },
+    "Display name (optional)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示名称（可选）"
+          }
+        }
+      }
+    },
+    "Sync models": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步模型"
+          }
+        }
+      }
+    },
+    "Already up to date (^[%lld model](inflect: true)).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已是最新（共 %lld 个模型）。"
+          }
+        }
+      }
+    },
+    "New upstream models": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上游新增模型"
+          }
+        }
+      }
+    },
+    "No longer returned upstream": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上游不再返回的模型"
+          }
+        }
+      }
+    },
+    "Select models to remove from this provider.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "勾选要从此服务商中移除的模型。"
+          }
+        }
+      }
+    },
+    "Managed SSH servers require a newer version of Kettu on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "托管 SSH 服务器需要更新 %@ 上的 Kettu。"
+          }
+        }
+      }
+    },
+    "Enable managed SSH tools for agents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为智能体开启托管 SSH 工具"
+          }
+        }
+      }
+    },
+    "Agents request time-limited access leases and never read private keys directly.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体需申请限时访问租约，且永远无法直接读取私钥。"
+          }
+        }
+      }
+    },
+    "Credentials on %@ are stored without system keychain encryption.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的凭据未使用系统钥匙串加密保存。"
+          }
+        }
+      }
+    },
+    "Private keys and passwords stay encrypted in %@'s keychain.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私钥与密码均加密保存在 %@ 的钥匙串中。"
+          }
+        }
+      }
+    },
+    "Host key changed for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的主机密钥已变更"
+          }
+        }
+      }
+    },
+    "The SSH fingerprint returned by %@ no longer matches the pinned key. Verify with your infrastructure team before trusting it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 返回的 SSH 指纹与已固定密钥不一致。请先与运维确认后再决定是否信任。"
+          }
+        }
+      }
+    },
+    "Check the key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对密钥"
+          }
+        }
+      }
+    },
+    "All tiers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部级别"
+          }
+        }
+      }
+    },
+    "Standard": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "标准"
+          }
+        }
+      }
+    },
+    "Leased": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已授权"
+          }
+        }
+      }
+    },
+    "Verified": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已验证"
+          }
+        }
+      }
+    },
+    "Unverified": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未验证"
+          }
+        }
+      }
+    },
+    "Key changed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密钥已变"
+          }
+        }
+      }
+    },
+    "No SSH servers yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有 SSH 服务器"
+          }
+        }
+      }
+    },
+    "Add servers with pinned host keys so agents can inspect logs or run commands safely.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加固定主机指纹的服务器，让智能体安全查看日志或执行命令。"
+          }
+        }
+      }
+    },
+    "Add a server": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加服务器"
+          }
+        }
+      }
+    },
+    "Add SSH server": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加 SSH 服务器"
+          }
+        }
+      }
+    },
+    "Edit server": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑服务器"
+          }
+        }
+      }
+    },
+    "No servers in this tier.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此级别下没有服务器。"
+          }
+        }
+      }
+    },
+    "No credential assigned": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未绑定凭据"
+          }
+        }
+      }
+    },
+    "Active session leases": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活跃会话租约"
+          }
+        }
+      }
+    },
+    "Revoke all": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部撤销"
+          }
+        }
+      }
+    },
+    "Revoke all SSH leases?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销全部 SSH 租约？"
+          }
+        }
+      }
+    },
+    "All active agent SSH access leases on %@ will end immediately.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上所有活跃的智能体 SSH 访问租约将立即终止。"
+          }
+        }
+      }
+    },
+    "Read & exec": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读写与执行"
+          }
+        }
+      }
+    },
+    "%@ · expires %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@ 到期"
+          }
+        }
+      }
+    },
+    "%@ · this session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 本次会话"
+          }
+        }
+      }
+    },
+    "Active port forwards": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "活跃端口转发"
+          }
+        }
+      }
+    },
+    "Vault & auditing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凭据库与审计"
+          }
+        }
+      }
+    },
+    "Credentials": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凭据"
+          }
+        }
+      }
+    },
+    "Audit log": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审计日志"
+          }
+        }
+      }
+    },
+    "Kept 30 days": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保留 30 天"
+          }
+        }
+      }
+    },
+    "Verify host keys": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证主机密钥"
+          }
+        }
+      }
+    },
+    "Server removed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务器已删除"
+          }
+        }
+      }
+    },
+    "Test & verify fingerprint": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "测试并验证指纹"
+          }
+        }
+      }
+    },
+    "Verifying fingerprint…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在验证指纹…"
+          }
+        }
+      }
+    },
+    "New host key received": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "收到新的主机密钥"
+          }
+        }
+      }
+    },
+    "Review & trust": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对并信任"
+          }
+        }
+      }
+    },
+    "Host key changed!": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机密钥已变更！"
+          }
+        }
+      }
+    },
+    "The fingerprint returned by this server does not match the pinned key.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器返回的指纹与已固定的密钥不匹配。"
+          }
+        }
+      }
+    },
+    "Couldn't connect to this server.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接到此服务器。"
+          }
+        }
+      }
+    },
+    "Username": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用户名"
+          }
+        }
+      }
+    },
+    "Jump host": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳板机"
+          }
+        }
+      }
+    },
+    "Groups": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组"
+          }
+        }
+      }
+    },
+    "Purpose": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用途说明"
+          }
+        }
+      }
+    },
+    "Environment tier": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "环境级别"
+          }
+        }
+      }
+    },
+    "Production servers require stricter confirmation and never allow autonomous unattended changes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "生产服务器需要更严格的确认，且绝不允许无人值守的自动修改。"
+          }
+        }
+      }
+    },
+    "Credential": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凭据"
+          }
+        }
+      }
+    },
+    "Auth type": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "认证方式"
+          }
+        }
+      }
+    },
+    "Host key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机密钥"
+          }
+        }
+      }
+    },
+    "Algorithm": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "算法"
+          }
+        }
+      }
+    },
+    "Pinned fingerprint": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已固定指纹"
+          }
+        }
+      }
+    },
+    "Host key not pinned yet. Tap Test & verify fingerprint above to pin it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未固定主机密钥，点击上方“测试并验证指纹”以固定。"
+          }
+        }
+      }
+    },
+    "Who may use it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "访问权限"
+          }
+        }
+      }
+    },
+    "No active session leases for this server.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此服务器当前没有活跃的会话租约。"
+          }
+        }
+      }
+    },
+    "Sessions ask for your approval before receiving a time-limited lease.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话在获得限时租约前会先征求你的批准。"
+          }
+        }
+      }
+    },
+    "No recent SSH activity recorded for %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无 %@ 的近期 SSH 活动记录。"
+          }
+        }
+      }
+    },
+    "View full audit log": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看完整审计日志"
+          }
+        }
+      }
+    },
+    "Delete server…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除服务器…"
+          }
+        }
+      }
+    },
+    "Removes %@ from %@'s SSH vault. Its shared credential stays available for other servers.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将从 %2$@ 的 SSH 凭据库中移除 %1$@，其关联的共享凭据仍可供其他服务器使用。"
+          }
+        }
+      }
+    },
+    "Host key changed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机密钥已变更"
+          }
+        }
+      }
+    },
+    "A changed SSH fingerprint can mean the server was rebuilt, or someone is intercepting the connection. Confirm the new fingerprint out of band before replacing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH 指纹变化可能意味着服务器重装，也可能是中间人劫持。请先通过其他渠道核对新指纹后再替换。"
+          }
+        }
+      }
+    },
+    "Will replace the saved fingerprint for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "确认替换 %@ 已保存的指纹"
+          }
+        }
+      }
+    },
+    "Verify host key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "验证主机密钥"
+          }
+        }
+      }
+    },
+    "^[%lld fingerprint](inflect: true) — Trust": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "信任 %lld 个指纹"
+          }
+        }
+      }
+    },
+    "Alias (e.g. prod-api-01)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "别名（例如 prod-api-01）"
+          }
+        }
+      }
+    },
+    "Groups (comma separated)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组（逗号分隔）"
+          }
+        }
+      }
+    },
+    "Purpose note (optional)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用途备注（可选）"
+          }
+        }
+      }
+    },
+    "Shared credentials": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共享凭据"
+          }
+        }
+      }
+    },
+    "No shared credentials yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有共享凭据"
+          }
+        }
+      }
+    },
+    "Add a private key, password or SSH agent reference to attach to your servers.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加私钥、密码或 SSH Agent 引用，供多台服务器复用。"
+          }
+        }
+      }
+    },
+    "Add credential": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加凭据"
+          }
+        }
+      }
+    },
+    "New credential": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建凭据"
+          }
+        }
+      }
+    },
+    "Edit credential": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑凭据"
+          }
+        }
+      }
+    },
+    "^[%lld server](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 台服务器"
+          }
+        }
+      }
+    },
+    "Private keys and passwords are encrypted in %@'s system keychain and never leave it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私钥和密码加密保存在 %@ 的系统钥匙串中，绝不离开电脑。"
+          }
+        }
+      }
+    },
+    "Credential name": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "凭据名称"
+          }
+        }
+      }
+    },
+    "Type": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "类型"
+          }
+        }
+      }
+    },
+    "Managed private key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "托管私钥"
+          }
+        }
+      }
+    },
+    "Managed password": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "托管密码"
+          }
+        }
+      }
+    },
+    "Key file on computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑上的密钥文件"
+          }
+        }
+      }
+    },
+    "SSH agent (1Password / system)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH Agent（1Password / 系统）"
+          }
+        }
+      }
+    },
+    "Keychain isolated": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "钥匙串隔离"
+          }
+        }
+      }
+    },
+    "Key file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密钥文件"
+          }
+        }
+      }
+    },
+    "System agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统 Agent"
+          }
+        }
+      }
+    },
+    "SSH agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH Agent"
+          }
+        }
+      }
+    },
+    "SSH Agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SSH Agent"
+          }
+        }
+      }
+    },
+    "System SSH agent": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统 SSH Agent"
+          }
+        }
+      }
+    },
+    "Custom socket": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自定义 Socket"
+          }
+        }
+      }
+    },
+    "Agent socket path": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent Socket 路径"
+          }
+        }
+      }
+    },
+    "Private key (PEM / OpenSSH)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "私钥（PEM / OpenSSH）"
+          }
+        }
+      }
+    },
+    "New private key (leave blank to keep current)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新私钥（留空保留当前密钥）"
+          }
+        }
+      }
+    },
+    "Load key from file…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从文件导入私钥…"
+          }
+        }
+      }
+    },
+    "Passphrase (optional)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密钥口令（可选）"
+          }
+        }
+      }
+    },
+    "Password": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密码"
+          }
+        }
+      }
+    },
+    "New password (leave blank to keep current)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新密码（留空保留当前密码）"
+          }
+        }
+      }
+    },
+    "Key file on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的密钥文件"
+          }
+        }
+      }
+    },
+    "Delete credential…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "删除凭据…"
+          }
+        }
+      }
+    },
+    "Servers using this credential will need another credential assigned.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用此凭据的服务器需要重新指定其他凭据。"
+          }
+        }
+      }
+    },
+    "Search commands, servers, agents": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索命令、服务器、智能体"
+          }
+        }
+      }
+    },
+    "All events": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部事件"
+          }
+        }
+      }
+    },
+    "Blocked / alert": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拦截 / 告警"
+          }
+        }
+      }
+    },
+    "Access granted": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "授予权限"
+          }
+        }
+      }
+    },
+    "Port forward": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端口转发"
+          }
+        }
+      }
+    },
+    "Lease revoked": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "撤销租约"
+          }
+        }
+      }
+    },
+    "Revoked": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已撤销"
+          }
+        }
+      }
+    },
+    "List ports": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "列出端口"
+          }
+        }
+      }
+    },
+    "Blocked": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已拦截"
+          }
+        }
+      }
+    },
+    "Loading audit log…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在加载审计日志…"
+          }
+        }
+      }
+    },
+    "No SSH audit events match your filter.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有符合筛选条件的 SSH 审计事件。"
+          }
+        }
+      }
+    },
+    "Export JSONL": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出 JSONL"
+          }
+        }
+      }
+    },
+    "End-to-end encrypted cloud sync": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端到端加密云同步"
+          }
+        }
+      }
+    },
+    "Encrypted before leaving %@. Kettu's servers cannot read your settings, memory, or secrets.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在离开 %@ 前完成加密，Kettu 服务器无法读取你的设置、记忆或密钥。"
+          }
+        }
+      }
+    },
+    "Waiting for local approval": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待本地确认"
+          }
+        }
+      }
+    },
+    "^[%lld executable config](inflect: true) waiting": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 项可执行配置待审批"
+          }
+        }
+      }
+    },
+    "Synced MCP servers, plugins or workflows stay off until you review and approve them.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步来的 MCP 服务器、插件或工作流在经你审查并批准前将保持关闭。"
+          }
+        }
+      }
+    },
+    "Key transfer from %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自 %@ 的密钥转交请求"
+          }
+        }
+      }
+    },
+    "Security code %@ · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安全码 %1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "Verify": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对"
+          }
+        }
+      }
+    },
+    "^[%lld text conflict](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 处文本冲突"
+          }
+        }
+      }
+    },
+    "Both copies kept": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保留两份副本"
+          }
+        }
+      }
+    },
+    "Compare and pick the copy to keep in Settings › Cloud sync on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 %@ 的“设置 › 云同步”中对比并选择要保留的版本。"
+          }
+        }
+      }
+    },
+    "Encrypted vault storage": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加密同步库空间"
+          }
+        }
+      }
+    },
+    "^[%lld encrypted object](inflect: true) · ^[%lld domain](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld 个加密对象 · %2$lld 个同步域"
+          }
+        }
+      }
+    },
+    "Optional extensions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可选扩展域"
+          }
+        }
+      }
+    },
+    "Bot personas, routines, SSH bookmarks, model providers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 人设、定时任务、SSH 书签、模型服务商"
+          }
+        }
+      }
+    },
+    "Change which domains sync in Settings › Cloud sync on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 %@ 的“设置 › 云同步”中调整同步域。"
+          }
+        }
+      }
+    },
+    "Live push over relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "中继实时推送"
+          }
+        }
+      }
+    },
+    "Approve synced configs": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "审批同步的可执行配置"
+          }
+        }
+      }
+    },
+    "These items synced from another computer and can execute commands on %@. Check each command before enabling.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以下配置从另一台电脑同步而来，可在 %@ 上执行命令。请先核对每条命令再启用。"
+          }
+        }
+      }
+    },
+    "Synced items": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待审批项"
+          }
+        }
+      }
+    },
+    "Approve & enable (%lld)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "批准并启用 (%lld)"
+          }
+        }
+      }
+    },
+    "Reject selected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "拒绝所选项"
+          }
+        }
+      }
+    },
+    "Confirm these synced items directly in Settings › Cloud sync on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 %@ 的“设置 › 云同步”中直接确认这些同步项。"
+          }
+        }
+      }
+    },
+    "Key transfer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "密钥转交"
+          }
+        }
+      }
+    },
+    "Verify sync key transfer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "核对同步密钥转交"
+          }
+        }
+      }
+    },
+    "Confirm that %@ shows the exact same 6-digit security code before sharing your Cloud sync master key.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在共享云同步主密钥前，请确认 %@ 上显示的 6 位安全码完全一致。"
+          }
+        }
+      }
+    },
+    "Confirm this key transfer directly on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请在 %@ 上直接确认此次密钥转交。"
+          }
+        }
+      }
+    },
+    "Switch account…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换账号…"
+          }
+        }
+      }
+    },
+    "Switch account": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换账号"
+          }
+        }
+      }
+    },
+    "Switch Kettu account?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换 Kettu 账号？"
+          }
+        }
+      }
+    },
+    "This %@ will sign out of %@ and open sign-in for another account. Paired computers of this account are hidden until you sign back in.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此 %1$@ 将先退出 %2$@，然后打开其他账号的登录页。当前账号下的已配对电脑会暂时隐藏，重新登录即可恢复。"
+          }
+        }
+      }
+    },
+    "Switching signs out of this account first. Delete account opens kettu.sh, where you can export your data.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换账号会先退出当前账号。“删除账号”会打开 kettu.sh，你可以在那里导出数据。"
+          }
+        }
+      }
+    },
+    "A computer you sign out stays paired and still works on your local network.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "退出登录的电脑仍保持配对，可在本地网络中继续使用。"
+          }
+        }
+      }
+    },
+    "Sign out %@?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "让 %@ 退出登录？"
+          }
+        }
+      }
+    },
+    "%@ will disconnect from the official Kettu relay and stop sending notifications. It stays paired on your local network.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 将断开官方 Kettu 中继并停止推送通知，但仍可在本地网络中使用。"
+          }
+        }
+      }
+    },
+    "%@ will be signed out of your Kettu account and lose relay access until signed in again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 将退出你的 Kettu 账号，重新登录前无法使用官方中继。"
+          }
+        }
+      }
+    },
+    "your current account": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前账号"
+          }
+        }
+      }
+    },
+    "Terminal lock": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终端锁"
+          }
+        }
+      }
+    },
+    "Locks after 5 minutes away from a terminal": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离开终端 5 分钟后自动锁定"
+          }
+        }
+      }
+    },
+    "Open terminals lock automatically after 5 minutes in the background and ask for Face ID or your passcode before typing again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开的终端在切入后台 5 分钟后会自动锁定，再次输入前需要通过面容 ID 或设备密码验证。"
+          }
+        }
+      }
+    },
+    "Frequently asked questions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "常见问题"
+          }
+        }
+      }
+    },
+    "Documentation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文档"
+          }
+        }
+      }
+    },
+    "Support": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持"
+          }
+        }
+      }
+    },
+    "Logs, crash reports or a computer's diagnostics": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日志、崩溃报告或电脑诊断信息"
+          }
+        }
+      }
+    },
+    "How does this iPhone connect to my computer?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这部 iPhone 是如何连接到电脑的？"
+          }
+        }
+      }
+    },
+    "Over your local network when you're on the same Wi-Fi or VPN, and automatically over an end-to-end encrypted relay when you're away. Sessions, code and keys never leave your devices readable.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在同一 Wi-Fi 或 VPN 下优先走本地网络直连，外出时自动通过端到端加密中继连接。会话、代码和密钥全程加密。"
+          }
+        }
+      }
+    },
+    "Why is a computer showing as offline?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为什么电脑显示离线？"
+          }
+        }
+      }
+    },
+    "Kettu needs to stay running on the computer (as the desktop app or background daemon), and the computer needs to stay awake. Turn on Prevent idle sleep under the computer's Remote access settings to keep it reachable.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑上的 Kettu（桌面应用或后台守护进程）需要保持运行，且电脑不能休眠。可在该电脑的“远程访问”设置中开启“防止空闲休眠”。"
+          }
+        }
+      }
+    },
+    "Do I need a Kettu account to use Kettu on iPhone?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 iPhone 上使用 Kettu 必须登录账号吗？"
+          }
+        }
+      }
+    },
+    "No. You can pair directly on your local network or through your own self-hosted relay without signing in. A Kettu account adds the official relay, push notifications and E2EE Cloud sync.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不必。你可以在不登录的情况下通过本地网络或自建中继直接配对。登录 Kettu 账号可额外使用官方中继、推送通知与端到端加密云同步。"
+          }
+        }
+      }
+    },
+    "Why didn't I get a push notification when an agent stopped?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为什么智能体停下来时没收到推送通知？"
+          }
+        }
+      }
+    },
+    "Check that iOS notifications are allowed in You › Notifications, that the computer is signed in to your Kettu account, and whether Only while I'm away is hiding alerts while you're active at the computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查“我的 › 通知”中是否已允许 iOS 通知、电脑是否已登录 Kettu 账号，以及是否开启了“仅在我离开电脑时推送”。"
+          }
+        }
+      }
+    },
+    "Can I add a headless Linux server or SSH host?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以添加无界面的 Linux 服务器或 SSH 主机吗？"
+          }
+        }
+      }
+    },
+    "Yes. Tap Add a computer under Computers and choose Over SSH or install the Kettu daemon on your server, then pair using its QR code or 8-character short code.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以。在“电脑”中点击“添加电脑”，选择“通过 SSH”或在服务器安装 Kettu 守护进程，然后使用二维码或 8 位短配对码完成配对。"
+          }
+        }
+      }
+    },
+    "Draft again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新生成草稿"
+          }
+        }
+      }
+    },
+    "Screenshots": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "截图"
+          }
+        }
+      }
+    },
+    "Remove screenshot": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除截图"
+          }
+        }
+      }
+    },
+    "Computer log time range": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑日志时间范围"
+          }
+        }
+      }
+    },
+    "2 days": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最近 2 天"
+          }
+        }
+      }
+    },
+    "Logs hold no messages, code or keys, and you see what is in them before anything is sent. Reports go to the Kettu team with your Kettu account, or you can export and share locally.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "日志不含对话内容、代码或密钥，发送前你可以先查看打包内容。报告会随你的 Kettu 账号发送给团队，也可直接导出并在本地分享。"
+          }
+        }
+      }
+    },
+    "Sign in to Kettu under You to send directly, or tap Review to export and share locally.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“我的”中登录 Kettu 可直接发送，或点击“查看”打包后在本地导出分享。"
+          }
+        }
+      }
+    },
+    "%@ in all, ready to send or export.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %@，可发送给 Kettu 或导出分享。"
+          }
+        }
+      }
+    },
+    "Export & share": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出并分享"
+          }
+        }
+      }
+    },
+    "Sign in under You to send directly to Kettu, or export and share the diagnostic archive yourself.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在“我的”中登录后可直接发送给 Kettu，或自行导出并分享诊断压缩包。"
+          }
+        }
+      }
+    },
+    "App, device and connection summary for bug reports. Contains no keys, tokens or session content.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用于问题排查的应用、设备与连接摘要，不包含密钥、令牌或会话内容。"
+          }
+        }
+      }
+    },
+    "Signed out": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未登录"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
