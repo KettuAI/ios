@@ -4,27 +4,22 @@ import SwiftUI
 
 // MARK: Range and filters
 
-/// The range as a segmented control, the calendar for every other range, and the filters with how
-/// many are set.
+/// The 6-segment range bar (`Today · 7d · 30d · 90d · 1y · All`) filling the row beside the
+/// calendar sheet button and filters button.
 struct UsageRangeRow: View {
   @Bindable var model: UsagePageModel
   var page: UsagePage? = nil
 
-  static let segments: [UsageRange] = [.days(1), .days(7), .days(30)]
+  static let segments: [UsageRange] = UsageRange.segments
 
-  /// A range the segmented control does not hold: a preset or one from the calendar.
+  /// A range the 6-segment bar does not hold (calendar presets or custom dates).
   private var other: Bool { !Self.segments.contains(model.range) }
 
+  @Namespace private var thumbSpace
+
   var body: some View {
-    HStack(spacing: 8) {
-      Segmented(
-        selection: Binding<UsageRange?>(
-          get: { other ? nil : model.range }, set: { if let range = $0 { model.range = range } }),
-        options: Self.segments.map(Optional.some), large: true
-      ) { range in
-        Text(range.map(UsageNaming.short) ?? "")
-      }
-      .accessibilityLabel("Range")
+    HStack(spacing: 6) {
+      sixSegmentBar
       button(.calendar, size: 19, on: other, count: 0) { model.choosingRange = true }
         .accessibilityLabel("Time range")
         .accessibilityValue(other ? Text(UsageNaming.long(model.range, page: page ?? model.page)) : Text(verbatim: ""))
@@ -32,6 +27,49 @@ struct UsageRangeRow: View {
         .accessibilityLabel("Filters")
         .accessibilityValue(model.filterCount > 0 ? Text("\(model.filterCount) set") : Text(verbatim: ""))
     }
+  }
+
+  private var sixSegmentBar: some View {
+    HStack(spacing: 1) {
+      ForEach(Self.segments, id: \.self) { range in
+        let selected = !other && model.range == range
+        let isToday = range == .days(1)
+        Button {
+          withAnimation(.snappy(duration: 0.2)) {
+            model.range = range
+          }
+        } label: {
+          Text(verbatim: UsageNaming.short(range))
+            .font(Typography.scaled(12, selected ? .semibold : .medium, relativeTo: .caption))
+            .foregroundStyle(selected ? Palette.ink : Palette.ink2)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+            .padding(.horizontal, isToday ? 4 : 2)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background {
+              if selected {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                  .fill(Palette.card)
+                  .shadow(color: .black.opacity(0.06), radius: 2, y: 1)
+                  .overlay {
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                      .strokeBorder(Palette.lineSubtle, lineWidth: 0.5)
+                  }
+                  .matchedGeometryEffect(id: "usageRangeThumb", in: thumbSpace)
+              }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .layoutPriority(isToday ? 1.25 : 1)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+      }
+    }
+    .padding(3)
+    .frame(height: 40)
+    .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel("Range")
   }
 
   private func button(_ icon: ImageResource, size: CGFloat, on: Bool, count: Int, action: @escaping () -> Void)
@@ -110,8 +148,9 @@ enum UsageNaming {
   static func short(_ range: UsageRange) -> String {
     switch range {
     case .days(1): String(localized: "Today")
-    case .days(let n): String(localized: "\(n) days")
-    case .all: String(localized: "All time")
+    case .days(365): String(localized: "1y")
+    case .days(let n): String(localized: "\(n)d")
+    case .all: String(localized: "All")
     case .custom: String(localized: "Custom")
     }
   }
@@ -299,16 +338,20 @@ struct OverviewCard: View {
     let other: UsageMetric = model.metric == .tokens ? .requests : .tokens
     let otherKind = other.kind(model.scope)
     let otherFigures = page.calendar.figures(days, range: page.range, metric: other, scope: model.scope)
+    let priced = kind != .cost || figures.priced
     if let hourly = hourly(model.metric) {
       let otherHourly = self.hourly(other)
+      let hourlyPriced = kind != .cost || hourly.priced
       let busiest = hourly.peak.map { Calendar.current.component(.hour, from: UsageFormat.date($0.day)) }
       return [
         total,
         Stat(
-          value: hourly.average.map { figure($0, kind) } ?? "—", label: String(localized: "Per active hour"),
+          value: hourlyPriced ? (hourly.average.map { figure($0, kind) } ?? "—") : "—",
+          label: String(localized: "Per active hour"),
           note: String(localized: "\(hourly.activeDays) active hours")),
         Stat(
-          value: hourly.peak.map { figure($0.total, kind) } ?? "—", label: String(localized: "Busiest hour"),
+          value: hourlyPriced ? (hourly.peak.map { figure($0.total, kind) } ?? "—") : "—",
+          label: String(localized: "Busiest hour"),
           note: busiest.map { UsageFormat.hourSpan($0) } ?? "—"),
         Stat(
           value: whole(otherFigures.total, otherKind), label: UsageNaming.metric(otherKind),
@@ -318,10 +361,12 @@ struct OverviewCard: View {
     return [
       total,
       Stat(
-        value: figures.average.map { figure($0, kind) } ?? "—", label: String(localized: "Per active day"),
+        value: priced ? (figures.average.map { figure($0, kind) } ?? "—") : "—",
+        label: String(localized: "Per active day"),
         note: String(localized: "\(figures.activeDays) active days")),
       Stat(
-        value: figures.peak.map { figure($0.total, kind) } ?? "—", label: String(localized: "Busiest day"),
+        value: priced ? (figures.peak.map { figure($0.total, kind) } ?? "—") : "—",
+        label: String(localized: "Busiest day"),
         note: figures.peak.map { UsageFormat.weekdayDay($0.day) } ?? "—"),
       Stat(
         value: whole(otherFigures.total, otherKind), label: UsageNaming.metric(otherKind),

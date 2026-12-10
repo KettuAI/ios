@@ -14,32 +14,44 @@ enum RoutineRoute: Hashable, Identifiable {
   }
 }
 
-/// The tabs' own top bar on the tab's root, with New routine where the other tabs search; a
+/// The tabs' own top bar on the tab's root, with New routine (`+`) and Search on the right; a
 /// pushed page has its title and New routine in the navigation bar.
 private struct RoutinesBars: ViewModifier {
   let tabRoot: Bool
   /// The tab's root on iPad, which puts the account in its bar.
   let regularRoot: Bool
-  let showAdd: Bool
   let canAdd: Bool
   let add: () -> Void
+  @Environment(AppModel.self) private var app
 
   func body(content: Content) -> some View {
     if tabRoot {
-      content.tabTopBar(search: showAdd && canAdd ? .action(icon: .plus, label: "New routine", add) : .hidden)
+      content.tabTopBar(search: .app) {
+        if canAdd {
+          GlassButton(.plus, label: "New routine", action: add)
+        }
+      }
     } else {
       content
         .navigationTitle(Text("Routines"))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           if regularRoot { AccountToolbarItem() }
-          if showAdd {
+          ToolbarItem(placement: .topBarTrailing) {
+            Button(action: add) {
+              Image(icon: .plus)
+            }
+            .accessibilityLabel("New routine")
+            .disabled(!canAdd)
+          }
+          if regularRoot {
             ToolbarItem(placement: .topBarTrailing) {
-              Button(action: add) {
-                Image(icon: .plus)
+              Button {
+                app.open(.search)
+              } label: {
+                Image(icon: .search)
               }
-              .accessibilityLabel("New routine")
-              .disabled(!canAdd)
+              .accessibilityLabel("Search")
             }
           }
         }
@@ -117,7 +129,7 @@ struct RoutinesView: View {
     .listGround()
     .modifier(
       RoutinesBars(
-        tabRoot: tabRoot, regularRoot: root && inSplitLayout, showAdd: !empty, canAdd: canAdd
+        tabRoot: tabRoot, regularRoot: root && inSplitLayout, canAdd: canAdd
       ) { route = .new(nil) }
     )
     .navigationDestination(item: $route) { route in

@@ -100,33 +100,45 @@ struct TrendCard: View {
     }
     let turns = model.scope == .kettu
     let count = Double(turns ? parts.turns : parts.requests)
-    let tokens = Text(UsageFormat.count(parts.total)).fontWeight(.semibold).foregroundStyle(Palette.ink)
+    let tokens = Text(UsageFormat.figure(Double(parts.total))).fontWeight(.semibold).foregroundStyle(Palette.ink)
     let requests = Text(UsageFormat.whole(count))
     return Button {
       model.selected = nil
     } label: {
-      UsageFlow(spacing: 10, lineSpacing: 4) {
-        Text(label(bar, unit)).fontWeight(.semibold).foregroundStyle(Palette.ink)
-        Text("\(tokens) tokens")
-        if let cost = parts.cost { Text(UsageFormat.usd(cost)) }
-        Text(turns ? "\(requests) turns" : "\(requests) requests")
-        ForEach(used, id: \.self) { id in
-          HStack(spacing: 4) {
-            RoundedRectangle(cornerRadius: 2).fill(Palette.series(id, order: order)).frame(width: 7, height: 7)
-            Text(sum > 0 ? UsageFormat.share((bar.byAgent[id] ?? 0) / sum) : "—")
+      HStack(alignment: .top, spacing: 8) {
+        UsageFlow(spacing: 10, lineSpacing: 4) {
+          Text(label(bar, unit)).fontWeight(.semibold).foregroundStyle(Palette.ink)
+          Text("\(tokens) tokens")
+          if let cost = parts.cost { Text(UsageFormat.usd(cost)) }
+          Text(turns ? "\(requests) turns" : "\(requests) requests")
+          ForEach(used, id: \.self) { id in
+            HStack(spacing: 4) {
+              RoundedRectangle(cornerRadius: 2).fill(Palette.series(id, order: order)).frame(width: 7, height: 7)
+              Text(sum > 0 ? UsageFormat.share((bar.byAgent[id] ?? 0) / sum) : "—")
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+              Text(verbatim: "\(names.agentName(id)) \(sum > 0 ? UsageFormat.share((bar.byAgent[id] ?? 0) / sum) : "")")
+            )
           }
-          .accessibilityElement(children: .ignore)
-          .accessibilityLabel(
-            Text(verbatim: "\(names.agentName(id)) \(sum > 0 ? UsageFormat.share((bar.byAgent[id] ?? 0) / sum) : "")"))
         }
+        Spacer(minLength: 4)
+        Image(icon: .close)
+          .font(Typography.icon(11.5, .semibold))
+          .foregroundStyle(Palette.ink3)
+          .padding(.top, 2)
       }
       .font(Typography.scaled(12.5, relativeTo: .footnote).monospacedDigit())
       .foregroundStyle(Palette.ink2)
       .lineLimit(1)
-      .padding(.horizontal, 9)
-      .padding(.vertical, 7)
+      .padding(.horizontal, 10)
+      .padding(.vertical, 8)
       .frame(maxWidth: .infinity, alignment: .leading)
-      .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+      .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+      .overlay {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+          .strokeBorder(Palette.lineSubtle, lineWidth: 0.5)
+      }
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -135,7 +147,8 @@ struct TrendCard: View {
 
   private func label(_ bar: TrendBar, _ unit: TrendUnit) -> String {
     switch unit {
-    case .hour: UsageFormat.hours(bar.from, bar.to)
+    case .hour:
+      UsageFormat.hourSpan(Calendar.current.component(.hour, from: UsageFormat.date(bar.from)))
     case .day: UsageFormat.weekdayDay(bar.from)
     case .week, .month: UsageFormat.range(DayRange(from: bar.from, to: bar.to), calendar: page.calendar)
     }
@@ -333,12 +346,24 @@ nonisolated enum UsageScale {
       AxisGridLine(stroke: StrokeStyle(lineWidth: 0.5)).foregroundStyle(line)
       AxisValueLabel(horizontalSpacing: 6) {
         if let amount = value.as(Double.self) {
-          Text(amount == 0 ? "0" : UsageFormat.value(amount, kind))
+          Text(tickLabel(amount, kind: kind))
             .font(.system(size: 11))
             .foregroundStyle(ink)
         }
       }
     }
+  }
+
+  private static func tickLabel(_ amount: Double, kind: UsageMetric.Kind) -> String {
+    if amount == 0 { return "0" }
+    if kind == .cost {
+      let safe = GeometrySafety.finite(amount)
+      if safe >= 1, safe.rounded(.towardZero) == safe {
+        return safe.formatted(.currency(code: "USD").precision(.fractionLength(0)))
+      }
+      return UsageFormat.usd(safe)
+    }
+    return UsageFormat.value(amount, kind)
   }
 }
 
