@@ -447,6 +447,38 @@ struct SessionNodeRow: View, Equatable {
   private var ending: RowEnding? { RowEnding(summary) }
   private var parent: Bool { !node.children.isEmpty }
 
+  private var isWorktree: Bool { summary.worktree?.isLive == true }
+  private var isMuted: Bool {
+    NotificationsModel.shared.states[host.id]?.choices.muted.contains(summary.id) == true
+  }
+
+  private var titleBadge: AnyView? {
+    guard isWorktree || !node.subagents.isEmpty else { return nil }
+    return AnyView(
+      HStack(spacing: 5) {
+        if isWorktree {
+          Image(icon: .gitFork)
+            .font(Typography.icon(13))
+            .foregroundStyle(Palette.faint)
+            .accessibilityLabel("In a worktree")
+        }
+        if !node.subagents.isEmpty {
+          SubagentBadge(host: host, subagents: node.subagents)
+        }
+      }
+    )
+  }
+
+  private var mutedMark: AnyView? {
+    guard isMuted else { return nil }
+    return AnyView(
+      Image(icon: .bellOff)
+        .font(Typography.icon(12.5))
+        .foregroundStyle(Palette.faint)
+        .accessibilityLabel("Notifications muted")
+    )
+  }
+
   var body: some View {
     HomeSessionRow(host: host, summary: summary, hasKids: parent) {
       Row(
@@ -456,20 +488,22 @@ struct SessionNodeRow: View, Equatable {
           ? nil : RowClock(every: runs && live ? 1 : 30) { time(at: $0) ?? Text(verbatim: "") },
         unread: summary.attention == .unread && ending == nil, pinned: summary.pinnedAt != nil,
         plan: runs && live ? line?.plan : nil,
-        badge: node.subagents.isEmpty ? nil : AnyView(SubagentBadge(host: host, subagents: node.subagents))
-      ) {
-        mark
-      } extra: {
-        VStack(alignment: .leading, spacing: 0) {
-          if inProject && node.needsYou {
-            waiting
-          } else {
-            SessionFacts(
-              host: host, summary: summary, folded: parent && !open ? node.children.count : nil, ending: ending?.line,
-              inProject: inProject)
+        badge: titleBadge,
+        timeMark: mutedMark,
+        lead: { mark },
+        trail: { EmptyView() },
+        extra: {
+          VStack(alignment: .leading, spacing: 0) {
+            if inProject && node.needsYou {
+              waiting
+            } else {
+              SessionFacts(
+                host: host, summary: summary, folded: parent && !open ? node.children.count : nil, ending: ending?.line,
+                inProject: inProject)
+            }
           }
         }
-      }
+      )
     }
     .foldChevron(open: parent ? open : nil, toggle: toggle)
     .treeStub(parent && open)
