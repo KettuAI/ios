@@ -1,0 +1,478 @@
+import Foundation
+
+// Harness-agnostic Swarm collaboration models matching `src/shared/swarm.ts`.
+
+public enum SwarmMemberRole: String, Codable, Hashable, Sendable {
+  case coordinator, worker, verifier, monitor
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmMemberRole(rawValue: raw) ?? .worker
+  }
+}
+
+public enum SwarmMemberState: String, Codable, Hashable, Sendable {
+  case working, waiting, stopped, killed
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmMemberState(rawValue: raw) ?? .waiting
+  }
+}
+
+public enum SwarmWorkspaceMode: String, Codable, Hashable, Sendable {
+  case inherit, share, branch
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmWorkspaceMode(rawValue: raw) ?? .inherit
+  }
+}
+
+public enum SwarmPostKind: String, Codable, Hashable, Sendable {
+  case brief, done, stall, normal
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmPostKind(rawValue: raw) ?? .normal
+  }
+}
+
+public enum SwarmStatus: String, Codable, Hashable, Sendable {
+  case active, idle, done
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmStatus(rawValue: raw) ?? .idle
+  }
+}
+
+public enum SwarmSource: String, Codable, Hashable, Sendable {
+  case disk
+  case acpFallback = "acp_fallback"
+
+  public init(from decoder: any Decoder) throws {
+    let raw = try decoder.singleValueContainer().decode(String.self)
+    self = SwarmSource(rawValue: raw) ?? .disk
+  }
+}
+
+public struct SwarmMember: Codable, Hashable, Sendable, Identifiable {
+  public var name: String
+  public var conversationId: String
+  public var sessionId: String?
+  public var role: SwarmMemberRole
+  public var state: SwarmMemberState
+  public var quotaPaused: Bool?
+  public var model: String?
+  public var workspaceMode: SwarmWorkspaceMode
+  public var channels: [String]
+  public var lastReadSeq: Int
+  public var lastPostSeq: Int
+  public var summary: String?
+
+  public var id: String { name }
+
+  public init(
+    name: String, conversationId: String, sessionId: String? = nil, role: SwarmMemberRole, state: SwarmMemberState,
+    quotaPaused: Bool? = nil, model: String? = nil, workspaceMode: SwarmWorkspaceMode = .inherit,
+    channels: [String] = [], lastReadSeq: Int = 0, lastPostSeq: Int = 0, summary: String? = nil
+  ) {
+    self.name = name
+    self.conversationId = conversationId
+    self.sessionId = sessionId
+    self.role = role
+    self.state = state
+    self.quotaPaused = quotaPaused
+    self.model = model
+    self.workspaceMode = workspaceMode
+    self.channels = channels
+    self.lastReadSeq = lastReadSeq
+    self.lastPostSeq = lastPostSeq
+    self.summary = summary
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    name = try c.decode(String.self, forKey: .name)
+    conversationId = try c.decodeIfPresent(String.self, forKey: .conversationId) ?? ""
+    sessionId = try c.decodeIfPresent(String.self, forKey: .sessionId)
+    role = try c.decodeIfPresent(SwarmMemberRole.self, forKey: .role) ?? .worker
+    state = try c.decodeIfPresent(SwarmMemberState.self, forKey: .state) ?? .waiting
+    quotaPaused = try c.decodeIfPresent(Bool.self, forKey: .quotaPaused)
+    model = try c.decodeIfPresent(String.self, forKey: .model)
+    workspaceMode = try c.decodeIfPresent(SwarmWorkspaceMode.self, forKey: .workspaceMode) ?? .inherit
+    channels = try c.decodeIfPresent([String].self, forKey: .channels) ?? []
+    lastReadSeq = try c.decodeIfPresent(Int.self, forKey: .lastReadSeq) ?? 0
+    lastPostSeq = try c.decodeIfPresent(Int.self, forKey: .lastPostSeq) ?? 0
+    summary = try c.decodeIfPresent(String.self, forKey: .summary)
+  }
+}
+
+public struct SwarmPost: Codable, Hashable, Sendable, Identifiable {
+  public var seq: Int
+  public var agent: String
+  public var text: String
+  public var time: String
+  public var kind: SwarmPostKind
+  public var channel: String
+  public var mentions: [String]
+  public var refs: [Int]
+
+  public var id: Int { seq }
+
+  public init(
+    seq: Int, agent: String, text: String, time: String, kind: SwarmPostKind = .normal,
+    channel: String = "general", mentions: [String] = [], refs: [Int] = []
+  ) {
+    self.seq = seq
+    self.agent = agent
+    self.text = text
+    self.time = time
+    self.kind = kind
+    self.channel = channel
+    self.mentions = mentions
+    self.refs = refs
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    seq = try c.decode(Int.self, forKey: .seq)
+    agent = try c.decode(String.self, forKey: .agent)
+    text = try c.decode(String.self, forKey: .text)
+    time = try c.decodeIfPresent(String.self, forKey: .time) ?? ""
+    kind = try c.decodeIfPresent(SwarmPostKind.self, forKey: .kind) ?? .normal
+    channel = try c.decodeIfPresent(String.self, forKey: .channel) ?? "general"
+    mentions = try c.decodeIfPresent([String].self, forKey: .mentions) ?? []
+    refs = try c.decodeIfPresent([Int].self, forKey: .refs) ?? []
+  }
+
+  /// Single-line preview matching `formatPostPreview` in `src/shared/swarm.ts`.
+  public var preview: String {
+    let collapsed = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    if collapsed.count <= 120 { return collapsed }
+    return String(collapsed.prefix(120)).trimmingCharacters(in: .whitespaces) + "\u{2026}"
+  }
+}
+
+public struct SwarmWorkstream: Codable, Hashable, Sendable, Identifiable {
+  public enum Status: String, Codable, Hashable, Sendable {
+    case pending, active, done
+
+    public init(from decoder: any Decoder) throws {
+      let raw = try decoder.singleValueContainer().decode(String.self)
+      self = Status(rawValue: raw) ?? .pending
+    }
+  }
+
+  public var id: String
+  public var title: String
+  public var goal: String?
+  public var members: [String]
+  public var doneCount: Int
+  public var totalCount: Int
+  public var status: Status
+
+  public init(
+    id: String, title: String, goal: String? = nil, members: [String], doneCount: Int, totalCount: Int, status: Status
+  ) {
+    self.id = id
+    self.title = title
+    self.goal = goal
+    self.members = members
+    self.doneCount = doneCount
+    self.totalCount = totalCount
+    self.status = status
+  }
+}
+
+public struct SwarmOverview: Codable, Hashable, Sendable {
+  public var goal: String?
+  public var doneCount: Int
+  public var totalCount: Int
+  public var streams: [SwarmWorkstream]
+
+  public init(goal: String? = nil, doneCount: Int = 0, totalCount: Int = 0, streams: [SwarmWorkstream] = []) {
+    self.goal = goal
+    self.doneCount = doneCount
+    self.totalCount = totalCount
+    self.streams = streams
+  }
+
+  public var progress: Double {
+    guard totalCount > 0 else { return 0 }
+    return min(1, max(0, Double(doneCount) / Double(totalCount)))
+  }
+}
+
+public struct SwarmSnapshot: Codable, Hashable, Sendable {
+  public var swarmId: String
+  public var title: String
+  public var status: SwarmStatus
+  public var createdAt: String?
+  public var source: SwarmSource
+  public var members: [SwarmMember]
+  public var posts: [SwarmPost]
+  public var channels: [String]
+  public var overview: SwarmOverview
+
+  public init(
+    swarmId: String, title: String, status: SwarmStatus, createdAt: String? = nil, source: SwarmSource = .disk,
+    members: [SwarmMember], posts: [SwarmPost], channels: [String] = [], overview: SwarmOverview = SwarmOverview()
+  ) {
+    self.swarmId = swarmId
+    self.title = title
+    self.status = status
+    self.createdAt = createdAt
+    self.source = source
+    self.members = members
+    self.posts = posts
+    self.channels = channels
+    self.overview = overview
+  }
+
+  public var activeMembers: [SwarmMember] { members.filter { $0.state == .working } }
+  public var liveMembers: [SwarmMember] { members.filter { $0.state != .killed } }
+  public var standbyMembers: [SwarmMember] {
+    members.filter { $0.role != .coordinator && ($0.state == .waiting || $0.state == .stopped) }
+  }
+  public var removedMembers: [SwarmMember] { members.filter { $0.state == .killed } }
+  public var latestPost: SwarmPost? { posts.max { $0.seq < $1.seq } }
+  public var showsChannels: Bool { channels.count > 1 }
+
+  /// Lightweight summary matching `deriveSwarmBadgeSummary` in `src/shared/swarm.ts`.
+  public func badgeSummary(waitingApprovalCount: Int = 0) -> SwarmBadgeSummary {
+    let live = liveMembers
+    let latest = latestPost.map {
+      SwarmBadgeSummary.LatestPost(seq: $0.seq, agent: $0.agent, preview: $0.preview)
+    }
+    return SwarmBadgeSummary(
+      title: title,
+      activeCount: live.count { $0.state == .working },
+      totalCount: live.count,
+      postCount: posts.count,
+      waitingApprovalCount: max(0, waitingApprovalCount),
+      latestPost: latest)
+  }
+
+  /// Extracts a `SwarmSnapshot` from a raw `session.patch` or `sessions.snapshot` event JSON.
+  public static func fromEvent(_ json: JSONValue, sessionId: String) -> SwarmSnapshot? {
+    if json["type"]?.stringValue == "session.patch",
+      json["sessionId"]?.stringValue == sessionId,
+      case .array(let patches) = json["patches"]
+    {
+      for patch in patches.reversed() {
+        if patch["op"]?.stringValue == "session",
+          let swarm = patch["session"]?["swarm"],
+          swarm != .null,
+          let decoded = try? swarm.decode(as: SwarmSnapshot.self)
+        {
+          return decoded
+        }
+      }
+    }
+    return nil
+  }
+}
+
+public struct SwarmBadgeSummary: Codable, Hashable, Sendable {
+  public struct LatestPost: Codable, Hashable, Sendable {
+    public var seq: Int
+    public var agent: String
+    public var preview: String
+
+    public init(seq: Int, agent: String, preview: String) {
+      self.seq = seq
+      self.agent = agent
+      self.preview = preview
+    }
+  }
+
+  public var title: String
+  public var activeCount: Int
+  public var totalCount: Int
+  public var postCount: Int
+  public var waitingApprovalCount: Int
+  public var latestPost: LatestPost?
+
+  public init(
+    title: String, activeCount: Int, totalCount: Int, postCount: Int, waitingApprovalCount: Int = 0,
+    latestPost: LatestPost? = nil
+  ) {
+    self.title = title
+    self.activeCount = activeCount
+    self.totalCount = totalCount
+    self.postCount = postCount
+    self.waitingApprovalCount = waitingApprovalCount
+    self.latestPost = latestPost
+  }
+}
+
+public struct SwarmMemberInfo: Codable, Hashable, Sendable {
+  public var coordinatorSessionId: String
+  public var name: String
+  public var role: SwarmMemberRole
+  public var model: String?
+  public var workspaceMode: SwarmWorkspaceMode
+  public var killed: Bool
+  public var directPromptable: Bool
+
+  public init(
+    coordinatorSessionId: String, name: String, role: SwarmMemberRole, model: String? = nil,
+    workspaceMode: SwarmWorkspaceMode = .inherit, killed: Bool = false, directPromptable: Bool = true
+  ) {
+    self.coordinatorSessionId = coordinatorSessionId
+    self.name = name
+    self.role = role
+    self.model = model
+    self.workspaceMode = workspaceMode
+    self.killed = killed
+    self.directPromptable = directPromptable
+  }
+}
+
+/// Directed `@mention` communication edge between two Swarm members, weighted by post count.
+public struct SwarmGraphEdge: Hashable, Sendable, Identifiable {
+  public var from: String
+  public var to: String
+  public var count: Int
+  public var latestSeq: Int
+
+  public var id: String { "\(from)->\(to)" }
+
+  public init(from: String, to: String, count: Int, latestSeq: Int) {
+    self.from = from
+    self.to = to
+    self.count = count
+    self.latestSeq = latestSeq
+  }
+
+  /// Builds weighted directed edges from posts up to `upToSeq` (or all posts when nil).
+  public static func build(members: [SwarmMember], posts: [SwarmPost], upToSeq: Int? = nil) -> [SwarmGraphEdge] {
+    let known = Set(members.map { $0.name.lowercased() })
+    let canonicalByLower = Dictionary(uniqueKeysWithValues: members.map { ($0.name.lowercased(), $0.name) })
+    var counts: [String: (from: String, to: String, count: Int, latestSeq: Int)] = [:]
+
+    let slice = upToSeq.map { maxSeq in posts.filter { $0.seq <= maxSeq } } ?? posts
+    for post in slice {
+      let senderLower = post.agent.lowercased()
+      let from = canonicalByLower[senderLower] ?? post.agent
+      let targets: [String]
+      if post.mentions.contains("all") {
+        targets = members.map(\.name).filter { $0.lowercased() != senderLower }
+      } else {
+        targets = post.mentions.compactMap { mention in
+          let lower = mention.lowercased()
+          guard !lower.hasPrefix("#"), lower != senderLower, known.contains(lower) else { return nil }
+          return canonicalByLower[lower]
+        }
+      }
+      var seenInPost: Set<String> = []
+      for to in targets where seenInPost.insert(to).inserted {
+        let key = "\(from)->\(to)"
+        if var existing = counts[key] {
+          existing.count += 1
+          existing.latestSeq = max(existing.latestSeq, post.seq)
+          counts[key] = existing
+        } else {
+          counts[key] = (from, to, 1, post.seq)
+        }
+      }
+    }
+    return counts.values
+      .map { SwarmGraphEdge(from: $0.from, to: $0.to, count: $0.count, latestSeq: $0.latestSeq) }
+      .sorted { ($0.from, $0.to) < ($1.from, $1.to) }
+  }
+}
+
+/// Inline tokenized segment of a Swarm board post for tappable `@member`, `#seq`, and inline code rendering.
+public enum SwarmPostToken: Hashable, Sendable {
+  case text(String)
+  case mention(String)
+  case ref(Int)
+  case code(String)
+
+  /// Tokenizes post text while respecting backtick inline code spans.
+  public static func tokenize(_ text: String) -> [SwarmPostToken] {
+    var tokens: [SwarmPostToken] = []
+    var buffer = ""
+    let chars = Array(text)
+    var i = 0
+
+    func flushBuffer() {
+      if !buffer.isEmpty {
+        tokens.append(.text(buffer))
+        buffer = ""
+      }
+    }
+
+    while i < chars.count {
+      // Inline code span
+      if chars[i] == "`" {
+        var j = i + 1
+        while j < chars.count && chars[j] != "`" && chars[j] != "\n" { j += 1 }
+        if j < chars.count && chars[j] == "`" && j > i + 1 {
+          flushBuffer()
+          tokens.append(.code(String(chars[(i + 1)..<j])))
+          i = j + 1
+          continue
+        }
+      }
+      // @mention
+      if chars[i] == "@", i == 0 || !isWordOrEmailChar(chars[i - 1]) {
+        var j = i + 1
+        if j < chars.count && chars[j] == "#" { j += 1 }
+        let startWord = j
+        while j < chars.count && isIdentChar(chars[j]) { j += 1 }
+        if j > startWord && (j >= chars.count || chars[j] != "/") {
+          flushBuffer()
+          tokens.append(.mention(String(chars[(i + 1)..<j])))
+          i = j
+          continue
+        }
+      }
+      // #seq
+      if chars[i] == "#", i == 0 || !isRefPrefixBlocked(chars[i - 1]) {
+        var j = i + 1
+        if j < chars.count, chars[j] >= "1" && chars[j] <= "9" {
+          while j < chars.count, chars[j].isASCII && chars[j].isNumber { j += 1 }
+          if j >= chars.count || !isIdentChar(chars[j]),
+            let seq = Int(String(chars[(i + 1)..<j]))
+          {
+            flushBuffer()
+            tokens.append(.ref(seq))
+            i = j
+            continue
+          }
+        }
+      }
+      buffer.append(chars[i])
+      i += 1
+    }
+    flushBuffer()
+    return tokens
+  }
+
+  private static func isIdentChar(_ ch: Character) -> Bool {
+    ch.isASCII && (ch.isLetter || ch.isNumber || ch == "_" || ch == "-")
+  }
+
+  private static func isWordOrEmailChar(_ ch: Character) -> Bool {
+    ch.isASCII && (ch.isLetter || ch.isNumber || ch == "." || ch == "_" || ch == "%" || ch == "+" || ch == "-")
+  }
+
+  private static func isRefPrefixBlocked(_ ch: Character) -> Bool {
+    ch.isASCII && (ch.isLetter || ch.isNumber || ch == "_" || ch == "&" || ch == "#" || ch == "/" || ch == "@")
+  }
+}
+
+/// Prefill instructions sent to the Coordinator composer (matching desktop behavior: never auto-sent).
+public enum SwarmCoordinatorPrompts {
+  public static func switchModel(for memberName: String) -> String {
+    "Switch @\(memberName) to another model and let me know which models are available."
+  }
+
+  public static func remove(memberName: String) -> String {
+    "Remove @\(memberName) from the swarm once any unfinished work is landed, and clean up its workspace."
+  }
+}
