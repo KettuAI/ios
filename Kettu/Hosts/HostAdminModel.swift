@@ -56,6 +56,14 @@ final class HostAdminModel {
   var supportsConfigSync: Bool { details?.configSync == true }
   /// Whether the host hands its agents memory; nil until read, and from hosts without memory.
   private(set) var memoryOn: Bool?
+  /// Total entries in the host's memory store, when reported.
+  private(set) var memoryEntryCount: Int?
+  /// Configured model providers on this host (`providers.list`); nil until read or unsupported.
+  private(set) var providers: [HostModelProvider]?
+  /// Managed SSH vault snapshot on this host (`sshVault.get`); nil until read or unsupported.
+  private(set) var sshVault: SshVaultFullSnapshot?
+  /// Active SSH session leases on this host (`ssh.listLeases`).
+  private(set) var sshLeases: [SshAccessLease] = []
   /// Why the last read failed, as when the host is older than these requests.
   private(set) var readError: String?
   /// The code this device opened under Add device.
@@ -98,7 +106,16 @@ final class HostAdminModel {
           self.refreshDiagnosticsIfNeeded()
         case .event(let json):
           if let event = HostAdminEvent(json: json) { self.apply(event) }
-          if json["type"]?.stringValue == "memory.changed" { self.readMemory() }
+          switch json["type"]?.stringValue {
+          case "memory.changed": self.readMemory()
+          case "providers.changed": Task { await self.refreshProviders() }
+          case "sshVault.changed": Task { await self.refreshSshVault() }
+          case "themes.changed":
+            if let host = self.host {
+              Task { await ThemeStore.shared.refresh(from: host) }
+            }
+          default: break
+          }
         }
       }
     }
@@ -165,7 +182,12 @@ final class HostAdminModel {
         } else {
           self.syncState = nil
         }
-        self.memoryOn = (try? await client.memoryOverview())?.enabled
+        if let overview = try? await client.memoryOverview() {
+          self.memoryOn = overview.enabled
+          self.memoryEntryCount = overview.global.count + overview.projects.reduce(0) { $0 + $1.count }
+        }
+        await self.refreshProviders()
+        await self.refreshSshVault()
       } catch is CancellationError {
       } catch {
         readError = error.localizedDescription
@@ -175,7 +197,38 @@ final class HostAdminModel {
 
   private func readMemory() {
     guard let client else { return }
-    Task { if let overview = try? await client.memoryOverview() { memoryOn = overview.enabled } }
+    Task {
+      if let overview = try? await client.memoryOverview() {
+        memoryOn = overview.enabled
+        memoryEntryCount = overview.global.count + overview.projects.reduce(0) { $0 + $1.count }
+      }
+    }
+  }
+
+  func refreshProviders() async {
+    guard let client, host?.state.isConnected == true else { return }
+    do {
+      providers = try await client.listProviders()
+    } catch let error as HostRequestError where error.isUnsupportedMethod {
+      providers = nil
+    } catch {
+      // Preserve last known value on transient failures.
+    }
+  }
+
+  func refreshSshVault() async {
+    guard let client, host?.state.isConnected == true else { return }
+    do {
+      async let snap = client.sshVaultDetails()
+      async let leases = client.listSshLeases()
+      sshVault = try await snap
+      sshLeases = (try? await leases) ?? []
+    } catch let error as HostRequestError where error.isUnsupportedMethod {
+      sshVault = nil
+      sshLeases = []
+    } catch {
+      // Preserve last known value on transient failures.
+    }
   }
 
   private func refreshRemote() {
@@ -328,6 +381,21 @@ final class HostAdminModel {
   func requestSyncKeyHandoff(targetHostId: String? = nil) async throws {
     guard let client else { return }
     syncState = try await client.requestSyncKeyHandoff(targetHostId: targetHostId)
+  }
+
+  func resolveSyncGateItems(approveIds: [String], rejectIds: [String]) async throws {
+    guard let client else { return }
+    syncState = try await client.resolveSyncGateItems(approveIds: approveIds, rejectIds: rejectIds)
+  }
+
+  func approveSyncKeyHandoff(requestId: String) async throws {
+    guard let client else { return }
+    syncState = try await client.approveSyncKeyHandoff(requestId: requestId)
+  }
+
+  func rejectSyncKeyHandoff(requestId: String) async throws {
+    guard let client else { return }
+    syncState = try await client.rejectSyncKeyHandoff(requestId: requestId)
   }
 
   /// 主动检查 Kettu 新版本并同步最新状态。

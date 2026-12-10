@@ -14,6 +14,8 @@ public struct HostSettings: Codable, Hashable, Sendable {
     /// The model Kettu's own requests ask: titles, branch names, outline titles, commit messages
     /// and report drafts; nil from hosts before 0.1.13.
     public var lightModel: LightModel?
+    /// The agent new sessions start with by default; nil asks each time.
+    public var defaultAgent: String?
   }
 
   /// `small`: a small model of the task's agent, else the session's; `session`: the session's
@@ -155,6 +157,10 @@ public struct HostSettings: Codable, Hashable, Sendable {
     public var allowLanForwards: Bool?
     /// Built-in streaming file inbox settings on the host; absent from older hosts.
     public var inbox: RemoteInboxSettings?
+    /// Whether this computer blocks idle system sleep while remote access is on: `off`, `ac`, or `always`.
+    public var preventSleep: String?
+    /// Explicit official relay region ids for the host; nil means automatic selection.
+    public var relayRegions: [String]?
 
     /// Whether the official Kettu relay is selected, compatible with both dual-relay and legacy hosts.
     public var kettuRelayEnabled: Bool {
@@ -409,6 +415,10 @@ public struct HostSettingsPatch: Hashable, Sendable {
   public func lightModel(_ model: HostSettings.LightModel) -> Self {
     setting("general", ["lightModel": (try? JSONValue(encoding: model)) ?? .null])
   }
+  /// The default agent for new sessions; nil asks each time.
+  public func defaultAgent(_ agentId: String?) -> Self {
+    setting("general", ["defaultAgent": agentId.map(JSONValue.string) ?? .null])
+  }
   /// Whether Kettu's own install of the harness updates by itself; from 0.1.9.
   public func autoUpdate(_ harnessId: String, _ on: Bool) -> Self {
     setting("agents", [harnessId: ["autoUpdate": .bool(on)]])
@@ -503,10 +513,18 @@ public struct HostSettingsPatch: Hashable, Sendable {
   public func discoverable(_ on: Bool) -> Self { remote(["discoverable": .bool(on)]) }
   /// The host holds direct connections on while devices have no relay to use, whatever this says.
   public func directEnabled(_ on: Bool) -> Self { direct(["enabled": .bool(on)]) }
+  /// Serves the local web client over HTTP on the direct port.
+  public func directWeb(_ on: Bool) -> Self { direct(["web": .bool(on)]) }
   /// From 1024: below it a port may need privileges.
   public func directPort(_ port: Int) -> Self { direct(["port": .int(port)]) }
   public func directAddresses(_ addresses: [DirectAddress]) -> Self {
     direct(["addresses": .array(addresses.map { ["host": .string($0.host), "port": .int($0.port)] })])
+  }
+  /// Prevents idle system sleep while remote access is on (`off`, `ac`, or `always`).
+  public func preventSleep(_ mode: String) -> Self { remote(["preventSleep": .string(mode)]) }
+  /// Explicit official relay region ids for the host, or nil for automatic selection.
+  public func relayRegions(_ ids: [String]?) -> Self {
+    remote(["relayRegions": ids.map { .array($0.map(JSONValue.string)) } ?? .null])
   }
 
   private func remote(_ value: JSONObject) -> Self { setting("remote", value) }
@@ -1038,12 +1056,14 @@ public struct HostDetails: Codable, Hashable, Sendable {
   public var remoteDataControl: Bool?
   /// Supports remote E2EE Cloud Sync management (`sync.*`, `sync.changed`).
   public var configSync: Bool?
+  /// Supports managed SSH Vault (`sshVault.*`, `ssh.*`); absent from older hosts.
+  public var sshVault: Bool?
 
   public init(
     name: String, version: String, system: String, sharing: Bool, updates: Bool, remoteUpdateFlow: Bool? = nil,
     remoteSwitch: Bool, remoteReset: Bool, ownRelay: Bool? = nil, dualRelay: Bool? = nil,
     relayMeasure: Bool? = nil, drives: Bool? = nil, computerUse: Bool? = nil, logsPath: String? = nil,
-    diagnostics: Bool? = nil, remoteDataControl: Bool? = nil, configSync: Bool? = nil
+    diagnostics: Bool? = nil, remoteDataControl: Bool? = nil, configSync: Bool? = nil, sshVault: Bool? = nil
   ) {
     self.name = name
     self.version = version
@@ -1062,6 +1082,7 @@ public struct HostDetails: Codable, Hashable, Sendable {
     self.diagnostics = diagnostics
     self.remoteDataControl = remoteDataControl
     self.configSync = configSync
+    self.sshVault = sshVault
   }
 }
 

@@ -23,27 +23,17 @@ struct HostSettingsPage: View {
 
   @ViewBuilder private func content(_ settings: HostSettings) -> some View {
     Section {
-      link(Text("General"), icon: .sliders, value: lightModelValue(settings)) {
+      link(Text("General"), icon: .sliders, value: generalValue(settings)) {
         GeneralSettingsPage(host: host)
-      }
-      NavigationLink(value: AppRoute.manage(host.id, .agents)) {
-        LabeledContent {
-          Text(host.setUpAgents.count, format: .number)
-        } label: {
-          Label("Agents", image: .bot)
-        }
-      }
-      link(Text("Memory"), icon: .memory, value: admin.memoryOn.map(onOff)) {
-        HostMemoryPage(host: host)
-      }
-      link(Text("Usage"), icon: .usage, value: onOff(settings.usage.fromComputer)) {
-        UsageSettingsPage(host: host)
       }
       link(
         Text("Git"), icon: .branch,
         value: settings.git.backgroundFetch ? String(localized: "Fetch on") : String(localized: "Fetch off")
       ) {
         GitPage(host: host)
+      }
+      link(Text("Terminal"), icon: .terminal, value: shellName(settings)) {
+        shellPage(settings)
       }
       link(Text("Archived sessions"), icon: .archive, value: host.archivedSessions.count.formatted()) {
         ArchivedSessionsView(host: host)
@@ -54,20 +44,8 @@ struct HostSettingsPage: View {
       link(Text("Sharing"), icon: .share, value: sharingValue) {
         SharingSettingsPage(host: host)
       }
-      link(Text("Terminal"), icon: .terminal, value: shellName(settings)) {
-        shellPage(settings)
-      }
-      if admin.supportsConfigSync {
-        link(Text("Cloud & Sync"), icon: .cloud, value: syncValue) {
-          HostSyncPage(host: host)
-        }
-      }
-      NavigationLink(value: AppRoute.manage(host.id, .remote)) {
-        LabeledContent {
-          Text(verbatim: remoteValue(settings)).lineLimit(1)
-        } label: {
-          Label("Remote & Relay", image: .devices)
-        }
+      link(Text("Usage"), icon: .usage, value: onOff(settings.usage.fromComputer)) {
+        UsageSettingsPage(host: host)
       }
     }
     Section {
@@ -86,9 +64,20 @@ struct HostSettingsPage: View {
       }
     } footer: {
       FormFootnoteMark {
-        Text("Kept on \(host.displayName), as in its own Settings. Only you can change them.")
+        Text(
+          "Agents, model providers, SSH servers, cloud sync, memory, remote access and updates sit on \(host.displayName)'s page."
+        )
       }
     }
+  }
+
+  private func generalValue(_ settings: HostSettings) -> String? {
+    if let defaultAgent = settings.general.defaultAgent,
+      let name = host.setUpAgents.first(where: { $0.id == defaultAgent })?.name
+    {
+      return name
+    }
+    return lightModelValue(settings)
   }
 
   private var syncValue: String? {
