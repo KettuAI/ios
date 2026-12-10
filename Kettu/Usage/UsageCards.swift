@@ -61,7 +61,6 @@ struct UsageRangeRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .layoutPriority(isToday ? 1.25 : 1)
         .accessibilityAddTraits(selected ? .isSelected : [])
       }
     }

@@ -477,14 +477,14 @@ struct SessionWorkbenchView: View {
 
   var body: some View {
     ScrollView {
-      VStack(spacing: 16) {
+      VStack(spacing: 12) {
         tileGrid
           .padding(.horizontal, 16)
         sessionRowsCard
           .padding(.horizontal, 16)
       }
       .padding(.top, 2)
-      .padding(.bottom, 24)
+      .padding(.bottom, 20)
     }
     .background(Palette.desk)
     .sheet(isPresented: $addingPanel) {
@@ -523,8 +523,8 @@ struct SessionWorkbenchView: View {
       filesTile
       changesTile
       terminalTile
-      devicesTile
       browserTile
+      devicesTile
       computerTile
       boardTile
       if session.session?.origin != .subagent {
@@ -701,10 +701,9 @@ struct SessionWorkbenchView: View {
     let waiting = agents.count(where: \.needsAnswer)
     let running = BoardPage.running(host, session: session)
     let subtitleText: String = {
-      var parts: [String] = []
-      if running > 0 { parts.append(String(localized: "\(running) running")) }
-      if waiting > 0 { parts.append(String(localized: "\(waiting) needs you")) }
-      return parts.isEmpty ? String(localized: "Idle") : parts.joined(separator: " · ")
+      if waiting > 0 { return String(localized: "\(waiting) needs you") }
+      if running > 0 { return String(localized: "\(running) running") }
+      return String(localized: "Idle")
     }()
     return WorkbenchTileButton(
       title: Text("Board"),
@@ -908,7 +907,7 @@ struct SessionWorkbenchView: View {
           .foregroundStyle(Palette.faint)
       }
       .padding(.horizontal, 16)
-      .frame(minHeight: 50)
+      .frame(minHeight: 46)
       .contentShape(Rectangle())
     }
     .buttonStyle(PanelRowStyle())
@@ -930,7 +929,7 @@ private struct WorkbenchTileButton<IconView: View, Subtitle: View>: View {
     Button(action: action) {
       VStack(alignment: .leading, spacing: 0) {
         iconView
-        Spacer(minLength: 10)
+        Spacer(minLength: 6)
         title
           .font(Typography.scaled(14.5, .semibold, relativeTo: .subheadline))
           .foregroundStyle(dimmed ? Palette.ink3 : Palette.ink)
@@ -940,8 +939,8 @@ private struct WorkbenchTileButton<IconView: View, Subtitle: View>: View {
           .lineLimit(1)
           .padding(.top, 2)
       }
-      .frame(maxWidth: .infinity, minHeight: 96, alignment: .leading)
-      .padding(12)
+      .frame(maxWidth: .infinity, minHeight: 84, alignment: .leading)
+      .padding(10.5)
       .background(dashed ? Palette.card.opacity(0.65) : Palette.card, in: shape)
       .overlay {
         if highlightBorder {

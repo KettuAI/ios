@@ -479,9 +479,15 @@ private struct HomeBars: ViewModifier {
                 .overlay(alignment: .topTrailing) {
                   switch badge {
                   case .waiting(let count):
-                    CountBadge(count: count, style: .attention).offset(x: 8, y: -6).allowsHitTesting(false)
+                    CountBadge(count: count, style: .attention)
+                      .fixedSize()
+                      .offset(x: 8, y: -6)
+                      .allowsHitTesting(false)
                   case .ready(let count):
-                    CountBadge(count: count, style: .muted).offset(x: 8, y: -6).allowsHitTesting(false)
+                    CountBadge(count: count, style: .muted)
+                      .fixedSize()
+                      .offset(x: 8, y: -6)
+                      .allowsHitTesting(false)
                   case .hidden:
                     EmptyView()
                   }
