@@ -55,6 +55,12 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
   func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
     guard let notice = NotificationsModel.notice(of: response.notification.request.content) else { return }
     let action = response.actionIdentifier
+    if action == PushNotice.questionReplyAction,
+      let textResponse = response as? UNTextInputNotificationResponse
+    {
+      await NotificationsModel.shared.answerQuestionText(notice, text: textResponse.userText)
+      return
+    }
     if let optionId = notice.questionOptionId(for: action) {
       await NotificationsModel.shared.answerOption(notice, optionId: optionId, isQuestion: true, allows: false)
       return
