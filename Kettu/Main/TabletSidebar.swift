@@ -1,0 +1,501 @@
+import KettuKit
+import SwiftUI
+
+/// What the iPad sidebar pushes inside its own stack (e.g. tapping a project in Project list mode
+/// browses its sessions inside the sidebar without disturbing the open session in Column 2).
+enum TabletSidebarRoute: Hashable {
+  case project(hostId: String, path: String)
+  case noProject(hostId: String)
+}
+
+/// Real Home view embedded as the iPad sidebar (`g14-tablet-two.png`):
+/// - Top bar: Avatar (toggles 360pt You mode), ComputerScope capsule, Overview badge, Search, + New session
+/// - 4 section rows (Sessions, Artifacts, Routines, Usage)
+/// - Collapsible Bots strip (tapping opens Bot in Column 2)
+/// - Projects list (grouped / flat / expandable tree; direct drag reorder in Custom sort; no greeting)
+/// - Persistent Request bar pinned at bottom when requests wait
+struct TabletSidebar: View {
+  @Binding var showingYou: Bool
+  let onSelectSection: (AppSection) -> Void
+  let onOpenRouteInDetail: (AppRoute) -> Void
+  let onSelectSession: (SessionRef) -> Void
+  @Environment(AppModel.self) private var app
+  @AppStorage(HomeBotsStripStorage.collapsedKey) private var botsCollapsed = false
+  @State private var sidebarPath: [TabletSidebarRoute] = []
+  @State private var youProxyPath: [AppRoute] = []
+  @State private var draggingProjectId: String?
+
+  private var filtered: HostModel? { app.hostFilter.flatMap(app.host) }
+  private var hosts: [HostModel] { filtered.map { [$0] } ?? app.hosts }
+  private var several: Bool { app.hosts.count > 1 && filtered == nil }
+  private var isGrouped: Bool { several && app.homeProjectLayout == .computer }
+  private var isTreeStyle: Bool { app.homeProjectStyle == .tree }
+  private var isCustomSort: Bool { app.homeProjectSort == .custom }
+  private var filteredOffline: Bool { filtered?.isOffline == true }
+
+  private var allHostsCollapsed: Bool {
+    !hosts.isEmpty && hosts.allSatisfy { !app.folds.isOpen(key: homeHostFoldKey($0.id), defaultOpen: true) }
+  }
+
+  var body: some View {
+    let waitingItems = app.requests.items(in: app)
+    Group {
+      if showingYou {
+        youSidebar
+      } else {
+        homeSidebar
+      }
+    }
+    .safeAreaInset(edge: .bottom, spacing: 0) {
+      if !waitingItems.isEmpty {
+        RequestBarButton(items: waitingItems)
+          .padding(.horizontal, 12)
+          .padding(.vertical, 8)
+      }
+    }
+  }
+
+  // MARK: - You Mode Sidebar (360pt)
+
+  private var youSidebar: some View {
+    NavigationStack(path: $youProxyPath) {
+      YouView()
+        .toolbar {
+          ToolbarItem(placement: .topBarLeading) {
+            Button {
+              withAnimation(.snappy(duration: 0.22)) { showingYou = false }
+            } label: {
+              HStack(spacing: 4) {
+                Image(icon: .chevronLeft).font(Typography.icon(15, .semibold))
+                Text("Home")
+              }
+            }
+          }
+        }
+        .navigationDestination(for: AppRoute.self) { route in
+          RouteView(route: route)
+        }
+    }
+    .onChange(of: youProxyPath) { _, next in
+      guard let picked = next.last else { return }
+      youProxyPath = []
+      onOpenRouteInDetail(picked)
+    }
+  }
+
+  // MARK: - Home Sidebar (320pt)
+
+  private var homeSidebar: some View {
+    NavigationStack(path: $sidebarPath) {
+      VStack(spacing: 0) {
+        topBar
+        Rectangle().fill(Palette.line).frame(height: 0.5)
+        homeList
+      }
+      .background(Palette.app)
+      .toolbar(.hidden, for: .navigationBar)
+      .navigationDestination(for: TabletSidebarRoute.self) { route in
+        switch route {
+        case .project(let hostId, let path):
+          if let host = app.host(hostId) {
+            ProjectPage(host: host, path: path)
+          }
+        case .noProject(let hostId):
+          if let host = app.host(hostId) {
+            NoProjectPage(host: host)
+          }
+        }
+      }
+    }
+  }
+
+  private var topBar: some View {
+    let badge = OverviewBadgeState.resolve(
+      waitingCount: app.requests.items(in: app).count,
+      readyCount: OverviewRow.readyCount(app.hosts)
+    )
+    return HStack(spacing: 8) {
+      Button {
+        withAnimation(.snappy(duration: 0.22)) { showingYou = true }
+      } label: {
+        let profile = app.account.account?.profile
+        AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 32)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("You")
+
+      ComputerScope()
+
+      Spacer(minLength: 4)
+
+      Button {
+        onOpenRouteInDetail(.overview)
+      } label: {
+        Image(icon: .overview)
+          .font(Typography.icon(17))
+          .foregroundStyle(Palette.ink)
+          .frame(width: 32, height: 32)
+          .contentShape(Circle())
+      }
+      .buttonStyle(.plain)
+      .overlay(alignment: .topTrailing) {
+        switch badge {
+        case .waiting(let count):
+          CountBadge(count: count, style: .attention).offset(x: 4, y: -3).allowsHitTesting(false)
+        case .ready(let count):
+          CountBadge(count: count, style: .muted).offset(x: 4, y: -3).allowsHitTesting(false)
+        case .hidden:
+          EmptyView()
+        }
+      }
+      .accessibilityLabel("Overview")
+
+      Button {
+        onOpenRouteInDetail(.search)
+      } label: {
+        Image(icon: .search)
+          .font(Typography.icon(17))
+          .foregroundStyle(Palette.ink)
+          .frame(width: 32, height: 32)
+          .contentShape(Circle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Search")
+
+      Button {
+        app.startNewSession()
+      } label: {
+        Image(icon: .plus)
+          .font(Typography.icon(17, .medium))
+          .foregroundStyle(Palette.ink)
+          .frame(width: 32, height: 32)
+          .contentShape(Circle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("New session")
+    }
+    .padding(.horizontal, 12)
+    .frame(height: 52)
+    .background(Palette.app)
+  }
+
+  private var homeList: some View {
+    let snapshot = HomeProjectsSnapshot.build(
+      hosts: hosts,
+      several: several,
+      layout: app.homeProjectLayout,
+      sort: app.homeProjectSort,
+      showEmpty: app.homeShowEmptyProjects,
+      flatOrder: app.homeFlatProjectOrder
+    )
+    let treeStates: [String: Bool] =
+      isTreeStyle
+      ? HomeTreeExpansion.resolve(
+        projects: snapshot.allDisplayedItems.map(\.treeMeta),
+        savedFolds: app.folds.savedStates
+      )
+      : [:]
+    let nonEmptyDisplayed = snapshot.allDisplayedItems.filter { !$0.nodes.isEmpty }
+    let hasVisibleBots = hosts.contains { !$0.bots.isEmpty }
+    let hasOnlineHost = hosts.contains { $0.state.isConnected }
+    let showBotsInMenu = HomeBotsVisibility.resolve(preference: app.homeShowBots, hasBots: hasVisibleBots)
+    let showBotsSection = HomeBotsVisibility.shouldShowSection(
+      preference: app.homeShowBots,
+      hasBots: hasVisibleBots,
+      hasOnlineHost: hasOnlineHost
+    )
+    let projectsAllCollapsed: Bool =
+      isTreeStyle
+      ? (!nonEmptyDisplayed.isEmpty && nonEmptyDisplayed.allSatisfy { treeStates[$0.foldKey] != true })
+      : (isGrouped && hosts.count > 1 ? allHostsCollapsed : true)
+    let allCollapsed: Bool = projectsAllCollapsed && (!showBotsSection || botsCollapsed)
+    let canToggleCollapseAll =
+      showBotsSection || (isTreeStyle ? !nonEmptyDisplayed.isEmpty : (isGrouped && hosts.count > 1))
+
+    return List {
+      // 4 Section rows
+      sectionRows
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10))
+        .listRowBackground(Color.clear)
+
+      if showBotsSection {
+        HomeBotsStrip(hosts: hosts, several: several) { botRef in
+          onOpenRouteInDetail(.bot(botRef))
+        }
+        .opacity(filteredOffline ? 0.45 : 1)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+      }
+
+      if snapshot.visibleProjectCount > 0 || !hosts.isEmpty {
+        HomeProjectsSectionBar(
+          count: snapshot.visibleProjectCount,
+          several: several,
+          grouped: isGrouped,
+          showBots: showBotsInMenu,
+          hiddenEmptyCount: snapshot.hiddenEmptyCount,
+          allCollapsed: allCollapsed,
+          canToggleCollapseAll: canToggleCollapseAll,
+          hosts: hosts,
+          onToggleCollapseAll: {
+            toggleCollapseAll(snapshot: snapshot, treeStates: treeStates, includesBots: showBotsSection)
+          }
+        )
+        .opacity(filteredOffline ? 0.45 : 1)
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
+      }
+
+      if isGrouped {
+        ForEach(Array(snapshot.groups.enumerated()), id: \.element.id) { index, group in
+          let foldKey = homeHostFoldKey(group.host.id)
+          let hostOpen = app.folds.isOpen(key: foldKey, defaultOpen: true)
+
+          HomeHostSectionHeader(
+            group: group,
+            isFirst: index == 0,
+            collapsed: !hostOpen,
+            onToggle: {
+              withAnimation(.snappy(duration: 0.22)) {
+                app.folds.set(key: foldKey, open: !hostOpen)
+              }
+            }
+          )
+          .listRowSeparator(.hidden)
+          .listRowInsets(EdgeInsets())
+          .listRowBackground(Color.clear)
+
+          if hostOpen {
+            ForEach(group.items) { item in
+              sidebarProjectEntry(
+                item,
+                siblings: group.items,
+                showHostPill: false,
+                flatAcrossHosts: false,
+                treeStates: treeStates
+              )
+            }
+          }
+        }
+      } else {
+        ForEach(snapshot.flatItems) { item in
+          sidebarProjectEntry(
+            item,
+            siblings: snapshot.flatItems,
+            showHostPill: several,
+            flatAcrossHosts: several,
+            treeStates: treeStates
+          )
+          .opacity(filteredOffline ? 0.45 : 1)
+        }
+      }
+    }
+    .listStyle(.plain)
+    .scrollContentBackground(.hidden)
+    .background(Palette.app)
+    .environment(\.defaultMinListRowHeight, 1)
+  }
+
+  private var sectionRows: some View {
+    VStack(spacing: 2) {
+      sectionRow(.sessions, icon: .sessions, title: "Sessions")
+      sectionRow(.artifacts, icon: .artifacts, title: "Artifacts")
+      sectionRow(.routines, icon: .routines, title: "Routines")
+      sectionRow(.usage, icon: .usage, title: "Usage")
+    }
+  }
+
+  private func sectionRow(_ section: AppSection, icon: ImageResource, title: LocalizedStringKey) -> some View {
+    let active = app.selection == nil && (app.paths[.sessions]?.isEmpty ?? true) && app.section == section
+    return Button {
+      onSelectSection(section)
+    } label: {
+      HStack(spacing: 10) {
+        Image(icon: icon)
+          .font(Typography.icon(17))
+          .foregroundStyle(active ? Palette.ink : Palette.iconInk)
+          .frame(width: 22)
+        Text(title)
+          .font(Typography.scaled(15, active ? .semibold : .regular, relativeTo: .subheadline))
+          .foregroundStyle(Palette.ink)
+        Spacer(minLength: 0)
+      }
+      .padding(.horizontal, 10)
+      .frame(height: 36)
+      .background(active ? Palette.selected : Color.clear, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityAddTraits(active ? .isSelected : [])
+  }
+
+  @ViewBuilder
+  private func sidebarProjectEntry(
+    _ item: HomeProject,
+    siblings: [HomeProject],
+    showHostPill: Bool,
+    flatAcrossHosts: Bool,
+    treeStates: [String: Bool]
+  ) -> some View {
+    let drag = makeDragHandler(for: item, siblings: siblings, flatAcrossHosts: flatAcrossHosts)
+    if isTreeStyle {
+      let open = treeStates[item.foldKey] == true
+      HomeTreeProjectRow(
+        item: item,
+        isOpen: open,
+        showHostPill: showHostPill,
+        drag: drag,
+        onOpenProject: { pushProjectInSidebar(item) },
+        onToggle: {
+          withAnimation(.snappy(duration: 0.22)) {
+            app.folds.set(key: item.foldKey, open: !open)
+          }
+        }
+      )
+      .listRowSeparator(.hidden)
+      .listRowInsets(EdgeInsets())
+      .listRowBackground(Color.clear)
+
+      if open {
+        ForEach(item.nodes) { node in
+          let isSelected: Bool =
+            if let summary = node.session, let sel = app.selection {
+              sel.hostId == node.host.id && sel.sessionId == summary.id
+            } else {
+              false
+            }
+          HomeTreeSessionRow(node: node, run: nil, selected: isSelected)
+            .listRowSeparator(.hidden)
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        }
+      }
+    } else {
+      HomeProjectRow(
+        item: item,
+        run: nil,
+        several: several,
+        showHostPill: showHostPill,
+        onOpen: { pushProjectInSidebar(item) },
+        drag: drag
+      )
+      .listRowSeparator(.hidden)
+      .listRowInsets(EdgeInsets())
+      .listRowBackground(Color.clear)
+    }
+  }
+
+  private func pushProjectInSidebar(_ item: HomeProject) {
+    if let path = item.project?.path {
+      sidebarPath.append(.project(hostId: item.host.id, path: path))
+    } else {
+      sidebarPath.append(.noProject(hostId: item.host.id))
+    }
+  }
+
+  private func toggleCollapseAll(snapshot: HomeProjectsSnapshot, treeStates: [String: Bool], includesBots: Bool) {
+    if isTreeStyle {
+      let targets = snapshot.allDisplayedItems.filter { !$0.nodes.isEmpty }
+      let projectsCollapsed = targets.isEmpty || targets.allSatisfy { treeStates[$0.foldKey] != true }
+      let nextOpen = projectsCollapsed && (!includesBots || botsCollapsed)
+      withAnimation(.snappy(duration: 0.22)) {
+        if includesBots { botsCollapsed = !nextOpen }
+        var updates = targets.map { (key: $0.foldKey, open: nextOpen) }
+        if nextOpen && isGrouped {
+          let hostKeys = Set(targets.map { homeHostFoldKey($0.host.id) })
+          updates.append(contentsOf: hostKeys.map { (key: $0, open: true) })
+        }
+        app.folds.setMany(updates)
+      }
+    } else if isGrouped && hosts.count > 1 {
+      let nextOpen = allHostsCollapsed && (!includesBots || botsCollapsed)
+      withAnimation(.snappy(duration: 0.22)) {
+        if includesBots { botsCollapsed = !nextOpen }
+        app.folds.setMany(hosts.map { (key: homeHostFoldKey($0.id), open: nextOpen) })
+      }
+    } else if includesBots {
+      withAnimation(.snappy(duration: 0.22)) {
+        botsCollapsed.toggle()
+      }
+    }
+  }
+
+  private func makeDragHandler(
+    for item: HomeProject,
+    siblings: [HomeProject],
+    flatAcrossHosts: Bool
+  ) -> HomeProjectDragHandler? {
+    guard isCustomSort, item.project != nil else { return nil }
+    let canDrag = flatAcrossHosts || (item.host.state.isConnected && item.project?.movable == true)
+    guard canDrag else { return nil }
+    return HomeProjectDragHandler(
+      canDrag: true,
+      isDragging: draggingProjectId == item.id,
+      draggingId: { draggingProjectId },
+      onBeginDrag: { draggingProjectId = item.id },
+      onReorder: { sourceId, target in
+        reorderProject(sourceId: sourceId, target: target, in: siblings, flatAcrossHosts: flatAcrossHosts)
+      },
+      onEndDrag: { draggingProjectId = nil }
+    )
+  }
+
+  private func reorderProject(
+    sourceId: String,
+    target: HomeProject,
+    in siblings: [HomeProject],
+    flatAcrossHosts: Bool
+  ) {
+    guard let sourceIndex = siblings.firstIndex(where: { $0.id == sourceId }),
+      let targetIndex = siblings.firstIndex(where: { $0.id == target.id }),
+      sourceIndex != targetIndex
+    else { return }
+    let source = siblings[sourceIndex]
+    guard source.project != nil, target.project != nil, source.isPinned == target.isPinned else { return }
+
+    if flatAcrossHosts {
+      let ids = siblings.map(\.id)
+      let destination = targetIndex > sourceIndex ? targetIndex + 1 : targetIndex
+      withAnimation(.snappy(duration: 0.2)) {
+        app.moveFlatProjects(ids, from: IndexSet(integer: sourceIndex), to: destination)
+      }
+      return
+    }
+
+    guard source.host === target.host,
+      let sourcePath = source.project?.path,
+      let targetPath = target.project?.path
+    else { return }
+
+    let sameBucket = siblings.filter { $0.project != nil && $0.isPinned == source.isPinned }
+    guard let bucketFrom = sameBucket.firstIndex(where: { $0.id == sourceId }),
+      let bucketTo = sameBucket.firstIndex(where: { $0.id == target.id }),
+      bucketFrom != bucketTo
+    else { return }
+
+    if source.isPinned {
+      var paths = sameBucket.compactMap { $0.project?.path }
+      let moved = paths.remove(at: bucketFrom)
+      paths.insert(moved, at: bucketTo)
+      let host = source.host
+      Task {
+        do { try await host.client.setPinnedProjectOrder(paths) } catch {
+          host.actionError = host.words(for: error)
+        }
+      }
+    } else {
+      let beforePath: String?
+      if bucketTo < bucketFrom {
+        beforePath = targetPath
+      } else {
+        beforePath = bucketTo + 1 < sameBucket.count ? sameBucket[bucketTo + 1].project?.path : nil
+      }
+      withAnimation(.snappy(duration: 0.2)) {
+        source.host.moveProject(sourcePath, before: beforePath)
+      }
+    }
+  }
+}

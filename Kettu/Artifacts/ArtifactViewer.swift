@@ -394,6 +394,7 @@ struct ArtifactViewer: View {
   @State private var controls = CanvasControls()
   @State private var sheet: ViewerSheet?
   @State private var renaming = false
+  @State private var showDocumentSource = false
   @State private var openSession: SessionRef?
   /// More's menu, open under its button.
   @State private var menuOpen = false
@@ -727,7 +728,7 @@ struct ArtifactViewer: View {
       case .document(let markdown):
         DocumentViewer(
           markdown: markdown, version: shown.version, files: model.handler, byline: byline(shown),
-          onScroll: scrolled
+          showSource: showDocumentSource, onScroll: scrolled
         )
         .contentMargins(.top, topRoom, for: .scrollContent)
       case .slides(let deck):
@@ -876,6 +877,18 @@ struct ArtifactViewer: View {
           }
           .accessibilityAddTraits(model.desktopView ? .isSelected : [])
         }
+        if case .document = model.shown?.kind {
+          MenuButton(title: Text("Show source")) {
+            showDocumentSource.toggle()
+          } lead: {
+            MenuIcon(.code)
+          } trail: {
+            if showDocumentSource {
+              Image(icon: .check).font(Typography.icon(16, .semibold)).foregroundStyle(Palette.control)
+            }
+          }
+          .accessibilityAddTraits(showDocumentSource ? .isSelected : [])
+        }
         if supportsRotationButton {
           MenuButton(title: isLandscape ? Text("Portrait view") : Text("Landscape view")) {
             closeMenu()
@@ -891,8 +904,56 @@ struct ArtifactViewer: View {
           } lead: {
             MenuIcon(.safari)
           }
+          MenuButton(title: Text("Copy link")) {
+            closeMenu()
+            UIPasteboard.general.string = published.url
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            app.toast = Toast(message: String(localized: "Copied link"), action: String(localized: "OK"), seconds: 2.0)
+            {}
+          } lead: {
+            MenuIcon(.link)
+          }
+        }
+        if model.publishes {
+          MenuButton(title: Text("Share…")) {
+            closeMenu()
+            sheet = .share
+          } lead: {
+            MenuIcon(.share)
+          }
+        }
+        MenuButton(title: Text("Version history")) {
+          closeMenu()
+          sheet = .versions
+        } lead: {
+          MenuIcon(.history)
         }
         exports(summary)
+        MenuRule()
+        MenuButton(title: Text("Rename…")) {
+          closeMenu()
+          renaming = true
+        } lead: {
+          MenuIcon(.edit)
+        }
+        if host.summaries[summary.sessionId] != nil {
+          MenuButton(title: Text("Open its session")) {
+            closeMenu()
+            openSession = SessionRef(hostId: host.id, sessionId: summary.sessionId)
+          } lead: {
+            MenuIcon(.chat)
+          }
+        }
+        MenuButton(title: Text("Reload")) {
+          closeMenu()
+          if model.shown?.kind == .page || model.canvas != nil {
+            model.reload()
+          } else {
+            Task { await model.retry() }
+          }
+        } lead: {
+          MenuIcon(.refresh)
+        }
         MenuRule()
         MenuButton(title: Text("Move to Recently deleted"), tint: Palette.dangerStrong) {
           closeMenu()
@@ -955,7 +1016,7 @@ struct ArtifactViewer: View {
     Task {
       guard await model.delete() else { return }
       dismiss()
-      app.toast = Toast(message: String(localized: "Moved \u{201C}\(summary.title)\u{201D} to Recently Deleted")) {
+      app.toast = Toast(message: String(localized: "Moved \u{201C}\(summary.title)\u{201D} to Recently deleted")) {
         Task { try? await host.client.undeleteArtifact(id) }
       }
     }

@@ -241,7 +241,7 @@ struct PlanLimitsSection: View {
     PlanLimitsHeader(
       title: Text("Plan limits"),
       count: cards.isEmpty ? nil : cards.count,
-      subtitle: read.map { Text("Read \(UsageFormat.reset($0))") },
+      subtitle: read.map { Text("Read \(UsageFormat.readAt($0))") },
       showSwitch: !cards.isEmpty)
     if cards.isEmpty {
       Text("No agent has reported plan limits yet. Accounts signed in with a Claude or ChatGPT subscription show here.")
@@ -815,7 +815,8 @@ private struct WindowLine: View {
     let percent = window.shownPercent(in: displayMode)
     let resetsAt = window.limit.resetsAt.flatMap { window.limit.isStale(now: now) ? nil : $0 }
     return Text(
-      verbatim: displayMode.accessibilityLabel(windowName: window.limit.windowName, percent: percent, resetsAt: resetsAt))
+      verbatim: displayMode.accessibilityLabel(
+        windowName: window.limit.windowName, percent: percent, resetsAt: resetsAt))
   }
 }
 

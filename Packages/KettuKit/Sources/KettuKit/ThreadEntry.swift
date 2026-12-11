@@ -46,6 +46,8 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
   case sshExec(SshExecEntry)
   case sshAlert(SshAlertEntry)
   case genui(GenUiEntry)
+  case decision(DecisionEntry)
+  case swarmReceipt(SwarmReceiptEntry)
   case unsupported(id: String, kind: String)
 
   public var id: String {
@@ -92,6 +94,8 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
     case .sshExec(let e): e.id
     case .sshAlert(let e): e.id
     case .genui(let e): e.id
+    case .decision(let e): e.id
+    case .swarmReceipt(let e): e.id
     case .unsupported(let id, _): id
     }
   }
@@ -145,6 +149,8 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
     case "ssh_exec": self = decode(ThreadEntry.sshExec)
     case "ssh_alert": self = decode(ThreadEntry.sshAlert)
     case "genui": self = decode(ThreadEntry.genui)
+    case "decision": self = decode(ThreadEntry.decision)
+    case "swarm_receipt": self = decode(ThreadEntry.swarmReceipt)
     // A session the agent started draws as one of its sub-sessions does.
     case "session_started": self = decode(ThreadEntry.subagent)
     case "session_message":
@@ -154,6 +160,69 @@ public enum ThreadEntry: Hashable, Sendable, Identifiable {
     case "browser_origin", "computer_app", "computer_setup":
       self = HostRequestEntry(kind: kind, json: json).map(ThreadEntry.hostRequest) ?? .unsupported(id: id, kind: kind)
     default: self = .unsupported(id: id, kind: kind)
+    }
+  }
+}
+
+/// Structured Kettu system event carried on `user.from.event` (or `user.event`), matching `FromKettuEvent`
+/// in `src/shared/thread.ts`.
+public enum FromKettuEvent: Hashable, Sendable {
+  case resumed(reason: String, waiting: String?, version: String?)
+  case retried
+  case fileAccessReopened
+  case fileAccessAllowed(label: String)
+  case workAsks(ask: String, label: String)
+  case decisionAnswer(
+    decisionId: String, answer: DecisionAnswerKind, optionId: String?, optionLabel: String?, note: String?)
+  case decisionUndo(decisionId: String, title: String?)
+  case other(kind: String)
+
+  /// True when this event renders as a full-width Kettu divider rather than a user bubble or inline event line.
+  public var isKettuDivider: Bool {
+    switch self {
+    case .retried, .fileAccessReopened, .fileAccessAllowed:
+      return true
+    case .resumed(let reason, _, _):
+      return reason == "update" || reason == "restart" || reason == "crash"
+    default:
+      return false
+    }
+  }
+
+  public init?(json: JSONValue) {
+    guard let kind = json["kind"]?.stringValue else { return nil }
+    switch kind {
+    case "resumed":
+      let reason = json["reason"]?.stringValue ?? "restart"
+      self = .resumed(
+        reason: reason,
+        waiting: json["waiting"]?.stringValue,
+        version: json["version"]?.stringValue)
+    case "retried":
+      self = .retried
+    case "file_access_reopened":
+      self = .fileAccessReopened
+    case "file_access_allowed":
+      self = .fileAccessAllowed(label: json["label"]?.stringValue ?? "")
+    case "work_asks":
+      self = .workAsks(
+        ask: json["ask"]?.stringValue ?? "",
+        label: json["label"]?.stringValue ?? "")
+    case "decision_answer":
+      let rawKind = json["answer"]?.stringValue ?? "pick"
+      let answer = DecisionAnswerKind(rawValue: rawKind) ?? .pick
+      self = .decisionAnswer(
+        decisionId: json["decisionId"]?.stringValue ?? "",
+        answer: answer,
+        optionId: json["optionId"]?.stringValue,
+        optionLabel: json["optionLabel"]?.stringValue,
+        note: json["note"]?.stringValue)
+    case "decision_undo":
+      self = .decisionUndo(
+        decisionId: json["decisionId"]?.stringValue ?? "",
+        title: json["title"]?.stringValue)
+    default:
+      self = .other(kind: kind)
     }
   }
 }
@@ -177,10 +246,17 @@ public struct UserEntry: Codable, Hashable, Sendable {
   /// What plugins attached to the message before it went to the agent; the text stays as written.
   /// Hosts before plugins send none.
   public var attached: [PluginAttached]?
+  /// Structured Kettu system event parsed from `from.event` (e.g. update resume or retry divider).
+  public var kettuEvent: FromKettuEvent?
+
+  private enum CodingKeys: String, CodingKey {
+    case id, content, at, steered, from, device, approval, kettu, attached, event
+  }
 
   public init(
     id: String, content: [UserContent], at: Double? = nil, steered: Bool? = nil, from: FromSession? = nil,
-    device: FromDevice? = nil, approval: Bool? = nil, kettu: Bool? = nil, attached: [PluginAttached]? = nil
+    device: FromDevice? = nil, approval: Bool? = nil, kettu: Bool? = nil, attached: [PluginAttached]? = nil,
+    kettuEvent: FromKettuEvent? = nil
   ) {
     self.id = id
     self.content = content
@@ -191,6 +267,42 @@ public struct UserEntry: Codable, Hashable, Sendable {
     self.approval = approval
     self.kettu = kettu
     self.attached = attached
+    self.kettuEvent = kettuEvent
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    content = try c.decode([UserContent].self, forKey: .content)
+    at = try c.decodeIfPresent(Double.self, forKey: .at)
+    steered = try c.decodeIfPresent(Bool.self, forKey: .steered)
+    from = try c.decodeIfPresent(FromSession.self, forKey: .from)
+    device = try c.decodeIfPresent(FromDevice.self, forKey: .device)
+    approval = try c.decodeIfPresent(Bool.self, forKey: .approval)
+    kettu = try c.decodeIfPresent(Bool.self, forKey: .kettu)
+    attached = try c.decodeIfPresent([PluginAttached].self, forKey: .attached)
+    if let rawFrom = try? c.decodeIfPresent(JSONValue.self, forKey: .from),
+      let rawEvent = rawFrom["event"]
+    {
+      kettuEvent = FromKettuEvent(json: rawEvent)
+    } else if let rawEvent = try? c.decodeIfPresent(JSONValue.self, forKey: .event) {
+      kettuEvent = FromKettuEvent(json: rawEvent)
+    } else {
+      kettuEvent = nil
+    }
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(id, forKey: .id)
+    try c.encode(content, forKey: .content)
+    try c.encodeIfPresent(at, forKey: .at)
+    try c.encodeIfPresent(steered, forKey: .steered)
+    try c.encodeIfPresent(from, forKey: .from)
+    try c.encodeIfPresent(device, forKey: .device)
+    try c.encodeIfPresent(approval, forKey: .approval)
+    try c.encodeIfPresent(kettu, forKey: .kettu)
+    try c.encodeIfPresent(attached, forKey: .attached)
   }
 }
 
@@ -371,6 +483,12 @@ public enum PermissionRisk: String, Codable, Hashable, Sendable {
     self = PermissionRisk(rawValue: raw) ?? .risky
   }
 }
+
+/// Kettu-synthesized option id for session-scoped "Always allow in this session".
+public let kettuAllowSessionOptionId = "__kettu_allow_session__"
+
+/// Kettu-synthesized option id for Bot-scoped persistent MCP tool authorization ("Always allow for this Bot").
+public let kettuAllowBotMcpOptionId = "__kettu_allow_bot_mcp__"
 
 public struct PendingPermission: Codable, Hashable, Sendable {
   public struct Option: Codable, Hashable, Sendable, Identifiable {
@@ -813,5 +931,98 @@ public struct FromDevice: Codable, Hashable, Sendable {
   public init(id: String, name: String) {
     self.id = id
     self.name = name
+  }
+}
+
+// MARK: - Swarm receipt entry & anchor (canonical Swarm models live in `SwarmTypes.swift`)
+
+/// Optional standalone `swarm_receipt` thread entry for hosts or fixtures that emit a receipt entry directly.
+public struct SwarmReceiptEntry: Codable, Hashable, Sendable, Identifiable {
+  public var id: String
+  public var at: Double?
+  public var swarm: SwarmSnapshot
+
+  private enum CodingKeys: String, CodingKey {
+    case id, at, swarm, swarmId, title, status, createdAt, source, members, posts, channels, overview
+  }
+
+  public init(id: String, at: Double? = nil, swarm: SwarmSnapshot) {
+    self.id = id
+    self.at = at
+    self.swarm = swarm
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    at = try c.decodeIfPresent(Double.self, forKey: .at)
+    if let nested = try c.decodeIfPresent(SwarmSnapshot.self, forKey: .swarm) {
+      swarm = nested
+    } else {
+      swarm = try SwarmSnapshot(from: decoder)
+    }
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var c = encoder.container(keyedBy: CodingKeys.self)
+    try c.encode(id, forKey: .id)
+    try c.encodeIfPresent(at, forKey: .at)
+    try c.encode(swarm, forKey: .swarm)
+  }
+}
+
+/// Locates the thread entry ID after which a Swarm receipt card should be anchored, matching
+/// desktop `findSwarmReceiptAnchor` in `src/renderer/src/features/swarm/swarm-model.ts`.
+public enum SwarmReceiptAnchor {
+  /// Returns the entry ID after which the receipt card sits, or nil if no anchor exists yet.
+  public static func find(entries: [ThreadEntry]) -> String? {
+    var lastSwarmUserIndex: Int?
+    for (index, entry) in entries.enumerated() {
+      if case .user(let user) = entry {
+        let text = user.content.compactMap { part -> String? in
+          if case .text(let s) = part { return s }
+          return nil
+        }.joined(separator: "\n")
+        if text.range(of: #"(^|\s)/swarm(\s|$)"#, options: .regularExpression) != nil {
+          lastSwarmUserIndex = index
+        }
+      }
+    }
+    let scanStart = lastSwarmUserIndex ?? 0
+    for index in scanStart..<entries.count {
+      if case .tool(let tool) = entries[index], isSwarmTool(tool) {
+        // Anchor after the first agent reply following swarm setup if present, else after the tool.
+        for follow in (index + 1)..<entries.count {
+          switch entries[follow] {
+          case .agent(let agent) where !agent.markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
+            return agent.id
+          case .user:
+            return entries[follow - 1].id
+          default:
+            continue
+          }
+        }
+        return tool.id
+      }
+    }
+    if let userIdx = lastSwarmUserIndex {
+      for follow in (userIdx + 1)..<entries.count {
+        if case .agent(let agent) = entries[follow],
+          !agent.markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+          return agent.id
+        }
+        if case .user = entries[follow] {
+          return entries[follow - 1].id
+        }
+      }
+      return entries[userIdx].id
+    }
+    return entries.last?.id
+  }
+
+  private static func isSwarmTool(_ tool: ToolEntry) -> Bool {
+    let text = "\(tool.title) \(tool.label ?? "") \(tool.rawInput ?? "")".lowercased()
+    return text.contains("swarm") || text.contains("post_board") || text.contains("swarm_add")
   }
 }

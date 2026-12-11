@@ -229,7 +229,17 @@ struct SearchView: View {
     }
     hitRow(lead: AnyView(actionIcon(.user)), title: Text("You"), end: nil) { app.open(.settings) }
     if !recents.isEmpty {
-      SectionTitle("Recent searches").padding(.top, Self.label)
+      SectionTitle(text: Text("Recent searches"), count: nil) {
+        Button("Clear") {
+          withAnimation(.snappy(duration: 0.2)) {
+            recents = RecentSearches.clear()
+          }
+        }
+        .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+        .foregroundStyle(Palette.primaryInk)
+        .buttonStyle(.plain)
+      }
+      .padding(.top, Self.label)
       ForEach(recents, id: \.self) { text in
         hitRow(lead: AnyView(actionIcon(.clock)), title: Text(verbatim: text), end: nil) {
           query = text
@@ -763,5 +773,10 @@ enum RecentSearches {
     let list = load().filter { $0 != text }
     UserDefaults.standard.set(list, forKey: key)
     return list
+  }
+
+  static func clear() -> [String] {
+    UserDefaults.standard.removeObject(forKey: key)
+    return []
   }
 }

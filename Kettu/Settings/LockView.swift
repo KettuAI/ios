@@ -51,6 +51,23 @@ struct LockView: View {
           )
         }
       }
+
+      Section {
+        LabeledContent {
+          Pill("Always on", tone: .ok)
+        } label: {
+          TwoLineLabel(
+            title: Text("Terminal lock"),
+            note: Text("Locks after 5 minutes away from a terminal"),
+            icon: .terminal)
+        }
+      } footer: {
+        FormFootnoteMark {
+          Text(
+            "Open terminals lock automatically after 5 minutes in the background and ask for Face ID or your passcode before typing again."
+          )
+        }
+      }
     }
     .formPage(Text("Face ID"))
     .animation(.easeInOut(duration: 0.25), value: openKettu)

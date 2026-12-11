@@ -28,7 +28,7 @@ struct AccountPairSheet: View {
           .foregroundStyle(Palette.ink3)
           .padding(.top, 3)
       } else {
-        Text("\(Text(verbatim: host.info.system ?? host.platform)) · through the Kettu relay")
+        Text("\(Text(verbatim: host.info.system ?? host.platform)) · Official relay")
           .font(Typography.scaled(14, relativeTo: .subheadline))
           .foregroundStyle(Palette.ink3)
           .padding(.top, 3)
@@ -217,7 +217,7 @@ struct AccountPairingAlert {
           "Couldn't reach \(name) through \(OwnRelay.name(origin)). Check that it is on and connected to your relay, then try again."
         )
       } else {
-        Text("Couldn't reach \(name) through the Kettu relay. Check that it is on and signed in, then try again.")
+        Text("Couldn't reach \(name) through the Official relay. Check that it is on and signed in, then try again.")
       }
     }
   }

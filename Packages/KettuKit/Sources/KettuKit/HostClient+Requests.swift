@@ -133,10 +133,12 @@ extension HostClient {
     return settings["cloud"]?["enabled"] != .bool(false)
   }
 
-  /// 回答会话内 Bot 就地放行项目/文件夹/整台电脑的请求（`sessions.answerBotTargetAccess`）。
+  /// Answers a Bot just-in-time target authorization request (`sessions.answerBotTargetAccess`).
+  /// Passing `registerProject: true` with `.allowPermanent` promotes an unregistered local folder into a sidebar project.
   public func answerBotTargetAccess(
     _ sessionId: String, entryId: String, decision: BotTargetAccessDecision,
-    projectMode: BotHostProjectMode? = nil, projectPaths: [String]? = nil, level: BotGrantLevel? = nil
+    projectMode: BotHostProjectMode? = nil, projectPaths: [String]? = nil, level: BotGrantLevel? = nil,
+    registerProject: Bool? = nil
   ) async throws {
     var params: JSONObject = [
       "sessionId": .string(sessionId),
@@ -146,6 +148,7 @@ extension HostClient {
     if let projectMode { params["projectMode"] = .string(projectMode.rawValue) }
     if let projectPaths { params["projectPaths"] = .array(projectPaths.map(JSONValue.string)) }
     if let level { params["level"] = .string(level.rawValue) }
+    if registerProject == true { params["registerProject"] = .bool(true) }
     try await send("sessions.answerBotTargetAccess", .object(params))
   }
 
@@ -227,5 +230,29 @@ extension HostClient {
     if let all { params["all"] = .bool(all) }
     let result = try await channel.request("ssh.revokeLease", .object(params))
     return result["revoked"]?.intValue ?? 0
+  }
+
+  // MARK: - Visual Decision Requests
+
+  /// Submits the user's choice for a visual decision entry (`decisions.answer`).
+  @discardableResult
+  public func answerDecision(
+    _ sessionId: String, entryId: String, kind: DecisionAnswerKind,
+    optionId: String? = nil, note: String? = nil
+  ) async throws -> DecisionAnswerResult {
+    var params: JSONObject = [
+      "sessionId": .string(sessionId),
+      "entryId": .string(entryId),
+      "kind": .string(kind.rawValue),
+    ]
+    if let optionId, !optionId.isEmpty { params["optionId"] = .string(optionId) }
+    if let note, !note.isEmpty { params["note"] = .string(note) }
+    return try await call("decisions.answer", .object(params))
+  }
+
+  /// Undoes the latest decision answer (`decisions.undo`).
+  @discardableResult
+  public func undoDecision(_ sessionId: String, entryId: String) async throws -> DecisionUndoResult {
+    try await call("decisions.undo", ["sessionId": .string(sessionId), "entryId": .string(entryId)])
   }
 }

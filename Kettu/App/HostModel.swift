@@ -1471,11 +1471,28 @@ final class HostModel: Identifiable {
     }
   }
 
-  func sendBotMain(botId: String, text: String) async throws -> BotSendMainResult {
-    let result = try await client.sendBotMain(botId: botId, text: text)
+  func sendBotMain(
+    botId: String, text: String, content: [UserContent]? = nil,
+    sourceSessionId: String? = nil, sourceHostId: String? = nil, start: BotChatStart? = nil
+  ) async throws -> BotSendMainResult {
+    let result = try await client.sendBotMain(
+      botId: botId, text: text, content: content,
+      sourceSessionId: sourceSessionId, sourceHostId: sourceHostId, start: start)
     cache.apply(.botChanged(result.bot))
     saveLists()
     return result
+  }
+
+  /// Answers a Bot just-in-time target authorization request (`sessions.answerBotTargetAccess`).
+  func answerBotTargetAccess(
+    _ sessionId: String, entryId: String, decision: BotTargetAccessDecision,
+    projectMode: BotHostProjectMode? = nil, projectPaths: [String]? = nil, level: BotGrantLevel? = nil,
+    registerProject: Bool? = nil
+  ) async throws {
+    try await client.answerBotTargetAccess(
+      sessionId, entryId: entryId, decision: decision,
+      projectMode: projectMode, projectPaths: projectPaths, level: level,
+      registerProject: registerProject)
   }
 
   /// Dispatches a Bot work session to the Home Host or an authorized paired remote computer.

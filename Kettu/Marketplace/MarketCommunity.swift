@@ -76,7 +76,7 @@ struct CommunityRow: View {
     if let version = model.communityUpdate(item.id, kind: item.kind) {
       parts.append(Text("\(version) available").foregroundStyle(Palette.primaryInk))
     } else if item.kind == "workflow", let steps = item.steps, !steps.isEmpty {
-      parts.append(Text("\(steps.count) steps"))
+      parts.append(Text("^[\(steps.count) step](inflect: true)"))
     } else if let installs = item.installs, installs > 0 {
       parts.append(MarketText.installs(installs))
     } else if item.visibility == .onlyMe {
@@ -191,7 +191,7 @@ private struct ServerListingAction: View {
 // MARK: The directory's sections
 
 /// The Kettu Marketplace's groups under a tab: the account's own Only me listings, then everyone's
-/// by installs, paged; while the computer is signed out, one row saying to sign in there.
+/// by installs, paged.
 struct CommunitySections: View {
   let model: MarketplaceModel
   let scope: CommunityScope
@@ -230,29 +230,6 @@ struct CommunitySections: View {
           }
         } header: {
           MarketCountHeader(title: Text("Kettu Marketplace"), count: items.count, more: pages.next != nil)
-        } footer: {
-          if !pages.signedIn {
-            FormFootnoteMark {
-              Text("Browsing in read-only mode. Sign in to Kettu on \(model.host.displayName) to install or publish.")
-            }
-          }
-        }
-      } else if !pages.signedIn {
-        Section {
-          MarketRow(
-            tile: MarketTile(art: .glyph(.user), size: .list),
-            title: String(localized: "\(model.host.displayName) isn’t signed in to Kettu"),
-            description: String(
-              localized: "Sign in on \(model.host.displayName) to install community listings or publish your own."),
-            tight: true
-          ) {
-            EmptyView()
-          } trailing: {
-            EmptyView()
-          }
-          .marketRowInsets(tight: true)
-        } header: {
-          Text("Kettu Marketplace")
         }
       }
     } else if scope.query == nil {
@@ -443,6 +420,12 @@ struct CommunityItemPage: View {
             Label("Uninstall", image: .trash)
           }
           .destructiveMenuIcon()
+        } else if listing.kind == "workflow", model.listingWorkflow(listing.id) == nil {
+          Button {
+            Task { _ = await model.addCommunityWorkflow(listing.id, name: listing.name, approve: false) }
+          } label: {
+            Label("Add without approving", image: .plus)
+          }
         }
       }
       if !listing.mine || preview {
@@ -587,7 +570,9 @@ struct CommunityItemPage: View {
         MarketFactsStrip(columns: [
           .init("Steps", text: stepsCount > 0 ? "\(stepsCount)" : "—"),
           .init(
-            "You decide", text: waitsCount > 0 ? String(localized: "\(waitsCount) steps") : String(localized: "Auto")),
+            "You decide",
+            text: waitsCount > 0
+              ? String(localized: "^[\(waitsCount) step](inflect: true)") : String(localized: "Auto")),
           .init("Version", value: Text(verbatim: listing.version).monospacedDigit()),
         ])
       } else {
@@ -626,7 +611,7 @@ struct CommunityItemPage: View {
     if listing.kind == "mcp-server", let spec = model.keptCommunityServer(listing.id)?.spec ?? server?.spec {
       MarketServerBeforeInstallSection(
         host: host, title: listing.name, publisher: listing.official == true ? "Kettu" : "@\(listing.handle)",
-        spec: spec)
+        spec: spec, website: server?.website)
     } else if listing.kind == "mcp-server", let bundle {
       Section {
         MarketBeforeInstallRow(
@@ -742,7 +727,7 @@ struct CommunityItemPage: View {
             .buttonStyle(.plain)
           }
         } else {
-          MarketBlueCapsuleButton(title: Text("Install"), busy: busy) {
+          MarketBlueCapsuleButton(title: Text("Install & approve"), busy: busy) {
             Task { _ = await model.addCommunityWorkflow(listing.id, name: listing.name, approve: true) }
           }
         }
