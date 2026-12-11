@@ -8,6 +8,10 @@ struct HomeTreeProjectSection: View {
   let isOpen: Bool
   let showHostPill: Bool
   let runs: RunLines
+  var drag: HomeProjectDragHandler? = nil
+  /// Optional active session ref highlighted in iPad sidebar.
+  var selectedSession: SessionRef? = nil
+  var onOpenProject: (() -> Void)? = nil
   let onToggle: () -> Void
 
   var body: some View {
@@ -15,6 +19,8 @@ struct HomeTreeProjectSection: View {
       item: item,
       isOpen: isOpen,
       showHostPill: showHostPill,
+      drag: drag,
+      onOpenProject: onOpenProject,
       onToggle: onToggle
     )
     .plainRow()
@@ -22,13 +28,18 @@ struct HomeTreeProjectSection: View {
     if isOpen && !item.nodes.isEmpty {
       let visible = item.visibleTreeNodes
       ForEach(visible) { node in
+        let isSelected: Bool = {
+          guard let selectedSession, let summary = node.session else { return false }
+          return selectedSession.hostId == item.host.id && selectedSession.sessionId == summary.id
+        }()
         HomeTreeSessionRow(
           node: node,
-          run: node.session.flatMap { runs.line(item.host, $0) }
+          run: node.session.flatMap { runs.line(item.host, $0) },
+          selected: isSelected
         )
         .plainRow()
       }
-      HomeTreeProjectFooter(item: item, totalCount: item.nodes.count)
+      HomeTreeProjectFooter(item: item, totalCount: item.nodes.count, onOpenProject: onOpenProject)
         .plainRow()
     }
   }
@@ -43,17 +54,20 @@ struct HomeTreeProjectRow: View {
   let item: HomeProject
   let isOpen: Bool
   let showHostPill: Bool
+  var drag: HomeProjectDragHandler? = nil
+  var onOpenProject: (() -> Void)? = nil
   let onToggle: () -> Void
   @Environment(AppModel.self) private var app
   @State private var removing = false
-  @State private var customizing = false
+  @State private var archiving = false
+  @State private var editingProject = false
 
   private var host: HostModel { item.host }
   private var live: Bool { host.state.isConnected }
   private var isEmpty: Bool { item.nodes.isEmpty }
 
   var body: some View {
-    Button(action: handleTap) {
+    let rowView = Button(action: handleTap) {
       HStack(spacing: 10) {
         projectIcon
           .frame(width: 20, height: 20)
@@ -75,12 +89,21 @@ struct HomeTreeProjectRow: View {
 
         Spacer(minLength: 8)
 
-        trailingView
+        HStack(spacing: 6) {
+          if item.isPinned {
+            Image(icon: .pin)
+              .font(Typography.icon(12))
+              .foregroundStyle(Palette.faint)
+              .accessibilityLabel("Pinned")
+          }
+          trailingView
+        }
       }
       .padding(.horizontal, 20)
       .frame(minHeight: 42)
       .contentShape(Rectangle())
-      .opacity(host.isOffline ? 0.5 : 1)
+      .opacity(host.isOffline ? 0.5 : (drag?.isDragging == true ? 0.65 : 1))
+      .scaleEffect(drag?.isDragging == true ? 1.01 : 1)
     }
     .buttonStyle(RowPressStyle())
     .accessibilityElement(children: .combine)
@@ -91,7 +114,8 @@ struct HomeTreeProjectRow: View {
       HomeProjectContextMenu(
         item: item,
         includeOpenProject: true,
-        onCustomizeIcon: { customizing = true },
+        onEditProject: { editingProject = true },
+        onRequestArchive: { archiving = true },
         onRequestRemove: { removing = true }
       )
     }
@@ -105,8 +129,36 @@ struct HomeTreeProjectRow: View {
     .removeProjectConfirmation($removing, host: host, project: item.project) {
       item.removeProject()
     }
-    .sheet(isPresented: $customizing) {
-      if let project = item.project { ProjectIconPickerSheet(host: host, project: project) }
+    .alert(
+      Text("Archive \u{201C}\(item.project?.name ?? "")\u{201D}?"),
+      isPresented: $archiving
+    ) {
+      Button("Archive", role: .destructive) { item.archiveProject() }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text("Its sessions are archived and hidden from Home. The folder on \(host.displayName) stays.")
+    }
+    .sheet(isPresented: $editingProject) {
+      if let project = item.project { EditProjectSheet(host: host, project: project) }
+    }
+
+    if let drag, drag.canDrag {
+      rowView
+        .onDrag {
+          drag.onBeginDrag()
+          return NSItemProvider(object: item.id as NSString)
+        }
+        .onDrop(
+          of: [.plainText],
+          delegate: HomeProjectDropDelegate(
+            target: item,
+            draggingId: drag.draggingId,
+            onReorder: drag.onReorder,
+            onEndDrag: drag.onEndDrag
+          )
+        )
+    } else {
+      rowView
     }
   }
 
@@ -198,7 +250,7 @@ struct HomeTreeProjectRow: View {
 
   private func handleTap() {
     if isEmpty {
-      item.openProjectPage(in: app)
+      if let onOpenProject { onOpenProject() } else { item.openProjectPage(in: app) }
     } else {
       onToggle()
     }
@@ -210,6 +262,7 @@ struct HomeTreeProjectRow: View {
 struct HomeTreeSessionRow: View {
   let node: HomeNode
   let run: RunLine?
+  var selected = false
 
   private var host: HostModel { node.host }
 
@@ -217,13 +270,13 @@ struct HomeTreeSessionRow: View {
     switch node.kind {
     case .session(let summary):
       HomeSessionRow(host: host, summary: summary, hasKids: !node.children.isEmpty) {
-        HomeTreeSessionRowLabel(node: node, run: run)
+        HomeTreeSessionRowLabel(node: node, run: run, selected: selected)
       }
       .opacity(host.isOffline ? 0.5 : 1)
       .dustAnchor(key: DustKey.session(hostId: host.id, sessionId: summary.id), background: Palette.app)
     case .task(let task):
       HomeTaskRow(host: host, task: task) {
-        HomeTreeSessionRowLabel(node: node, run: run)
+        HomeTreeSessionRowLabel(node: node, run: run, selected: selected)
       }
       .opacity(host.isOffline ? 0.5 : 1)
       .dustAnchor(key: DustKey.task(hostId: host.id, taskId: task.id), background: Palette.app)
@@ -235,29 +288,50 @@ struct HomeTreeSessionRow: View {
 private struct HomeTreeSessionRowLabel: View {
   let node: HomeNode
   let run: RunLine?
+  var selected = false
 
   private var host: HostModel { node.host }
   private var live: Bool { host.state.isConnected }
   private var isUnread: Bool { node.unseen }
+  private var isWorktree: Bool { node.session?.worktree?.isLive == true }
+  private var isMuted: Bool {
+    guard let id = node.session?.id else { return false }
+    return NotificationsModel.shared.states[host.id]?.choices.muted.contains(id) == true
+  }
 
   var body: some View {
     HStack(spacing: 10) {
       leadingMark
         .frame(width: 20, height: 20)
 
-      Text(verbatim: node.title)
-        .font(Typography.scaled(15, isUnread ? .semibold : .regular, relativeTo: .subheadline))
-        .foregroundStyle(Palette.ink)
-        .lineLimit(1)
-        .truncationMode(.tail)
+      HStack(spacing: 5) {
+        Text(verbatim: node.title)
+          .font(Typography.scaled(15, isUnread ? .semibold : .regular, relativeTo: .subheadline))
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
+          .truncationMode(.tail)
+        if isWorktree {
+          Image(icon: .gitFork)
+            .font(Typography.icon(12.5))
+            .foregroundStyle(Palette.faint)
+            .accessibilityLabel("In a worktree")
+        }
+      }
 
       Spacer(minLength: 6)
 
-      HomeTreeSessionTrailing(node: node, run: run, live: live)
+      HomeTreeSessionTrailing(node: node, run: run, live: live, isMuted: isMuted)
     }
     .padding(.leading, 50)
     .padding(.trailing, 20)
     .frame(minHeight: 40)
+    .background {
+      if selected {
+        RoundedRectangle(cornerRadius: 10, style: .continuous)
+          .fill(Palette.selected)
+          .padding(.horizontal, 10)
+      }
+    }
     .contentShape(Rectangle())
   }
 
@@ -276,6 +350,7 @@ private struct HomeTreeSessionTrailing: View {
   let node: HomeNode
   let run: RunLine?
   let live: Bool
+  var isMuted = false
 
   private var group: HomeGroup { HomeGroup(node) }
 
@@ -332,6 +407,12 @@ private struct HomeTreeSessionTrailing: View {
         if !node.children.isEmpty {
           subSessionPill(count: node.children.count)
         }
+        if isMuted {
+          Image(icon: .bellOff)
+            .font(Typography.icon(12.5))
+            .foregroundStyle(Palette.faint)
+            .accessibilityLabel("Notifications muted")
+        }
         if node.unseen {
           UnreadDot()
         }
@@ -368,6 +449,7 @@ private struct HomeTreeSessionTrailing: View {
 struct HomeTreeProjectFooter: View {
   let item: HomeProject
   let totalCount: Int
+  var onOpenProject: (() -> Void)? = nil
   @Environment(AppModel.self) private var app
 
   private var host: HostModel { item.host }
@@ -398,7 +480,7 @@ struct HomeTreeProjectFooter: View {
       Spacer(minLength: 8)
 
       Button {
-        item.openProjectPage(in: app)
+        if let onOpenProject { onOpenProject() } else { item.openProjectPage(in: app) }
       } label: {
         HStack(spacing: 3) {
           if totalCount > HomeTreeSessionLimiter.defaultMaxShown {

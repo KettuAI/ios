@@ -49,6 +49,8 @@ enum ConversationItem: Identifiable, Equatable {
   case sshExec(SshExecEntry)
   case sshAlert(SshAlertEntry)
   case genui(GenUiEntry)
+  case decision(DecisionEntry)
+  case swarmReceipt(SwarmReceiptEntry)
   case takeover(TakeoverEntry)
   case hostRequest(HostRequestEntry)
   /// A proposed write to global memory; a project write is a step of the work around it.
@@ -76,9 +78,9 @@ enum ConversationItem: Identifiable, Equatable {
   case turnFooter(id: String, reply: AgentEntry, durationMs: Double)
   case unsupported(id: String, kind: String)
 
-  /// A message of the user's own.
+  /// A message of the user's own (excluding Kettu system resume/retry dividers).
   var isUser: Bool {
-    if case .user = self { return true }
+    if case .user(let e) = self { return e.kettuEvent?.isKettuDivider != true }
     return false
   }
 
@@ -115,6 +117,8 @@ enum ConversationItem: Identifiable, Equatable {
     case .sshExec(let e): e.id
     case .sshAlert(let e): e.id
     case .genui(let e): e.id
+    case .decision(let e): e.id
+    case .swarmReceipt(let e): e.id
     case .takeover(let e): e.id
     case .hostRequest(let e): e.id
     case .memory(let e): e.id
@@ -234,6 +238,8 @@ enum ConversationItem: Identifiable, Equatable {
       case .sshExec(let e): items.append(.sshExec(e))
       case .sshAlert(let e): items.append(.sshAlert(e))
       case .genui(let e): items.append(.genui(e))
+      case .decision(let e): items.append(.decision(e))
+      case .swarmReceipt(let e): items.append(.swarmReceipt(e))
       case .unsupported(let id, let kind): items.append(.unsupported(id: id, kind: kind))
       case .tool, .thought, .plan: break
       }

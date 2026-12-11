@@ -636,7 +636,10 @@ private struct MarketTop: View {
 
   private var prompt: String {
     switch model.space {
-    case .discover: String(localized: "Search the Marketplace")
+    case .discover:
+      model.discoverFilter == .workflows
+        ? String(localized: "Search workflows")
+        : String(localized: "Search the Marketplace")
     case .installed: String(localized: "Search what’s installed")
     }
   }

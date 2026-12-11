@@ -21,6 +21,7 @@ struct MarketInstallFlowSheet: View {
   @State private var localReady: ReadySummary?
   @State private var copiedCode = false
   @State private var copiedLink = false
+  @State private var copiedTryPrompt = false
   @State private var reopeningBrowser = false
   @State private var reopenFallbackToCopy = false
   @State private var reopenFeedbackCount = 0
@@ -280,11 +281,14 @@ struct MarketInstallFlowSheet: View {
 
   private func waitingView(_ phase: ConnectFlow.Phase) -> some View {
     VStack(spacing: 16) {
-      header(title: "")
+      header(
+        title: oauthFlow != nil
+          ? String(localized: "Sign in to \(title)")
+          : String(localized: "Install \(title)"))
 
       switch phase {
-      case .waiting(.device(_, let code, let uri, _)):
-        deviceWaitingContent(code: code, uri: uri)
+      case .waiting(.device(_, let code, let uri, let expiresAt)):
+        deviceWaitingContent(code: code, uri: uri, expiresAt: expiresAt)
       case .waiting(.browser(let loginId, let url, let openedOnHost)):
         browserWaitingContent(loginId: loginId, url: url, openedOnHost: openedOnHost)
       case .starting, .waiting:
@@ -469,8 +473,9 @@ struct MarketInstallFlowSheet: View {
     }
   }
 
-  private func deviceWaitingContent(code: String, uri: String) -> some View {
-    VStack(spacing: 14) {
+  private func deviceWaitingContent(code: String, uri: String, expiresAt: Double) -> some View {
+    let expiryDate = Date(timeIntervalSince1970: expiresAt / 1000)
+    return VStack(spacing: 14) {
       VStack(spacing: 6) {
         Text("Enter this code at \(title)")
           .font(Typography.scaled(22, .bold, relativeTo: .title3))
@@ -490,11 +495,26 @@ struct MarketInstallFlowSheet: View {
         .padding(.vertical, 20)
         .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-      HStack(spacing: 8) {
-        DotMatrix(phase: .chase, size: 14, tint: Palette.control)
-        Text("Waiting for \(title)…")
-          .font(Typography.scaled(14, relativeTo: .subheadline))
-          .foregroundStyle(Palette.ink3)
+      TimelineView(.periodic(from: .now, by: 30)) { context in
+        let remaining = Int(ceil(expiryDate.timeIntervalSince(context.date) / 60))
+        VStack(spacing: 4) {
+          HStack(spacing: 8) {
+            DotMatrix(phase: .chase, size: 14, tint: Palette.control)
+            Text("Waiting for \(title)…")
+              .font(Typography.scaled(14, relativeTo: .subheadline))
+              .foregroundStyle(Palette.ink3)
+          }
+          if expiresAt > 0 {
+            Text(
+              remaining > 0
+                ? String(localized: "Code expires in ^[\(remaining) minute](inflect: true)")
+                : String(localized: "Code expired")
+            )
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(remaining > 0 ? Palette.ink3 : Palette.warning)
+            .monospacedDigit()
+          }
+        }
       }
 
       HStack(spacing: 10) {
@@ -539,8 +559,9 @@ struct MarketInstallFlowSheet: View {
   // MARK: Step 3 — Ready
 
   private func readyView(_ summary: ReadySummary) -> some View {
-    VStack(spacing: 16) {
-      header(title: "")
+    let tryPrompt = String(localized: "Use \(summary.title) to help with this project")
+    return VStack(spacing: 16) {
+      header(title: String(localized: "Installed"))
 
       Circle()
         .fill(Palette.successTint)
@@ -564,18 +585,53 @@ struct MarketInstallFlowSheet: View {
       }
       .padding(.horizontal, 8)
 
+      VStack(alignment: .leading, spacing: 10) {
+        HStack(spacing: 8) {
+          Text("Try it")
+            .font(Typography.scaled(11.5, .semibold, relativeTo: .caption2))
+            .tracking(0.4)
+            .textCase(.uppercase)
+            .foregroundStyle(Palette.ink3)
+          Spacer(minLength: 8)
+          Button {
+            UIPasteboard.general.string = tryPrompt
+            copiedTryPrompt = true
+          } label: {
+            HStack(spacing: 4) {
+              Image(icon: copiedTryPrompt ? .check : .copy)
+                .font(Typography.icon(12, .semibold))
+              Text(copiedTryPrompt ? "Copied" : "Copy")
+                .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
+            }
+            .foregroundStyle(copiedTryPrompt ? Palette.success : Palette.control)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(Palette.subtle, in: Capsule())
+          }
+          .buttonStyle(.plain)
+          .sensoryFeedback(.success, trigger: copiedTryPrompt)
+        }
+        Text(verbatim: "“\(tryPrompt)”")
+          .font(Typography.scaled(14.5, relativeTo: .subheadline))
+          .foregroundStyle(Palette.ink)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+      .padding(14)
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .hairlineCard(radius: 16)
+
       VStack(spacing: 8) {
-        MarketBlueCapsuleButton(title: Text("Try it in a new session")) {
+        MarketBlueCapsuleButton(title: Text("Try it in a new session"), icon: .newSession) {
           activeModel.connecting = nil
           dismiss()
-          app.startNewSession(NewSessionTarget(hostId: summary.hostId))
+          app.startNewSession(NewSessionTarget(hostId: summary.hostId, draft: tryPrompt))
         }
         MarketGrayCapsuleButton(title: Text("Done")) {
           activeModel.connecting = nil
           dismiss()
         }
       }
-      .padding(.top, 8)
+      .padding(.top, 4)
     }
   }
 

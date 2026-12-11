@@ -15,7 +15,8 @@ struct HomeProject: Identifiable, Equatable {
     lhs.host === rhs.host && lhs.project == rhs.project && lhs.nodes == rhs.nodes
   }
 
-  /// 生成单台主机的项目行：若有无项目会话则将 `No project` 放在该机首位，随后按主机保存的顺序排列项目。
+  /// Builds one host's project rows: `No project` fixed first (when scratch sessions exist),
+  /// then pinned projects (by `pinnedProjectOrder` then `pinnedAt`), then unpinned projects in host order.
   static func rows(for host: HostModel) -> [HomeProject] {
     var byPath: [String: [HomeNode]] = [:]
     var scratch: [HomeNode] = []
@@ -26,7 +27,23 @@ struct HomeProject: Identifiable, Equatable {
     if !scratch.isEmpty {
       out.append(HomeProject(host: host, project: nil, nodes: scratch.sorted(by: latestFirst)))
     }
-    for project in host.projects where project.archivedAt == nil {
+    let active = host.projects.filter { $0.archivedAt == nil }
+    let pinnedRaw = active.filter { $0.pinnedAt != nil }
+    let unpinned = active.filter { $0.pinnedAt == nil }
+    let pinnedOrder = host.noProject?.pinnedProjectOrder ?? []
+    let pinnedRank = Dictionary(pinnedOrder.enumerated().map { ($1, $0) }) { first, _ in first }
+    let pinned = pinnedRaw.sorted { a, b in
+      switch (pinnedRank[a.path], pinnedRank[b.path]) {
+      case (let x?, let y?): return x != y ? x < y : a.path < b.path
+      case (_?, nil): return true
+      case (nil, _?): return false
+      case (nil, nil):
+        let ax = a.pinnedAt ?? 0
+        let bx = b.pinnedAt ?? 0
+        return ax != bx ? ax < bx : a.path < b.path
+      }
+    }
+    for project in pinned + unpinned {
       let nodes = (byPath[project.path] ?? []).sorted(by: latestFirst)
       out.append(HomeProject(host: host, project: project, nodes: nodes))
     }
@@ -55,6 +72,22 @@ struct HomeProject: Identifiable, Equatable {
 
   /// 用于排序比较的纯文本名称（无项目返回空串，由 `isNoProject` 决定归位）。
   var sortName: String { project?.name ?? "" }
+
+  /// Whether this project is pinned on its computer.
+  var isPinned: Bool { project?.pinnedAt != nil }
+
+  /// Archived session count for this project (or No project).
+  var archivedCount: Int {
+    host.archivedSessions.count { summary in
+      if let path = project?.path { return !summary.scratch && summary.projectPath == path }
+      return summary.scratch
+    }
+  }
+
+  /// The per-project session sort mode saved on the host.
+  var currentSessionSort: SessionSort {
+    (project == nil ? host.noProject?.sessionSort : project?.sessionSort) ?? .activity
+  }
 
   /// 是否尚无任何会话（用于「显示/隐藏无会话项目」过滤）。
   var isEmptyProject: Bool { project != nil && nodes.isEmpty }
@@ -146,6 +179,40 @@ struct HomeProject: Identifiable, Equatable {
         do { _ = try await host.client.updateTask(task.id, unread: false) } catch {
           host.actionError = host.words(for: error)
         }
+      }
+    }
+  }
+
+  /// Pins or unpins this project on its host.
+  @MainActor func togglePin() {
+    guard let project else { return }
+    let host = host
+    let nextPinned = project.pinnedAt == nil
+    Task {
+      do { try await host.client.pinProject(project.path, pinned: nextPinned) } catch {
+        host.actionError = host.words(for: error)
+      }
+    }
+  }
+
+  /// Sets per-project session sort order on its host (`projects.setSessionSort`).
+  @MainActor func setSessionSort(_ sort: SessionSort) {
+    let host = host
+    let group: SessionSortGroup = project.map { .project($0.path) } ?? .noProject
+    Task {
+      do { try await host.client.setSessionSort(sort, for: group) } catch {
+        host.actionError = host.words(for: error)
+      }
+    }
+  }
+
+  /// Archives this project and its sessions on its host (`projects.archive`).
+  @MainActor func archiveProject() {
+    guard let project else { return }
+    let host = host
+    Task {
+      do { _ = try await host.client.archiveProject(project.path) } catch {
+        host.actionError = host.words(for: error)
       }
     }
   }
@@ -258,10 +325,42 @@ struct ProjectTile: View {
   }
 }
 
+/// Direct drag-and-drop reorder configuration passed to Home project rows when Sort == Custom.
+struct HomeProjectDragHandler {
+  let canDrag: Bool
+  let isDragging: Bool
+  let draggingId: () -> String?
+  let onBeginDrag: () -> Void
+  let onReorder: (_ sourceId: String, _ target: HomeProject) -> Void
+  let onEndDrag: () -> Void
+}
+
+/// Live in-place drag-to-reorder delegate for Home project rows.
+struct HomeProjectDropDelegate: DropDelegate {
+  let target: HomeProject
+  let draggingId: () -> String?
+  let onReorder: (_ sourceId: String, _ target: HomeProject) -> Void
+  let onEndDrag: () -> Void
+
+  func dropEntered(info: DropInfo) {
+    guard let sourceId = draggingId(), sourceId != target.id else { return }
+    onReorder(sourceId, target)
+  }
+
+  func dropUpdated(info: DropInfo) -> DropProposal? {
+    DropProposal(operation: .move)
+  }
+
+  func performDrop(info: DropInfo) -> Bool {
+    onEndDrag()
+    return true
+  }
+}
+
 /// A project on Home, two lines high whatever happens in it: the tile, the name and its latest
 /// activity, then one line of its state, with the computer at the end when several are shown.
-/// A tap opens the project, a long press shows its latest sessions with what can be done to it,
-/// and a swipe marks it read.
+/// A tap opens the project, a long press shows its latest sessions with what can be done to it
+/// (or drags directly to reorder when Sort = Custom), and a swipe marks it read.
 struct HomeProjectRow: View, Equatable {
   let item: HomeProject
   /// The running turn the line names, from its session.
@@ -270,12 +369,18 @@ struct HomeProjectRow: View, Equatable {
   let several: Bool
   /// 是否在第二行末尾展示机器胶囊（平铺多机时开启；按电脑分组或单机时关闭以释放摘要宽度）。
   var showHostPill = true
+  /// Optional override when tapping a project (e.g. iPad sidebar pushing inside the sidebar).
+  var onOpen: (() -> Void)? = nil
+  /// Non-nil when direct hold-and-drag reorder is active (Sort == Custom).
+  var drag: HomeProjectDragHandler? = nil
   @Environment(AppModel.self) private var app
   @State private var removing = false
-  @State private var customizing = false
+  @State private var archiving = false
+  @State private var editingProject = false
 
   static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.item == rhs.item && lhs.run == rhs.run && lhs.several == rhs.several && lhs.showHostPill == rhs.showHostPill
+      && lhs.drag?.canDrag == rhs.drag?.canDrag && lhs.drag?.isDragging == rhs.drag?.isDragging
   }
 
   private var host: HostModel { item.host }
@@ -286,12 +391,13 @@ struct HomeProjectRow: View, Equatable {
     let waits = if case .waiting = line { true } else { false }
     let runs = if case .running = line { true } else { false }
     let unread = if case .unread = line { true } else { false }
-    Button(action: open) {
+    let rowView = Button(action: open) {
       Row(
         title: item.name,
         time: (waits || runs) && live ? nil : time(at: .now),
         clock: (waits || runs) && live ? RowClock(every: 30) { time(at: $0) } : nil,
-        unread: unread
+        unread: unread,
+        pinned: item.isPinned
       ) {
         ProjectTile(project: item.project)
           .overlay(alignment: .topTrailing) {
@@ -314,7 +420,8 @@ struct HomeProjectRow: View, Equatable {
         }
         .font(Typography.facts)
       }
-      .opacity(host.isOffline ? 0.45 : 1)
+      .opacity(host.isOffline ? 0.45 : (drag?.isDragging == true ? 0.65 : 1))
+      .scaleEffect(drag?.isDragging == true ? 1.01 : 1)
     }
     .buttonStyle(RowPressStyle())
     .accessibilityElement(children: .combine)
@@ -322,7 +429,8 @@ struct HomeProjectRow: View, Equatable {
       HomeProjectContextMenu(
         item: item,
         includeOpenProject: false,
-        onCustomizeIcon: { customizing = true },
+        onEditProject: { editingProject = true },
+        onRequestArchive: { archiving = true },
         onRequestRemove: { removing = true }
       )
     } preview: {
@@ -338,8 +446,36 @@ struct HomeProjectRow: View, Equatable {
     .removeProjectConfirmation($removing, host: host, project: item.project) {
       item.removeProject()
     }
-    .sheet(isPresented: $customizing) {
-      if let project = item.project { ProjectIconPickerSheet(host: host, project: project) }
+    .alert(
+      Text("Archive \u{201C}\(item.project?.name ?? "")\u{201D}?"),
+      isPresented: $archiving
+    ) {
+      Button("Archive", role: .destructive) { item.archiveProject() }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text("Its sessions are archived and hidden from Home. The folder on \(host.displayName) stays.")
+    }
+    .sheet(isPresented: $editingProject) {
+      if let project = item.project { EditProjectSheet(host: host, project: project) }
+    }
+
+    if let drag, drag.canDrag {
+      rowView
+        .onDrag {
+          drag.onBeginDrag()
+          return NSItemProvider(object: item.id as NSString)
+        }
+        .onDrop(
+          of: [.plainText],
+          delegate: HomeProjectDropDelegate(
+            target: item,
+            draggingId: drag.draggingId,
+            onReorder: drag.onReorder,
+            onEndDrag: drag.onEndDrag
+          )
+        )
+    } else {
+      rowView
     }
   }
 
@@ -432,16 +568,26 @@ struct HomeProjectRow: View, Equatable {
   }
 
   private func open() {
-    item.openProjectPage(in: app)
+    if let onOpen {
+      onOpen()
+    } else {
+      item.openProjectPage(in: app)
+    }
   }
 }
 
-/// 首页项目行共享的原生右键/长按菜单（两层列表与展开树复用，展开树模式首项增加「Open project」）。
+/// Shared native long-press menu for Home project rows (both Project list and Expandable tree),
+/// aligned 1:1 with `g1-shell-menu-project`:
+/// - New session, Mark all as read
+/// - Pin/Unpin project, Sort by (per-project session sort), Edit project…, Worktree settings…, Show archived (count)
+/// - Files, Changes, Open in terminal
+/// - Archive project…, Remove project…
 struct HomeProjectContextMenu: View {
   let item: HomeProject
-  /// 是否在首项展示「Open project」直达项目会话页（展开树模式开启）。
+  /// Include "Open project" first in Expandable tree mode.
   let includeOpenProject: Bool
-  let onCustomizeIcon: () -> Void
+  let onEditProject: () -> Void
+  let onRequestArchive: () -> Void
   let onRequestRemove: () -> Void
   @Environment(AppModel.self) private var app
 
@@ -470,27 +616,111 @@ struct HomeProjectContextMenu: View {
       }
       .disabled(!item.hasUnread)
     }
-    if item.project != nil, let session = item.panelSession {
-      Section {
-        ForEach([SessionPanel.files, .changes, .artifacts]) { panel in
-          Button {
-            app.open(.sessionPanel(SessionRef(hostId: host.id, sessionId: session.id), panel))
-          } label: {
-            Label(panel.title, image: panel.icon)
+
+    Section {
+      if let project = item.project {
+        Button {
+          item.togglePin()
+        } label: {
+          Label {
+            project.pinnedAt == nil ? Text("Pin project") : Text("Unpin project")
+          } icon: {
+            Image(icon: project.pinnedAt == nil ? .pin : .unpin)
           }
+        }
+        .disabled(!live)
+      }
+
+      Menu {
+        Picker(
+          "Sort by",
+          selection: Binding(
+            get: { item.currentSessionSort },
+            set: { item.setSessionSort($0) }
+          )
+        ) {
+          Text("Recent").tag(SessionSort.activity)
+          Text("Created").tag(SessionSort.created)
+          Text("Name").tag(SessionSort.name)
+          Text("Custom").tag(SessionSort.custom)
+        }
+      } label: {
+        Label("Sort by", image: .sort)
+        Text(sessionSortLabel(item.currentSessionSort))
+      }
+      .disabled(!live)
+
+      if let project = item.project {
+        Button(action: onEditProject) {
+          Label("Edit project…", image: .edit)
+        }
+        .disabled(!live)
+
+        if project.isRepository {
+          Button {
+            app.open(.projectWorktreeSettings(hostId: host.id, path: project.path))
+          } label: {
+            Label("Worktree settings…", image: .gitFork)
+          }
+          .disabled(!live || project.missing)
+        }
+      }
+
+      let archived = item.archivedCount
+      Button {
+        app.open(.projectArchived(hostId: host.id, path: item.project?.path, repo: item.project?.isRepository == true))
+      } label: {
+        if archived > 0 {
+          Label("Show archived (\(archived))", image: .archive)
+        } else {
+          Label("Show archived", image: .archive)
         }
       }
     }
-    if item.project != nil {
+
+    if let project = item.project {
       Section {
-        Button(action: onCustomizeIcon) {
-          Label("Customize icon…", image: .paint)
+        if let session = item.panelSession {
+          Button {
+            app.open(.sessionPanel(SessionRef(hostId: host.id, sessionId: session.id), .files))
+          } label: {
+            Label(SessionPanel.files.title, image: SessionPanel.files.icon)
+          }
+          Button {
+            app.open(.sessionPanel(SessionRef(hostId: host.id, sessionId: session.id), .changes))
+          } label: {
+            Label(SessionPanel.changes.title, image: SessionPanel.changes.icon)
+          }
+        }
+        if host.terminalAllowed {
+          Button {
+            app.open(.projectTerminal(hostId: host.id, path: project.path, repo: project.isRepository))
+          } label: {
+            Label("Open in terminal", image: .terminal)
+          }
+          .disabled(!live || project.missing)
+        }
+      }
+
+      Section {
+        Button(action: onRequestArchive) {
+          Label("Archive project…", image: .archive)
         }
         .disabled(!live)
-        Button("Remove project…", image: .folderRemove, role: .destructive, action: onRequestRemove)
+        Button("Remove project…", image: .trash, role: .destructive, action: onRequestRemove)
           .destructiveMenuIcon()
           .disabled(!live)
       }
+    }
+  }
+
+  private func sessionSortLabel(_ sort: SessionSort) -> LocalizedStringKey {
+    switch sort {
+    case .activity: "Recent"
+    case .created: "Created"
+    case .name: "Name"
+    case .custom: "Custom"
+    case .pin: "Pin order"
     }
   }
 }
@@ -576,62 +806,5 @@ private struct HomeProjectPeek: View {
       .fixedSize()
     }
     .padding(.vertical, 6)
-  }
-}
-
-/// A project while Home's order is edited: one line of its tile and name; No project says it
-/// stays first.
-struct HomeProjectEditRow: View {
-  let item: HomeProject
-
-  var body: some View {
-    HStack(spacing: 12) {
-      ProjectTile(project: item.project)
-      item.name.font(Typography.body).fontWeight(.medium).foregroundStyle(Palette.ink).lineLimit(1)
-      Spacer(minLength: 8)
-      if item.project == nil {
-        Text("Always first").font(Typography.facts).foregroundStyle(Palette.ink3)
-      }
-    }
-    .padding(.horizontal, 20)
-    .padding(.vertical, 9)
-    .opacity(item.host.isOffline ? 0.45 : 1)
-  }
-}
-
-/// A computer's heading over its projects while Home's order is edited, saying when they cannot
-/// be moved: while it is offline, or on a version that keeps no order.
-struct HomeOrderHeading: View {
-  let host: HostModel
-  let movable: Bool
-  /// 是否在右侧展示「与桌面同步」轻提示。
-  var showSyncNote = false
-
-  var body: some View {
-    HStack(spacing: 6) {
-      HostIcon(host.info, size: 13, relativeTo: .footnote)
-      Text(verbatim: host.displayName)
-        .lineLimit(1)
-        .layoutPriority(1)
-      if !host.state.isConnected {
-        Text(verbatim: "·")
-        Text("offline, can’t reorder").lineLimit(1)
-      } else if !movable {
-        Text(verbatim: "·")
-        Text("update Kettu there to reorder").lineLimit(1)
-      }
-      Spacer(minLength: 8)
-      if showSyncNote && host.state.isConnected && movable {
-        Text("Synced with desktop")
-          .font(Typography.scaled(12, relativeTo: .caption))
-          .foregroundStyle(Palette.faint)
-          .lineLimit(1)
-      }
-    }
-    .font(Typography.section)
-    .foregroundStyle(Palette.ink3)
-    .padding(.horizontal, 20)
-    .padding(.top, 14)
-    .padding(.bottom, 4)
   }
 }

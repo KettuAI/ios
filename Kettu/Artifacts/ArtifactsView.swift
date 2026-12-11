@@ -27,8 +27,14 @@ struct ArtifactsView: View {
   /// The order and the layout hold from one visit to the next, as on the desktop.
   @AppStorage("artifacts.sort") private var sort = ArtifactSort.recent
   @AppStorage("artifacts.grouped") private var grouped = false
+  private struct OpenedArtifact: Hashable {
+    var hostId: String
+    var id: String
+    var opening: ViewerSheet? = nil
+  }
+
   @Environment(\.inSplitLayout) private var inSplitLayout
-  @State private var opened: ArtifactRef?
+  @State private var opened: OpenedArtifact?
   @State private var showDeleted = false
   @State private var openSession: SessionRef?
   @State private var renaming: ArtifactRef?
@@ -270,7 +276,7 @@ struct ArtifactsView: View {
       )
     )
     .navigationDestination(item: $opened) { ref in
-      if let host = app.host(ref.hostId) { ArtifactViewer(host: host, id: ref.id) }
+      if let host = app.host(ref.hostId) { ArtifactViewer(host: host, id: ref.id, opening: ref.opening) }
     }
     .navigationDestination(isPresented: $showDeleted) {
       RecentlyDeletedView(model: model, hosts: connected, scope: scope)
@@ -308,7 +314,14 @@ struct ArtifactsView: View {
       Button("Delete", role: .destructive) { deleteSelected(activeSelected) }
       Button("Cancel", role: .cancel) {}
     } message: {
-      Text("They move to Recently Deleted and stay there for 30 days before being removed for good.")
+      let publishedCount = activeSelected.count { model.sharing[$0.host.id]?.page($0.artifact.id) != nil }
+      if publishedCount > 0 {
+        Text(
+          "They move to Recently deleted for 30 days. ^[\(publishedCount) published link](inflect: true) will stop working while deleted."
+        )
+      } else {
+        Text("They move to Recently deleted and stay there for 30 days before being removed for good.")
+      }
     }
     .alert(
       "Something went wrong",
@@ -621,7 +634,7 @@ struct ArtifactsView: View {
             toggleSelection(item.id)
           } else {
             ArtifactOpens.opened(item.host.id, item.artifact.id)
-            opened = ArtifactRef(hostId: item.host.id, id: item.artifact.id)
+            opened = OpenedArtifact(hostId: item.host.id, id: item.artifact.id)
           }
         } label: {
           ArtifactCard(
@@ -675,6 +688,18 @@ struct ArtifactsView: View {
     let artifact = item.artifact
     ArtifactMenuItems(
       host: host, artifact: artifact, published: model.sharing[host.id]?.page(artifact.id),
+      share: {
+        ArtifactOpens.opened(host.id, artifact.id)
+        opened = OpenedArtifact(hostId: host.id, id: artifact.id, opening: .share)
+      },
+      versions: {
+        ArtifactOpens.opened(host.id, artifact.id)
+        opened = OpenedArtifact(hostId: host.id, id: artifact.id, opening: .versions)
+      },
+      comments: {
+        ArtifactOpens.opened(host.id, artifact.id)
+        opened = OpenedArtifact(hostId: host.id, id: artifact.id, opening: .comments)
+      },
       rename: {
         newTitle = artifact.title
         renaming = ArtifactRef(hostId: host.id, id: artifact.id)
@@ -765,9 +790,9 @@ struct ArtifactsView: View {
       UINotificationFeedbackGenerator().notificationOccurred(.success)
       let message: String =
         if deleted.count == 1, let only = deleted.first {
-          String(localized: "Moved \u{201C}\(only.artifact.title)\u{201D} to Recently Deleted")
+          String(localized: "Moved \u{201C}\(only.artifact.title)\u{201D} to Recently deleted")
         } else {
-          String(localized: "Moved ^[\(deleted.count) artifact](inflect: true) to Recently Deleted")
+          String(localized: "Moved ^[\(deleted.count) artifact](inflect: true) to Recently deleted")
         }
       app.toast = Toast(message: message) {
         model.undeleteArtifacts(deleted)
@@ -909,8 +934,6 @@ private struct ArtifactsChrome: ViewModifier {
                 .padding(.horizontal, 12)
             }
             .disabled(deleting)
-          } else if canSelect {
-            GlassButton(.checkCircle, label: "Select", action: enterSelection)
           }
         }
     }
@@ -933,7 +956,7 @@ private struct ArtifactsChrome: ViewModifier {
           .disabled(deleting)
       }
     } else {
-      if canSelect {
+      if host != nil && canSelect {
         ToolbarItem(placement: .topBarTrailing) {
           Button("Select", action: enterSelection)
         }

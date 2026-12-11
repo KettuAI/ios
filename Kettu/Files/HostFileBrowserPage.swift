@@ -332,7 +332,8 @@ struct HostFileBrowserPage: View {
       let result = try await host.client.fsRoots()
       roots = result.roots
       sep = result.sep
-      let start = currentPath.isEmpty ? (result.home.isEmpty ? result.roots.first?.path ?? "/" : result.home) : currentPath
+      let start =
+        currentPath.isEmpty ? (result.home.isEmpty ? result.roots.first?.path ?? "/" : result.home) : currentPath
       await openDirectory(start)
     } catch {
       self.error = error.localizedDescription

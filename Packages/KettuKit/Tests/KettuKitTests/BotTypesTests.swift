@@ -806,7 +806,9 @@ import Testing
 
   @Test func botLimitsDefaultsToUnlimitedAndDecodesMissingOrNullAsNil() throws {
     // 默认值与 standard 均应全为 nil（无限制），绝不回落旧版硬编码数值
-    #expect(BotLimits.standard == BotLimits(maxConcurrent: nil, maxDaily: nil, timeLimitMinutes: nil, maxUnattendedRounds: nil))
+    #expect(
+      BotLimits.standard
+        == BotLimits(maxConcurrent: nil, maxDaily: nil, timeLimitMinutes: nil, maxUnattendedRounds: nil))
     #expect(BotLimits.standard.isUnlimited)
     #expect(BotLimits().isUnlimited)
     #expect(BotExampleSpec.all.allSatisfy { $0.limits.isUnlimited })

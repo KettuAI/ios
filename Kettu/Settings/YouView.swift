@@ -12,7 +12,7 @@ enum YouPage: Hashable {
     switch self {
     case .account: AccountView()
     case .name: DeviceNameSettingView()
-    case .notifications: NotificationsView()
+    case .notifications: YouNotificationsView()
     case .lock: LockView()
     case .input: InputSettingsView()
     case .appearance: AppearanceView()
@@ -41,8 +41,11 @@ struct YouView: View {
   @State private var confirmingSignOut = false
   /// The routines turned on across the connected computers, once they answered.
   @State private var routinesOn: Int?
+  /// Marketplace plugin updates waiting across the connected computers.
+  @State private var marketplaceUpdates: Int = 0
   /// What this iPhone keeps that its computers hold too, once measured.
   @State private var stored: Int64?
+  @State private var themes = ThemeStore.shared
 
   /// Which hosts are online, so what they hold is read again as one connects.
   private var online: [String] { app.hosts.filter { $0.state.isConnected }.map(\.id) }
@@ -84,7 +87,13 @@ struct YouView: View {
       Section("On your computers") {
         NavigationLink(value: AppRoute.bots(hostId: nil)) {
           LabeledContent {
-            if app.totalBotCount > 0 {
+            let needs = botsNeedsAttention
+            if needs > 0 {
+              HStack(spacing: 6) {
+                Pill(Text("\(needs) needs you"), tone: .fox)
+                Text(app.totalBotCount, format: .number).monospacedDigit()
+              }
+            } else if app.totalBotCount > 0 {
               CountBadge(count: app.totalBotCount, blue: true)
             }
           } label: {
@@ -93,7 +102,13 @@ struct YouView: View {
         }
         if let host = marketHost {
           NavigationLink(value: AppRoute.marketplace(hostId: host.id, tab: .all)) {
-            Label("Marketplace", image: .marketplace)
+            LabeledContent {
+              if marketplaceUpdates > 0 {
+                Pill(Text("^[\(marketplaceUpdates) update](inflect: true)"), tone: .blue)
+              }
+            } label: {
+              Label("Marketplace", image: .marketplace)
+            }
           }
           NavigationLink(value: AppRoute.routines(hostId: nil)) {
             LabeledContent {
@@ -153,7 +168,7 @@ struct YouView: View {
         }
         NavigationLink(value: AppRoute.you(.appearance)) {
           LabeledContent {
-            Text(appearance.name)
+            Text(verbatim: "\(themes.activeThemeName) · \(appearance.name)")
           } label: {
             Label("Appearance", image: .appearance)
           }
@@ -218,6 +233,9 @@ struct YouView: View {
         NavigationLink(value: AppRoute.you(.whatsNew)) {
           Label("What's new", image: .sparkles)
         }
+        NavigationLink(value: AppRoute.phoneReport(crash: false)) {
+          Label("Report a problem", image: .bug)
+        }
         NavigationLink(value: AppRoute.you(.about)) {
           LabeledContent {
             Text(verbatim: AboutView.version)
@@ -241,6 +259,8 @@ struct YouView: View {
     .task { await NotificationsModel.shared.refreshAuthorization() }
     .task(id: online) { await app.star.refresh(app) }
     .task(id: online) { await countRoutines() }
+    .task(id: online) { await countMarketplaceUpdates() }
+    .task(id: online) { await themes.refresh(from: themes.targetHost(in: app)) }
     .task { stored = await StoredPart.total(app) }
     .onAppear { icon = AppIconChoice.current }
     .alert(
@@ -289,6 +309,7 @@ struct YouView: View {
     let main = app.account.services.relay
     switch (host.signal, host.reach) {
     case (.offline, _): return String(localized: "Offline")
+    case (.online, .direct?): return String(localized: "Local network")
     case (.online, .relay(let origin, _, _, true)?):
       return String(localized: "Own relay · \(OwnRelay.name(origin))")
     case (.online, .relay(let origin, let region, let regionNames, false)?):
@@ -334,6 +355,10 @@ struct YouView: View {
     }
   }
 
+  private var botsNeedsAttention: Int {
+    app.hosts.reduce(0) { $0 + $1.bots.count { $0.unread } }
+  }
+
   private func countRoutines() async {
     var count: Int?
     for host in app.hosts where host.state.isConnected {
@@ -341,6 +366,16 @@ struct YouView: View {
       count = (count ?? 0) + routines.count { $0.state == .on }
     }
     routinesOn = count
+  }
+
+  private func countMarketplaceUpdates() async {
+    var updates = 0
+    for host in app.hosts where host.state.isConnected {
+      if let plugins = try? await host.client.plugins() {
+        updates += plugins.count { $0.held != nil }
+      }
+    }
+    marketplaceUpdates = updates
   }
 
   private func signIn() {

@@ -750,26 +750,36 @@ struct MarketDiscoverRow<Trailing: View>: View {
   }
 }
 
-/// Discover group section header: bold title, quiet count, and optional trailing `See all >` link.
+/// Discover group section header: bold title, quiet count, optional subtitle and trailing `See all >` link.
 struct MarketGroupHeader<Trailing: View>: View {
   let title: Text
   var count: Int?
+  var subtitle: Text?
   @ViewBuilder var trailing: Trailing
 
   var body: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 6) {
-      title
-        .font(Typography.scaled(17, .semibold, relativeTo: .headline))
-        .foregroundStyle(Palette.ink)
-        .textCase(nil)
-      if let count {
-        Text(verbatim: "\(count)")
-          .font(Typography.scaled(14, .regular, relativeTo: .subheadline))
-          .foregroundStyle(Palette.ink3)
-          .monospacedDigit()
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        title
+          .font(Typography.scaled(17, .semibold, relativeTo: .headline))
+          .foregroundStyle(Palette.ink)
+          .textCase(nil)
+        if let count {
+          Text(verbatim: "\(count)")
+            .font(Typography.scaled(14, .regular, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink3)
+            .monospacedDigit()
+        }
+        Spacer(minLength: 8)
+        trailing
       }
-      Spacer(minLength: 8)
-      trailing
+      if let subtitle {
+        subtitle
+          .font(Typography.scaled(12.5, relativeTo: .caption))
+          .foregroundStyle(Palette.ink3)
+          .textCase(nil)
+          .fixedSize(horizontal: false, vertical: true)
+      }
     }
     .padding(.bottom, 2)
   }

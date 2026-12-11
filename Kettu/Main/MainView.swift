@@ -31,6 +31,8 @@ enum AppRoute: Hashable {
   case session(SessionRef)
   /// A session's side-panel page (files, changes, sub-sessions, board, etc.) pushed on the root stack.
   case sessionPanel(SessionRef, SessionPanel)
+  /// Any Workbench panel (including Browser, Computer, Swarm, Plugin panels, focused Terminal/Devices).
+  case workbenchPanel(SessionRef, WorkbenchPanel)
   /// A workflow task's page.
   case task(TaskRef)
   /// A Bot's home page (Plan C: metric strip + multi-chat list).
@@ -79,6 +81,12 @@ enum AppRoute: Hashable {
   case hostLoad(String)
   /// A project on a host, with what the desktop's project menu does.
   case project(hostId: String, path: String)
+  /// A project's worktree settings pushed directly from Home's project menu.
+  case projectWorktreeSettings(hostId: String, path: String)
+  /// A project's terminal pushed directly from Home's project menu.
+  case projectTerminal(hostId: String, path: String, repo: Bool)
+  /// A project's (or No project's) archived sessions pushed directly from Home's project menu.
+  case projectArchived(hostId: String, path: String?, repo: Bool)
   /// A computer's sessions outside any project.
   case noProject(hostId: String)
   case routines(hostId: String?)
@@ -131,7 +139,12 @@ struct MainView: View {
     @Bindable var requests = app.requests
     Group {
       if sizeClass == .regular {
-        SplitMain().environment(\.inSplitLayout, true)
+        TabletWorkbenchHost(gridBuilder: { session, onSelect in
+          AnyView(TabletSessionWorkbenchGrid(session: session, onSelectPanel: onSelect))
+        }) {
+          SplitMain()
+        }
+        .environment(\.inSplitLayout, true)
       } else {
         TabsMain()
       }
@@ -226,17 +239,22 @@ private struct CrashNotice: View {
   @Environment(AppModel.self) private var app
 
   var body: some View {
-    HStack(spacing: 11) {
+    HStack(alignment: .top, spacing: 11) {
       Tile(icon: .alert, tone: .warn, size: .small)
-      VStack(alignment: .leading, spacing: 1) {
+      VStack(alignment: .leading, spacing: 2) {
         Text("Kettu quit unexpectedly last time")
-          .font(.system(size: 15, weight: .medium))
+          .font(.system(size: 15, weight: .semibold))
           .foregroundStyle(Palette.ink)
           .lineLimit(1)
+        Text("Send the diagnostic log to help fix it.")
+          .font(Typography.facts)
+          .foregroundStyle(Palette.ink3)
+          .fixedSize(horizontal: false, vertical: true)
         Button("Report a problem") { app.open(.phoneReport(crash: true)) }
           .font(.system(size: 14.5, weight: .medium))
           .foregroundStyle(Palette.primaryInk)
           .buttonStyle(.plain)
+          .padding(.top, 2)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       Button {
@@ -269,6 +287,7 @@ private struct TabsMain: View {
   @Environment(AppModel.self) private var app
   @State private var tab = Choice.section(.sessions)
   @State private var startingNewSession = false
+  @State private var showingShortcuts = false
 
   var body: some View {
     let inset = !RequestBarPlace.inTabBar
@@ -321,6 +340,35 @@ private struct TabsMain: View {
       }
     }
     .onChange(of: app.section, initial: true) { tab = .section(app.section) }
+    .kettuKeyboardShortcuts(
+      handlers: KeyboardShortcutHandlers(
+        newSession: { app.startNewSession() },
+        search: { app.open(.search) },
+        openYou: { app.open(.settings) },
+        toggleSidebar: {},
+        goBack: {
+          var path = app.paths[app.section] ?? []
+          if !path.isEmpty {
+            path.removeLast()
+            app.paths[app.section] = path
+          }
+        },
+        toggleHelp: { showingShortcuts.toggle() },
+        closeOrLeave: {
+          var path = app.paths[app.section] ?? []
+          if !path.isEmpty {
+            path.removeLast()
+            app.paths[app.section] = path
+          }
+        },
+        previousSession: {},
+        nextSession: {},
+        toggleTerminal: { NotificationCenter.default.post(name: .kettuToggleTerminal, object: nil) },
+        newTerminal: { NotificationCenter.default.post(name: .kettuNewTerminal, object: nil) },
+        answerRequest: { _ in }
+      ),
+      showingHelp: $showingShortcuts
+    )
   }
 
   /// iOS 27+ 用 `.prominent`、iOS 26 用 `.search` 将新建会话拆成独立悬浮圆钮；
@@ -385,6 +433,27 @@ struct RouteView: View {
       if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
     case .sessionPanel(let ref, let panel):
       if let host = app.host(ref.hostId) { SessionPanelPage(panel: panel, session: host.session(ref.sessionId)) }
+    case .workbenchPanel(let ref, let panel):
+      if let host = app.host(ref.hostId) {
+        SessionPanelPage(
+          workbench: panel,
+          session: host.session(ref.sessionId),
+          onOpenMemberSession: { memberSessionId in
+            app.open(.session(SessionRef(hostId: host.id, sessionId: memberSessionId)))
+          },
+          onPrefillCoordinator: { prompt in
+            let session = host.session(ref.sessionId)
+            session.draft = prompt
+            session.focusComposer = true
+            let key = app.regular ? AppSection.sessions : app.section
+            var path = app.paths[key] ?? []
+            if path.last == route {
+              path.removeLast()
+              app.paths[key] = path
+            }
+          }
+        )
+      }
     case .task(let ref):
       if let host = app.host(ref.hostId) { TaskScreen(host: host, taskId: ref.taskId) }
     case .bot(let ref):
@@ -437,6 +506,16 @@ struct RouteView: View {
       if let host = app.host(id) { HostLoadPage(host: host) }
     case .project(let hostId, let path):
       if let host = app.host(hostId) { ProjectPage(host: host, path: path) }
+    case .projectWorktreeSettings(let hostId, let path):
+      if let host = app.host(hostId), let project = host.project(path) {
+        WorktreeSettingsPage(host: host, project: project)
+      }
+    case .projectTerminal(let hostId, let path, let repo):
+      if let host = app.host(hostId) { TerminalPage(host: host, cwd: path, repo: repo) }
+    case .projectArchived(let hostId, let path, let repo):
+      if let host = app.host(hostId) {
+        ArchivedSessionsView(host: host, project: path, repo: repo, noProject: path == nil)
+      }
     case .noProject(let hostId):
       if let host = app.host(hostId) { NoProjectPage(host: host) }
     case .routines(let hostId): RoutinesView(hostId: hostId)
@@ -469,71 +548,140 @@ enum SidebarItem: Hashable {
   case session(SessionRef)
 }
 
-/// The iPad: the sections and every session in the sidebar, the page or the session beside it.
+/// Adaptive 3-column iPad shell (`g14-tablet`):
+/// - Wide landscape (`>= 1024pt`): Sidebar (320pt Home / 360pt You) + Detail (Column 2) + Workbench/Tool (402pt Column 3).
+/// - Portrait / half split (`< 1024pt`): Collapsible slide-over sidebar + floating trailing Workbench card above the composer.
+/// - Artifact viewer: automatically expands full-screen, restoring sidebar and Workbench on exit.
 private struct SplitMain: View {
   @Environment(AppModel.self) private var app
-  @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
+  @State private var workbench = TabletWorkbenchState()
+  @State private var showingYou = false
+  @State private var sidebarOpenWide = true
+  @State private var sidebarOpenCompact = false
+  @State private var showingShortcuts = false
   @State private var splitFrame: CGRect = .zero
-  /// Whether the sidebar column view is currently mounted on screen.
-  @State private var sidebarMounted = false
-  /// Whether the sidebar's global frame intersects the split container's visible bounds.
-  @State private var sidebarInBounds: Bool?
 
-  /// True while the sidebar column is visible beside or over the detail column, so detail-column
-  /// root views suppress their duplicate `AccountToolbarItem`.
-  private var sidebarVisible: Bool {
-    if columnVisibility == .detailOnly { return false }
-    guard sidebarMounted else {
-      return columnVisibility == .all || columnVisibility == .doubleColumn
-    }
-    return sidebarInBounds ?? true
+  private var isWide: Bool { splitFrame.width == 0 || splitFrame.width >= 1100 }
+  private var topRoute: AppRoute? { app.paths[.sessions]?.last }
+  private var isArtifactFullScreen: Bool {
+    if case .artifact = topRoute { return true }
+    return false
   }
 
-  private var selection: Binding<SidebarItem?> {
-    Binding {
-      app.selection.map(SidebarItem.session) ?? .section(app.section)
-    } set: { item in
-      let current = app.selection.map(SidebarItem.session) ?? .section(app.section)
-      let hasPushedDetail = !(app.paths[.sessions]?.isEmpty ?? true)
-      if item == current {
-        if hasPushedDetail { app.paths[.sessions] = [] }
-        return
-      }
-      if hasPushedDetail { app.paths[.sessions] = [] }
-      switch item {
-      case .session(let ref):
-        if app.section != .sessions { app.section = .sessions }
-        app.prefetch(ref)
-        if app.selection != ref { app.selection = ref }
-      case .section(let section):
-        if app.section != section { app.section = section }
-        if app.selection != nil { app.selection = nil }
-      case nil:
-        if app.selection != nil { app.selection = nil }
+  private var column3Context: TabletColumn3Context {
+    if let topRoute {
+      switch topRoute {
+      case .session(let ref): return .session(ref)
+      case .bot(let ref): return .bot(hostId: ref.hostId, botId: ref.botId)
+      case .botChat(let route): return .bot(hostId: route.hostId, botId: route.botId)
+      case .overview: return .overview
+      default: return .none
       }
     }
+    if let ref = app.selection {
+      return .session(ref)
+    }
+    return .none
+  }
+
+  private var canOpenColumn3: Bool { column3Context != .none && !isArtifactFullScreen }
+  private var showsDockedSidebar: Bool { isWide && sidebarOpenWide && !isArtifactFullScreen }
+  private var showsDrawerSidebar: Bool { !isWide && sidebarOpenCompact && !isArtifactFullScreen }
+  private var showsDockedColumn3: Bool {
+    isWide && canOpenColumn3 && (workbench.isOpen || (column3Context == .overview && workbench.overviewDetail != nil))
+  }
+  private var showsFloatingColumn3: Bool { !isWide && canOpenColumn3 && workbench.isOpen }
+  private var sidebarVisible: Bool { showsDockedSidebar || showsDrawerSidebar }
+  private var sidebarWidth: CGFloat { showingYou ? 360 : 320 }
+
+  private var column3HasAttention: Bool {
+    guard case .session(let ref) = column3Context else { return false }
+    return (app.host(ref.hostId)?.summary(ref.sessionId)?.permissionCount ?? 0) > 0
   }
 
   var body: some View {
-    let containerFrame = splitFrame
-    NavigationSplitView(columnVisibility: $columnVisibility) {
-      SessionListView(sidebar: selection)
-        .onAppear { sidebarMounted = true }
-        .onDisappear { sidebarMounted = false }
-        .onGeometryChange(for: Bool?.self) { proxy in
-          GeometrySafety.splitSidebarIsVisible(
-            sidebarFrame: proxy.frame(in: .global),
-            containerFrame: containerFrame
-          )
-        } action: { visible in
-          guard let visible, sidebarInBounds != visible else { return }
-          sidebarInBounds = visible
+    ZStack(alignment: .leading) {
+      HStack(spacing: 0) {
+        if showsDockedSidebar {
+          sidebarView
+            .frame(width: sidebarWidth)
+            .transition(.move(edge: .leading))
+          Rectangle().fill(Palette.line).frame(width: 0.5).ignoresSafeArea()
         }
-    } detail: {
-      SectionStack(section: .sessions) { detail }
-        .id(app.selection.map { "\($0.hostId)/\($0.sessionId)" } ?? "\(app.section)")
+
+        detailPane
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .overlay(alignment: .topLeading) {
+            if !isArtifactFullScreen && (app.paths[.sessions]?.isEmpty ?? true) {
+              sidebarToggleButton
+                .padding(.leading, 14)
+                .padding(.top, 8)
+            }
+          }
+
+        if showsDockedColumn3 {
+          Rectangle().fill(Palette.line).frame(width: 0.5).ignoresSafeArea()
+          TabletWorkbenchColumn(context: column3Context, state: workbench, floating: false)
+            .frame(width: 402)
+            .transition(.move(edge: .trailing))
+        }
+      }
+
+      // Portrait / half-split slide-over sidebar
+      if showsDrawerSidebar {
+        Palette.scrim
+          .ignoresSafeArea()
+          .onTapGesture {
+            withAnimation(.snappy(duration: 0.22)) { sidebarOpenCompact = false }
+          }
+          .transition(.opacity)
+        sidebarView
+          .frame(width: min(sidebarWidth, max(280, splitFrame.width - 64)))
+          .background(Palette.app)
+          .shadow(color: .black.opacity(0.22), radius: 24, x: 6, y: 0)
+          .transition(.move(edge: .leading))
+      }
+
+      // Portrait / half-split floating Workbench card anchored on trailing edge above the composer
+      if showsFloatingColumn3 {
+        HStack(spacing: 0) {
+          Spacer(minLength: 0)
+          TabletWorkbenchColumn(context: column3Context, state: workbench, floating: true)
+            .frame(width: min(402, max(300, splitFrame.width - 32)))
+            .padding(.top, 56)
+            .padding(.bottom, 108)
+            .padding(.trailing, 12)
+            .transition(.move(edge: .trailing).combined(with: .opacity))
+        }
+      }
     }
     .environment(\.splitSidebarVisible, sidebarVisible)
+    .environment(\.tabletWorkbench, workbench)
+    .environment(
+      \.tabletOverviewSelect,
+      isWide
+        ? { hostId, parentId in
+          withAnimation(.snappy(duration: 0.22)) {
+            workbench.overviewDetail = OverviewSelection(hostId: hostId, parentId: parentId)
+            workbench.isOpen = true
+          }
+        }
+        : nil
+    )
+    .animation(.snappy(duration: 0.24), value: showsDockedSidebar)
+    .animation(.snappy(duration: 0.24), value: showsDrawerSidebar)
+    .animation(.snappy(duration: 0.24), value: showsDockedColumn3)
+    .animation(.snappy(duration: 0.24), value: showsFloatingColumn3)
+    .animation(.snappy(duration: 0.22), value: showingYou)
+    .onChange(of: showsDockedColumn3, initial: true) { _, docked in
+      workbench.isDocked = docked
+    }
+    .onChange(of: column3Context) { old, next in
+      if old != next {
+        workbench.selectedPanel = nil
+        if next != .overview { workbench.overviewDetail = nil }
+      }
+    }
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
     } action: { frame in
@@ -541,6 +689,52 @@ private struct SplitMain: View {
         splitFrame = frame
       }
     }
+    .kettuKeyboardShortcuts(handlers: shortcutHandlers, showingHelp: $showingShortcuts)
+  }
+
+  private var sidebarView: some View {
+    TabletSidebar(
+      showingYou: $showingYou,
+      onSelectSection: { section in
+        app.paths[.sessions] = []
+        app.selection = nil
+        app.section = section
+        if !isWide { sidebarOpenCompact = false }
+      },
+      onOpenRouteInDetail: { route in
+        app.selection = nil
+        app.paths[.sessions] = [route]
+        if !isWide { sidebarOpenCompact = false }
+      },
+      onSelectSession: { ref in
+        app.paths[.sessions] = []
+        app.section = .sessions
+        app.prefetch(ref)
+        app.selection = ref
+        if !isWide { sidebarOpenCompact = false }
+      }
+    )
+  }
+
+  private var sidebarToggleButton: some View {
+    Button {
+      withAnimation(.snappy(duration: 0.24)) {
+        if isWide { sidebarOpenWide.toggle() } else { sidebarOpenCompact.toggle() }
+      }
+    } label: {
+      Image(icon: .sidebar)
+        .font(Typography.icon(17))
+        .foregroundStyle(Palette.ink)
+        .frame(width: 36, height: 36)
+        .kettuGlass(in: Circle(), interactive: true)
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Toggle sidebar")
+  }
+
+  private var detailPane: some View {
+    SectionStack(section: .sessions) { detail }
+      .id(app.selection.map { "\($0.hostId)/\($0.sessionId)" } ?? "\(app.section)")
   }
 
   @ViewBuilder private var detail: some View {
@@ -555,8 +749,91 @@ private struct SplitMain: View {
         case .usage: UsageView()
         }
       }
-      .requestBarInset()
+      .requestBarInset(!showsDockedSidebar)
     }
+  }
+
+  // MARK: Hardware Keyboard Shortcuts
+
+  private var shortcutHandlers: KeyboardShortcutHandlers {
+    KeyboardShortcutHandlers(
+      newSession: { app.startNewSession() },
+      search: {
+        app.selection = nil
+        app.paths[.sessions] = [.search]
+      },
+      openYou: {
+        withAnimation(.snappy(duration: 0.22)) {
+          showingYou = true
+          if isWide { sidebarOpenWide = true } else { sidebarOpenCompact = true }
+        }
+      },
+      toggleSidebar: {
+        withAnimation(.snappy(duration: 0.24)) {
+          if isWide { sidebarOpenWide.toggle() } else { sidebarOpenCompact.toggle() }
+        }
+      },
+      goBack: {
+        if workbench.isOpen && workbench.selectedPanel != nil {
+          workbench.backToGrid()
+          return
+        }
+        var path = app.paths[.sessions] ?? []
+        if !path.isEmpty {
+          path.removeLast()
+          app.paths[.sessions] = path
+        }
+      },
+      toggleHelp: { showingShortcuts.toggle() },
+      closeOrLeave: {
+        if workbench.isOpen {
+          workbench.close()
+        } else if !(app.paths[.sessions]?.isEmpty ?? true) {
+          var path = app.paths[.sessions] ?? []
+          path.removeLast()
+          app.paths[.sessions] = path
+        } else if app.selection != nil {
+          app.selection = nil
+        }
+      },
+      previousSession: { stepSession(delta: -1) },
+      nextSession: { stepSession(delta: 1) },
+      toggleTerminal: {
+        if case .session = column3Context {
+          if workbench.isOpen && (workbench.selectedPanel == .terminal || workbench.selectedPanel == .surfaces) {
+            workbench.close()
+          } else {
+            workbench.open(.terminal)
+          }
+        }
+        NotificationCenter.default.post(name: .kettuToggleTerminal, object: nil)
+      },
+      newTerminal: {
+        if case .session = column3Context { workbench.open(.terminal) }
+        NotificationCenter.default.post(name: .kettuNewTerminal, object: nil)
+      },
+      answerRequest: { _ in }
+    )
+  }
+
+  /// Cycles through visible top-level user sessions across paired hosts (`⇧⌘[` / `⇧⌘]`).
+  private func stepSession(delta: Int) {
+    let all: [SessionRef] = app.hosts
+      .flatMap { host in
+        host.visibleSessions
+          .filter { $0.origin == .user && $0.parentId == nil && !host.isArchived($0.id) }
+          .map { (ref: SessionRef(hostId: host.id, sessionId: $0.id), updated: $0.updatedAt) }
+      }
+      .sorted { $0.updated > $1.updated }
+      .map(\.ref)
+    guard !all.isEmpty else { return }
+    let currentIndex = app.selection.flatMap { all.firstIndex(of: $0) } ?? -1
+    let nextIndex = (currentIndex + delta + all.count) % all.count
+    let next = all[nextIndex]
+    app.paths[.sessions] = []
+    app.section = .sessions
+    app.prefetch(next)
+    app.selection = next
   }
 }
 
@@ -586,12 +863,13 @@ struct AccountToolbarItem: ToolbarContent {
   var column: Column = .detail
   @Environment(\.inSplitLayout) private var inSplitLayout
   @Environment(\.splitSidebarVisible) private var splitSidebarVisible
+  @Environment(\.tabletWorkbench) private var tabletWorkbench
 
   private var shown: Bool {
     guard inSplitLayout else { return false }
     switch column {
     case .sidebar: return true
-    case .detail: return !splitSidebarVisible
+    case .detail: return !splitSidebarVisible && tabletWorkbench == nil
     }
   }
 
@@ -645,5 +923,48 @@ struct SearchButton: View {
       Image(icon: .search)
     }
     .accessibilityLabel("Search")
+  }
+}
+
+/// Hosts Workstream 3's live `SessionWorkbenchView` inside iPad Column 3, maintaining its own
+/// `PanelSummary` subscription and forwarding session actions to the active `SessionScreen`.
+private struct TabletSessionWorkbenchGrid: View {
+  let session: SessionModel
+  let onSelectPanel: (WorkbenchPanel) -> Void
+  @Environment(AppModel.self) private var app
+  @State private var summary = PanelSummary()
+
+  private var projectPath: String? {
+    session.summary?.projectPath ?? session.session?.projectPath ?? session.folder
+  }
+
+  var body: some View {
+    SessionWorkbenchView(
+      session: session,
+      summary: summary,
+      onSelectPanel: { panel in
+        summary.opened(panel)
+        onSelectPanel(panel)
+      },
+      onSideChat: {
+        NotificationCenter.default.post(name: .kettuToggleSideChat, object: nil)
+      },
+      onOutline: {
+        NotificationCenter.default.post(name: .kettuJumpToMessage, object: nil)
+      },
+      onFind: {
+        NotificationCenter.default.post(name: .kettuToggleFind, object: nil)
+      },
+      onInfo: {
+        NotificationCenter.default.post(name: .kettuShowSessionInfo, object: nil)
+      },
+      onOpenMarketplace: {
+        app.open(.marketplace(hostId: session.host.id, tab: .plugins))
+      }
+    )
+    .task(id: "\(session.id):\(session.folder ?? "")") {
+      guard let folder = session.folder, let projectPath else { return }
+      await summary.follow(session.host, folder: folder, projectPath: projectPath, sessionId: session.id)
+    }
   }
 }
