@@ -217,7 +217,7 @@ private struct AddedHostPage: View {
       } else {
         parts.append(String(localized: "Official relay"))
       }
-    case .direct: parts.append(String(localized: "Direct"))
+    case .direct: parts.append(String(localized: "Local network"))
     case .missed, nil: break
     }
     return parts.joined(separator: " · ")

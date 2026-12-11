@@ -480,8 +480,12 @@ private struct OverviewInboxFilters: View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 6) {
         chip(.all, Text("All"), counts[.all] ?? 0)
-        chip(.permissions, Text(LocalizedStringResource("Inbox filter: Permissions", defaultValue: "Permissions")), counts[.permissions] ?? 0)
-        chip(.questions, Text(LocalizedStringResource("Inbox filter: Questions", defaultValue: "Questions")), counts[.questions] ?? 0)
+        chip(
+          .permissions, Text(LocalizedStringResource("Inbox filter: Permissions", defaultValue: "Permissions")),
+          counts[.permissions] ?? 0)
+        chip(
+          .questions, Text(LocalizedStringResource("Inbox filter: Questions", defaultValue: "Questions")),
+          counts[.questions] ?? 0)
         chip(.plans, Text("Plans"), counts[.plans] ?? 0)
       }
       .padding(.horizontal, 20)
@@ -698,11 +702,16 @@ private struct OverviewBatchBar: View {
 struct OverviewInboxRow: View {
   let row: OverviewRow
   @Environment(AppModel.self) private var app
+  @Environment(\.tabletOverviewSelect) private var tabletOverviewSelect
 
   var body: some View {
     let facts = app.overview.facts(row, hostCount: app.hosts.count)
     Button {
-      app.open(.overviewDetail(hostId: row.host.id, parentId: row.node.parentId))
+      if let tabletOverviewSelect {
+        tabletOverviewSelect(row.host.id, row.node.parentId)
+      } else {
+        app.open(.overviewDetail(hostId: row.host.id, parentId: row.node.parentId))
+      }
     } label: {
       HStack(alignment: .top, spacing: 12) {
         OverviewMark(row: row).padding(.top, 1)

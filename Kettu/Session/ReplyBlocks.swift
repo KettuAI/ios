@@ -145,7 +145,8 @@ private enum SvgBackdrop {
     options: [.caseInsensitive]
   )
   private static let darkColorRegex = try? NSRegularExpression(
-    pattern: #"(?:stroke|fill)\s*[:=]\s*["']?(?:#0[0-5a-f0-9]{2,5}|#1[0-5a-f0-9]{2,5}|#2[0-5a-f0-9]{2,5}|#3[0-5a-f0-9]{2,5}|black|rgb\(\s*[0-6]?\d\s*,)"#,
+    pattern:
+      #"(?:stroke|fill)\s*[:=]\s*["']?(?:#0[0-5a-f0-9]{2,5}|#1[0-5a-f0-9]{2,5}|#2[0-5a-f0-9]{2,5}|#3[0-5a-f0-9]{2,5}|black|rgb\(\s*[0-6]?\d\s*,)"#,
     options: [.caseInsensitive]
   )
   private static let lightColorRegex = try? NSRegularExpression(
@@ -512,8 +513,8 @@ struct SvgBlockView: View {
   var body: some View {
     let drawn = BlockRenderer.shared.drawn[key]
     Group {
-      if case .failed = drawn {
-        CodeBlockView(code: code, fence: CodeFence(language: "svg", title: title))
+      if case .failed(let message, _) = drawn {
+        DiagramFailureView(name: "svg", code: code, message: message)
       } else {
         let iconTint = usePaper ? Palette.svgPaperMuted : Palette.threadMuted
         if source {
@@ -574,7 +575,7 @@ struct SvgBlockView: View {
 
   private func share(_ drawn: BlockRenderer.Drawn?, tint: Color) -> some View {
     ShareLink(item: SvgFile(code: code, name: fileName(drawn)), preview: SharePreview(fileName(drawn))) {
-      Image(icon: .download).font(Typography.icon(15))
+      Image(icon: .share).font(Typography.icon(15))
         .foregroundStyle(tint)
         .frame(width: 30, height: 30)
     }

@@ -182,10 +182,12 @@ struct BotChannelConfigSheet: View {
         Text("Needs setup on \(host.displayName)")
           .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
           .foregroundStyle(Palette.ink)
-        Text("Configure \(ch.missingRequiredSettings.joined(separator: ", ")) in this plugin's settings on your computer.")
-          .font(Typography.scaled(12.5, relativeTo: .caption))
-          .foregroundStyle(Palette.ink2)
-          .fixedSize(horizontal: false, vertical: true)
+        Text(
+          "Configure \(ch.missingRequiredSettings.joined(separator: ", ")) in this plugin's settings on your computer."
+        )
+        .font(Typography.scaled(12.5, relativeTo: .caption))
+        .foregroundStyle(Palette.ink2)
+        .fixedSize(horizontal: false, vertical: true)
       }
       .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -483,7 +485,8 @@ struct BotChannelConfigSheet: View {
             .foregroundStyle(Palette.ink3)
             .padding(.horizontal, 9)
             .frame(height: 28)
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.lineStrong, lineWidth: 1))
+            .overlay(
+              RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Palette.lineStrong, lineWidth: 1))
           }
           .buttonStyle(.plain)
           .disabled(!host.state.isConnected || busy)

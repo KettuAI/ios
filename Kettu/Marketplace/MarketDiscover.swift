@@ -123,6 +123,7 @@ enum DiscoverEntry: Identifiable, Hashable {
 struct DiscoverGroup: Identifiable {
   let id: String
   let title: String
+  var subtitle: String? = nil
   let entries: [DiscoverEntry]
   var isFeatured = false
 }
@@ -327,25 +328,52 @@ enum DiscoverCatalog {
     var groups: [DiscoverGroup] = []
     if !featured.isEmpty {
       groups.append(
-        DiscoverGroup(id: "featured", title: String(localized: "Featured"), entries: featured, isFeatured: true))
+        DiscoverGroup(
+          id: "featured",
+          title: String(localized: "Featured"),
+          subtitle: String(localized: "Picked by the Kettu team this week"),
+          entries: featured,
+          isFeatured: true))
     }
     if !development.isEmpty {
-      groups.append(DiscoverGroup(id: "development", title: String(localized: "Development"), entries: development))
+      groups.append(
+        DiscoverGroup(
+          id: "development",
+          title: String(localized: "Development"),
+          subtitle: String(localized: "Code, pull requests, issues, and testing"),
+          entries: development))
     }
     if !design.isEmpty {
-      groups.append(DiscoverGroup(id: "design", title: String(localized: "Design"), entries: design))
+      groups.append(
+        DiscoverGroup(
+          id: "design",
+          title: String(localized: "Design"),
+          subtitle: String(localized: "Interfaces, prototypes, and visual assets"),
+          entries: design))
     }
     if !docsAndData.isEmpty {
       groups.append(
-        DiscoverGroup(id: "docs-data", title: String(localized: "Documents and data"), entries: docsAndData))
+        DiscoverGroup(
+          id: "docs-data",
+          title: String(localized: "Documents and data"),
+          subtitle: String(localized: "Docs, spreadsheets, databases, and notes"),
+          entries: docsAndData))
     }
     if !botsAndAlerts.isEmpty {
       groups.append(
-        DiscoverGroup(id: "bots-alerts", title: String(localized: "Bots and alerts"), entries: botsAndAlerts))
+        DiscoverGroup(
+          id: "bots-alerts",
+          title: String(localized: "Bots and alerts"),
+          subtitle: String(localized: "Reach your Bots from the chat apps you already use"),
+          entries: botsAndAlerts))
     }
     if !community.isEmpty {
       groups.append(
-        DiscoverGroup(id: "community", title: String(localized: "From the community"), entries: community))
+        DiscoverGroup(
+          id: "community",
+          title: String(localized: "From the community"),
+          subtitle: String(localized: "Published by people who use Kettu"),
+          entries: community))
     }
     return groups
   }
@@ -431,7 +459,12 @@ enum DiscoverCatalog {
       groups.append(DiscoverGroup(id: "official", title: officialTitle, entries: official))
     }
     if !community.isEmpty {
-      groups.append(DiscoverGroup(id: "community", title: communityTitle, entries: community))
+      groups.append(
+        DiscoverGroup(
+          id: "community",
+          title: communityTitle,
+          subtitle: String(localized: "Published by people who use Kettu"),
+          entries: community))
     }
     return groups
   }
@@ -459,7 +492,11 @@ enum DiscoverCatalog {
     }
     if !community.isEmpty {
       groups.append(
-        DiscoverGroup(id: "skills-community", title: String(localized: "From the community"), entries: community))
+        DiscoverGroup(
+          id: "skills-community",
+          title: String(localized: "From the community"),
+          subtitle: String(localized: "Published by people who use Kettu"),
+          entries: community))
     }
     return groups
   }
@@ -475,15 +512,32 @@ enum DiscoverCatalog {
         case "data", "productivity": String(localized: "Documents and data")
         default: String(localized: "More servers")
         }
+      let subtitle: String? =
+        switch section.id {
+        case "featured": String(localized: "Picked by the Kettu team this week")
+        case "development": String(localized: "Code, pull requests, issues, and testing")
+        case "design": String(localized: "Interfaces, prototypes, and visual assets")
+        case "data", "productivity": String(localized: "Docs, spreadsheets, databases, and notes")
+        default: nil
+        }
       groups.append(
-        DiscoverGroup(id: "mcp-\(section.id)", title: title, entries: section.items.map(DiscoverEntry.server)))
+        DiscoverGroup(
+          id: "mcp-\(section.id)",
+          title: title,
+          subtitle: subtitle,
+          entries: section.items.map(DiscoverEntry.server),
+          isFeatured: section.id == "featured"))
     }
     let communityServers = combinedCommunityItems(model: model)
       .filter { $0.kind == "mcp-server" }
       .map(DiscoverEntry.community)
     if !communityServers.isEmpty {
       groups.append(
-        DiscoverGroup(id: "mcp-community", title: String(localized: "From the community"), entries: communityServers))
+        DiscoverGroup(
+          id: "mcp-community",
+          title: String(localized: "From the community"),
+          subtitle: String(localized: "Published by people who use Kettu"),
+          entries: communityServers))
     }
     return groups
   }
@@ -629,7 +683,11 @@ private struct DiscoverGroupSection: View {
         DiscoverEntryLink(model: model, entry: entry, hideKind: hideKind, sheet: $sheet)
       }
     } header: {
-      MarketGroupHeader(title: Text(verbatim: group.title), count: group.entries.count) {
+      MarketGroupHeader(
+        title: Text(verbatim: group.title),
+        count: group.isFeatured ? nil : group.entries.count,
+        subtitle: group.subtitle.map { Text(verbatim: $0) }
+      ) {
         if showSeeAll {
           NavigationLink {
             MarketDiscoverGroupPage(model: model, group: group, hideKind: hideKind)

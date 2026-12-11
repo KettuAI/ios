@@ -72,10 +72,15 @@ struct SubagentList: View {
     let listed = Self.listed(subagents, showFinished: showFinished)
     let running = listed.count(where: \.working)
     VStack(alignment: .leading, spacing: 0) {
-      HStack {
+      HStack(spacing: 6) {
         Text("Sub-agents of this session").fontWeight(.medium)
         Spacer(minLength: 8)
-        if running > 0 { Text("\(running) running").monospacedDigit() }
+        if running > 0 {
+          HStack(spacing: 5) {
+            DotMatrix(phase: .chase, size: 11, tint: Palette.fox, live: host.state.isConnected)
+            Text("\(running) running").monospacedDigit()
+          }
+        }
       }
       .font(.subheadline)
       .foregroundStyle(.secondary)

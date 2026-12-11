@@ -547,16 +547,52 @@ private struct HomeBotPeek: View {
   }
 }
 
-/// 首页与 Bots 主列表共用的 66pt 白纸平铺紧凑 Bot 行（对齐帧 01 / 02 / 03）：
-/// - 44pt 折纸头像 + 右下状态圆点；
-/// - 第 1 行：名称 + 最多 2 枚极简灰底微点渠道标签 + 相对时间；
-/// - 第 2 行：状态副标题 + 审批红点徽标或狐狸橙 `DotMatrix`；
-/// - 第 3 行：直显受管项目范围（`host · 📁 proj1, proj2` 或 `host · Any project`）。
+/// Device-local pinned Bot set (`hostId/botId` lines) and Bots list sort mode.
+enum BotPinStore {
+  static let pinsKey = "botsListPinnedIds"
+  static let sortKey = "botsListSortMode"
+
+  static func pinnedSet(from saved: String) -> Set<String> {
+    Set(saved.split(separator: "\n").map(String.init).filter { !$0.isEmpty })
+  }
+
+  static func toggle(_ id: String, saved: String) -> String {
+    var list = saved.split(separator: "\n").map(String.init).filter { !$0.isEmpty }
+    if let idx = list.firstIndex(of: id) {
+      list.remove(at: idx)
+    } else {
+      list.insert(id, at: 0)
+    }
+    return list.joined(separator: "\n")
+  }
+}
+
+enum BotListSortMode: String, CaseIterable, Identifiable {
+  case lastConversation
+  case statusPriority
+
+  var id: String { rawValue }
+
+  var title: LocalizedStringKey {
+    switch self {
+    case .lastConversation: "Last conversation"
+    case .statusPriority: "Status priority"
+    }
+  }
+}
+
+/// 首页与 Bots 主列表共用的 66pt 白纸平铺紧凑 Bot 行（对齐帧 01 / 02 / 03 / g8-bots-list）：
+/// - 44pt 折纸头像 + 右上/右下角标（等待橙点 / 在做三点 / 做完绿勾 / 暂停灰标 / 离线电脑标）；
+/// - 第 1 行：名称 + 置顶图钉 + 最多 2 枚渠道标 + 相对时间；
+/// - 第 2 行：状态副标题（Needs approval 橙 / Working 绿 / Done & Paused & Offline 灰）；
+/// - 第 3 行：系统图标 + 宿主机名 + 受管项目范围。
 struct BotCompactRow: View {
   let host: HostModel
   let bot: BotView
   /// 在 Bots 主列表中在项目名前附带蓝色小文件夹标，首页中保持更轻盈文字。
   var showFolderIcon: Bool = true
+  var isPinned: Bool = false
+  var onTogglePin: (() -> Void)? = nil
   var onEdit: (() -> Void)? = nil
   var onEditProjects: (() -> Void)? = nil
   @Environment(AppModel.self) private var app
@@ -564,11 +600,10 @@ struct BotCompactRow: View {
   var body: some View {
     let requests = host.requests(forBot: bot.id)
     let channels = BotDisplay.activeChannels(for: bot, allChannels: host.botChannels)
-    let subtitle = BotDisplay.contactSubtitle(for: bot, requests: requests)
+    let subtitle = rowSubtitle(requests: requests)
     let needsCount = max(bot.needsYouCount, host.waitingBotWorkCount(for: bot.id))
     let isWorking = bot.activeCount > 0 || bot.status == .running
     let scope = BotDisplay.managedProjectsSummary(for: bot, host: host)
-    let hasConnectedChannel = channels.contains { $0.state == .connected }
 
     Button {
       app.open(BotRef(hostId: host.id, botId: bot.id))
@@ -578,33 +613,69 @@ struct BotCompactRow: View {
           avatar: bot.avatar,
           size: 44,
           status: needsCount > 0 ? .needsYou : bot.status,
-          unread: bot.unread,
+          unread: false,
           isPrivate: bot.isPrivate,
           offline: host.isOffline,
           host: host,
           botId: bot.id,
           fallbackName: bot.name,
           ground: Palette.app,
-          showReadyDot: hasConnectedChannel && !bot.paused && host.state.isConnected
+          showStatusDot: false
         )
+        .grayscale(bot.paused ? 1 : 0)
+        .opacity(host.isOffline ? 0.55 : (bot.paused ? 0.72 : 1))
+        .overlay(alignment: .topTrailing) {
+          if needsCount > 0 {
+            AskDot(size: 11, ground: Palette.app).offset(x: 4, y: -4)
+          }
+        }
+        .overlay(alignment: .bottomTrailing) {
+          if isWorking && !host.isOffline {
+            TypingBadge(live: host.state.isConnected).offset(x: 5, y: 4)
+          } else if bot.paused {
+            avatarCornerBadge {
+              Image(icon: .pause)
+                .font(Typography.icon(9.5, .bold))
+                .foregroundStyle(Palette.ink3)
+            }
+          } else if host.isOffline {
+            avatarCornerBadge {
+              HostIcon(host.info, size: 10, relativeTo: .caption2)
+                .foregroundStyle(Palette.ink2)
+            }
+          } else if bot.unread {
+            avatarCornerBadge {
+              Image(icon: .check)
+                .font(Typography.icon(10, .bold))
+                .foregroundStyle(Palette.ok)
+            }
+          }
+        }
 
         VStack(alignment: .leading, spacing: 2.5) {
-          // 第 1 行：名称 + 极简微点渠道标 + 最近时间
-          HStack(alignment: .center, spacing: 6) {
+          // 第 1 行：名称 + 置顶图钉 + 渠道标 + 最近时间
+          HStack(alignment: .center, spacing: 5) {
             Text(verbatim: bot.name)
               .font(Typography.scaled(15.5, .semibold, relativeTo: .callout))
               .foregroundStyle(Palette.ink)
               .lineLimit(1)
 
+            if isPinned {
+              Image(icon: .pin)
+                .font(Typography.icon(11.5))
+                .foregroundStyle(Palette.ink3)
+                .fixedSize()
+            }
+
             ForEach(channels.prefix(2)) { ch in
-              BotChannelMicroTag(channel: ch)
+              BotPluginIconTile(channel: ch, size: 16, cornerRadius: 5)
             }
 
             Spacer(minLength: 4)
 
             if bot.sortTimestamp > 0 {
               TimelineView(.periodic(from: .now, by: 60)) { context in
-                Text(verbatim: RelativeTime.short(bot.sortTimestamp, now: context.date))
+                Text(verbatim: BotV2Labels.shortRowTime(bot.sortTimestamp, now: context.date))
                   .font(Typography.scaled(12, relativeTo: .caption2))
                   .foregroundStyle(Palette.faint)
                   .monospacedDigit()
@@ -613,42 +684,21 @@ struct BotCompactRow: View {
             }
           }
 
-          // 第 2 行：状态副标题 + 审批红标或运行点阵
-          HStack(alignment: .center, spacing: 8) {
-            subtitleText(subtitle)
-              .font(Typography.scaled(13.5, relativeTo: .footnote))
-              .foregroundStyle(Palette.ink3)
-              .lineLimit(1)
-              .frame(maxWidth: .infinity, alignment: .leading)
+          // 第 2 行：状态副标题
+          subtitleView(subtitle)
+            .font(Typography.scaled(13.5, relativeTo: .footnote))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            if needsCount > 0 {
-              Text(needsCount, format: .number)
-                .font(Typography.scaled(11.5, .bold, relativeTo: .caption2))
-                .monospacedDigit()
-                .foregroundStyle(.white)
-                .padding(.horizontal, 6)
-                .frame(minWidth: 20, minHeight: 20)
-                .background(Palette.dangerStrong, in: Capsule())
-                .accessibilityLabel(Text("\(needsCount) waiting for approval"))
-            } else if isWorking {
-              DotMatrix(phase: .chase, size: 14)
-                .frame(width: 18, height: 18)
-                .accessibilityLabel(Text("Running"))
-            }
-          }
-
-          // 第 3 行：直显宿主机与受管项目范围
+          // 第 3 行：系统图标 + 宿主机名 + 受管项目范围
           HStack(spacing: 5) {
+            HostIcon(host.info, size: 11, relativeTo: .caption2)
+              .foregroundStyle(Palette.ink3)
+              .fixedSize()
             Text(verbatim: scope.hostName)
               .fixedSize()
             Text(verbatim: "·")
               .fixedSize()
-            if showFolderIcon && !scope.isAny {
-              Image(icon: .folder)
-                .font(Typography.icon(11))
-                .foregroundStyle(Palette.folder)
-                .fixedSize()
-            }
             Text(verbatim: scope.projectsText)
               .lineLimit(1)
           }
@@ -661,10 +711,15 @@ struct BotCompactRow: View {
       .padding(.vertical, 10)
       .frame(minHeight: 66)
       .contentShape(Rectangle())
-      .opacity(host.isOffline ? 0.52 : (bot.paused ? 0.72 : 1))
+      .opacity(host.isOffline ? 0.68 : (bot.paused ? 0.8 : 1))
     }
     .buttonStyle(RowPressStyle())
     .contextMenu {
+      if let onTogglePin {
+        Button(action: onTogglePin) {
+          Label(isPinned ? "Unpin" : "Pin", image: isPinned ? .unpin : .pin)
+        }
+      }
       Button {
         host.setBotPaused(bot.id, paused: !bot.paused)
       } label: {
@@ -687,12 +742,55 @@ struct BotCompactRow: View {
     .accessibilityElement(children: .combine)
   }
 
-  @ViewBuilder private func subtitleText(_ subtitle: (prefix: String?, text: String, attention: Bool)) -> some View {
-    if let prefix = subtitle.prefix {
-      let prefixColor = subtitle.attention ? Palette.att : Palette.ink2
-      Text("\(Text(verbatim: "[\(prefix)]").fontWeight(.semibold).foregroundStyle(prefixColor)) \(subtitle.text)")
+  private func avatarCornerBadge<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    content()
+      .frame(width: 19, height: 19)
+      .raised(.control, in: Circle())
+      .offset(x: 4, y: 4)
+  }
+
+  private func rowSubtitle(requests: [BotRequest]) -> (lead: String?, leadColor: Color, detail: String) {
+    if host.isOffline {
+      if bot.pendingHostCount > 0 {
+        return (
+          nil,
+          Palette.ink3,
+          String(
+            localized: "\(host.displayName) is offline · ^[\(bot.pendingHostCount) job](inflect: true) waits there")
+        )
+      }
+      return (nil, Palette.ink3, String(localized: "\(host.displayName) is offline"))
+    }
+    if bot.paused {
+      let calls = bot.pausedCalls?.count ?? 0
+      if calls > 0 {
+        return (nil, Palette.ink3, String(localized: "Paused · ^[\(calls) call](inflect: true) turned away"))
+      }
+      return (nil, Palette.ink3, String(localized: "Paused"))
+    }
+    let base = BotDisplay.contactSubtitle(for: bot, requests: requests)
+    if let prefix = base.prefix {
+      let color: Color =
+        if base.attention {
+          Palette.att
+        } else if bot.activeCount > 0 || bot.status == .running {
+          Palette.success
+        } else {
+          Palette.ink2
+        }
+      return (prefix, color, base.text)
+    }
+    return (nil, Palette.ink3, base.text)
+  }
+
+  @ViewBuilder private func subtitleView(_ info: (lead: String?, leadColor: Color, detail: String)) -> some View {
+    if let lead = info.lead {
+      Text(
+        "\(Text(verbatim: lead).fontWeight(.medium).foregroundStyle(info.leadColor))\(Text(verbatim: " · \(info.detail)").foregroundStyle(Palette.ink2))"
+      )
     } else {
-      Text(verbatim: subtitle.text)
+      Text(verbatim: info.detail)
+        .foregroundStyle(Palette.ink2)
     }
   }
 }

@@ -114,6 +114,9 @@ struct RequestCard: View {
       case .roleEdit: return wants(Text("update a Bot role"))
       }
     case .botTargetAccess(let e):
+      if e.registerProjectOnly {
+        return wants(Text("register \(e.requestedProjectName ?? e.hostName) as a project"))
+      }
       return wants(Text("access \(e.requestedProjectName ?? e.hostName)"))
     case .botSshAccess(let e):
       return wants(Text("use SSH server \(e.alias.isEmpty ? e.endpoint : e.alias)"))
@@ -261,10 +264,14 @@ struct RequestCard: View {
         RequestWhy(text: Text(verbatim: e.bot.description), lines: 2)
       }
     case .botTargetAccess(let e):
+      let targetNote =
+        e.registerProjectOnly
+        ? "\(e.hostName) · \(String(localized: "Register folder as project"))"
+        : "\(e.hostName) · \(BotV2Labels.grantLevelTitle(e.requestedLevel))"
       RequestResource(
         icon: e.requestedProjectPath == nil ? .computer : .folder,
         name: e.requestedProjectName ?? e.hostName,
-        note: Text(verbatim: "\(e.hostName) · \(BotV2Labels.grantLevelTitle(e.requestedLevel))"))
+        note: Text(verbatim: targetNote))
       if !e.reason.isEmpty {
         RequestWhy(text: Text(verbatim: e.reason), lines: 2)
       }

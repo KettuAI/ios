@@ -25,7 +25,8 @@ struct ProjectPage: View {
   @State private var covered: [HomeNode]?
   @State private var status: GitStatus?
   @State private var importing = false
-  @State private var pickingIcon = false
+  @State private var editingProject = false
+  @State private var askingArchive = false
   @State private var askingRemove = false
   @State private var removing = false
   @State private var failure: String?
@@ -136,13 +137,22 @@ struct ProjectPage: View {
     .sheet(isPresented: $importing) {
       if let project { ImportSessionsSheet(host: host, project: project) }
     }
-    .sheet(isPresented: $pickingIcon) {
-      if let project { ProjectIconPickerSheet(host: host, project: project) }
+    .sheet(isPresented: $editingProject) {
+      if let project { EditProjectSheet(host: host, project: project) { dismiss() } }
     }
     .sheet(isPresented: $showingActiveBots) {
       ProjectBotsAtWorkSheet(host: host, projectName: project?.name ?? String(localized: "Project"), items: botsAtWork)
     }
     .removeProjectConfirmation($askingRemove, host: host, project: project, remove: remove)
+    .alert(
+      Text("Archive \u{201C}\(project?.name ?? "")\u{201D}?"),
+      isPresented: $askingArchive
+    ) {
+      Button("Archive", role: .destructive) { archive() }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text("Its sessions are archived and hidden from Home. The folder on \(host.displayName) stays.")
+    }
     .onAppear {
       onScreen = true
       covered = nil
@@ -352,12 +362,12 @@ struct ProjectPage: View {
         if project != nil {
           Section {
             Button {
-              pickingIcon = true
+              editingProject = true
             } label: {
               Label {
-                Text("Customize icon…")
+                Text("Edit project…")
               } icon: {
-                Image(icon: .paint, tint: menuInk)
+                Image(icon: .edit, tint: menuInk)
               }
             }
             .disabled(!online)
@@ -463,18 +473,24 @@ struct ProjectPage: View {
           Button {
             pushed = .worktrees
           } label: {
-            Label("Worktrees", image: .branch)
+            Label("Worktrees \(worktrees.count)", image: .branch)
           }
         }
         Button {
-          pickingIcon = true
+          editingProject = true
         } label: {
-          Label("Customize icon…", image: .paint)
+          Label("Edit project…", image: .edit)
         }
         .disabled(!online)
       }
       Section {
-        Button("Remove project…", image: .folderRemove, role: .destructive) { askingRemove = true }
+        Button {
+          askingArchive = true
+        } label: {
+          Label("Archive project…", image: .archive)
+        }
+        .disabled(!online)
+        Button("Remove project…", image: .trash, role: .destructive) { askingRemove = true }
           .destructiveMenuIcon()
           .disabled(!online || removing)
       }
@@ -607,6 +623,18 @@ struct ProjectPage: View {
     guard let activePath else { return [:] }
     let live = ProjectRemoval.sessions(host, activePath).filter { !host.isArchived($0.id) }
     return Dictionary(grouping: live.compactMap(\.worktree), by: \.path)
+  }
+
+  private func archive() {
+    guard let project else { return }
+    Task {
+      do {
+        _ = try await host.client.archiveProject(project.path)
+        dismiss()
+      } catch {
+        failure = error.localizedDescription
+      }
+    }
   }
 
   private func remove() {
@@ -803,26 +831,26 @@ private struct ProjectBotsAtWorkSheet: View {
                   } label: {
                     Text("Open \(item.bot.name)")
                   }
-                  .buttonStyle(.quiet(.small))
+                  .buttonStyle(.primary(.small))
                 }
               }
               .padding(.vertical, 4)
             }
-          } header: {
-            Text("Bots active in \(projectName)")
           } footer: {
             Text("Bot work sessions are read-only. Tell the Bot from its page or the session footer to steer.")
           }
         }
       }
-      .navigationTitle("Active Bots")
+      .navigationTitle("Bots active in \(projectName)")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
+        ToolbarItem(placement: .confirmationAction) {
           Button("Done") { dismiss() }
+            .fontWeight(.semibold)
         }
       }
     }
     .presentationDetents([.medium, .large])
+    .kettuSheet(desk: true)
   }
 }

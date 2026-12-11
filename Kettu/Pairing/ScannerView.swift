@@ -48,7 +48,7 @@ struct ScannerView: View {
         model.read(submitted)
       }
     } message: {
-      Text("Enter the 8-character code or pairing link shown in Add a device or `kettu pair`.")
+      Text("Enter the 8-character code or pairing link shown in Add device or `kettu pair`.")
     }
   }
 
@@ -100,8 +100,8 @@ struct ScannerView: View {
         if camera == .denied || camera == .unsupported {
           Text(
             camera == .denied
-              ? "Kettu may not use the camera. Allow it in Settings › Apps › Kettu, or paste the link from Add a device instead."
-              : "This device has no camera that can read the code, so paste the link from Add a device instead."
+              ? "Kettu may not use the camera. Allow it in Settings › Apps › Kettu, or paste the link from Add device instead."
+              : "This device has no camera that can read the code, so paste the link from Add device instead."
           )
           .font(.subheadline)
           .foregroundStyle(ViewerPalette.secondary)
@@ -170,7 +170,7 @@ private struct CodePath: View {
       Image(icon: .chevronRight).font(Typography.icon(13)).opacity(0.7)
       Text("Remote access")
       Image(icon: .chevronRight).font(Typography.icon(13)).opacity(0.7)
-      Text("Add a device")
+      Text("Add device")
     }
     .font(.footnote)
     .lineLimit(1)

@@ -243,13 +243,16 @@ public actor RemoteChannel: HostChannel {
     case response(deflated: Bool)
   }
 
-  /// A stream of a result on its way.
+  /// A stream of a result on its way. `size` is nil for unknown-length streams (e.g. live ZIP archives).
   private struct Download {
     let call: Int
-    let size: Int
+    let size: Int?
     var kind: DownloadKind = .field
     var data = Data()
   }
+
+  /// Upper bound for unknown-length streams over Control Lane (512 MiB) to guard device memory.
+  static let maxUnknownStreamBytes = 512 * 1024 * 1024
 
   /// The data of a bytes message that fills one frame, as the hosts send their streams.
   static let bytesPerFrame = NoiseChannel.maxPayload - 4
@@ -2329,7 +2332,9 @@ public actor RemoteChannel: HostChannel {
     // Bytes of a stream given up may still be on their way.
     guard downloads[stream] != nil else { return }
     downloads[stream]!.data.append(data)
-    guard let download = downloads[stream], download.data.count > download.size else { return }
+    guard let download = downloads[stream] else { return }
+    let limit = download.size ?? Self.maxUnknownStreamBytes
+    guard download.data.count > limit else { return }
     downloads[stream] = nil
     calls[download.call]?.waiting.remove(stream)
     sendJSON(Self.cancelling(stream))
@@ -2339,7 +2344,9 @@ public actor RemoteChannel: HostChannel {
   private func ended(_ stream: UInt32) {
     guard let download = downloads.removeValue(forKey: stream) else { return }
     calls[download.call]?.waiting.remove(stream)
-    guard download.data.count == download.size else { return finish(download.call, .failure(Self.brokenStream)) }
+    if let expected = download.size, download.data.count != expected {
+      return finish(download.call, .failure(Self.brokenStream))
+    }
     switch download.kind {
     case .field:
       calls[download.call]?.received[stream] = download.data
@@ -2425,8 +2432,8 @@ public actor RemoteChannel: HostChannel {
     }
   }
 
-  /// A result's streams, `{"$stream": id, "size": n}` where a binary value goes.
-  private static func streamRefs(in value: JSONValue) -> [(stream: UInt32, size: Int)] {
+  /// A result's streams, `{"$stream": id, "size": n}` (or `{"$stream": id}` when length is unknown) where a binary value goes.
+  private static func streamRefs(in value: JSONValue) -> [(stream: UInt32, size: Int?)] {
     switch value {
     case .object(let object):
       if let ref = streamRef(object) { return [ref] }
@@ -2436,10 +2443,10 @@ public actor RemoteChannel: HostChannel {
     }
   }
 
-  private static func streamRef(_ object: JSONObject) -> (stream: UInt32, size: Int)? {
-    guard object.count == 2, let stream = streamId(object["$stream"]), let size = object["size"]?.intValue,
-      size >= 0
-    else { return nil }
+  private static func streamRef(_ object: JSONObject) -> (stream: UInt32, size: Int?)? {
+    guard let stream = streamId(object["$stream"]) else { return nil }
+    if object.count == 1 { return (stream, nil) }
+    guard object.count == 2, let size = object["size"]?.intValue, size >= 0 else { return nil }
     return (stream, size)
   }
 

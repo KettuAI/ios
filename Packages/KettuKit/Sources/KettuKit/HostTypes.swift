@@ -218,7 +218,15 @@ public struct SessionActivity: Codable, Hashable, Sendable {
 /// What only a prepared session carries: its options as its agent reports them.
 public struct PreparedInfo: Codable, Hashable, Sendable {
   public var config: [ConfigOption]
+  /// The slash commands its agent reported; nil on older hosts.
+  public var commands: [SlashCommand]?
   public var openedAt: Double
+
+  public init(config: [ConfigOption], commands: [SlashCommand]? = nil, openedAt: Double) {
+    self.config = config
+    self.commands = commands
+    self.openedAt = openedAt
+  }
 }
 
 /// The title a session goes by: the list's, which carries the user's rename over the agent's own,
@@ -280,6 +288,10 @@ public struct Project: Codable, Hashable, Sendable, Identifiable {
   /// The project folder, the repositories in it and the added folders; nil on older hosts and
   /// until the host has looked.
   public var repositories: [ProjectRepository]?
+  /// Relative paths of discovered child repositories excluded by the user; nil when none.
+  public var ignoreRepositories: [String]?
+  /// Subset of `folders` whose directories do not currently exist on disk; nil when none.
+  public var missingFolders: [String]?
 
   public var id: String { path }
 
@@ -300,7 +312,9 @@ public struct Project: Codable, Hashable, Sendable, Identifiable {
     movable: Bool = false,
     sessionSort: SessionSort? = nil,
     sessionOrder: [String]? = nil,
-    repositories: [ProjectRepository]? = nil
+    repositories: [ProjectRepository]? = nil,
+    ignoreRepositories: [String]? = nil,
+    missingFolders: [String]? = nil
   ) {
     self.path = path
     self.name = name
@@ -316,11 +330,13 @@ public struct Project: Codable, Hashable, Sendable, Identifiable {
     self.sessionSort = sessionSort
     self.sessionOrder = sessionOrder
     self.repositories = repositories
+    self.ignoreRepositories = ignoreRepositories
+    self.missingFolders = missingFolders
   }
 
   private enum CodingKeys: String, CodingKey {
     case path, name, customName, icon, folders, missing, lastOpenedAt, pinnedAt, archivedAt, order, sessionSort
-    case sessionOrder, repositories
+    case sessionOrder, repositories, ignoreRepositories, missingFolders
   }
 
   public init(from decoder: any Decoder) throws {
@@ -344,6 +360,8 @@ public struct Project: Codable, Hashable, Sendable, Identifiable {
     sessionSort = try? container.decodeIfPresent(SessionSort.self, forKey: .sessionSort)
     sessionOrder = try? container.decodeIfPresent([String].self, forKey: .sessionOrder)
     repositories = try? container.decodeIfPresent([ProjectRepository].self, forKey: .repositories)
+    ignoreRepositories = try? container.decodeIfPresent([String].self, forKey: .ignoreRepositories)
+    missingFolders = try? container.decodeIfPresent([String].self, forKey: .missingFolders)
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -365,6 +383,8 @@ public struct Project: Codable, Hashable, Sendable, Identifiable {
     try container.encodeIfPresent(sessionSort, forKey: .sessionSort)
     try container.encodeIfPresent(sessionOrder, forKey: .sessionOrder)
     try container.encodeIfPresent(repositories, forKey: .repositories)
+    try container.encodeIfPresent(ignoreRepositories, forKey: .ignoreRepositories)
+    try container.encodeIfPresent(missingFolders, forKey: .missingFolders)
   }
 }
 
