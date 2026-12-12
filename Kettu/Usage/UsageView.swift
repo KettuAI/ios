@@ -51,7 +51,8 @@ struct UsageView: View {
           content(hosts, names: names)
         }
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: inSplitLayout ? 820 : .infinity, alignment: .leading)
+      .frame(maxWidth: .infinity)
       .padding(.bottom, 24)
     }
     .scrollPosition($position)

@@ -27,9 +27,9 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
   func application(
     _ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?
   ) -> UIInterfaceOrientationMask {
-    // iPad 全方向可用；iPhone 仅在 Artifact 查看器等显式解锁场景支持横屏，其余页面保持竖屏。
-    if UIDevice.current.userInterfaceIdiom == .pad { return .all }
-    return OrientationLock.allowed
+    // Allow all orientations on iPad and unfolded dual-screen phones (iPhone Duo inner display);
+    // keep compact phones portrait-locked unless an explicit landscape viewer is active.
+    OrientationLock.supportedOrientations(for: window)
   }
 
   func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
