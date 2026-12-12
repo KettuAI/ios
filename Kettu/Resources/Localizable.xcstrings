@@ -58104,6 +58104,16 @@
         }
       }
     },
+    "Session menu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话菜单"
+          }
+        }
+      }
+    },
     "Session permission mode": {
       "localizations": {
         "zh-Hans": {
