@@ -348,8 +348,15 @@ private struct DiagramViewer: View {
   let title: Text
   var paperBackdrop = false
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var command: ZoomCommand?
   @State private var source = false
+  @State private var saving = false
+  @State private var saved = false
+  @State private var savedResetTask: Task<Void, Never>?
+  @State private var photoToast: MarketToast?
+  @State private var photoPermissionDenied = false
+  @State private var saveError: String?
 
   var body: some View {
     NavigationStack {
@@ -385,21 +392,73 @@ private struct DiagramViewer: View {
           ) {
             source.toggle()
           }
+          if !source {
+            Button {
+              Task { await saveToPhotos() }
+            } label: {
+              if saving {
+                ProgressView()
+              } else if saved {
+                Image(icon: .check)
+                  .foregroundStyle(Palette.online)
+              } else {
+                Image(icon: .download)
+              }
+            }
+            .disabled(saving)
+            .accessibilityLabel(saved ? Text("Saved to Photos") : Text("Save to Photos"))
+          }
           ShareLink(item: Image(uiImage: image), preview: SharePreview(title, image: Image(uiImage: image)))
         }
       }
       .overlay(alignment: .bottom) {
-        if !source {
-          HStack(spacing: 4) {
-            zoomButton(.zoomOut, Text("Zoom out"), .zoomOut)
-            zoomButton(.zoomIn, Text("Zoom in"), .zoomIn)
-            zoomButton(.expand, Text("Fit"), .fit)
+        VStack(spacing: 10) {
+          if let photoToast {
+            MarketToastView(toast: photoToast) { self.photoToast = nil }
+              .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
           }
-          .padding(.horizontal, 8)
-          .kettuGlass(in: Capsule())
-          .padding(.bottom, 12)
+          if !source {
+            HStack(spacing: 4) {
+              zoomButton(.zoomOut, Text("Zoom out"), .zoomOut)
+              zoomButton(.zoomIn, Text("Zoom in"), .zoomIn)
+              zoomButton(.expand, Text("Fit"), .fit)
+            }
+            .padding(.horizontal, 8)
+            .kettuGlass(in: Capsule())
+          }
         }
+        .padding(.bottom, 12)
+        .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: photoToast?.id)
       }
+      .failureAlert($saveError)
+      .photosPermissionAlert($photoPermissionDenied)
+      .onDisappear {
+        savedResetTask?.cancel()
+        savedResetTask = nil
+      }
+    }
+  }
+
+  private func saveToPhotos() async {
+    guard !saving else { return }
+    saving = true
+    defer { saving = false }
+    do {
+      try await PhotoSaver.save(image: image)
+      UINotificationFeedbackGenerator().notificationOccurred(.success)
+      saved = true
+      photoToast = MarketToast(text: String(localized: "Saved to Photos"), ok: true)
+      savedResetTask?.cancel()
+      savedResetTask = Task {
+        try? await Task.sleep(for: .seconds(1.8))
+        guard !Task.isCancelled else { return }
+        saved = false
+      }
+    } catch is CancellationError {
+    } catch PhotoSaver.Failure.denied {
+      photoPermissionDenied = true
+    } catch {
+      saveError = error.localizedDescription
     }
   }
 

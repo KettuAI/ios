@@ -47900,6 +47900,16 @@
         }
       }
     },
+    "Photos access needed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要照片访问权限"
+          }
+        }
+      }
+    },
     "Photos are cropped to a square and stored on %@.": {
       "localizations": {
         "zh-Hans": {
@@ -55986,6 +55996,16 @@
         }
       }
     },
+    "Save to Photos": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存到照片"
+          }
+        }
+      }
+    },
     "Save your webhook token": {
       "localizations": {
         "zh-Hans": {
@@ -56102,6 +56122,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已保存到 Bot 记忆"
+          }
+        }
+      }
+    },
+    "Saved to Photos": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存到照片"
           }
         }
       }
