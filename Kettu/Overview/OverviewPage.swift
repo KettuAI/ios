@@ -16,7 +16,7 @@ struct OverviewPage: View {
 
   /// Aligns with the floating tab bar 26pt from screen bottom on iOS 26+, or 8pt above safe area on iOS 18.
   private var overviewBarBottomPadding: CGFloat {
-    if #available(iOS 26.0, *) { 26 - bottomInset } else { 8 }
+    if #available(iOS 26.0, *) { max(0, 26 - bottomInset) } else { 8 }
   }
 
   var body: some View {

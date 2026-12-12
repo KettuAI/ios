@@ -31,6 +31,7 @@ struct ScannerView: View {
     .overlay { guide }
     .overlay(alignment: .bottom) { bottomBar }
     .environment(\.colorScheme, .dark)
+    .kettuVerticalBarDisabled()
     .task { camera = await CameraAccess.request() }
     .onChange(of: torch) { Torch.set(torch) }
     .onDisappear { if torch { Torch.set(false) } }
@@ -112,9 +113,15 @@ struct ScannerView: View {
       }
       .foregroundStyle(ViewerPalette.text)
       .padding(.horizontal, 28)
+      .padding(.leading, proxy.safeAreaInsets.leading)
+      .padding(.trailing, proxy.safeAreaInsets.trailing)
       .frame(maxWidth: 480)
       .frame(maxWidth: .infinity)
-      .offset(y: camera == .ready ? ScanFrame.frame(in: proxy.size).maxY + 30 : proxy.size.height * 0.3)
+      .offset(
+        y: camera == .ready
+          ? ScanFrame.frame(in: proxy.size).maxY + (proxy.size.height < 740 ? 16 : 30)
+          : proxy.size.height * (proxy.size.height < 740 ? 0.24 : 0.3)
+      )
     }
     .ignoresSafeArea()
   }
@@ -203,8 +210,10 @@ private enum Torch {
 private struct ScanFrame: View {
   /// Where the frame sits on a screen of `size`, safe areas included.
   static func frame(in size: CGSize) -> CGRect {
-    let side = min(size.width * 0.62, 280)
-    return CGRect(x: (size.width - side) / 2, y: size.height * 0.45 - side / 2, width: side, height: side)
+    let short = size.height < 740
+    let side = min(size.width * 0.62, size.height * (short ? 0.34 : 0.42), 280)
+    let centerY = size.height * (short ? 0.36 : 0.45)
+    return CGRect(x: (size.width - side) / 2, y: centerY - side / 2, width: side, height: side)
   }
 
   var body: some View {

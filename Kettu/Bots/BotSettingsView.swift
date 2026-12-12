@@ -471,7 +471,7 @@ private struct BotIdentityEditorSheet: View {
         }
       }
     }
-    .presentationDetents([.medium])
+    .presentationDetents([.medium, .large])
   }
 }
 

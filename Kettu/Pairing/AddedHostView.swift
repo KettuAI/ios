@@ -114,6 +114,8 @@ private struct AddedHostPage: View {
           .buttonStyle(.primary(.large, fill: true))
         }
         .padding(.top, stage)
+        .padding(.leading, proxy.safeAreaInsets.leading)
+        .padding(.trailing, proxy.safeAreaInsets.trailing)
         .padding(.bottom, editing ? 0 : proxy.safeAreaInsets.bottom)
       }
       .ignoresSafeArea(.container)
