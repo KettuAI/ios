@@ -7,6 +7,7 @@ import SwiftUI
 struct HomeView: View {
   @Environment(AppModel.self) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
   @AppStorage(HomeBotsStripStorage.collapsedKey) private var botsCollapsed = false
   @State private var runs = RunLines()
   /// Home's reads of running sessions stop while another page covers it, so they do not hold up
@@ -106,7 +107,7 @@ struct HomeView: View {
             .padding(.top, 8)
             .padding(.bottom, 4)
         }
-        if inSplitLayout {
+        if inSplitLayout && !splitSidebarDocked {
           HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
         }
         HomeGreeting(line: greetingLine(nodes: nodes, running: groups.running), chosen: filtered)
@@ -459,6 +460,7 @@ struct HomeView: View {
 private struct HomeBars: ViewModifier {
   @Environment(AppModel.self) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
 
   func body(content: Content) -> some View {
     if inSplitLayout {
@@ -468,41 +470,19 @@ private struct HomeBars: ViewModifier {
         .toolbar {
           ToolbarItem(placement: .principal) { Text(verbatim: "") }
           AccountToolbarItem()
-          ToolbarItem(placement: .topBarTrailing) {
-            let badge = OverviewBadgeState.resolve(
-              waitingCount: app.requests.items(in: app).count,
-              readyCount: OverviewRow.readyCount(app.hosts))
-            Button {
-              app.open(.overview)
-            } label: {
-              Image(icon: .overview)
-                .overlay(alignment: .topTrailing) {
-                  switch badge {
-                  case .waiting(let count):
-                    CountBadge(count: count, style: .attention)
-                      .fixedSize()
-                      .offset(x: 8, y: -6)
-                      .allowsHitTesting(false)
-                  case .ready(let count):
-                    CountBadge(count: count, style: .muted)
-                      .fixedSize()
-                      .offset(x: 8, y: -6)
-                      .allowsHitTesting(false)
-                  case .hidden:
-                    EmptyView()
-                  }
-                }
+          if !splitSidebarDocked {
+            ToolbarItem(placement: .topBarTrailing) {
+              OverviewButton()
             }
-            .accessibilityLabel("Overview")
-            .accessibilityValue(badge.displayText.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
-          }
-          ToolbarItem(placement: .topBarTrailing) {
-            Button {
-              app.open(.search)
-            } label: {
-              Image(icon: .search)
+            .kettuSharedBackgroundHidden()
+            ToolbarItem(placement: .topBarTrailing) {
+              Button {
+                app.open(.search)
+              } label: {
+                Image(icon: .search)
+              }
+              .accessibilityLabel("Search")
             }
-            .accessibilityLabel("Search")
           }
         }
     } else {

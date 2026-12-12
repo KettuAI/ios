@@ -121,7 +121,7 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
 
 /// The Overview's glass button: solid `attDot` pill with waiting requests across all hosts,
 /// falling back to a gray ready count when nothing waits.
-private struct OverviewButton: View {
+struct OverviewButton: View {
   @Environment(AppModel.self) private var app
 
   var body: some View {
@@ -132,9 +132,9 @@ private struct OverviewButton: View {
       .overlay(alignment: .topTrailing) {
         switch badge {
         case .waiting(let count):
-          CountBadge(count: count, style: .attention).offset(x: 3, y: -3).allowsHitTesting(false)
+          ToolbarCountBadge(count: count, style: .attention)
         case .ready(let count):
-          CountBadge(count: count, style: .muted).offset(x: 3, y: -3).allowsHitTesting(false)
+          ToolbarCountBadge(count: count, style: .muted)
         case .hidden:
           EmptyView()
         }
@@ -184,6 +184,8 @@ struct ComputerScope: View {
       } else {
         Image(icon: .layers).font(Typography.icon(17))
         Text("All")
+          .lineLimit(1)
+          .fixedSize(horizontal: true, vertical: false)
       }
       Image(icon: .chevronDown).font(Typography.icon(14)).foregroundStyle(Palette.ink3)
     }
@@ -192,6 +194,7 @@ struct ComputerScope: View {
     .padding(.leading, 10)
     .padding(.trailing, 12)
     .frame(height: 38)
+    .fixedSize(horizontal: true, vertical: false)
     .contentShape(Capsule())
     .kettuGlass(in: Capsule(), interactive: true)
   }

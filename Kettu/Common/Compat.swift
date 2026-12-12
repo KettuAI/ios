@@ -128,6 +128,21 @@ extension View {
   func kettuOnVerticalBarEdgeChange(_ action: @escaping (SessionVerticalBarEdge?) -> Void) -> some View {
     modifier(KettuVerticalBarEdgeObserver(action: action))
   }
+
+  /// Opts full-screen custom-chrome surfaces (such as media viewers and the QR scanner) out of
+  /// iOS 27.1+'s side vertical bar on compact outer displays so horizontal controls remain intact.
+  @ViewBuilder
+  func kettuVerticalBarDisabled() -> some View {
+    #if compiler(>=6.4.1)
+      if #available(iOS 27.1, *) {
+        toolbarVerticalBehavior(.disabled)
+      } else {
+        self
+      }
+    #else
+      self
+    #endif
+  }
 }
 
 private struct KettuVerticalBarEdgeObserver: ViewModifier {

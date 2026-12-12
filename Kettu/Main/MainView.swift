@@ -133,6 +133,7 @@ enum AppRoute: Hashable {
 struct MainView: View {
   @Environment(AppModel.self) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
+  @State private var hasSyncedSizeClass = false
 
   var body: some View {
     @Bindable var app = app
@@ -185,7 +186,13 @@ struct MainView: View {
     .onChange(of: app.lock.locked) { showOpenedPairing() }
     .onChange(of: sizeClass, initial: true) {
       let isRegular = sizeClass == .regular
-      if app.regular != isRegular { app.regular = isRegular }
+      if hasSyncedSizeClass {
+        app.adaptNavigation(toRegular: isRegular)
+        OrientationLock.refreshSupportedOrientations()
+      } else {
+        hasSyncedSizeClass = true
+        if app.regular != isRegular { app.regular = isRegular }
+      }
     }
     .onChange(of: sharedKey, initial: true) { openShared() }
     .alert(
@@ -548,20 +555,28 @@ enum SidebarItem: Hashable {
   case session(SessionRef)
 }
 
-/// Adaptive 3-column iPad shell (`g14-tablet`):
-/// - Wide landscape (`>= 1024pt`): Sidebar (320pt Home / 360pt You) + Detail (Column 2) + Workbench/Tool (402pt Column 3).
-/// - Portrait / half split (`< 1024pt`): Collapsible slide-over sidebar + floating trailing Workbench card above the composer.
+/// Adaptive 2- and 3-column shell (`g14-tablet`) for iPad and unfolded iPhone Duo:
+/// - Wide landscape (`>= 1100pt`): Sidebar (320pt Home / 360pt You) + Detail + Workbench (402pt) all docked.
+/// - Medium regular (`820..<1100pt`, e.g. unfolded iPhone Duo landscape 951pt / iPad 11" portrait 834pt):
+///   2-column docked layout — Sidebar (296pt / 320pt) + Detail, automatically yielding the sidebar when
+///   Workbench (360pt) docks beside Detail so the center pane stays spacious.
+/// - Compact regular (`< 820pt`, e.g. unfolded iPhone Duo portrait 669pt / iPad half split):
+///   Collapsible slide-over drawer sidebar + floating trailing Workbench card.
 /// - Artifact viewer: automatically expands full-screen, restoring sidebar and Workbench on exit.
 private struct SplitMain: View {
   @Environment(AppModel.self) private var app
   @State private var workbench = TabletWorkbenchState()
+  @State private var sidebarToggle = SplitSidebarToggle()
   @State private var showingYou = false
   @State private var sidebarOpenWide = true
   @State private var sidebarOpenCompact = false
   @State private var showingShortcuts = false
   @State private var splitFrame: CGRect = .zero
 
-  private var isWide: Bool { splitFrame.width == 0 || splitFrame.width >= 1100 }
+  /// Two docked columns (Sidebar + Detail, or Detail + Workbench) fit comfortably from 820pt up.
+  private var canDockTwoColumns: Bool { splitFrame.width == 0 || splitFrame.width >= 820 }
+  /// All three columns (Sidebar + Detail + Workbench) fit simultaneously from 1100pt up.
+  private var canDockThreeColumns: Bool { splitFrame.width == 0 || splitFrame.width >= 1100 }
   private var topRoute: AppRoute? { app.paths[.sessions]?.last }
   private var isArtifactFullScreen: Bool {
     if case .artifact = topRoute { return true }
@@ -585,18 +600,66 @@ private struct SplitMain: View {
   }
 
   private var canOpenColumn3: Bool { column3Context != .none && !isArtifactFullScreen }
-  private var showsDockedSidebar: Bool { isWide && sidebarOpenWide && !isArtifactFullScreen }
-  private var showsDrawerSidebar: Bool { !isWide && sidebarOpenCompact && !isArtifactFullScreen }
-  private var showsDockedColumn3: Bool {
-    isWide && canOpenColumn3 && (workbench.isOpen || (column3Context == .overview && workbench.overviewDetail != nil))
+  private var wantsColumn3: Bool {
+    canOpenColumn3 && (workbench.isOpen || (column3Context == .overview && workbench.overviewDetail != nil))
   }
-  private var showsFloatingColumn3: Bool { !isWide && canOpenColumn3 && workbench.isOpen }
+  private var showsDockedColumn3: Bool { canDockTwoColumns && wantsColumn3 }
+  private var showsFloatingColumn3: Bool { !canDockTwoColumns && canOpenColumn3 && workbench.isOpen }
+  private var showsDockedSidebar: Bool {
+    guard canDockTwoColumns && sidebarOpenWide && !isArtifactFullScreen else { return false }
+    if !canDockThreeColumns && showsDockedColumn3 { return false }
+    return true
+  }
+  private var showsDrawerSidebar: Bool { !canDockTwoColumns && sidebarOpenCompact && !isArtifactFullScreen }
   private var sidebarVisible: Bool { showsDockedSidebar || showsDrawerSidebar }
-  private var sidebarWidth: CGFloat { showingYou ? 360 : 320 }
+
+  private var sidebarWidth: CGFloat {
+    if splitFrame.width > 0 && splitFrame.width < 1060 {
+      return showingYou ? 320 : 296
+    }
+    return showingYou ? 360 : 320
+  }
+
+  private var workbenchWidth: CGFloat {
+    splitFrame.width > 0 && splitFrame.width < 1100 ? 360 : 402
+  }
+
+  private var detailColumnWidth: CGFloat {
+    guard splitFrame.width > 0 else { return 0 }
+    let sidebarRoom = showsDockedSidebar ? sidebarWidth + 0.5 : 0
+    let workbenchRoom = showsDockedColumn3 ? workbenchWidth + 0.5 : 0
+    return max(0, splitFrame.width - sidebarRoom - workbenchRoom)
+  }
+
+  /// Propagate `.compact` horizontal size class when the center column is squeezed narrow (e.g.
+  /// 3 columns open on an 11" iPad) while keeping `inSplitLayout == true`.
+  private var detailSizeClass: UserInterfaceSizeClass {
+    detailColumnWidth > 0 && detailColumnWidth < 520 ? .compact : .regular
+  }
+
+  private var isShortWindow: Bool {
+    splitFrame.height > 0 && splitFrame.height < 720
+  }
 
   private var column3HasAttention: Bool {
     guard case .session(let ref) = column3Context else { return false }
     return (app.host(ref.hostId)?.summary(ref.sessionId)?.permissionCount ?? 0) > 0
+  }
+
+  private func toggleSidebar() {
+    withAnimation(.snappy(duration: 0.24)) {
+      if canDockTwoColumns {
+        if !canDockThreeColumns && showsDockedColumn3 {
+          workbench.isOpen = false
+          workbench.overviewDetail = nil
+          sidebarOpenWide = true
+        } else {
+          sidebarOpenWide.toggle()
+        }
+      } else {
+        sidebarOpenCompact.toggle()
+      }
+    }
   }
 
   var body: some View {
@@ -605,29 +668,25 @@ private struct SplitMain: View {
         if showsDockedSidebar {
           sidebarView
             .frame(width: sidebarWidth)
+            .environment(\.horizontalSizeClass, .compact)
             .transition(.move(edge: .leading))
           Rectangle().fill(Palette.line).frame(width: 0.5).ignoresSafeArea()
         }
 
         detailPane
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .overlay(alignment: .topLeading) {
-            if !isArtifactFullScreen && (app.paths[.sessions]?.isEmpty ?? true) {
-              sidebarToggleButton
-                .padding(.leading, 14)
-                .padding(.top, 8)
-            }
-          }
+          .environment(\.horizontalSizeClass, detailSizeClass)
 
         if showsDockedColumn3 {
           Rectangle().fill(Palette.line).frame(width: 0.5).ignoresSafeArea()
           TabletWorkbenchColumn(context: column3Context, state: workbench, floating: false)
-            .frame(width: 402)
+            .frame(width: workbenchWidth)
+            .environment(\.horizontalSizeClass, .compact)
             .transition(.move(edge: .trailing))
         }
       }
 
-      // Portrait / half-split slide-over sidebar
+      // Narrow regular (e.g. unfolded iPhone Duo portrait 669pt / iPad half split) slide-over sidebar
       if showsDrawerSidebar {
         Palette.scrim
           .ignoresSafeArea()
@@ -637,29 +696,33 @@ private struct SplitMain: View {
           .transition(.opacity)
         sidebarView
           .frame(width: min(sidebarWidth, max(280, splitFrame.width - 64)))
+          .environment(\.horizontalSizeClass, .compact)
           .background(Palette.app)
           .shadow(color: .black.opacity(0.22), radius: 24, x: 6, y: 0)
           .transition(.move(edge: .leading))
       }
 
-      // Portrait / half-split floating Workbench card anchored on trailing edge above the composer
+      // Narrow regular floating Workbench card anchored on trailing edge
       if showsFloatingColumn3 {
         HStack(spacing: 0) {
           Spacer(minLength: 0)
           TabletWorkbenchColumn(context: column3Context, state: workbench, floating: true)
-            .frame(width: min(402, max(300, splitFrame.width - 32)))
-            .padding(.top, 56)
-            .padding(.bottom, 108)
+            .frame(width: min(workbenchWidth, max(300, splitFrame.width - 32)))
+            .environment(\.horizontalSizeClass, .compact)
+            .padding(.top, isShortWindow ? 52 : 56)
+            .padding(.bottom, isShortWindow ? 16 : 108)
             .padding(.trailing, 12)
             .transition(.move(edge: .trailing).combined(with: .opacity))
         }
       }
     }
     .environment(\.splitSidebarVisible, sidebarVisible)
+    .environment(\.splitSidebarDocked, showsDockedSidebar)
+    .environment(\.splitSidebarToggle, isArtifactFullScreen ? nil : sidebarToggle)
     .environment(\.tabletWorkbench, workbench)
     .environment(
       \.tabletOverviewSelect,
-      isWide
+      canDockTwoColumns
         ? { hostId, parentId in
           withAnimation(.snappy(duration: 0.22)) {
             workbench.overviewDetail = OverviewSelection(hostId: hostId, parentId: parentId)
@@ -668,6 +731,10 @@ private struct SplitMain: View {
         }
         : nil
     )
+    .onAppear { sidebarToggle.action = toggleSidebar }
+    .onChange(of: canDockTwoColumns) { sidebarToggle.action = toggleSidebar }
+    .onChange(of: canDockThreeColumns) { sidebarToggle.action = toggleSidebar }
+    .onChange(of: showsDockedColumn3) { sidebarToggle.action = toggleSidebar }
     .animation(.snappy(duration: 0.24), value: showsDockedSidebar)
     .animation(.snappy(duration: 0.24), value: showsDrawerSidebar)
     .animation(.snappy(duration: 0.24), value: showsDockedColumn3)
@@ -680,6 +747,11 @@ private struct SplitMain: View {
       if old != next {
         workbench.selectedPanel = nil
         if next != .overview { workbench.overviewDetail = nil }
+      }
+    }
+    .onChange(of: app.selection) { _, next in
+      if next != nil && !canDockTwoColumns && sidebarOpenCompact {
+        withAnimation(.snappy(duration: 0.22)) { sidebarOpenCompact = false }
       }
     }
     .onGeometryChange(for: CGRect.self) {
@@ -699,37 +771,21 @@ private struct SplitMain: View {
         app.paths[.sessions] = []
         app.selection = nil
         app.section = section
-        if !isWide { sidebarOpenCompact = false }
+        if !canDockTwoColumns { sidebarOpenCompact = false }
       },
       onOpenRouteInDetail: { route in
         app.selection = nil
         app.paths[.sessions] = [route]
-        if !isWide { sidebarOpenCompact = false }
+        if !canDockTwoColumns { sidebarOpenCompact = false }
       },
       onSelectSession: { ref in
         app.paths[.sessions] = []
         app.section = .sessions
         app.prefetch(ref)
         app.selection = ref
-        if !isWide { sidebarOpenCompact = false }
+        if !canDockTwoColumns { sidebarOpenCompact = false }
       }
     )
-  }
-
-  private var sidebarToggleButton: some View {
-    Button {
-      withAnimation(.snappy(duration: 0.24)) {
-        if isWide { sidebarOpenWide.toggle() } else { sidebarOpenCompact.toggle() }
-      }
-    } label: {
-      Image(icon: .sidebar)
-        .font(Typography.icon(17))
-        .foregroundStyle(Palette.ink)
-        .frame(width: 36, height: 36)
-        .kettuGlass(in: Circle(), interactive: true)
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel("Toggle sidebar")
   }
 
   private var detailPane: some View {
@@ -743,7 +799,12 @@ private struct SplitMain: View {
     } else {
       Group {
         switch app.section {
-        case .sessions: HomeView()
+        case .sessions:
+          if showsDockedSidebar {
+            SplitSessionsEmptyView()
+          } else {
+            HomeView()
+          }
         case .artifacts: ArtifactsView()
         case .routines: RoutinesView(root: true)
         case .usage: UsageView()
@@ -765,13 +826,19 @@ private struct SplitMain: View {
       openYou: {
         withAnimation(.snappy(duration: 0.22)) {
           showingYou = true
-          if isWide { sidebarOpenWide = true } else { sidebarOpenCompact = true }
+          if canDockTwoColumns {
+            if !canDockThreeColumns && showsDockedColumn3 {
+              workbench.isOpen = false
+              workbench.overviewDetail = nil
+            }
+            sidebarOpenWide = true
+          } else {
+            sidebarOpenCompact = true
+          }
         }
       },
       toggleSidebar: {
-        withAnimation(.snappy(duration: 0.24)) {
-          if isWide { sidebarOpenWide.toggle() } else { sidebarOpenCompact.toggle() }
-        }
+        toggleSidebar()
       },
       goBack: {
         if workbench.isOpen && workbench.selectedPanel != nil {
@@ -837,6 +904,105 @@ private struct SplitMain: View {
   }
 }
 
+/// Desktop-grade empty detail pane shown beside the docked `TabletSidebar` when `Sessions` is
+/// active with no session selected, eliminating duplicate Home chrome while offering a quick
+/// `New session` CTA and a single-line Overview shortcut when requests wait.
+private struct SplitSessionsEmptyView: View {
+  @Environment(AppModel.self) private var app
+
+  var body: some View {
+    let waitingCount = app.requests.items(in: app).count
+    VStack(spacing: 0) {
+      Spacer(minLength: 24)
+
+      VStack(spacing: 14) {
+        FoxMark(size: 46, relativeTo: .largeTitle)
+          .padding(.bottom, 2)
+
+        VStack(spacing: 6) {
+          Text("Select a session")
+            .font(Typography.scaled(20, .semibold, relativeTo: .title3))
+            .foregroundStyle(Palette.ink)
+            .multilineTextAlignment(.center)
+
+          Text("Pick a conversation from the sidebar, or start a new one.")
+            .font(Typography.scaled(14.5, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink3)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 320)
+        }
+
+        Button {
+          app.startNewSession()
+        } label: {
+          HStack(spacing: 7) {
+            Image(icon: .plus)
+              .font(Typography.icon(15, .semibold))
+            Text("New session")
+              .font(Typography.scaled(15, .semibold, relativeTo: .callout))
+          }
+          .foregroundStyle(.white)
+          .padding(.horizontal, 20)
+          .frame(height: 44)
+          .background(Palette.switchOn, in: Capsule())
+          .contentShape(Capsule())
+        }
+        .buttonStyle(PressScale(scale: 0.96))
+        .padding(.top, 6)
+
+        if waitingCount > 0 {
+          Button {
+            app.open(.overview)
+          } label: {
+            HStack(spacing: 6) {
+              Circle()
+                .fill(Palette.attDot)
+                .frame(width: 7, height: 7)
+              Text("\(waitingCount) waiting in Overview")
+                .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink2)
+                .monospacedDigit()
+              Image(icon: .chevronRight)
+                .font(Typography.icon(12, .semibold))
+                .foregroundStyle(Palette.faint)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .background(Palette.subtle, in: Capsule())
+            .contentShape(Capsule())
+          }
+          .buttonStyle(PressScale(scale: 0.97))
+          .padding(.top, 2)
+        }
+      }
+      .padding(.horizontal, 32)
+      .offset(y: -14)
+
+      Spacer(minLength: 24)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Palette.app)
+    .navigationTitle("")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .principal) { Text(verbatim: "") }
+      AccountToolbarItem()
+    }
+  }
+}
+
+/// Reference-backed sidebar toggle trigger passed through the environment to native detail-pane
+/// toolbars without causing SwiftUI closure-invalidation warnings.
+@MainActor
+final class SplitSidebarToggle {
+  var action: (() -> Void)?
+
+  func trigger() {
+    action?()
+  }
+}
+
 extension EnvironmentValues {
   /// True inside `SplitMain` (`NavigationSplitView`), even in columns whose local
   /// `horizontalSizeClass` is overridden to `.compact` (such as the sidebar column or narrow
@@ -847,36 +1013,56 @@ extension EnvironmentValues {
   /// Detail-column root views hide their `AccountToolbarItem` when this is true so two settings
   /// avatars never appear side by side, and restore it when the sidebar collapses.
   @Entry var splitSidebarVisible = false
+
+  /// True while `SplitMain`'s sidebar column is persistently docked beside the detail pane (as
+  /// opposed to collapsed or presented as a transient drawer). Detail panes use this to avoid
+  /// duplicating sidebar chrome such as Home, ComputerScope chips, Overview badges, or Search.
+  @Entry var splitSidebarDocked = false
+
+  /// Trigger injected by `SplitMain` so detail-pane root views place the sidebar toggle directly
+  /// in the native `.topBarLeading` navigation toolbar rather than floating an overlay over it.
+  @Entry var splitSidebarToggle: SplitSidebarToggle? = nil
 }
 
-/// The account avatar shown in regular-width split layout (`SplitMain`), opening You/Settings.
-/// On compact screens the tabs' own top bar draws it instead.
+/// Leading toolbar item in regular-width split layout (`SplitMain`): shows the native sidebar
+/// toggle button on detail-column root pages (matching native Liquid Glass chrome and avoiding
+/// collisions with selection buttons) or the account avatar in standalone split fallbacks.
 struct AccountToolbarItem: ToolbarContent {
   /// Which split column owns this toolbar entry.
   enum Column {
     /// Sidebar column in `SplitMain`: always shown in split layout.
     case sidebar
-    /// Detail-column root view in `SplitMain`: shown only while the sidebar is hidden.
+    /// Detail-column root view in `SplitMain`: shows the sidebar toggle or collapsed-sidebar avatar.
     case detail
   }
 
   var column: Column = .detail
   @Environment(\.inSplitLayout) private var inSplitLayout
   @Environment(\.splitSidebarVisible) private var splitSidebarVisible
+  @Environment(\.splitSidebarToggle) private var splitSidebarToggle
   @Environment(\.tabletWorkbench) private var tabletWorkbench
 
-  private var shown: Bool {
-    guard inSplitLayout else { return false }
-    switch column {
-    case .sidebar: return true
-    case .detail: return !splitSidebarVisible && tabletWorkbench == nil
-    }
-  }
-
   var body: some ToolbarContent {
-    if shown {
-      ToolbarItem(placement: .topBarLeading) { SettingsButton() }
-        .kettuSharedBackgroundHidden()
+    if inSplitLayout {
+      switch column {
+      case .sidebar:
+        ToolbarItem(placement: .topBarLeading) { SettingsButton() }
+          .kettuSharedBackgroundHidden()
+      case .detail:
+        if let splitSidebarToggle {
+          ToolbarItem(placement: .topBarLeading) {
+            Button {
+              splitSidebarToggle.trigger()
+            } label: {
+              Image(icon: .sidebar)
+            }
+            .accessibilityLabel("Toggle sidebar")
+          }
+        } else if !splitSidebarVisible && tabletWorkbench == nil {
+          ToolbarItem(placement: .topBarLeading) { SettingsButton() }
+            .kettuSharedBackgroundHidden()
+        }
+      }
     }
   }
 }

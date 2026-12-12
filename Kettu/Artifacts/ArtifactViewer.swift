@@ -411,6 +411,15 @@ struct ArtifactViewer: View {
   /// 当前查看器窗口是否处于横屏比例。
   @State private var isLandscape = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+  /// True on portrait-locked phones where a manual rotation override button is helpful
+  /// (hidden on iPad and unfolded iPhone Duo where all orientations rotate freely).
+  private var needsManualRotation: Bool {
+    UIDevice.current.userInterfaceIdiom == .phone
+      && !(horizontalSizeClass == .regular && verticalSizeClass == .regular)
+  }
 
   /// A sheet to open once the artifact shows, such as its versions from a card's menu.
   private let opening: ViewerSheet?
@@ -427,9 +436,9 @@ struct ArtifactViewer: View {
     controls.focused != nil && controls.chromeHidden && sheet == nil && !menuOpen
   }
 
-  /// iPhone 上在画布与幻灯片查看器提供手动横竖屏切换按钮（无视系统竖排锁定）。
+  /// Shows the manual landscape/portrait toggle button on portrait-locked phones.
   private var supportsRotationButton: Bool {
-    UIDevice.current.userInterfaceIdiom == .phone && showsPage && (model.canvas != nil || slides)
+    needsManualRotation && showsPage && (model.canvas != nil || slides)
   }
 
   var body: some View {
@@ -1376,7 +1385,7 @@ struct ArtifactViewer: View {
       }
       .accessibilityLabel("Fit page")
       .accessibilityValue(Text(verbatim: "\(percent)%"))
-      if UIDevice.current.userInterfaceIdiom == .phone {
+      if needsManualRotation {
         Rectangle().fill(Palette.lineStrong).frame(width: 0.5, height: 16)
         Button {
           OrientationLock.toggleOrientation()

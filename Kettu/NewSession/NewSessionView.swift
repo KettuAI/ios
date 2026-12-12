@@ -72,6 +72,7 @@ struct NewSessionView: View {
   @State private var area: CGRect = .zero
   @State private var controlTop: CGFloat = 0
   @State private var safeTop: CGFloat?
+  @State private var pageHeight: CGFloat = 0
   @State private var keyboard = KeyboardInsetObserver()
   /// The pictures and files for the first message, added on the host they were picked for.
   @State private var drafts: DraftAttachments?
@@ -294,7 +295,7 @@ struct NewSessionView: View {
       if let host, let project, workflowChoice.chosen(host: host.id, project: project) != nil {
         kind = .workflow
       }
-      if !pushed { focused = true }
+      if !pushed, Self.hasRoomForInitialKeyboard { focused = true }
     }
     .onChange(of: host?.id, initial: true) { followHost() }
     .task(id: "\(host?.id ?? "")/\(project ?? "")") { await readBranch() }
@@ -402,6 +403,13 @@ struct NewSessionView: View {
       }
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)
+    .onGeometryChange(for: CGFloat.self) {
+      GeometrySafety.nonNegativeFinite($0.size.height)
+    } action: { height in
+      if GeometrySafety.valueChangedMeaningfully(from: pageHeight, to: height) {
+        pageHeight = height
+      }
+    }
     .background { KeyboardInsetAnchor(observer: keyboard).ignoresSafeArea() }
     .navigationTitle("New session")
     .navigationBarTitleDisplayMode(.inline)
@@ -771,7 +779,8 @@ struct NewSessionView: View {
             AttachmentTray(attachments: attachments).padding(.horizontal, 8)
           }
           PlainTextEditor(
-            placeholder: "Describe a task…", text: $prompt, lines: 2...6, isFocused: $focused,
+            placeholder: "Describe a task…", text: $prompt,
+            lines: (pageHeight > 0 && pageHeight < 720) ? 1...4 : 2...6, isFocused: $focused,
             onKey: { key in
               let matches = slashMatches
               guard !matches.isEmpty else { return false }
@@ -899,7 +908,7 @@ struct NewSessionView: View {
       ModeMenu(
         option: mode,
         maxHeight: 420,
-        footerNote: beforeFullAccess ? String(localized: "Choosing Full access asks for Face ID.") : nil
+        footerNote: beforeFullAccess ? AppLock.fullAccessChoosingNote : nil
       ) { value in
         pick(mode.id, .string(value))
         choosingModePopover = false
@@ -1031,7 +1040,7 @@ struct NewSessionView: View {
         ModeMenu(
           option: mode,
           maxHeight: controlRoom,
-          footerNote: beforeFullAccess ? String(localized: "Choosing Full access asks for Face ID.") : nil
+          footerNote: beforeFullAccess ? AppLock.fullAccessChoosingNote : nil
         ) { value in
           pick(mode.id, .string(value))
           closeCard()
@@ -1048,6 +1057,20 @@ struct NewSessionView: View {
 
   private func cardTransition(anchor: UnitPoint) -> AnyTransition {
     reduceMotion ? .opacity : .scale(scale: 0.9, anchor: anchor).combined(with: .opacity)
+  }
+
+  /// Only auto-focus the composer on sheets with enough vertical room (standard phones & iPads) so
+  /// short displays (folded/unfolded iPhone Duo) keep project & agent pickers visible on open.
+  private static var hasRoomForInitialKeyboard: Bool {
+    let scene =
+      UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .first { $0.activationState == .foregroundActive }
+      ?? UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+    guard let height = scene?.coordinateSpace.bounds.height, height > 0 else {
+      return true
+    }
+    return height >= 740
   }
 
   /// "~/code/habit-tracker" for a path in the home folder.

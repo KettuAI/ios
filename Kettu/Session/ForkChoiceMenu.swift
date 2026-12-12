@@ -82,7 +82,7 @@ struct ForkChoiceSheet: View {
       .padding(.bottom, 20)
     }
     .background(Palette.app)
-    .presentationDetents([.height(310)])
+    .presentationDetents([.height(310), .large])
     .presentationDragIndicator(.visible)
   }
 

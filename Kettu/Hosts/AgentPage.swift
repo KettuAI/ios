@@ -71,7 +71,7 @@ struct AgentPage: View {
             await readCompact()
           }
         }
-        .presentationDetents([.height(440)])
+        .presentationDetents([.height(440), .large])
         .kettuSheet()
       }
     }

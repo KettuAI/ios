@@ -9,6 +9,7 @@ struct ProjectPage: View {
   /// 初始路由传入的项目路径；无项目页为 nil。
   let path: String?
   @Environment(AppModel.self) private var app
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
   @Environment(\.dismiss) private var dismiss
   @Environment(\.colorScheme) private var colorScheme
   /// 当前展示的项目路径，支持通过顶栏菜单原地切换同电脑的其他项目而不堆叠导航栈。
@@ -53,8 +54,9 @@ struct ProjectPage: View {
     return ExternalNavigationPlanner.waitingPermissionCountElsewhere(totalCount: total, excludedCount: local)
   }
 
-  /// 外部仍有其他会话等待审批时，用带狐狸橙角标的液态玻璃返回按钮透传全局提醒。
-  private var showsBadgedBackButton: Bool { waitingElsewhere > 0 }
+  /// 外部仍有其他会话等待审批时，用带狐狸橙角标的液态玻璃返回按钮透传全局提醒；
+  /// 侧边栏常驻展示时已自带全局总览角标与请求条，保持原生返回按钮避免重复提醒。
+  private var showsBadgedBackButton: Bool { !splitSidebarDocked && waitingElsewhere > 0 }
 
   /// 当前项目在 Home 列表对应的聚合项。
   private var item: HomeProject {
@@ -763,6 +765,7 @@ private struct ProjectBotsAtWorkSheet: View {
   let items: [ProjectBotWorkItem]
 
   @Environment(AppModel.self) private var app
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
   @Environment(\.dismiss) private var dismiss
   @Environment(\.inSplitLayout) private var inSplitLayout
 
