@@ -86,7 +86,8 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
     content
       .toolbar(.hidden, for: .navigationBar)
       .overlay(alignment: .bottom) {
-        // Soft bottom-edge feather for the iOS 26+ floating glass tab bar without darkening lower content.
+        // Soft bottom-edge feather for the iOS 26+ floating glass tab bar without darkening lower
+        // content. Restrict expansion to `.container` so keyboard safe area can never stretch it.
         if #available(iOS 26.0, *) {
           LinearGradient(
             stops: [
@@ -99,7 +100,7 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
           )
           .frame(height: 44)
           .frame(maxHeight: .infinity, alignment: .bottom)
-          .ignoresSafeArea(edges: .bottom)
+          .ignoresSafeArea(.container, edges: .bottom)
           .allowsHitTesting(false)
         }
       }
@@ -121,6 +122,10 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
           }
           .animation(.easeOut(duration: 0.15), value: scrolled)
       }
+      // Tab root pages do not avoid the keyboard at the bottom; opting out here prevents SwiftUI
+      // from leaving a stale keyboard safe-area gap (and stretching the bottom fade mask) after
+      // returning from pushed keyboard screens or dismissing modals/alerts.
+      .ignoresSafeArea(.keyboard, edges: .bottom)
   }
 }
 
