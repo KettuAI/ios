@@ -948,7 +948,7 @@ private struct ArtifactsChrome: ViewModifier {
     } else {
       content
         .listGround()
-        .toolbarVisibility(selecting ? .hidden : .visible, for: .tabBar)
+        .toolbarVisibility(selecting ? .hidden : .automatic, for: .tabBar)
         .tabTopBar(search: selecting ? .hidden : (searchable ? .own(search) : .hidden)) {
           if selecting {
             GlassButton(prominent: true, action: exitSelection) {
