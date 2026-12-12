@@ -86,16 +86,20 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
     content
       .toolbar(.hidden, for: .navigationBar)
       .overlay(alignment: .bottom) {
-        // 仅 iOS 26+ 悬浮玻璃底栏需要底部淡出遮罩以防下方图表染色。
+        // Soft bottom-edge feather for the iOS 26+ floating glass tab bar without darkening lower content.
         if #available(iOS 26.0, *) {
           LinearGradient(
             stops: [
-              .init(color: Palette.app.opacity(0), location: 0), .init(color: Palette.app, location: 0.2),
-              .init(color: Palette.app, location: 1),
-            ], startPoint: .top, endPoint: .bottom
+              .init(color: Palette.app.opacity(0), location: 0),
+              .init(color: Palette.app.opacity(0.28), location: 0.55),
+              .init(color: Palette.app.opacity(0.65), location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
           )
+          .frame(height: 44)
+          .frame(maxHeight: .infinity, alignment: .bottom)
           .ignoresSafeArea(edges: .bottom)
-          .frame(height: 0)
           .allowsHitTesting(false)
         }
       }
