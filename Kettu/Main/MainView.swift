@@ -558,7 +558,7 @@ enum SidebarItem: Hashable {
 /// Adaptive 2- and 3-column shell (`g14-tablet`) for iPad and unfolded iPhone Duo:
 /// - Wide landscape (`>= 1100pt`): Sidebar (320pt Home / 360pt You) + Detail + Workbench (402pt) all docked.
 /// - Medium regular (`820..<1100pt`, e.g. unfolded iPhone Duo landscape 951pt / iPad 11" portrait 834pt):
-///   2-column docked layout — Sidebar (296pt / 320pt) + Detail, automatically yielding the sidebar when
+///   2-column docked layout — Sidebar (304pt / 320pt) + Detail, automatically yielding the sidebar when
 ///   Workbench (360pt) docks beside Detail so the center pane stays spacious.
 /// - Compact regular (`< 820pt`, e.g. unfolded iPhone Duo portrait 669pt / iPad half split):
 ///   Collapsible slide-over drawer sidebar + floating trailing Workbench card.
@@ -615,7 +615,7 @@ private struct SplitMain: View {
 
   private var sidebarWidth: CGFloat {
     if splitFrame.width > 0 && splitFrame.width < 1060 {
-      return showingYou ? 320 : 296
+      return showingYou ? 320 : 304
     }
     return showingYou ? 360 : 320
   }
@@ -668,6 +668,7 @@ private struct SplitMain: View {
         if showsDockedSidebar {
           sidebarView
             .frame(width: sidebarWidth)
+            .clipped()
             .environment(\.horizontalSizeClass, .compact)
             .transition(.move(edge: .leading))
           Rectangle().fill(Palette.line).frame(width: 0.5).ignoresSafeArea()
@@ -675,12 +676,14 @@ private struct SplitMain: View {
 
         detailPane
           .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .clipped()
           .environment(\.horizontalSizeClass, detailSizeClass)
 
         if showsDockedColumn3 {
           Rectangle().fill(Palette.line).frame(width: 0.5).ignoresSafeArea()
           TabletWorkbenchColumn(context: column3Context, state: workbench, floating: false)
             .frame(width: workbenchWidth)
+            .clipped()
             .environment(\.horizontalSizeClass, .compact)
             .transition(.move(edge: .trailing))
         }
@@ -696,6 +699,7 @@ private struct SplitMain: View {
           .transition(.opacity)
         sidebarView
           .frame(width: min(sidebarWidth, max(280, splitFrame.width - 64)))
+          .clipped()
           .environment(\.horizontalSizeClass, .compact)
           .background(Palette.app)
           .shadow(color: .black.opacity(0.22), radius: 24, x: 6, y: 0)

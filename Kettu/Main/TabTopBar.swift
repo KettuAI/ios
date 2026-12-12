@@ -30,18 +30,25 @@ struct TabTopBar<Actions: View>: View {
         AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 36)
       }
       .buttonStyle(.plain)
+      .fixedSize()
       .accessibilityLabel("You")
       ComputerScope()
+        .layoutPriority(-1)
       Spacer(minLength: 0)
-      actions
-      switch search {
-      case .hidden: EmptyView()
-      case .app: GlassButton(.search, label: "Search") { app.open(.search) }
-      case .own(let action): GlassButton(.search, label: "Search", action: action)
-      case .action(let icon, let label, let action): GlassButton(icon, label: label, action: action)
+        .layoutPriority(-2)
+      Group {
+        actions
+        switch search {
+        case .hidden: EmptyView()
+        case .app: GlassButton(.search, label: "Search") { app.open(.search) }
+        case .own(let action): GlassButton(.search, label: "Search", action: action)
+        case .action(let icon, let label, let action): GlassButton(icon, label: label, action: action)
+        }
       }
+      .fixedSize(horizontal: true, vertical: false)
     }
     .padding(.horizontal, 16)
+    .frame(maxWidth: .infinity)
     .frame(height: 52)
   }
 }
@@ -147,9 +154,9 @@ struct OverviewButton: View {
 /// name and state. It filters every tab. A tap opens the sheet of
 /// computers; a long press opens the system menu, where a finger slides onto a computer.
 struct ComputerScope: View {
-  /// Compact sizing for narrow split sidebars (`296pt` / `280pt`) so a selected computer name
-  /// still has room to read and truncates cleanly instead of overflowing the top bar.
-  var compact = false
+  /// Compact sizing for narrow split sidebars (`304pt` / `280pt`) so a selected computer name
+  /// stays generously readable and truncates cleanly instead of overflowing the top bar.
+  var compact: Bool = false
   @Environment(AppModel.self) private var app
   @State private var picking = false
 
@@ -175,68 +182,38 @@ struct ComputerScope: View {
 
   private var label: some View {
     let host = shown
-    let capsule = HStack(spacing: compact ? 5 : 7) {
+    return HStack(spacing: compact ? 5 : 7) {
       if let host {
-        HostIcon(host.info, size: 15, relativeTo: .subheadline)
+        HostIcon(host.info, size: compact ? 13.5 : 15, relativeTo: .subheadline)
           .opacity(host.signal == .offline ? 0.45 : 1)
           .fixedSize()
-        // Cap long host names at 110pt without stretching short names or blocking compression when
-        // a narrow sidebar offers less room.
-        CappedWidthLayout(maxWidth: 110) {
-          Text(verbatim: host.displayName)
-            .lineLimit(1)
-            .truncationMode(.tail)
-        }
+        Text(verbatim: host.displayName)
+          .lineLimit(1)
+          .truncationMode(.tail)
+          .layoutPriority(-1)
         ComputerDot(host: host, size: compact ? 7 : 8)
           .padding(.horizontal, compact ? 1 : 3)
           .fixedSize()
       } else {
-        Image(icon: .layers).font(Typography.icon(17)).fixedSize()
+        Image(icon: .layers)
+          .font(Typography.icon(compact ? 15.5 : 17))
+          .fixedSize()
         Text("All")
           .lineLimit(1)
-          .fixedSize(horizontal: true, vertical: false)
+          .fixedSize()
       }
       Image(icon: .chevronDown)
         .font(Typography.icon(compact ? 12 : 14))
         .foregroundStyle(Palette.ink3)
         .fixedSize()
     }
-    .font(Typography.scaled(15, .medium, relativeTo: .subheadline))
+    .font(Typography.scaled(compact ? 14 : 15, .medium, relativeTo: .subheadline))
     .foregroundStyle(Palette.ink)
-    .padding(.leading, compact ? 9 : 10)
-    .padding(.trailing, compact ? 10 : 12)
-    .frame(height: 38)
+    .padding(.leading, compact ? 8 : 10)
+    .padding(.trailing, compact ? 9 : 12)
+    .frame(height: compact ? 34 : 38)
     .contentShape(Capsule())
     .kettuGlass(in: Capsule(), interactive: true)
-
-    return Group {
-      if host == nil {
-        capsule.fixedSize(horizontal: true, vertical: false)
-      } else {
-        capsule
-      }
-    }
-  }
-}
-
-/// Caps a child's width at `maxWidth` while preserving its natural hugging size for shorter content
-/// and still allowing it to shrink below `maxWidth` when the parent offers less room.
-private struct CappedWidthLayout: Layout {
-  let maxWidth: CGFloat
-
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    guard let child = subviews.first else { return .zero }
-    let capped = proposal.width.map { min($0, maxWidth) } ?? maxWidth
-    return child.sizeThatFits(ProposedViewSize(width: capped, height: proposal.height))
-  }
-
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    guard let child = subviews.first else { return }
-    child.place(
-      at: CGPoint(x: bounds.minX, y: bounds.midY),
-      anchor: .leading,
-      proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
-    )
   }
 }
 

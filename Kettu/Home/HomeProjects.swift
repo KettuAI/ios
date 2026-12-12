@@ -369,6 +369,8 @@ struct HomeProjectRow: View, Equatable {
   let several: Bool
   /// 是否在第二行末尾展示机器胶囊（平铺多机时开启；按电脑分组或单机时关闭以释放摘要宽度）。
   var showHostPill = true
+  /// Tighter host pill width cap for narrow split sidebars (`280pt` / `304pt`).
+  var compactHostPill = false
   /// Optional override when tapping a project (e.g. iPad sidebar pushing inside the sidebar).
   var onOpen: (() -> Void)? = nil
   /// Non-nil when direct hold-and-drag reorder is active (Sort == Custom).
@@ -380,7 +382,8 @@ struct HomeProjectRow: View, Equatable {
 
   static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.item == rhs.item && lhs.run == rhs.run && lhs.several == rhs.several && lhs.showHostPill == rhs.showHostPill
-      && lhs.drag?.canDrag == rhs.drag?.canDrag && lhs.drag?.isDragging == rhs.drag?.isDragging
+      && lhs.compactHostPill == rhs.compactHostPill && lhs.drag?.canDrag == rhs.drag?.canDrag
+      && lhs.drag?.isDragging == rhs.drag?.isDragging
   }
 
   private var host: HostModel { item.host }
@@ -415,7 +418,7 @@ struct HomeProjectRow: View, Equatable {
           if showHostPill {
             Spacer(minLength: 8)
               .layoutPriority(-2)
-            HomeHostFact(host: host)
+            HomeHostFact(host: host, compact: compactHostPill)
           }
         }
         .font(Typography.facts)
