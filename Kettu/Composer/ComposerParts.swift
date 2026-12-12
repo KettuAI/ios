@@ -390,8 +390,7 @@ enum ComposerOptions {
   }
 
   static func ultracodeOn(_ options: [ConfigOption]) -> Bool {
-    if case .bool(true) = ultracode(options)?.value { return true }
-    return false
+    ultracode(options)?.isBooleanOn == true
   }
 
   static func activeSpeed(_ options: [ConfigOption]) -> ActiveSpeed? {

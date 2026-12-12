@@ -546,7 +546,7 @@ struct ModelMenu: View {
   /// A switch of the agent's, such as Fast mode; Ultracode's name shimmers in violet while it is
   /// on. One held still during a turn is dimmed, and a tap says why.
   private func switchRow(_ option: ConfigOption) -> some View {
-    let on = if case .bool(true) = option.value { true } else { false }
+    let on = option.isBooleanOn
     let ultra = ComposerOptions.ultracode([option]) != nil
     let locked = idleOnly(option)
     let binding = Binding(
