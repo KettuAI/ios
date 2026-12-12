@@ -110,23 +110,50 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
       }
       .safeAreaInset(edge: .top, spacing: 0) {
         TabTopBar(search: search, actions: actions)
-          .background {
-            // 未滚动时完全移除 .bar 模糊与渐变遮罩层，避免静止状态下常驻离屏模糊合成。
+          .background(alignment: .top) {
+            // Keep the scroll mask out of the tree at rest; when content scrolls underneath, fade
+            // `Palette.app` smoothly instead of `.bar` material so Liquid Glass pills stay untinted
+            // and iPhone Duo's outer-display vertical bar never shows a gray slab or vertical seam.
             if scrolled {
-              Rectangle()
-                .fill(.bar)
-                .mask {
-                  LinearGradient(
-                    stops: [.init(color: .black, location: 0.82), .init(color: .clear, location: 1)], startPoint: .top,
-                    endPoint: .bottom)
-                }
-                .ignoresSafeArea(edges: .top)
+              TabTopBarScrollMask()
                 .transition(.opacity)
-                .allowsHitTesting(false)
             }
           }
           .animation(.easeOut(duration: 0.15), value: scrolled)
       }
+  }
+}
+
+/// Progressive `Palette.app` scroll-edge mask behind `TabTopBar`: keeps the status-bar safe area
+/// and the button row (`0...42pt`) solidly on `Palette.app` so scrolled text never ghosts between
+/// the floating controls, then eases out smoothly across a 26pt feather (`42...68pt`), blending
+/// invisibly into the page ground and iPhone Duo's vertical-bar safe area without blur compositing.
+private struct TabTopBarScrollMask: View {
+  private static let barHeight: CGFloat = 52
+  private static let bottomFeather: CGFloat = 16
+
+  var body: some View {
+    VStack(spacing: 0) {
+      Palette.app
+        .ignoresSafeArea(.container, edges: .top)
+        .frame(height: 0)
+      LinearGradient(
+        stops: [
+          .init(color: Palette.app, location: 0),
+          .init(color: Palette.app, location: 0.62),
+          .init(color: Palette.app.opacity(0.92), location: 0.68),
+          .init(color: Palette.app.opacity(0.70), location: 0.75),
+          .init(color: Palette.app.opacity(0.40), location: 0.82),
+          .init(color: Palette.app.opacity(0.13), location: 0.91),
+          .init(color: Palette.app.opacity(0), location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+      .frame(height: Self.barHeight + Self.bottomFeather)
+    }
+    .ignoresSafeArea(.container, edges: .horizontal)
+    .allowsHitTesting(false)
   }
 }
 
