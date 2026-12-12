@@ -44,6 +44,10 @@ final class HostModel: Identifiable {
   private(set) var tasks: [String: TaskSummary] = [:]
   /// The host's Bots, dispatch requests, and installed plugin Bot channels; empty on older hosts.
   private(set) var bots: [BotView] = []
+  /// Each Bot observed on its own so views reading `bot(_:)` redraw only when that Bot changes.
+  @ObservationIgnored private let botById = ObservedByKey<String, BotView>()
+  /// Last published Bot snapshot by id, used to diff changed Bots into `botById`.
+  @ObservationIgnored private var publishedBotsById: [String: BotView] = [:]
   private(set) var botRequests: [BotRequest] = []
   private(set) var botChannels: [BotChannelView] = []
   /// 按 Bot ID 索引的外部会话待确认记忆提议缓存。
@@ -211,8 +215,16 @@ final class HostModel: Identifiable {
       tasks = cache.tasks
       moved = true
     }
-    let nextBots = BotView.homeOrdered(Array(cache.bots.values))
-    if bots != nextBots { bots = nextBots }
+    if publishedBotsById != cache.bots {
+      let before = publishedBotsById
+      publishedBotsById = cache.bots
+      for id in Set(before.keys).union(publishedBotsById.keys)
+      where before[id] != publishedBotsById[id] {
+        botById[id] = publishedBotsById[id]
+      }
+      let nextBots = BotView.homeOrdered(Array(publishedBotsById.values))
+      if bots != nextBots { bots = nextBots }
+    }
     let nextBotRequests = cache.botRequests.values.sorted { $0.updatedAt > $1.updatedAt }
     if botRequests != nextBotRequests { botRequests = nextBotRequests }
     if botChannels != cache.botChannels { botChannels = cache.botChannels }
@@ -963,7 +975,7 @@ final class HostModel: Identifiable {
   }
 
   func bot(_ id: String) -> BotView? {
-    cache.bots[id]
+    botById[id]
   }
 
   func requests(forBot botId: String) -> [BotRequest] {
@@ -972,7 +984,7 @@ final class HostModel: Identifiable {
 
   /// Installed plugin channels explicitly bound and enabled on `botId`.
   func boundChannels(forBot botId: String) -> [BotChannelView] {
-    guard let bot = cache.bots[botId] else { return [] }
+    guard let bot = bot(botId) else { return [] }
     return botChannels.filter { bot.binding(for: $0.channelKey)?.enabled == true }
   }
 
@@ -1187,20 +1199,74 @@ final class HostModel: Identifiable {
     return result
   }
 
-  /// 归档 Bot 对话（支持归档默认对话，后端按模型 X 自动接棒）。
+  /// Archives a Bot chat optimistically, reconciling with the host snapshot or rolling back on failure.
   func archiveBotChat(botId: String, chatId: String) async throws -> BotView {
-    let updated = try await client.archiveBotChat(botId: botId, chatId: chatId)
-    cache.apply(.botChanged(updated))
-    saveLists()
-    return updated
+    let previous = cache.bots[botId]
+    let optimistic = previous.flatMap { Self.optimisticBotChat($0, chatId: chatId, archived: true) }
+    if let optimistic {
+      cache.apply(.botChanged(optimistic))
+    }
+    do {
+      let updated = try await client.archiveBotChat(botId: botId, chatId: chatId)
+      cache.apply(.botChanged(updated))
+      saveLists()
+      return updated
+    } catch {
+      if let previous, let optimistic, cache.bots[botId] == optimistic {
+        cache.apply(.botChanged(previous))
+      }
+      throw error
+    }
   }
 
-  /// 恢复已归档对话。
+  /// Restores an archived Bot chat optimistically, reconciling with the host snapshot or rolling back on failure.
   func restoreBotChat(botId: String, chatId: String) async throws -> BotView {
-    let updated = try await client.restoreBotChat(botId: botId, chatId: chatId)
-    cache.apply(.botChanged(updated))
-    saveLists()
-    return updated
+    let previous = cache.bots[botId]
+    let optimistic = previous.flatMap { Self.optimisticBotChat($0, chatId: chatId, archived: false) }
+    if let optimistic {
+      cache.apply(.botChanged(optimistic))
+    }
+    do {
+      let updated = try await client.restoreBotChat(botId: botId, chatId: chatId)
+      cache.apply(.botChanged(updated))
+      saveLists()
+      return updated
+    } catch {
+      if let previous, let optimistic, cache.bots[botId] == optimistic {
+        cache.apply(.botChanged(previous))
+      }
+      throw error
+    }
+  }
+
+  /// Applies a local archive/restore transition to a cached BotView before the host replies.
+  private static func optimisticBotChat(_ bot: BotView, chatId: String, archived: Bool) -> BotView? {
+    guard var chats = bot.chats, let index = chats.firstIndex(where: { $0.id == chatId }) else {
+      return nil
+    }
+    var next = bot
+    let target = chats[index]
+    if archived {
+      if target.sessionId == nil {
+        chats.remove(at: index)
+      } else {
+        chats[index].archived = true
+      }
+      next.chats = chats
+      if next.defaultChatId == chatId || (target.sessionId != nil && next.mainSessionId == target.sessionId) {
+        let nextDefault = chats.filter(\.isDefaultCandidate).max(by: { $0.updatedAt < $1.updatedAt })
+        next.defaultChatId = nextDefault?.id
+        next.mainSessionId = nextDefault?.sessionId
+      }
+    } else {
+      chats[index].archived = false
+      next.chats = chats
+      if next.defaultChatId == nil && chats[index].isDefaultCandidate {
+        next.defaultChatId = chatId
+        next.mainSessionId = chats[index].sessionId
+      }
+    }
+    return next == bot ? nil : next
   }
 
   /// 永久删除一条 Bot 对话及其底层会话。
