@@ -125,6 +125,8 @@ final class AppModel {
   let account = AccountModel()
   /// What the Overview read of its sessions and tasks, kept while it is closed.
   let overview = OverviewReads()
+  /// Non-blocking Agent Inbox messages across all paired computers (`agentInbox.*`).
+  let agentInbox = AgentInboxStore()
   /// The requests waiting on every computer, which the request bar shows on each tab root.
   let requests = RequestStore()
   /// Starring Kettu on GitHub, and when to ask.
@@ -1186,6 +1188,7 @@ final class AppModel {
       host.stop()
     }
     host.deleteCache()
+    agentInbox.removeHost(host.id)
     allHosts.removeAll { $0.id == host.id }
     let removedId = host.id
     let remainingOwnRelays = allHosts.compactMap(\.ownRelayEndpoint)

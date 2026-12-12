@@ -126,24 +126,18 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
   }
 }
 
-/// The Overview's glass button: solid `attDot` pill with waiting requests across all hosts,
-/// falling back to a gray ready count when nothing waits.
+/// The Home Inbox glass button (`.overview` Kanban icon): solid `attDot` capsule badge counting
+/// ONLY blocking requests (`Needs you`) across all computers, matching the Home request bar.
+/// Hidden when zero blocking requests wait.
 struct OverviewButton: View {
   @Environment(AppModel.self) private var app
 
   var body: some View {
-    let badge = OverviewBadgeState.resolve(
-      waitingCount: app.requests.items(in: app).count,
-      readyCount: OverviewRow.readyCount(app.hosts))
-    GlassButton(.overview, label: "Overview") { app.open(.overview) }
+    let badge = OverviewBadgeState.resolve(waitingCount: app.requests.items(in: app).count)
+    GlassButton(.overview, label: "Inbox") { app.open(.overview) }
       .overlay(alignment: .topTrailing) {
-        switch badge {
-        case .waiting(let count):
+        if case .waiting(let count) = badge {
           ToolbarCountBadge(count: count, style: .attention)
-        case .ready(let count):
-          ToolbarCountBadge(count: count, style: .muted)
-        case .hidden:
-          EmptyView()
         }
       }
       .accessibilityValue(badge.displayText.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
