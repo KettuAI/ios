@@ -6586,6 +6586,16 @@
         }
       }
     },
+    "%lld of ∞ devices": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld / ∞ 台设备"
+          }
+        }
+      }
+    },
     "%lld of %lld files": {
       "localizations": {
         "zh-Hans": {
