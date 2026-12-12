@@ -211,7 +211,8 @@ struct TabletSidebar: View {
       layout: app.homeProjectLayout,
       sort: app.homeProjectSort,
       showEmpty: app.homeShowEmptyProjects,
-      flatOrder: app.homeFlatProjectOrder
+      flatOrder: app.homeFlatProjectOrder,
+      hiddenBotIds: app.hiddenProjectBotIds
     )
     let treeStates: [String: Bool] =
       isTreeStyle

@@ -67,7 +67,7 @@ final class HostModel: Identifiable {
   private(set) var cachedHomeTree: [HomeNode] = []
   /// The same parents by Home's groups, in the order each shows.
   private(set) var homeGroups = HomeGroups()
-  @ObservationIgnored private var homeIndex = HomeTreeIndex()
+  @ObservationIgnored var homeIndex = HomeTreeIndex()
   @ObservationIgnored private var homeTotals = HomeTotals()
   /// The cache's revision of the summaries last published.
   @ObservationIgnored private var summaryRevision = 0

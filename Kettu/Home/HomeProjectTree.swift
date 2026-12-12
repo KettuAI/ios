@@ -292,6 +292,7 @@ private struct HomeTreeSessionRowLabel: View {
   let node: HomeNode
   let run: RunLine?
   var selected = false
+  @Environment(AppModel.self) private var app
 
   private var host: HostModel { node.host }
   private var live: Bool { host.state.isConnected }
@@ -300,6 +301,12 @@ private struct HomeTreeSessionRowLabel: View {
   private var isMuted: Bool {
     guard let id = node.session?.id else { return false }
     return NotificationsModel.shared.states[host.id]?.choices.muted.contains(id) == true
+  }
+
+  private var botBadge: (ref: BotSessionRef, bot: BotView?, host: HostModel?)? {
+    guard let summary = node.session, summary.isBotWork, let ref = summary.bot else { return nil }
+    let resolved = app.resolveBot(for: ref, fallbackHost: host)
+    return (ref, resolved?.bot, resolved?.host)
   }
 
   var body: some View {
@@ -318,6 +325,14 @@ private struct HomeTreeSessionRowLabel: View {
             .font(Typography.icon(12.5))
             .foregroundStyle(Palette.faint)
             .accessibilityLabel("In a worktree")
+        }
+        if let badge = botBadge {
+          BotOriginBadge(ref: badge.ref, bot: badge.bot, botHost: badge.host, compact: true)
+        } else if node.session?.isBotWork == true {
+          Image(icon: .bot)
+            .font(Typography.icon(12))
+            .foregroundStyle(Palette.ink3)
+            .accessibilityLabel("Bot")
         }
       }
 

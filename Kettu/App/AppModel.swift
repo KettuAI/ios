@@ -715,6 +715,34 @@ final class AppModel {
 
   func host(_ id: String) -> HostModel? { hosts.first { $0.info.id == id } }
 
+  /// Bot IDs across all paired hosts whose project work sessions are hidden from project lists.
+  var hiddenProjectBotIds: Set<String> {
+    var ids: Set<String> = []
+    for host in hosts {
+      for bot in host.bots where !bot.showsWorkInProjects {
+        ids.insert(bot.id)
+      }
+    }
+    return ids
+  }
+
+  /// Resolves the owning Bot and its home host for a session's Bot metadata, checking `homeHostId`
+  /// first and falling back to `fallbackHost` or any paired host.
+  func resolveBot(for ref: BotSessionRef, fallbackHost: HostModel) -> (bot: BotView, host: HostModel)? {
+    if let homeId = ref.homeHostId, let home = host(homeId), let bot = home.bot(ref.botId) {
+      return (bot, home)
+    }
+    if let bot = fallbackHost.bot(ref.botId) {
+      return (bot, fallbackHost)
+    }
+    for candidate in hosts {
+      if let bot = candidate.bot(ref.botId) {
+        return (bot, candidate)
+      }
+    }
+    return nil
+  }
+
   /// 在首页编辑电脑顺序时重排当前可见主机，同时保留其他账号主机的原槽位。
   func moveHosts(from source: IndexSet, to destination: Int) {
     let shownIds = hosts.map(\.id)
