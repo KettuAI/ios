@@ -297,25 +297,24 @@ private struct TabsMain: View {
   @State private var showingShortcuts = false
 
   var body: some View {
-    let inset = !RequestBarPlace.inTabBar
     TabView(selection: $tab) {
       Tab(value: Choice.section(.sessions)) {
-        SectionStack(section: .sessions) { HomeView().requestBarInset(inset) }
+        SectionStack(section: .sessions) { tabRoot { HomeView() } }
       } label: {
         Self.icon(.sessions, "Sessions")
       }
       Tab(value: Choice.section(.artifacts)) {
-        SectionStack(section: .artifacts) { ArtifactsView().requestBarInset(inset) }
+        SectionStack(section: .artifacts) { tabRoot { ArtifactsView() } }
       } label: {
         Self.icon(.artifacts, "Artifacts")
       }
       Tab(value: Choice.section(.routines)) {
-        SectionStack(section: .routines) { RoutinesView(root: true).requestBarInset(inset) }
+        SectionStack(section: .routines) { tabRoot { RoutinesView(root: true) } }
       } label: {
         Self.icon(.routines, "Routines")
       }
       Tab(value: Choice.section(.usage)) {
-        SectionStack(section: .usage) { UsageView().requestBarInset(inset) }
+        SectionStack(section: .usage) { tabRoot { UsageView() } }
       } label: {
         Self.icon(.usage, "Usage")
       }
@@ -376,6 +375,18 @@ private struct TabsMain: View {
       ),
       showingHelp: $showingShortcuts
     )
+  }
+
+  /// Wraps a tab root with the fallback bottom request bar inset only when the system tab bar
+  /// cannot host the request bar accessory directly, avoiding an unused bottom `safeAreaInset`
+  /// wrapper on iOS 26.1+ tab root lists.
+  @ViewBuilder
+  private func tabRoot<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+    if RequestBarPlace.inTabBar {
+      content()
+    } else {
+      content().requestBarInset(true)
+    }
   }
 
   /// iOS 27+ 用 `.prominent`、iOS 26 用 `.search` 将新建会话拆成独立悬浮圆钮；
