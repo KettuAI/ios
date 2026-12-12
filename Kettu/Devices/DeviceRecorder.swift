@@ -1,6 +1,8 @@
 import AVFoundation
+import ImageIO
 import Photos
 import UIKit
+import UniformTypeIdentifiers
 
 /// Records a device's screen as the phone shows it: each decoded frame is encoded again into an
 /// H.264 movie at the time it arrived, since the host records nothing itself. Used on the
@@ -83,7 +85,7 @@ nonisolated final class DeviceRecorder: @unchecked Sendable {
   }
 }
 
-/// Saves what the user took of a device into Photos, asking only to add.
+/// Saves pictures, device screenshots, and recordings into Photos, asking only to add.
 enum PhotoSaver {
   enum Failure: LocalizedError {
     case denied
@@ -93,11 +95,55 @@ enum PhotoSaver {
     }
   }
 
+  /// Image formats that Photos ingests losslessly as raw photo resources.
+  private static let nativePhotoTypes: Set<String> = [
+    UTType.jpeg.identifier,
+    UTType.png.identifier,
+    UTType.heic.identifier,
+    UTType.heif.identifier,
+    UTType.gif.identifier,
+    UTType.tiff.identifier,
+    UTType.bmp.identifier,
+  ]
+
   static func save(image: UIImage) async throws {
     try await allowed()
     try await PHPhotoLibrary.shared().performChanges {
       PHAssetCreationRequest.creationRequestForAsset(from: image)
     }
+  }
+
+  /// Saves raw picture bytes losslessly when Photos supports the format natively (preserving
+  /// original encoding, alpha, and GIF animation), falling back to the rendered `UIImage`
+  /// for SVG, WebP, or any format Photos declines to ingest directly.
+  static func save(imageData: Data, fallback: UIImage, filename: String) async throws {
+    try await allowed()
+    if supportsRawPhotoResource(imageData) {
+      let cleanName = filename
+      do {
+        try await PHPhotoLibrary.shared().performChanges {
+          let options = PHAssetResourceCreationOptions()
+          if !cleanName.isEmpty { options.originalFilename = cleanName }
+          let request = PHAssetCreationRequest.forAsset()
+          request.addResource(with: .photo, data: imageData, options: options)
+        }
+        return
+      } catch is CancellationError {
+        throw CancellationError()
+      } catch {
+        // Fall through to rendered UIImage if Photos declines the raw bytes.
+      }
+    }
+    try await PHPhotoLibrary.shared().performChanges {
+      PHAssetCreationRequest.creationRequestForAsset(from: fallback)
+    }
+  }
+
+  private static func supportsRawPhotoResource(_ data: Data) -> Bool {
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+      let typeIdentifier = CGImageSourceGetType(source) as String?
+    else { return false }
+    return nativePhotoTypes.contains(typeIdentifier)
   }
 
   /// Saves the movie and deletes its file.

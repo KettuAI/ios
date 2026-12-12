@@ -1423,6 +1423,7 @@ struct BotNavTrailingActions: View {
         paused: context.bot.paused,
         waitingCount: context.waitingCount,
         activeCount: max(context.activeTasksCount, context.bot.activeCount),
+        sidebar: tabletWorkbench != nil,
         action: context.onOpenColumn ?? context.onOpenInfo
       )
     }

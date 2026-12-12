@@ -1520,14 +1520,18 @@ struct BotColumnSheet: View {
 
 // MARK: - Desktop Status Capsule (Bot Chat Top-Right)
 
-/// Desktop Status Capsule for Bot chat navigation bar:
-/// Priority order: Offline → Paused → Waiting (orange dot + count + panel) → Working (3 dots + count + panel) → Panel icon only.
+/// Status Capsule for Bot chat navigation bar:
+/// Priority order: Offline → Paused → Waiting (orange dot + count + icon) → Working (3 dots + count + icon) → Icon only.
+/// Uses the three-dot icon on iPhone (opening the Bot sheet) and the side panel icon on iPad split layouts.
 struct BotStatusCapsuleButton: View {
   let online: Bool
   let paused: Bool
   let waitingCount: Int
   let activeCount: Int
+  var sidebar = false
   let action: () -> Void
+
+  private var panelIcon: ImageResource { sidebar ? .panel : .more }
 
   var body: some View {
     Button(action: action) {
@@ -1561,7 +1565,7 @@ struct BotStatusCapsuleButton: View {
           Text(waitingCount, format: .number)
             .font(Typography.scaled(12, .bold, relativeTo: .caption))
             .monospacedDigit()
-          Image(icon: .panel)
+          Image(icon: panelIcon)
             .font(Typography.icon(14, .medium))
         }
         .foregroundStyle(Palette.att)
@@ -1577,7 +1581,7 @@ struct BotStatusCapsuleButton: View {
           Text(activeCount, format: .number)
             .font(Typography.scaled(12, .semibold, relativeTo: .caption))
             .monospacedDigit()
-          Image(icon: .panel)
+          Image(icon: panelIcon)
             .font(Typography.icon(14, .medium))
         }
         .foregroundStyle(Palette.ink)
@@ -1588,7 +1592,7 @@ struct BotStatusCapsuleButton: View {
           Capsule().strokeBorder(Palette.lineSubtle, lineWidth: 0.5)
         }
       } else {
-        Image(icon: .panel)
+        Image(icon: panelIcon)
           .font(Typography.icon(18))
       }
     }
