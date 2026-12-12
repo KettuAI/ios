@@ -85,6 +85,10 @@ final class HostModel: Identifiable {
   private(set) var noProject: NoProject?
   private(set) var agents: [AgentStatus] = []
   private(set) var agentOptions: [AgentOptions] = []
+  /// Host model providers (`providers.list`), kept fresh on connect and `providers.changed`.
+  private(set) var providers: [HostModelProvider] = []
+  /// Per-agent model provider bindings and defaults (`agentProviders.listAll`).
+  private(set) var agentProviders: [String: AgentProvidersConfig] = [:]
   /// This connection's prepared session, which New session shows the options of.
   private(set) var prepared: SessionSummary?
   /// The lists have been read at least once, from the host or from what this device saved of it.
@@ -1813,6 +1817,14 @@ final class HostModel: Identifiable {
       case .sessionPatches(let batch): receive([batch])
       case .sshLeases(let leases): applySshLeases(leases)
       case .agentInboxChanged(let change): app?.agentInbox.applyEvent(hostId: id, event: change)
+      case .providersChanged:
+        Task { await self.refreshProviders() }
+        listeners.values.forEach { $0.yield(json) }
+        followers.values.forEach { $0.yield(.event(json)) }
+      case .agentProvidersChanged:
+        Task { await self.refreshAgentProviders() }
+        listeners.values.forEach { $0.yield(json) }
+        followers.values.forEach { $0.yield(.event(json)) }
       case .other(_, let json):
         if let artifactEvent = ArtifactEvent(json: json) {
           switch artifactEvent {
@@ -1895,6 +1907,71 @@ final class HostModel: Identifiable {
     setCloudEnabled(enabled)
   }
 
+  /// Refreshes cached model providers from `providers.list`.
+  func refreshProviders() async {
+    guard state.isConnected, let loaded = try? await client.listProviders() else { return }
+    providers = loaded
+  }
+
+  /// Refreshes cached agent-provider bindings from `agentProviders.listAll`.
+  func refreshAgentProviders() async {
+    guard state.isConnected, let loaded = try? await client.listAllAgentProviders() else { return }
+    agentProviders = loaded
+  }
+
+  /// Returns a cached model provider by ID.
+  func provider(id providerId: String) -> HostModelProvider? {
+    providers.first { $0.id == providerId }
+  }
+
+  /// Returns the cached provider bindings and default selection for one agent.
+  func agentProviderConfig(for agentId: String) -> AgentProvidersConfig {
+    agentProviders[agentId] ?? AgentProvidersConfig()
+  }
+
+  /// Resolves the bound custom providers for an agent, preserving binding order and skipping unavailable routes.
+  func boundProviders(for agentId: String) -> [(
+    provider: HostModelProvider, protocol: ProviderProtocol, mainModel: String
+  )] {
+    guard AgentProviderRouting.supportsModelProviders(agentId) else { return [] }
+    let byId = Dictionary(uniqueKeysWithValues: providers.map { ($0.id, $0) })
+    var out: [(provider: HostModelProvider, protocol: ProviderProtocol, mainModel: String)] = []
+    for binding in agentProviderConfig(for: agentId).bindings {
+      guard let provider = byId[binding.providerId] else { continue }
+      let route = AgentProviderRouting.resolveRoute(agentId: agentId, provider: provider, binding: binding)
+      guard let proto = route.upstreamProtocol else { continue }
+      out.append((provider, proto, binding.mainModel))
+    }
+    return out
+  }
+
+  /// Resolves the agent's default provider selection for new sessions, or nil when official is default.
+  func defaultProviderView(for agentId: String) -> SessionProviderView? {
+    guard let selection = agentProviderConfig(for: agentId).defaultSelection,
+      selection.kind == .provider,
+      let providerId = selection.providerId
+    else { return nil }
+    guard let bound = boundProviders(for: agentId).first(where: { $0.provider.id == providerId }) else {
+      return nil
+    }
+    let model =
+      (selection.model?.isEmpty == false ? selection.model : nil)
+      ?? (!bound.mainModel.isEmpty ? bound.mainModel : nil)
+      ?? bound.provider.models.first(where: \.enabled)?.id
+      ?? bound.provider.models.first?.id
+    guard let model, !model.isEmpty else { return nil }
+    return SessionProviderView(providerId: providerId, model: model, protocol: bound.protocol)
+  }
+
+  /// Persists the agent's default model/provider selection on the host (best-effort).
+  func rememberAgentModelSelection(agentId: String, choice: AgentDefaultProviderChoice) {
+    Task {
+      if let updated = try? await client.setAgentDefaultProvider(agentId, choice: choice) {
+        agentProviders[agentId] = updated
+      }
+    }
+  }
+
   /// Starts a full reload for the latest connection, cancelling any superseded reload first.
   private func startReload() {
     reloadGeneration += 1
@@ -1944,8 +2021,10 @@ final class HostModel: Identifiable {
       async let hostCloud = try? client.cloudEnabled()
       async let noProjectRead = try? client.noProject()
       async let inboxList = try? client.agentInboxList(status: .all)
-      let (tasks, bots, targets, cloud, noProject, inbox) = await (
-        tasksList, botsList, targetsList, hostCloud, noProjectRead, inboxList
+      async let providersList = try? client.listProviders()
+      async let agentProvidersMap = try? client.listAllAgentProviders()
+      let (tasks, bots, targets, cloud, noProject, inbox, loadedProviders, loadedAgentProviders) = await (
+        tasksList, botsList, targetsList, hostCloud, noProjectRead, inboxList, providersList, agentProvidersMap
       )
       guard !Task.isCancelled, reloadGeneration == generation, state == .connected else {
         await screensBack
@@ -1960,6 +2039,8 @@ final class HostModel: Identifiable {
       if let cloud { setCloudEnabled(cloud) }
       if let noProject { cache.load(noProject: noProject) }
       if let inbox { app?.agentInbox.applyList(hostId: id, items: inbox) }
+      if let loadedProviders { providers = loadedProviders }
+      if let loadedAgentProviders { agentProviders = loadedAgentProviders }
       cachedAt = nil
       listsDropped = false
       saveLists()
