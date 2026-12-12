@@ -54,6 +54,11 @@ struct MediaViewer: View {
   @State private var videoDownloadProgress: Double?
   @State private var sharedVideo: SharedFileItem?
   @State private var videoExportError: String?
+  @State private var savingPicture: MediaItem.Source?
+  @State private var savedPicture: MediaItem.Source?
+  @State private var savedResetTask: Task<Void, Never>?
+  @State private var photoToast: MarketToast?
+  @State private var photoPermissionDenied = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dismiss) private var dismiss
 
@@ -129,13 +134,20 @@ struct MediaViewer: View {
       }
     }
     .overlay(alignment: .bottom) {
-      bottomBar(shown: shown).onGeometryChange(for: CGFloat.self) {
-        $0.size.height
-      } action: { next in
-        if abs(bottomBarHeight - next) > 0.5 {
-          bottomBarHeight = next
+      VStack(spacing: 10) {
+        if let photoToast {
+          MarketToastView(toast: photoToast) { self.photoToast = nil }
+            .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+        }
+        bottomBar(shown: shown).onGeometryChange(for: CGFloat.self) {
+          $0.size.height
+        } action: { next in
+          if abs(bottomBarHeight - next) > 0.5 {
+            bottomBarHeight = next
+          }
         }
       }
+      .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: photoToast?.id)
     }
     .onGeometryChange(for: EdgeInsets.self) {
       $0.safeAreaInsets
@@ -165,7 +177,10 @@ struct MediaViewer: View {
       ActivityShareSheet(url: file.url)
     }
     .failureAlert($videoExportError)
+    .photosPermissionAlert($photoPermissionDenied)
     .onDisappear {
+      savedResetTask?.cancel()
+      savedResetTask = nil
       if landscapeUnlocked {
         OrientationLock.disallowLandscape(orientationToken)
         landscapeUnlocked = false
@@ -232,7 +247,28 @@ struct MediaViewer: View {
         .disabled(downloadingVideo)
         .kettuGlass(in: Circle(), interactive: true, fallback: .darkOverlay)
         .accessibilityLabel("Save or share video")
-      } else if let item, case .ready(_, let file) = pictures[item.source] {
+      } else if let item, case .ready(let picture, let file) = pictures[item.source] {
+        let isSaving = savingPicture == item.source
+        let isSaved = savedPicture == item.source
+        Button {
+          Task { await saveCurrentPicture(picture, item: item) }
+        } label: {
+          Group {
+            if isSaving {
+              ProgressView().tint(ViewerPalette.text)
+            } else if isSaved {
+              Image(icon: .check)
+                .font(Typography.icon(20, .semibold))
+                .foregroundStyle(Palette.online)
+            } else {
+              Image(icon: .download).font(Typography.icon(20))
+            }
+          }
+          .frame(width: 40, height: 40)
+        }
+        .disabled(savingPicture != nil)
+        .kettuGlass(in: Circle(), interactive: true, fallback: .darkOverlay)
+        .accessibilityLabel(isSaved ? Text("Saved to Photos") : Text("Save to Photos"))
         ShareLink(item: file) {
           Image(icon: .share).font(Typography.icon(20)).frame(width: 40, height: 40)
         }
@@ -418,6 +454,31 @@ struct MediaViewer: View {
       tempFolders.append(fileURL.deletingLastPathComponent())
       sharedVideo = SharedFileItem(url: fileURL, name: media.name)
     } catch is CancellationError {
+    } catch {
+      videoExportError = error.localizedDescription
+    }
+  }
+
+  /// Saves the loaded picture directly to Photos and displays brief button and toast feedback.
+  private func saveCurrentPicture(_ picture: LoadedPicture, item: MediaItem) async {
+    guard savingPicture == nil else { return }
+    savingPicture = item.source
+    defer { savingPicture = nil }
+    do {
+      try await PhotoSaver.save(imageData: picture.data, fallback: picture.image, filename: item.name)
+      UINotificationFeedbackGenerator().notificationOccurred(.success)
+      savedPicture = item.source
+      photoToast = MarketToast(text: String(localized: "Saved to Photos"), ok: true)
+      savedResetTask?.cancel()
+      let source = item.source
+      savedResetTask = Task {
+        try? await Task.sleep(for: .seconds(1.8))
+        guard !Task.isCancelled else { return }
+        if savedPicture == source { savedPicture = nil }
+      }
+    } catch is CancellationError {
+    } catch PhotoSaver.Failure.denied {
+      photoPermissionDenied = true
     } catch {
       videoExportError = error.localizedDescription
     }
@@ -1292,5 +1353,30 @@ private struct MediaVideoPageView: View {
       }
     }
     .environment(\.colorScheme, .dark)
+  }
+}
+
+extension View {
+  /// Prompts the user to enable Photos add-only access in Settings when saving an image is denied.
+  func photosPermissionAlert(_ isPresented: Binding<Bool>) -> some View {
+    modifier(PhotosPermissionAlertModifier(isPresented: isPresented))
+  }
+}
+
+private struct PhotosPermissionAlertModifier: ViewModifier {
+  @Binding var isPresented: Bool
+  @Environment(\.openURL) private var openURL
+
+  func body(content: Content) -> some View {
+    content.alert("Photos access needed", isPresented: $isPresented) {
+      Button("Open Settings") {
+        if let url = URL(string: UIApplication.openSettingsURLString) {
+          openURL(url)
+        }
+      }
+      Button("Cancel", role: .cancel) {}
+    } message: {
+      Text(PhotoSaver.Failure.denied.errorDescription ?? "")
+    }
   }
 }

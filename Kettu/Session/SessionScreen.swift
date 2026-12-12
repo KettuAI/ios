@@ -1281,7 +1281,7 @@ struct SessionScreen: View {
         workbenchSheetOpen = true
       }
     } label: {
-      PanelButtonLabel(dot: panelSummary.hasNew)
+      PanelButtonLabel(dot: panelSummary.hasNew, sidebar: tabletWorkbench != nil)
     }
     .simultaneousGesture(
       LongPressGesture(minimumDuration: 0.5).onEnded { _ in openLastPart() }

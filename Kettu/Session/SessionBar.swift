@@ -202,13 +202,14 @@ enum PullRequestLook {
   }
 }
 
-/// The panel button: side panel icon, with a blue dot when something new landed in a part since it was
-/// last opened.
+/// The panel button: three dots on iPhone (opening the Workbench sheet or panel menu) and the side
+/// panel icon on iPad split layouts, with a blue dot when something new landed since it was opened.
 struct PanelButtonLabel: View {
   let dot: Bool
+  var sidebar = false
 
   var body: some View {
-    Image(icon: .panel)
+    Image(icon: sidebar ? .panel : .more)
       .overlay(alignment: .topTrailing) {
         if dot { Circle().fill(Palette.control).frame(width: 7, height: 7).offset(x: 6, y: -7) }
       }
