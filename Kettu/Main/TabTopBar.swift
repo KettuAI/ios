@@ -147,6 +147,9 @@ struct OverviewButton: View {
 /// name and state. It filters every tab. A tap opens the sheet of
 /// computers; a long press opens the system menu, where a finger slides onto a computer.
 struct ComputerScope: View {
+  /// Compact sizing for narrow split sidebars (`296pt` / `280pt`) so a selected computer name
+  /// still has room to read and truncates cleanly instead of overflowing the top bar.
+  var compact = false
   @Environment(AppModel.self) private var app
   @State private var picking = false
 
@@ -172,31 +175,68 @@ struct ComputerScope: View {
 
   private var label: some View {
     let host = shown
-    return HStack(spacing: 7) {
+    let capsule = HStack(spacing: compact ? 5 : 7) {
       if let host {
         HostIcon(host.info, size: 15, relativeTo: .subheadline)
           .opacity(host.signal == .offline ? 0.45 : 1)
-        // A flexible frame alone would stretch to its maximum; fixed, the name keeps its own width
-        // and truncates only past it, so the capsule hugs a short name.
-        Text(verbatim: host.displayName).lineLimit(1).frame(maxWidth: 110, alignment: .leading)
-          .fixedSize(horizontal: true, vertical: false)
-        ComputerDot(host: host, size: 8).padding(.horizontal, 3)
+          .fixedSize()
+        // Cap long host names at 110pt without stretching short names or blocking compression when
+        // a narrow sidebar offers less room.
+        CappedWidthLayout(maxWidth: 110) {
+          Text(verbatim: host.displayName)
+            .lineLimit(1)
+            .truncationMode(.tail)
+        }
+        ComputerDot(host: host, size: compact ? 7 : 8)
+          .padding(.horizontal, compact ? 1 : 3)
+          .fixedSize()
       } else {
-        Image(icon: .layers).font(Typography.icon(17))
+        Image(icon: .layers).font(Typography.icon(17)).fixedSize()
         Text("All")
           .lineLimit(1)
           .fixedSize(horizontal: true, vertical: false)
       }
-      Image(icon: .chevronDown).font(Typography.icon(14)).foregroundStyle(Palette.ink3)
+      Image(icon: .chevronDown)
+        .font(Typography.icon(compact ? 12 : 14))
+        .foregroundStyle(Palette.ink3)
+        .fixedSize()
     }
     .font(Typography.scaled(15, .medium, relativeTo: .subheadline))
     .foregroundStyle(Palette.ink)
-    .padding(.leading, 10)
-    .padding(.trailing, 12)
+    .padding(.leading, compact ? 9 : 10)
+    .padding(.trailing, compact ? 10 : 12)
     .frame(height: 38)
-    .fixedSize(horizontal: true, vertical: false)
     .contentShape(Capsule())
     .kettuGlass(in: Capsule(), interactive: true)
+
+    return Group {
+      if host == nil {
+        capsule.fixedSize(horizontal: true, vertical: false)
+      } else {
+        capsule
+      }
+    }
+  }
+}
+
+/// Caps a child's width at `maxWidth` while preserving its natural hugging size for shorter content
+/// and still allowing it to shrink below `maxWidth` when the parent offers less room.
+private struct CappedWidthLayout: Layout {
+  let maxWidth: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard let child = subviews.first else { return .zero }
+    let capped = proposal.width.map { min($0, maxWidth) } ?? maxWidth
+    return child.sizeThatFits(ProposedViewSize(width: capped, height: proposal.height))
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard let child = subviews.first else { return }
+    child.place(
+      at: CGPoint(x: bounds.minX, y: bounds.midY),
+      anchor: .leading,
+      proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+    )
   }
 }
 

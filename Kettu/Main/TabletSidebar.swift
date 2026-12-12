@@ -24,6 +24,11 @@ struct TabletSidebar: View {
   @State private var sidebarPath: [TabletSidebarRoute] = []
   @State private var youProxyPath: [AppRoute] = []
   @State private var draggingProjectId: String?
+  /// True when the sidebar's top-left corner sits directly against the display's physical corner
+  /// (e.g. unfolded iPhone Duo landscape with the system vertical bar on the trailing edge, where
+  /// both top and leading safe areas are 0 and the 55pt continuous corner radius would crowd or
+  /// clip the circular avatar).
+  @State private var topLeadingCornerExposed = false
 
   private var filtered: HostModel? { app.hostFilter.flatMap(app.host) }
   private var hosts: [HostModel] { filtered.map { [$0] } ?? app.hosts }
@@ -93,6 +98,16 @@ struct TabletSidebar: View {
         homeList
       }
       .background(Palette.app)
+      .onGeometryChange(for: Bool.self) { proxy in
+        let frame = proxy.frame(in: .global)
+        return GeometrySafety.isValidRect(frame)
+          && frame.width > 0 && frame.height > 0
+          && frame.minX < 1 && frame.minY < 1
+      } action: { exposed in
+        if topLeadingCornerExposed != exposed {
+          topLeadingCornerExposed = exposed
+        }
+      }
       .toolbar(.hidden, for: .navigationBar)
       .navigationDestination(for: TabletSidebarRoute.self) { route in
         switch route {
@@ -120,19 +135,21 @@ struct TabletSidebar: View {
       case .hidden: 0
       }
     let overviewTrailingPad: CGFloat = badgeCount > 99 ? 9 : badgeCount >= 10 ? 7 : badgeCount > 0 ? 4 : 0
-    return HStack(spacing: 8) {
-      Button {
-        withAnimation(.snappy(duration: 0.22)) { showingYou = true }
-      } label: {
-        let profile = app.account.account?.profile
-        AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 34)
+    return HStack(spacing: 0) {
+      HStack(spacing: 6) {
+        Button {
+          withAnimation(.snappy(duration: 0.22)) { showingYou = true }
+        } label: {
+          let profile = app.account.account?.profile
+          AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 34)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("You")
+
+        ComputerScope(compact: true)
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel("You")
 
-      ComputerScope()
-
-      Spacer(minLength: 4)
+      Spacer(minLength: 2)
 
       HStack(spacing: 2) {
         Button {
@@ -166,7 +183,7 @@ struct TabletSidebar: View {
           Image(icon: .search)
             .font(Typography.icon(17.5))
             .foregroundStyle(Palette.ink)
-            .frame(width: 32, height: 34)
+            .frame(width: 30, height: 34)
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -178,15 +195,17 @@ struct TabletSidebar: View {
           Image(icon: .plus)
             .font(Typography.icon(17.5, .medium))
             .foregroundStyle(Palette.ink)
-            .frame(width: 32, height: 34)
+            .frame(width: 30, height: 34)
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("New session")
       }
     }
-    .padding(.horizontal, 10)
+    .padding(.leading, topLeadingCornerExposed ? 20 : 16)
+    .padding(.trailing, 10)
     .frame(height: 52)
+    .padding(.top, topLeadingCornerExposed ? 5 : 0)
     .background(Palette.app)
   }
 
