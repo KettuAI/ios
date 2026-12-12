@@ -783,10 +783,45 @@ final class AppModel {
     prefetch(ref)
     if regular {
       pendingExternalBackfill = nil
+      section = .sessions
       paths[.sessions] = []
       selection = ref
     } else {
       open(.session(ref))
+    }
+  }
+
+  /// Preserves the active screen across live compact <-> regular transitions (such as folding or
+  /// unfolding iPhone Duo or resizing an iPad split window) so open sessions and pushed routes
+  /// never drop back to root.
+  func adaptNavigation(toRegular nextRegular: Bool) {
+    guard regular != nextRegular else { return }
+    regular = nextRegular
+    if nextRegular {
+      // Compact -> Regular (unfolding): carry pushed routes from non-Sessions tabs into SplitMain's
+      // detail stack, and promote a single root-level pushed session into SplitMain's selection.
+      if section == .sessions {
+        if let stack = paths[.sessions], stack.count == 1, case .session(let ref) = stack[0] {
+          selection = ref
+          paths[.sessions] = []
+        }
+      } else if let tabPath = paths[section], !tabPath.isEmpty {
+        selection = nil
+        paths[.sessions] = tabPath
+        paths[section] = []
+      }
+    } else {
+      // Regular -> Compact (folding): transfer the selected session or active detail stack into
+      // the corresponding tab's NavigationStack so TabsMain opens on the exact same screen.
+      if let ref = selection {
+        selection = nil
+        let existing = paths[.sessions] ?? []
+        paths[.sessions] = [.session(ref)] + existing
+        section = .sessions
+      } else if section != .sessions, let detailPath = paths[.sessions], !detailPath.isEmpty {
+        paths[section] = detailPath
+        paths[.sessions] = []
+      }
     }
   }
 

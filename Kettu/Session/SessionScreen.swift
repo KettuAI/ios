@@ -26,7 +26,6 @@ struct SessionScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.inSplitLayout) private var inSplitLayout
-  @Environment(\.splitSidebarVisible) private var splitSidebarVisible
   @Environment(\.tabletWorkbench) private var tabletWorkbench
   @Namespace private var mediaZoom
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -75,6 +74,9 @@ struct SessionScreen: View {
   @State private var entered = false
   /// Safe content width and surrounding horizontal safe-area insets for responsive outer-display layout.
   @State private var viewportMeasurement = SessionViewportMeasurement.unmeasured
+  /// Measured height of the session viewport so compact-height displays (folded/unfolded iPhone Duo)
+  /// keep the composer comfortably bounded alongside the software keyboard.
+  @State private var viewportHeight: CGFloat = 0
   /// System vertical bar edge reported by iOS 27.1+ inside this navigation hierarchy.
   @State private var systemVerticalBarEdge: SessionVerticalBarEdge?
   /// This screen's own claim on the session, apart from any other screen showing it.
@@ -336,6 +338,7 @@ struct SessionScreen: View {
     .modifier(
       SessionViewportChromeModifier(
         viewportMeasurement: $viewportMeasurement,
+        viewportHeight: $viewportHeight,
         systemVerticalBarEdge: $systemVerticalBarEdge,
         keyboard: keyboard,
         showsBadgedBackButton: showsBadgedBackButton,
@@ -350,8 +353,8 @@ struct SessionScreen: View {
           SessionBackButton(count: waitingElsewhere, action: goBack)
         }
         .kettuSharedBackgroundHidden()
-      } else if !hasBackButton && !splitSidebarVisible {
-        // Show the settings avatar in the detail bar only when the split sidebar is collapsed.
+      } else if !hasBackButton {
+        // Show the native sidebar toggle (or standalone settings avatar) in split detail root.
         AccountToolbarItem()
       }
       ToolbarItem(placement: .principal) {
@@ -627,7 +630,7 @@ struct SessionScreen: View {
             .onAppear { askEarlier() }
         }
         if let step, hasStepSentBack {
-          StepSentBackNote(step: step).listRowInsets(Self.rowInsets)
+          StepSentBackNote(step: step).listRowInsets(rowInsets)
         }
         ForEach(Array(items.enumerated().dropFirst(start)), id: \.element.id) { index, item in
           VStack(alignment: .leading, spacing: 12) {
@@ -644,7 +647,7 @@ struct SessionScreen: View {
           }
           .modifier(EntranceRise(entered: shown, delay: 0.02 * Double(max(0, index - firstRising))))
           .modifier(ReadingMark(item: item, track: track))
-          .listRowInsets(Self.insets(item))
+          .listRowInsets(insets(item))
         }
         Group {
           if waiting, items.last?.isUser == true { WorktreeWaitNote() }
@@ -655,7 +658,7 @@ struct SessionScreen: View {
             SignedOutLine(model: model, agentId: thread.session.agentId)
           }
         }
-        .listRowInsets(Self.rowInsets)
+        .listRowInsets(rowInsets)
         Group {
           if let swarm = swarmForCard, swarmAnchorItemId == nil {
             SwarmReceiptCard(swarm: swarm, onOpenSwarm: openSwarmPanel)
@@ -697,7 +700,7 @@ struct SessionScreen: View {
           }
         }
         .modifier(EntranceRise(entered: shown, delay: 0.02 * Double(max(0, items.count - firstRising))))
-        .listRowInsets(Self.rowInsets)
+        .listRowInsets(rowInsets)
         // Keep a 1 pt non-zero sentinel row height (6 pt total bottom margin) so the probe always mounts.
         Color.clear.frame(height: 1)
           .background {
@@ -706,7 +709,7 @@ struct SessionScreen: View {
               .allowsHitTesting(false)
               .accessibilityHidden(true)
           }
-          .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 5, trailing: 16))
+          .listRowInsets(EdgeInsets(top: 0, leading: threadHorizontalInset, bottom: 5, trailing: threadHorizontalInset))
       }
       .listRowSeparator(.hidden)
       .listRowBackground(Color.clear)
@@ -855,10 +858,12 @@ struct SessionScreen: View {
             }
             ComposerArea(
               model: model, session: thread.session, botContext: botHeader, keyboard: keyboard,
-              isActiveScreen: isActiveScreen)
+              isActiveScreen: isActiveScreen, compactHeight: viewportHeight > 0 && viewportHeight < 720)
           }
         }
       }
+      .frame(maxWidth: viewportMeasurement.width > 760 ? 760 : .infinity)
+      .frame(maxWidth: .infinity)
       .animation(.easeOut(duration: 0.22), value: model.dockRequest?.id)
       .animation(.easeOut(duration: 0.22), value: waitingDecision?.id)
       .animation(.easeOut(duration: 0.22), value: model.botWorkDirectRestricted)
@@ -979,8 +984,18 @@ struct SessionScreen: View {
     }
   }
 
-  /// 12 pt between entries and 16 pt at the sides.
-  private static let rowInsets = EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16)
+  /// Side margins center the reading column at 740 pt on wide viewports (such as unfolded iPhone Duo
+  /// or an iPad with its sidebar collapsed) while preserving 16 pt margins on compact widths.
+  private var threadHorizontalInset: CGFloat {
+    viewportMeasurement.width > 760
+      ? max(16, ((viewportMeasurement.width - 740) / 2).rounded())
+      : 16
+  }
+
+  /// 12 pt between entries and centered side margins.
+  private var rowInsets: EdgeInsets {
+    EdgeInsets(top: 6, leading: threadHorizontalInset, bottom: 6, trailing: threadHorizontalInset)
+  }
 
   /// What an item's text marks: the find's words while finding, and the passages commented on
   /// in the agent's replies.
@@ -996,14 +1011,15 @@ struct SessionScreen: View {
       words: words, current: finder.current == item.entryId, comments: reply ? model.comments.map(\.passage) : [])
   }
 
-  private static func insets(_ item: ConversationItem) -> EdgeInsets {
+  private func insets(_ item: ConversationItem) -> EdgeInsets {
+    let side = threadHorizontalInset
     switch item {
-    case .work: return EdgeInsets(top: 3, leading: 16, bottom: 3, trailing: 16)
+    case .work: return EdgeInsets(top: 3, leading: side, bottom: 3, trailing: side)
     // The parts of a reply read as one: the space between them is the text's own.
     case .replyPart(let part):
       return EdgeInsets(
-        top: part.isFirst ? rowInsets.top : 0, leading: 16, bottom: part.reply != nil ? rowInsets.bottom : 0,
-        trailing: 16)
+        top: part.isFirst ? rowInsets.top : 0, leading: side, bottom: part.reply != nil ? rowInsets.bottom : 0,
+        trailing: side)
     default: return rowInsets
     }
   }
@@ -2000,6 +2016,7 @@ private struct OutlineListLayer: View {
 /// Viewport measurements, system bar visibility, and edge-pop support for `SessionScreen`.
 private struct SessionViewportChromeModifier: ViewModifier {
   @Binding var viewportMeasurement: SessionViewportMeasurement
+  @Binding var viewportHeight: CGFloat
   @Binding var systemVerticalBarEdge: SessionVerticalBarEdge?
   let keyboard: KeyboardInsetObserver
   let showsBadgedBackButton: Bool
@@ -2018,6 +2035,13 @@ private struct SessionViewportChromeModifier: ViewModifier {
         if viewportMeasurement.differsMeaningfully(from: next) {
           viewportMeasurement = next
           keyboard.scheduleReconcile(delayMilliseconds: 60)
+        }
+      }
+      .onGeometryChange(for: CGFloat.self) { proxy in
+        GeometrySafety.nonNegativeFinite(proxy.size.height)
+      } action: { height in
+        if GeometrySafety.valueChangedMeaningfully(from: viewportHeight, to: height) {
+          viewportHeight = height
         }
       }
       .kettuOnVerticalBarEdgeChange { edge in

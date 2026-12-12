@@ -7,6 +7,7 @@ import SwiftUI
 struct UsageView: View {
   @Environment(AppModel.self) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
   @State private var model = UsagePageModel()
   @State private var scrolled = false
   @State private var position = ScrollPosition(edge: .top)
@@ -38,7 +39,7 @@ struct UsageView: View {
     ScrollView {
       // 改为懒加载容器，避免首次切入 Usage Tab 同步构造全部图表与热力图造成首帧冻结。
       LazyVStack(alignment: .leading, spacing: 0) {
-        if !pushed, inSplitLayout {
+        if !pushed, inSplitLayout, !splitSidebarDocked {
           HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
         }
         if hosts.isEmpty {
@@ -51,7 +52,8 @@ struct UsageView: View {
           content(hosts, names: names)
         }
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: inSplitLayout ? 820 : .infinity, alignment: .leading)
+      .frame(maxWidth: .infinity)
       .padding(.bottom, 24)
     }
     .scrollPosition($position)
@@ -236,6 +238,7 @@ private struct UsageBars: ViewModifier {
   let refresh: () -> Void
   @Environment(AppModel.self) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
 
   func body(content: Content) -> some View {
     if pushed {
@@ -251,13 +254,15 @@ private struct UsageBars: ViewModifier {
         .toolbar {
           AccountToolbarItem()
           ToolbarItem(placement: .topBarTrailing) { barButton }
-          ToolbarItem(placement: .topBarTrailing) {
-            Button {
-              app.open(.search)
-            } label: {
-              Image(icon: .search)
+          if !splitSidebarDocked {
+            ToolbarItem(placement: .topBarTrailing) {
+              Button {
+                app.open(.search)
+              } label: {
+                Image(icon: .search)
+              }
+              .accessibilityLabel("Search")
             }
-            .accessibilityLabel("Search")
           }
         }
     } else {

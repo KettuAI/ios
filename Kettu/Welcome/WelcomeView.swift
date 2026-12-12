@@ -62,6 +62,8 @@ struct WelcomeView: View {
           .transition(.opacity.animation(.easeInOut(duration: reduceMotion ? 0.25 : 0.4)))
         content
           .padding(.top, stage)
+          .padding(.leading, proxy.safeAreaInsets.leading)
+          .padding(.trailing, proxy.safeAreaInsets.trailing)
           .padding(.bottom, proxy.safeAreaInsets.bottom)
           .id(step)
           .transition(stepTransition)

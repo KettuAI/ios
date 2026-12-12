@@ -392,7 +392,7 @@ extension View {
         })
     ) { card in
       PairingRequestSheet(card: card)
-        .presentationDetents([.height(card.requests.count > 1 ? 640 : 610), .large])
+        .presentationDetents([.fraction(0.88), .large])
         .kettuSheet()
     }
   }

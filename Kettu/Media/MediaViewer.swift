@@ -61,6 +61,15 @@ struct MediaViewer: View {
   @State private var photoPermissionDenied = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  @Environment(\.verticalSizeClass) private var verticalSizeClass
+
+  /// True when the viewer is on a compact portrait-locked phone that benefits from a manual
+  /// rotation override button (hidden on iPad and unfolded iPhone Duo where rotation is free).
+  private var showsRotationButton: Bool {
+    UIDevice.current.userInterfaceIdiom == .phone
+      && !(horizontalSizeClass == .regular && verticalSizeClass == .regular)
+  }
 
   init(host: HostModel, items: [MediaItem], start: Int, showInFiles: ((String) -> Void)? = nil) {
     self.host = host
@@ -90,9 +99,9 @@ struct MediaViewer: View {
   private var pageInsets: UIEdgeInsets {
     UIEdgeInsets(
       top: safeArea.top + topBarHeight + 8,
-      left: 0,
+      left: safeArea.leading,
       bottom: safeArea.bottom + bottomBarHeight,
-      right: 0)
+      right: safeArea.trailing)
   }
 
   var body: some View {
@@ -159,6 +168,7 @@ struct MediaViewer: View {
       }
     }
     .environment(\.colorScheme, .dark)
+    .kettuVerticalBarDisabled()
     .task {
       await probeConversationFiles()
     }
@@ -218,7 +228,7 @@ struct MediaViewer: View {
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       if let item, item.kind == .video {
-        if UIDevice.current.userInterfaceIdiom == .phone {
+        if showsRotationButton {
           Button {
             OrientationLock.toggleOrientation()
           } label: {
@@ -1353,6 +1363,7 @@ private struct MediaVideoPageView: View {
       }
     }
     .environment(\.colorScheme, .dark)
+    .kettuVerticalBarDisabled()
   }
 }
 

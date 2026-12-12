@@ -134,8 +134,10 @@ private struct RequestBarInset: ViewModifier {
         VStack(spacing: 0) {
           if !items.isEmpty {
             RequestBarButton(items: items)
+              .frame(maxWidth: 560)
               .padding(.horizontal, 8)
               .padding(.bottom, 8)
+              .frame(maxWidth: .infinity)
               .transition(.move(edge: .bottom).combined(with: .opacity))
               .onGeometryChange(for: CGFloat.self) {
                 $0.size.height

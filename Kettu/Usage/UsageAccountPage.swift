@@ -215,7 +215,7 @@ struct UsageAccountPage: View {
       }
       Spacer(minLength: 8)
       if resets.spendable {
-        Button("Use one…") { spending = ResetRequest(card: card, title: title(card)) }
+        Button("Use a reset") { spending = ResetRequest(card: card, title: title(card)) }
           .buttonStyle(.secondary(.small))
       }
     }
