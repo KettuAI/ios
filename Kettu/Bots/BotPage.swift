@@ -121,42 +121,44 @@ struct BotPage: View {
             .padding(.bottom, 10)
         }
 
-        // 3. Full-width segmented control (Tasks | Memory | Files) + preview
-        VStack(spacing: 12) {
-          BotAVSegmentedBar(
-            selection: $segment,
-            waitingTasksCount: waitingTasksCount,
-            memoryProposalCount: memoryProposalCount
-          )
+        // 3. Full-width segmented control (Tasks | Memory | Files) in its own fixed-height row
+        // so preview height changes never re-measure or flash the sliding bar cell.
+        BotAVSegmentedBar(
+          selection: $segment,
+          waitingTasksCount: waitingTasksCount,
+          memoryProposalCount: memoryProposalCount
+        )
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
 
-          BotAVSegmentPreview(
-            host: host,
-            bot: bot,
-            tab: segment,
-            space: space,
-            onOpenPanel: { tab in
-              app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: tab)))
-            },
-            onOpenTask: { req in
-              selectedTask = req
-            },
-            onOpenChat: { chatId in
-              app.open(.botChat(BotChatRoute(hostId: host.id, botId: bot.id, chatId: chatId)))
-            },
-            onOpenMemoryEntry: { entry in
-              selectedMemoryEntry = entry
-            },
-            onAddMemory: { addingMemory = true },
-            onOpenFile: { entry in
-              selectedFile = entry
-            },
-            onAddFile: {
-              app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .space)))
-            },
-            onOpenPausedCalls: { showPausedCalls = true },
-            onFailure: { actionFailure = $0 }
-          )
-        }
+        // 4. Compact preview for the active segment
+        BotAVSegmentPreview(
+          host: host,
+          bot: bot,
+          tab: segment,
+          space: space,
+          onOpenPanel: { tab in
+            app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: tab)))
+          },
+          onOpenTask: { req in
+            selectedTask = req
+          },
+          onOpenChat: { chatId in
+            app.open(.botChat(BotChatRoute(hostId: host.id, botId: bot.id, chatId: chatId)))
+          },
+          onOpenMemoryEntry: { entry in
+            selectedMemoryEntry = entry
+          },
+          onAddMemory: { addingMemory = true },
+          onOpenFile: { entry in
+            selectedFile = entry
+          },
+          onAddFile: {
+            app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: bot.id, tab: .space)))
+          },
+          onOpenPausedCalls: { showPausedCalls = true },
+          onFailure: { actionFailure = $0 }
+        )
         .padding(.horizontal, 16)
         .padding(.bottom, 8)
 
