@@ -717,6 +717,7 @@ private struct SplitMain: View {
       }
     }
     .environment(\.splitSidebarVisible, sidebarVisible)
+    .environment(\.splitSidebarDocked, showsDockedSidebar)
     .environment(\.splitSidebarToggle, isArtifactFullScreen ? nil : sidebarToggle)
     .environment(\.tabletWorkbench, workbench)
     .environment(
@@ -746,6 +747,11 @@ private struct SplitMain: View {
       if old != next {
         workbench.selectedPanel = nil
         if next != .overview { workbench.overviewDetail = nil }
+      }
+    }
+    .onChange(of: app.selection) { _, next in
+      if next != nil && !canDockTwoColumns && sidebarOpenCompact {
+        withAnimation(.snappy(duration: 0.22)) { sidebarOpenCompact = false }
       }
     }
     .onGeometryChange(for: CGRect.self) {
@@ -793,7 +799,12 @@ private struct SplitMain: View {
     } else {
       Group {
         switch app.section {
-        case .sessions: HomeView()
+        case .sessions:
+          if showsDockedSidebar {
+            SplitSessionsEmptyView()
+          } else {
+            HomeView()
+          }
         case .artifacts: ArtifactsView()
         case .routines: RoutinesView(root: true)
         case .usage: UsageView()
@@ -893,6 +904,94 @@ private struct SplitMain: View {
   }
 }
 
+/// Desktop-grade empty detail pane shown beside the docked `TabletSidebar` when `Sessions` is
+/// active with no session selected, eliminating duplicate Home chrome while offering a quick
+/// `New session` CTA and a single-line Overview shortcut when requests wait.
+private struct SplitSessionsEmptyView: View {
+  @Environment(AppModel.self) private var app
+
+  var body: some View {
+    let waitingCount = app.requests.items(in: app).count
+    VStack(spacing: 0) {
+      Spacer(minLength: 24)
+
+      VStack(spacing: 14) {
+        FoxMark(size: 46, relativeTo: .largeTitle)
+          .padding(.bottom, 2)
+
+        VStack(spacing: 6) {
+          Text("Select a session")
+            .font(Typography.scaled(20, .semibold, relativeTo: .title3))
+            .foregroundStyle(Palette.ink)
+            .multilineTextAlignment(.center)
+
+          Text("Pick a conversation from the sidebar, or start a new one.")
+            .font(Typography.scaled(14.5, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink3)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 320)
+        }
+
+        Button {
+          app.startNewSession()
+        } label: {
+          HStack(spacing: 7) {
+            Image(icon: .plus)
+              .font(Typography.icon(15, .semibold))
+            Text("New session")
+              .font(Typography.scaled(15, .semibold, relativeTo: .callout))
+          }
+          .foregroundStyle(.white)
+          .padding(.horizontal, 20)
+          .frame(height: 44)
+          .background(Palette.switchOn, in: Capsule())
+          .contentShape(Capsule())
+        }
+        .buttonStyle(PressScale(scale: 0.96))
+        .padding(.top, 6)
+
+        if waitingCount > 0 {
+          Button {
+            app.open(.overview)
+          } label: {
+            HStack(spacing: 6) {
+              Circle()
+                .fill(Palette.attDot)
+                .frame(width: 7, height: 7)
+              Text("\(waitingCount) waiting in Overview")
+                .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
+                .foregroundStyle(Palette.ink2)
+                .monospacedDigit()
+              Image(icon: .chevronRight)
+                .font(Typography.icon(12, .semibold))
+                .foregroundStyle(Palette.faint)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 34)
+            .background(Palette.subtle, in: Capsule())
+            .contentShape(Capsule())
+          }
+          .buttonStyle(PressScale(scale: 0.97))
+          .padding(.top, 2)
+        }
+      }
+      .padding(.horizontal, 32)
+      .offset(y: -14)
+
+      Spacer(minLength: 24)
+    }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .background(Palette.app)
+    .navigationTitle("")
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .principal) { Text(verbatim: "") }
+      AccountToolbarItem()
+    }
+  }
+}
+
 /// Reference-backed sidebar toggle trigger passed through the environment to native detail-pane
 /// toolbars without causing SwiftUI closure-invalidation warnings.
 @MainActor
@@ -914,6 +1013,11 @@ extension EnvironmentValues {
   /// Detail-column root views hide their `AccountToolbarItem` when this is true so two settings
   /// avatars never appear side by side, and restore it when the sidebar collapses.
   @Entry var splitSidebarVisible = false
+
+  /// True while `SplitMain`'s sidebar column is persistently docked beside the detail pane (as
+  /// opposed to collapsed or presented as a transient drawer). Detail panes use this to avoid
+  /// duplicating sidebar chrome such as Home, ComputerScope chips, Overview badges, or Search.
+  @Entry var splitSidebarDocked = false
 
   /// Trigger injected by `SplitMain` so detail-pane root views place the sidebar toggle directly
   /// in the native `.topBarLeading` navigation toolbar rather than floating an overlay over it.

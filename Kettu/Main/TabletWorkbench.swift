@@ -127,10 +127,21 @@ struct TabletWorkbenchColumn: View {
   @Environment(AppModel.self) private var app
   @Environment(\.tabletWorkbenchGridBuilder) private var customGridBuilder
 
+  /// When drilling into a concrete Workbench panel (`Files`, `Changes`, `Terminal`, etc.),
+  /// `SessionPanelPage` already renders a native `NavigationStack` bar with its title, subtitle,
+  /// and panel actions; fold `< Workbench` and the close toggle directly into that bar so two
+  /// stacked headers never appear.
+  private var usesPanelNavigationBar: Bool {
+    if case .session = context, state.selectedPanel != nil { return true }
+    return false
+  }
+
   var body: some View {
     VStack(spacing: 0) {
-      header
-      Rectangle().fill(Palette.line).frame(height: 0.5)
+      if !usesPanelNavigationBar {
+        header
+        Rectangle().fill(Palette.line).frame(height: 0.5)
+      }
       bodyContent
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -244,6 +255,28 @@ struct TabletWorkbenchColumn: View {
                 session.focusComposer = true
               }
             )
+            .navigationBarBackButtonHidden(true)
+            .toolbar {
+              ToolbarItem(placement: .topBarLeading) {
+                Button {
+                  state.backToGrid()
+                } label: {
+                  HStack(spacing: 3) {
+                    Image(icon: .chevronLeft).font(Typography.icon(15, .semibold))
+                    Text("Workbench")
+                  }
+                }
+              }
+              ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                  state.close()
+                } label: {
+                  Image(icon: .panel)
+                    .foregroundStyle(Palette.control)
+                }
+                .accessibilityLabel(Text("Close Workbench"))
+              }
+            }
           }
           .id("\(ref.hostId)/\(ref.sessionId)/\(panel.id)")
         } else if let customGridBuilder {

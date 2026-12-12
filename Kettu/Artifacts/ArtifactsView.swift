@@ -34,6 +34,7 @@ struct ArtifactsView: View {
   }
 
   @Environment(\.inSplitLayout) private var inSplitLayout
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
   @State private var opened: OpenedArtifact?
   @State private var showDeleted = false
   @State private var openSession: SessionRef?
@@ -191,7 +192,7 @@ struct ArtifactsView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 0) {
         if scope == nil {
-          if inSplitLayout {
+          if inSplitLayout && !splitSidebarDocked {
             HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
           }
           if nothingAnywhere {
@@ -906,6 +907,7 @@ private struct ArtifactsChrome: ViewModifier {
   let toggleSelectAll: () -> Void
   let requestDelete: () -> Void
   @Environment(\.inSplitLayout) private var inSplitLayout
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
 
   func body(content: Content) -> some View {
     let chromed = applyTopChrome(to: content)

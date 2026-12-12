@@ -435,6 +435,7 @@ struct HomeHostSectionHeader: View {
           .font(Typography.scaled(12.5, relativeTo: .caption))
           .foregroundStyle(host.needsKettuUpdate ? Palette.warning : Palette.ink3)
           .lineLimit(1)
+          .minimumScaleFactor(0.85)
           .truncationMode(.tail)
       }
     }

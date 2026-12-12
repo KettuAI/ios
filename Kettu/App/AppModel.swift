@@ -783,6 +783,7 @@ final class AppModel {
     prefetch(ref)
     if regular {
       pendingExternalBackfill = nil
+      section = .sessions
       paths[.sessions] = []
       selection = ref
     } else {

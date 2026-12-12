@@ -525,6 +525,7 @@ struct OverviewRequestRow: View {
   let selected: Bool
   let onTap: () -> Void
   @Environment(AppModel.self) private var app
+  @Environment(\.horizontalSizeClass) private var sizeClass
 
   var body: some View {
     let asks = app.requests.asks
@@ -568,7 +569,7 @@ struct OverviewRequestRow: View {
               .truncationMode(.tail)
             Spacer(minLength: 0)
               .layoutPriority(-2)
-            HomeHostFact(host: item.host, compact: true, leadingSpacing: 8, ignoreFilter: true)
+            HomeHostFact(host: item.host, compact: sizeClass != .regular, leadingSpacing: 8, ignoreFilter: true)
           }
           if let failure, !failure.isEmpty {
             HStack(alignment: .firstTextBaseline, spacing: 5) {

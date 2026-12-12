@@ -8024,6 +8024,22 @@
         }
       }
     },
+    "%lld waiting in Overview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld waiting in Overview"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "总览中有 %lld 项待处理"
+          }
+        }
+      }
+    },
     "%lld waiting · %@": {
       "localizations": {
         "zh-Hans": {
@@ -48050,6 +48066,22 @@
         }
       }
     },
+    "Pick a conversation from the sidebar, or start a new one.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick a conversation from the sidebar, or start a new one."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从左侧边栏选择一个会话，或开始新的对话。"
+          }
+        }
+      }
+    },
     "Pick a date": {
       "localizations": {
         "zh-Hans": {
@@ -57148,6 +57180,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择"
+          }
+        }
+      }
+    },
+    "Select a session": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Select a session"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择一个会话"
           }
         }
       }
@@ -70914,6 +70962,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "要使用一次限额重置吗？"
+          }
+        }
+      }
+    },
+    "Use a reset": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use a reset"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用一次重置"
           }
         }
       }
