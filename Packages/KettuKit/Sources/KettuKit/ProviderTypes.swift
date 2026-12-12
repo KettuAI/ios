@@ -23,9 +23,11 @@ public enum ProviderAuthKind: String, Codable, Hashable, Sendable, CaseIterable 
 }
 
 public enum ProviderPresetCategory: String, Codable, Hashable, Sendable, CaseIterable {
+  case partner
   case official
   case codingPlan = "coding_plan"
   case aggregator
+  case local
 
   public init(from decoder: any Decoder) throws {
     let raw = try decoder.singleValueContainer().decode(String.self)
