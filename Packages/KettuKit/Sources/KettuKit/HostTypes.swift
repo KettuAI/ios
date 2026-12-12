@@ -59,6 +59,7 @@ public struct SessionSummary: Codable, Hashable, Sendable, Identifiable {
   /// The harness's own id for it, which its CLI resumes; nil until known.
   public var acpSessionId: String?
   public var model: String?
+  public var provider: SessionProviderView? = nil
   public var pinnedAt: Double?
   public var archivedAt: Double?
   /// Set while it is a prepared session: New session's own, off the lists until its first message.
@@ -905,6 +906,10 @@ public enum HostEvent: Sendable {
   case botHostOnline(hostId: String, hostName: String, pendingCount: Int, botIds: [String])
   /// Non-blocking Agent Inbox state changed (`agentInbox.changed`).
   case agentInboxChanged(AgentInboxChangedEvent)
+  /// Model provider definitions changed (`providers.changed`).
+  case providersChanged
+  /// One agent's model provider bindings or default selection changed (`agentProviders.changed`).
+  case agentProvidersChanged(agentId: String)
   /// An event the app's other parts read themselves, such as `artifacts.changed`.
   case other(type: String, json: JSONValue)
 
@@ -947,6 +952,10 @@ public enum HostEvent: Sendable {
       let removedId = json["removedId"]?.stringValue
       let allRead = json["allRead"]?.boolValue
       self = .agentInboxChanged(AgentInboxChangedEvent(item: item, removedId: removedId, allRead: allRead))
+    case "providers.changed":
+      self = .providersChanged
+    case "agentProviders.changed":
+      self = .agentProvidersChanged(agentId: json["agentId"]?.stringValue ?? "")
     default: self = .other(type: type, json: json)
     }
   }

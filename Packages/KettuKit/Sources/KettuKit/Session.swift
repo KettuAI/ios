@@ -101,6 +101,10 @@ public struct SessionView: Codable, Hashable, Sendable {
   /// True when the agent reported this conversation cannot be cut (for example legacy Codex
   /// threads); nil otherwise and from older hosts.
   public var noRewind: Bool?
+  /// Active custom model provider for this session; nil when using the agent's official account.
+  public var provider: SessionProviderView? = nil
+  /// Queued provider switch scheduled while a turn is running; nil when idle or not queued.
+  public var pendingProvider: PendingSessionProvider? = nil
 
   /// 会话当前处于后台任务空闲等待态（底层 prompt 未关，但主回复已暂停）。
   public var isWaitingBackground: Bool { status == .running && waitingBackground == true }

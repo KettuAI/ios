@@ -1731,6 +1731,7 @@ extension ProviderProtocol {
     case .anthropic: String(localized: "Anthropic")
     case .chat: String(localized: "OpenAI Chat")
     case .responses: String(localized: "Responses")
+    case .gemini: String(localized: "Gemini")
     }
   }
 }

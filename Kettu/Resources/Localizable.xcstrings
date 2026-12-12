@@ -1623,6 +1623,16 @@
         }
       }
     },
+    "%@ is not running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 未运行"
+          }
+        }
+      }
+    },
     "%@ is not set": {
       "localizations": {
         "zh-Hans": {
@@ -14554,6 +14564,16 @@
         }
       }
     },
+    "Auth error": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "鉴权失败"
+          }
+        }
+      }
+    },
     "Auth type": {
       "localizations": {
         "zh-Hans": {
@@ -17738,6 +17758,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "检查"
+          }
+        }
+      }
+    },
+    "Check API key for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请检查 %@ 的 API Key"
           }
         }
       }
@@ -30214,6 +30244,16 @@
         }
       }
     },
+    "Gemini": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gemini"
+          }
+        }
+      }
+    },
     "General": {
       "localizations": {
         "zh-Hans": {
@@ -30950,6 +30990,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "移交例外白名单"
+          }
+        }
+      }
+    },
+    "Handoff · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交接切换 · %@"
           }
         }
       }
@@ -40882,6 +40932,16 @@
         }
       }
     },
+    "Next message hands off to %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一条消息将交接切换至 %@。"
+          }
+        }
+      }
+    },
     "Next month": {
       "localizations": {
         "zh-Hans": {
@@ -40938,6 +40998,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "放在每个项目旁边"
+          }
+        }
+      }
+    },
+    "Next turn": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一轮生效"
+          }
+        }
+      }
+    },
+    "Next turn · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一轮生效 · %@"
           }
         }
       }
@@ -63172,6 +63252,16 @@
         }
       }
     },
+    "Switches to %@ on next turn.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下一轮将切换至 %@。"
+          }
+        }
+      }
+    },
     "Switching branches is disabled while the agent is running.": {
       "localizations": {
         "zh-Hans": {
@@ -72532,6 +72622,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "等待终端"
+          }
+        }
+      }
+    },
+    "Wait for the current turn to finish before switching to official login.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请等待当前回合结束后再切回官方登录。"
           }
         }
       }
