@@ -23,8 +23,20 @@
     private static var readyOnly: Bool { page == "home-ready" }
     /// Pre-enter Inbox selection with safe permissions checked.
     static var startInBatch: Bool { page == "inbox-batch" }
+    /// Optional primary host display name override for screenshot verification (e.g. `m5-max.local`).
+    private static var hostNameOverride: String? { UserDefaults.standard.string(forKey: "KettuHomeHostName") }
+    /// Optional host filter id to apply on launch (e.g. `gallery-macbook`).
+    private static var hostFilterOverride: String? { UserDefaults.standard.string(forKey: "KettuHomeHostFilter") }
+    /// Optional detail page to open on launch (e.g. `host` opens the filtered/primary host dashboard).
+    private static var detailOverride: String? { UserDefaults.standard.string(forKey: "KettuHomeDetail") }
 
     @MainActor static func stage(_ app: AppModel) {
+      if let filter = hostFilterOverride, app.hosts.contains(where: { $0.id == filter }) {
+        app.hostFilter = filter
+      }
+      if detailOverride == "host", let hostId = app.hostFilter ?? app.hosts.first?.id {
+        app.open(.host(hostId))
+      }
       let target: String? =
         switch page {
         case "inbox-sheet": "gallery-macbook/g-command/t-command"
@@ -96,7 +108,9 @@
         box["sessions.outputs#\(session.id)"] = session.outputs(now)
       }
       let macbook = HostModel(
-        info: HostInfo(id: "gallery-macbook", name: "MacBook Pro", kind: .laptop, system: "macOS", version: "0.2.4"),
+        info: HostInfo(
+          id: "gallery-macbook", name: hostNameOverride ?? "MacBook Pro", kind: .laptop, system: "macOS",
+          version: "0.2.4"),
         channel: FixtureChannel(answers: mac, offline: false))
       if overviewOnly { return [macbook] }
       return [

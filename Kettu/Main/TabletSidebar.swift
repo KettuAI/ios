@@ -97,6 +97,7 @@ struct TabletSidebar: View {
         Rectangle().fill(Palette.line).frame(height: 0.5)
         homeList
       }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
       .background(Palette.app)
       .onGeometryChange(for: Bool.self) { proxy in
         let frame = proxy.frame(in: .global)
@@ -141,17 +142,21 @@ struct TabletSidebar: View {
           withAnimation(.snappy(duration: 0.22)) { showingYou = true }
         } label: {
           let profile = app.account.account?.profile
-          AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 34)
+          AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 32)
         }
         .buttonStyle(.plain)
+        .fixedSize()
         .accessibilityLabel("You")
 
         ComputerScope(compact: true)
+          .layoutPriority(-1)
       }
+      .layoutPriority(-1)
 
-      Spacer(minLength: 2)
+      Spacer(minLength: 4)
+        .layoutPriority(-2)
 
-      HStack(spacing: 2) {
+      HStack(spacing: 1) {
         Button {
           onOpenRouteInDetail(.overview)
         } label: {
@@ -159,7 +164,7 @@ struct TabletSidebar: View {
             .font(Typography.icon(17.5))
             .foregroundStyle(Palette.ink)
             .offset(x: badgeCount > 0 ? -1.5 : 0, y: badgeCount > 0 ? 1 : 0)
-            .frame(width: 34, height: 34)
+            .frame(width: 32, height: 34)
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
@@ -201,9 +206,11 @@ struct TabletSidebar: View {
         .buttonStyle(.plain)
         .accessibilityLabel("New session")
       }
+      .fixedSize(horizontal: true, vertical: false)
     }
-    .padding(.leading, topLeadingCornerExposed ? 20 : 16)
+    .padding(.leading, topLeadingCornerExposed ? 20 : 10)
     .padding(.trailing, 10)
+    .frame(maxWidth: .infinity)
     .frame(height: 52)
     .padding(.top, topLeadingCornerExposed ? 5 : 0)
     .background(Palette.app)
@@ -352,6 +359,7 @@ struct TabletSidebar: View {
         Text(title)
           .font(Typography.scaled(15, active ? .semibold : .regular, relativeTo: .subheadline))
           .foregroundStyle(Palette.ink)
+          .lineLimit(1)
         Spacer(minLength: 0)
       }
       .padding(.horizontal, 10)
@@ -378,6 +386,7 @@ struct TabletSidebar: View {
         item: item,
         isOpen: open,
         showHostPill: showHostPill,
+        compactHostPill: true,
         drag: drag,
         onOpenProject: { openProjectInDetail(item) },
         onToggle: {
@@ -417,6 +426,7 @@ struct TabletSidebar: View {
         run: nil,
         several: several,
         showHostPill: showHostPill,
+        compactHostPill: true,
         onOpen: { openProjectInDetail(item) },
         drag: drag
       )

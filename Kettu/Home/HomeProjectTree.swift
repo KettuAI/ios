@@ -54,6 +54,7 @@ struct HomeTreeProjectRow: View {
   let item: HomeProject
   let isOpen: Bool
   let showHostPill: Bool
+  var compactHostPill = false
   var drag: HomeProjectDragHandler? = nil
   var onOpenProject: (() -> Void)? = nil
   let onToggle: () -> Void
@@ -94,6 +95,7 @@ struct HomeTreeProjectRow: View {
             Image(icon: .pin)
               .font(Typography.icon(12))
               .foregroundStyle(Palette.faint)
+              .fixedSize()
               .accessibilityLabel("Pinned")
           }
           trailingView
@@ -181,15 +183,14 @@ struct HomeTreeProjectRow: View {
         Text("Empty")
           .font(Typography.scaled(12.5, relativeTo: .caption))
           .foregroundStyle(Palette.faint)
+          .fixedSize()
         if showHostPill {
-          HomeHostFact(host: host)
+          HomeHostFact(host: host, compact: compactHostPill)
         }
       }
-      .fixedSize()
     } else if isOpen {
       if showHostPill {
-        HomeHostFact(host: host)
-          .fixedSize()
+        HomeHostFact(host: host, compact: compactHostPill)
       }
     } else {
       collapsedSummary
@@ -201,51 +202,53 @@ struct HomeTreeProjectRow: View {
     let waiting = item.treeWaitingCount
     let running = item.treeRunningCount
     return HStack(spacing: 6) {
-      if waiting > 0 && running > 0 {
-        HStack(spacing: 4) {
-          Circle().fill(Palette.attDot).frame(width: 7, height: 7)
-          Text(waiting, format: .number)
-            .fontWeight(.medium)
-            .foregroundStyle(Palette.att)
+      HStack(spacing: 6) {
+        if waiting > 0 && running > 0 {
+          HStack(spacing: 4) {
+            Circle().fill(Palette.attDot).frame(width: 7, height: 7)
+            Text(waiting, format: .number)
+              .fontWeight(.medium)
+              .foregroundStyle(Palette.att)
+          }
+          Text(verbatim: "·")
+            .foregroundStyle(Palette.faint)
+          HStack(spacing: 4) {
+            DotMatrix(phase: .chase, size: 11, tint: Palette.fox, live: live)
+            Text(running, format: .number)
+              .fontWeight(.medium)
+              .foregroundStyle(Palette.ink2)
+          }
+        } else if waiting > 0 {
+          HStack(spacing: 4) {
+            Circle().fill(Palette.attDot).frame(width: 7, height: 7)
+            Text(waiting, format: .number)
+              .fontWeight(.medium)
+              .foregroundStyle(Palette.att)
+          }
+        } else if running > 0 {
+          HStack(spacing: 4) {
+            DotMatrix(phase: .chase, size: 11, tint: Palette.fox, live: live)
+            Text(running, format: .number)
+              .fontWeight(.medium)
+              .foregroundStyle(Palette.ink2)
+          }
+        } else if item.hasUnread {
+          UnreadDot()
+          Text(item.nodes.count, format: .number)
+            .foregroundStyle(Palette.faint)
+        } else {
+          Text(item.nodes.count, format: .number)
+            .foregroundStyle(Palette.faint)
         }
-        Text(verbatim: "·")
-          .foregroundStyle(Palette.faint)
-        HStack(spacing: 4) {
-          DotMatrix(phase: .chase, size: 11, tint: Palette.fox, live: live)
-          Text(running, format: .number)
-            .fontWeight(.medium)
-            .foregroundStyle(Palette.ink2)
-        }
-      } else if waiting > 0 {
-        HStack(spacing: 4) {
-          Circle().fill(Palette.attDot).frame(width: 7, height: 7)
-          Text(waiting, format: .number)
-            .fontWeight(.medium)
-            .foregroundStyle(Palette.att)
-        }
-      } else if running > 0 {
-        HStack(spacing: 4) {
-          DotMatrix(phase: .chase, size: 11, tint: Palette.fox, live: live)
-          Text(running, format: .number)
-            .fontWeight(.medium)
-            .foregroundStyle(Palette.ink2)
-        }
-      } else if item.hasUnread {
-        UnreadDot()
-        Text(item.nodes.count, format: .number)
-          .foregroundStyle(Palette.faint)
-      } else {
-        Text(item.nodes.count, format: .number)
-          .foregroundStyle(Palette.faint)
       }
+      .fixedSize()
 
       if showHostPill {
-        HomeHostFact(host: host)
+        HomeHostFact(host: host, compact: compactHostPill)
       }
     }
     .font(Typography.scaled(12.5, relativeTo: .caption))
     .monospacedDigit()
-    .fixedSize()
   }
 
   private func handleTap() {
@@ -469,6 +472,7 @@ struct HomeTreeProjectFooter: View {
             .font(Typography.scaled(13.5, relativeTo: .footnote))
             .foregroundStyle(Palette.ink3)
             .lineLimit(1)
+            .truncationMode(.tail)
         }
         .frame(minHeight: 34)
         .contentShape(Rectangle())
@@ -486,12 +490,17 @@ struct HomeTreeProjectFooter: View {
           if totalCount > HomeTreeSessionLimiter.defaultMaxShown {
             Text("All \(totalCount)")
               .monospacedDigit()
+              .lineLimit(1)
+              .truncationMode(.tail)
           } else {
             Text("Open project")
+              .lineLimit(1)
+              .truncationMode(.tail)
           }
           Image(icon: .chevronRight)
             .font(Typography.icon(13, .medium))
             .foregroundStyle(Palette.faint)
+            .fixedSize()
         }
         .font(Typography.scaled(13, .medium, relativeTo: .footnote))
         .foregroundStyle(Palette.ink3)

@@ -145,6 +145,8 @@ struct HomeProjectsSectionBar: View {
       Text(
         "\(Text("Projects"))  \(Text(count, format: .number).foregroundStyle(Palette.faint).fontWeight(.regular))"
       )
+      .lineLimit(1)
+      .fixedSize(horizontal: true, vertical: false)
       .accessibilityAddTraits(.isHeader)
       .padding(.vertical, 1.25)
 
@@ -153,15 +155,18 @@ struct HomeProjectsSectionBar: View {
           icon: app.homeProjectSort == .recent ? .clock : .sort,
           text: app.homeProjectSort == .recent ? Text("Recent") : Text("Name")
         )
+        .layoutPriority(-1)
       }
       if !app.homeShowEmptyProjects && hiddenEmptyCount > 0 {
         statusPill(
           icon: nil,
           text: Text("\(hiddenEmptyCount) empty hidden")
         )
+        .layoutPriority(-1)
       }
 
       Spacer(minLength: 4)
+        .layoutPriority(-2)
 
       HomeProjectsDisplayMenu(
         several: several,
@@ -172,6 +177,7 @@ struct HomeProjectsSectionBar: View {
         hosts: hosts,
         onToggleCollapseAll: onToggleCollapseAll
       )
+      .fixedSize()
     }
     .font(Typography.section)
     .foregroundStyle(Palette.ink3)
@@ -193,6 +199,7 @@ struct HomeProjectsSectionBar: View {
     .padding(.vertical, 2)
     .background(Palette.subtle, in: Capsule())
     .lineLimit(1)
+    .truncationMode(.tail)
   }
 }
 
@@ -359,7 +366,7 @@ struct HomeHostSectionHeader: View {
           .foregroundStyle(Palette.ink2)
           .opacity(host.isOffline ? 0.48 : 1)
           .lineLimit(1)
-          .layoutPriority(1)
+          .truncationMode(.tail)
         Text(group.visibleProjectCount, format: .number)
           .font(Typography.scaled(12.5, relativeTo: .caption))
           .foregroundStyle(Palette.faint)
@@ -370,6 +377,7 @@ struct HomeHostSectionHeader: View {
           .foregroundStyle(Palette.faint)
           .fixedSize()
         Spacer(minLength: 8)
+          .layoutPriority(-1)
         trailingSummary
       }
       .padding(.horizontal, 20)
@@ -431,6 +439,7 @@ struct HomeHostSectionHeader: View {
     } else {
       HStack(spacing: 5) {
         ComputerDot(host: host, size: 6.5)
+          .fixedSize()
         Text(verbatim: host.compactHeaderConnection())
           .font(Typography.scaled(12.5, relativeTo: .caption))
           .foregroundStyle(host.needsKettuUpdate ? Palette.warning : Palette.ink3)
