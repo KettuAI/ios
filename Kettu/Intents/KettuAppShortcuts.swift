@@ -31,7 +31,7 @@ struct KettuAppShortcuts: AppShortcutsProvider {
       systemImageName: "plus"
     )
     AppShortcut(
-      intent: PlanLimitsIntent(),
+      intent: CheckPlanLimitsIntent(),
       phrases: [
         "Plan limits in \(.applicationName)",
         "Check plan limits in \(.applicationName)",
@@ -98,7 +98,7 @@ struct NewSessionIntent: AppIntent {
 }
 
 /// Reads the App Group usage snapshot and renders a Siri/Spotlight snippet of current plan limits.
-struct PlanLimitsIntent: AppIntent {
+struct CheckPlanLimitsIntent: AppIntent {
   static let title: LocalizedStringResource = "Plan limits"
   static let description = IntentDescription(
     "See current agent subscription limits and when they reset."
