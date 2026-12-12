@@ -158,10 +158,10 @@ struct ModeMenu: View {
       VStack(alignment: .leading, spacing: 5) {
         if biometricHint {
           HStack(spacing: 6) {
-            Image(icon: .face)
+            Image(icon: AppLock.biometryIcon)
               .font(Typography.icon(14))
               .foregroundStyle(Palette.ink3)
-            Text("Face ID is required before switching to Full access.")
+            Text(AppLock.fullAccessRequiredHint)
               .font(Typography.scaled(12, relativeTo: .caption))
               .foregroundStyle(Palette.ink3)
               .fixedSize(horizontal: false, vertical: true)

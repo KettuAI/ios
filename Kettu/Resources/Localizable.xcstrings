@@ -12464,6 +12464,26 @@
         }
       }
     },
+    "Allowing asks for Touch ID each time, here and on a notification, where only Deny shows until you unlock. Denying never asks.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次允许都要触控 ID，在这里和通知上都是；解锁前通知上只显示“拒绝”。拒绝从不需要验证。"
+          }
+        }
+      }
+    },
+    "Allowing asks for your passcode each time, here and on a notification, where only Deny shows until you unlock. Denying never asks.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每次允许都要设备密码，在这里和通知上都是；解锁前通知上只显示“拒绝”。拒绝从不需要验证。"
+          }
+        }
+      }
+    },
     "Allows": {
       "localizations": {
         "zh-Hans": {
@@ -13322,6 +13342,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "App 图标"
+          }
+        }
+      }
+    },
+    "App lock": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用锁定"
           }
         }
       }
@@ -18344,6 +18374,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择“完全访问”时将请求面容 ID 验证。"
+          }
+        }
+      }
+    },
+    "Choosing Full access asks for Touch ID.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择“完全访问”时将请求触控 ID 验证。"
+          }
+        }
+      }
+    },
+    "Choosing Full access asks for your passcode.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "选择“完全访问”时将请求设备密码验证。"
           }
         }
       }
@@ -37604,6 +37654,26 @@
         }
       }
     },
+    "Lock Kettu and open it with Touch ID": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锁定 Kettu，用触控 ID 打开"
+          }
+        }
+      }
+    },
+    "Lock Kettu and open it with your passcode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "锁定 Kettu，用设备密码打开"
+          }
+        }
+      }
+    },
     "Lock after": {
       "localizations": {
         "zh-Hans": {
@@ -46030,6 +46100,26 @@
         }
       }
     },
+    "Open terminals lock automatically after 5 minutes in the background and ask for Touch ID or your passcode before typing again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开的终端在切入后台 5 分钟后会自动锁定，再次输入前需要通过触控 ID 或设备密码验证。"
+          }
+        }
+      }
+    },
+    "Open terminals lock automatically after 5 minutes in the background and ask for your passcode before typing again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开的终端在切入后台 5 分钟后会自动锁定，再次输入前需要通过设备密码验证。"
+          }
+        }
+      }
+    },
     "Open the last part used": {
       "localizations": {
         "zh-Hans": {
@@ -47426,6 +47516,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "转达你在别处（比如聊天应用里）对授权请求的回答，只能允许一次或拒绝，不能总是允许。"
+          }
+        }
+      }
+    },
+    "Passcode is required before switching to Full access.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换到完全访问前需要通过设备密码验证。"
           }
         }
       }
@@ -53584,6 +53684,16 @@
         }
       }
     },
+    "Require Touch ID to open Kettu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Kettu 需要触控 ID"
+          }
+        }
+      }
+    },
     "Require approval for executable items": {
       "localizations": {
         "zh-Hans": {
@@ -53610,6 +53720,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "选择完全访问前需要验证"
+          }
+        }
+      }
+    },
+    "Require passcode to open Kettu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开 Kettu 需要设备密码"
           }
         }
       }
@@ -68390,6 +68510,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "总计"
+          }
+        }
+      }
+    },
+    "Touch ID": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "触控 ID"
+          }
+        }
+      }
+    },
+    "Touch ID is required before switching to Full access.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换到完全访问前需要通过触控 ID 验证。"
           }
         }
       }
