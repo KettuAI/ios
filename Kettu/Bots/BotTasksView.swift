@@ -1696,7 +1696,7 @@ struct BotMoveRequestSheet: View {
       }
       .failureAlert($failure)
     }
-    .presentationDetents([.medium])
+    .presentationDetents([.medium, .large])
   }
 
   private func move(to hostId: String?) {

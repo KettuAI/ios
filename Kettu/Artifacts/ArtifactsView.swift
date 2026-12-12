@@ -34,6 +34,7 @@ struct ArtifactsView: View {
   }
 
   @Environment(\.inSplitLayout) private var inSplitLayout
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
   @State private var opened: OpenedArtifact?
   @State private var showDeleted = false
   @State private var openSession: SessionRef?
@@ -50,6 +51,8 @@ struct ArtifactsView: View {
   @State private var toolsBottomBox = ToolsBottomBox()
   /// 菜单打开时使用的顶边偏移量，仅在弹出或菜单开启期间几何变化时更新。
   @State private var menuTop: CGFloat = 0
+  /// Measured container width for responsive multi-column card density on unfolded Duo & iPad screens.
+  @State private var gridWidth: CGFloat = 0
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
   private final class ToolsBottomBox {
@@ -189,7 +192,7 @@ struct ArtifactsView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 0) {
         if scope == nil {
-          if inSplitLayout {
+          if inSplitLayout && !splitSidebarDocked {
             HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
           }
           if nothingAnywhere {
@@ -226,6 +229,13 @@ struct ArtifactsView: View {
       .padding(.bottom, selecting ? 96 : 28)
     }
     .scrollDismissesKeyboard(.immediately)
+    .onGeometryChange(for: CGFloat.self) {
+      GeometrySafety.nonNegativeFinite($0.size.width)
+    } action: { width in
+      if GeometrySafety.valueChangedMeaningfully(from: gridWidth, to: width) {
+        gridWidth = width
+      }
+    }
     .coordinateSpace(.named(Self.space))
     .allowsHitTesting(toolMenu == nil)
     .overlay {
@@ -622,9 +632,21 @@ struct ArtifactsView: View {
     .padding(.top, 14)
   }
 
+  private var gridColumns: [GridItem] {
+    let count: Int
+    if gridWidth >= 860 {
+      count = 4
+    } else if gridWidth >= 560 {
+      count = 3
+    } else {
+      count = 2
+    }
+    return Array(repeating: GridItem(.flexible(), spacing: 10, alignment: .top), count: count)
+  }
+
   private func grid(_ items: [Item], _ recency: [String: Double], hostNames: Bool) -> some View {
     LazyVGrid(
-      columns: [GridItem(.flexible(), spacing: 10, alignment: .top), GridItem(.flexible(), alignment: .top)],
+      columns: gridColumns,
       spacing: 10
     ) {
       ForEach(items) { item in
@@ -885,6 +907,7 @@ private struct ArtifactsChrome: ViewModifier {
   let toggleSelectAll: () -> Void
   let requestDelete: () -> Void
   @Environment(\.inSplitLayout) private var inSplitLayout
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
 
   func body(content: Content) -> some View {
     let chromed = applyTopChrome(to: content)

@@ -164,7 +164,7 @@ struct HostsView: View {
             name: host.name, failure: failure, ownRelayOrigin: host.ownRelayOrigin)
         }
       }
-      .presentationDetents([.height(420)])
+      .presentationDetents([.height(420), .large])
       .presentationDragIndicator(.visible)
       .presentationBackground(Palette.card)
     }
@@ -665,7 +665,7 @@ struct AddComputerPage: View {
           notAdded = AccountPairingAlert(name: host.name, failure: failure, ownRelayOrigin: host.ownRelayOrigin)
         }
       }
-      .presentationDetents([.height(420)])
+      .presentationDetents([.height(420), .large])
       .presentationDragIndicator(.visible)
       .presentationBackground(Palette.card)
     }

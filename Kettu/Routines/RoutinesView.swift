@@ -23,6 +23,7 @@ private struct RoutinesBars: ViewModifier {
   let canAdd: Bool
   let add: () -> Void
   @Environment(AppModel.self) private var app
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
 
   func body(content: Content) -> some View {
     if tabRoot {
@@ -44,7 +45,7 @@ private struct RoutinesBars: ViewModifier {
             .accessibilityLabel("New routine")
             .disabled(!canAdd)
           }
-          if regularRoot {
+          if regularRoot && !splitSidebarDocked {
             ToolbarItem(placement: .topBarTrailing) {
               Button {
                 app.open(.search)
@@ -68,6 +69,7 @@ struct RoutinesView: View {
   /// The Routines tab's root, which follows the tabs' computer filter.
   var root = false
   @Environment(\.inSplitLayout) private var inSplitLayout
+  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
   @Environment(AppModel.self) private var app
   @State private var store = RoutinesStore()
   @State private var asks = PendingAsks()
@@ -111,7 +113,7 @@ struct RoutinesView: View {
     let needs = RoutineNeeds.items(waiting, asks: asks) { openSession = $0 }
     ScrollView {
       VStack(alignment: .leading, spacing: 0) {
-        if root && inSplitLayout {
+        if root && inSplitLayout && !splitSidebarDocked {
           HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
         }
         if empty {

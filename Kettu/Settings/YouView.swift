@@ -156,7 +156,7 @@ struct YouView: View {
           LabeledContent {
             faceID ? Text("On") : Text("Off")
           } label: {
-            Label("Face ID", image: .face)
+            Label(AppLock.biometryTitle, image: AppLock.biometryIcon)
           }
         }
         NavigationLink(value: AppRoute.you(.input)) {

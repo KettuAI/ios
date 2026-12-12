@@ -47,7 +47,7 @@ struct TabletSidebar: View {
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      if !waitingItems.isEmpty {
+      if !showingYou && !waitingItems.isEmpty {
         RequestBarButton(items: waitingItems)
           .padding(.horizontal, 12)
           .padding(.vertical, 8)
@@ -114,12 +114,18 @@ struct TabletSidebar: View {
       waitingCount: app.requests.items(in: app).count,
       readyCount: OverviewRow.readyCount(app.hosts)
     )
+    let badgeCount: Int =
+      switch badge {
+      case .waiting(let count), .ready(let count): count
+      case .hidden: 0
+      }
+    let overviewTrailingPad: CGFloat = badgeCount > 99 ? 9 : badgeCount >= 10 ? 7 : badgeCount > 0 ? 4 : 0
     return HStack(spacing: 8) {
       Button {
         withAnimation(.snappy(duration: 0.22)) { showingYou = true }
       } label: {
         let profile = app.account.account?.profile
-        AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 32)
+        AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 34)
       }
       .buttonStyle(.plain)
       .accessibilityLabel("You")
@@ -128,53 +134,58 @@ struct TabletSidebar: View {
 
       Spacer(minLength: 4)
 
-      Button {
-        onOpenRouteInDetail(.overview)
-      } label: {
-        Image(icon: .overview)
-          .font(Typography.icon(17))
-          .foregroundStyle(Palette.ink)
-          .frame(width: 32, height: 32)
-          .contentShape(Circle())
-      }
-      .buttonStyle(.plain)
-      .overlay(alignment: .topTrailing) {
-        switch badge {
-        case .waiting(let count):
-          CountBadge(count: count, style: .attention).offset(x: 4, y: -3).allowsHitTesting(false)
-        case .ready(let count):
-          CountBadge(count: count, style: .muted).offset(x: 4, y: -3).allowsHitTesting(false)
-        case .hidden:
-          EmptyView()
+      HStack(spacing: 2) {
+        Button {
+          onOpenRouteInDetail(.overview)
+        } label: {
+          Image(icon: .overview)
+            .font(Typography.icon(17.5))
+            .foregroundStyle(Palette.ink)
+            .offset(x: badgeCount > 0 ? -1.5 : 0, y: badgeCount > 0 ? 1 : 0)
+            .frame(width: 34, height: 34)
+            .contentShape(Circle())
         }
-      }
-      .accessibilityLabel("Overview")
+        .buttonStyle(.plain)
+        .overlay(alignment: .topTrailing) {
+          switch badge {
+          case .waiting(let count):
+            ToolbarCountBadge(count: count, style: .attention, compact: true)
+          case .ready(let count):
+            ToolbarCountBadge(count: count, style: .muted, compact: true)
+          case .hidden:
+            EmptyView()
+          }
+        }
+        .padding(.trailing, overviewTrailingPad)
+        .accessibilityLabel("Overview")
+        .accessibilityValue(badge.displayText.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
 
-      Button {
-        onOpenRouteInDetail(.search)
-      } label: {
-        Image(icon: .search)
-          .font(Typography.icon(17))
-          .foregroundStyle(Palette.ink)
-          .frame(width: 32, height: 32)
-          .contentShape(Circle())
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Search")
+        Button {
+          onOpenRouteInDetail(.search)
+        } label: {
+          Image(icon: .search)
+            .font(Typography.icon(17.5))
+            .foregroundStyle(Palette.ink)
+            .frame(width: 32, height: 34)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Search")
 
-      Button {
-        app.startNewSession()
-      } label: {
-        Image(icon: .plus)
-          .font(Typography.icon(17, .medium))
-          .foregroundStyle(Palette.ink)
-          .frame(width: 32, height: 32)
-          .contentShape(Circle())
+        Button {
+          app.startNewSession()
+        } label: {
+          Image(icon: .plus)
+            .font(Typography.icon(17.5, .medium))
+            .foregroundStyle(Palette.ink)
+            .frame(width: 32, height: 34)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("New session")
       }
-      .buttonStyle(.plain)
-      .accessibilityLabel("New session")
     }
-    .padding(.horizontal, 12)
+    .padding(.horizontal, 10)
     .frame(height: 52)
     .background(Palette.app)
   }
@@ -296,6 +307,7 @@ struct TabletSidebar: View {
     .listStyle(.plain)
     .scrollContentBackground(.hidden)
     .background(Palette.app)
+    .contentMargins(.bottom, 16, for: .scrollContent)
     .environment(\.defaultMinListRowHeight, 1)
   }
 
@@ -348,7 +360,7 @@ struct TabletSidebar: View {
         isOpen: open,
         showHostPill: showHostPill,
         drag: drag,
-        onOpenProject: { pushProjectInSidebar(item) },
+        onOpenProject: { openProjectInDetail(item) },
         onToggle: {
           withAnimation(.snappy(duration: 0.22)) {
             app.folds.set(key: item.foldKey, open: !open)
@@ -359,8 +371,8 @@ struct TabletSidebar: View {
       .listRowInsets(EdgeInsets())
       .listRowBackground(Color.clear)
 
-      if open {
-        ForEach(item.nodes) { node in
+      if open && !item.nodes.isEmpty {
+        ForEach(item.visibleTreeNodes) { node in
           let isSelected: Bool =
             if let summary = node.session, let sel = app.selection {
               sel.hostId == node.host.id && sel.sessionId == summary.id
@@ -372,27 +384,53 @@ struct TabletSidebar: View {
             .listRowInsets(EdgeInsets())
             .listRowBackground(Color.clear)
         }
+        HomeTreeProjectFooter(item: item, totalCount: item.nodes.count) {
+          openProjectInDetail(item)
+        }
+        .listRowSeparator(.hidden)
+        .listRowInsets(EdgeInsets())
+        .listRowBackground(Color.clear)
       }
     } else {
+      let projectSelected = isProjectSelected(item)
       HomeProjectRow(
         item: item,
         run: nil,
         several: several,
         showHostPill: showHostPill,
-        onOpen: { pushProjectInSidebar(item) },
+        onOpen: { openProjectInDetail(item) },
         drag: drag
       )
+      .background {
+        if projectSelected {
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .fill(Palette.selected)
+            .padding(.horizontal, 10)
+        }
+      }
       .listRowSeparator(.hidden)
       .listRowInsets(EdgeInsets())
       .listRowBackground(Color.clear)
     }
   }
 
-  private func pushProjectInSidebar(_ item: HomeProject) {
+  private func isProjectSelected(_ item: HomeProject) -> Bool {
+    guard app.selection == nil, let top = app.paths[.sessions]?.last else { return false }
+    switch top {
+    case .project(let hostId, let path):
+      return item.host.id == hostId && item.project?.path == path
+    case .noProject(let hostId):
+      return item.host.id == hostId && item.project == nil
+    default:
+      return false
+    }
+  }
+
+  private func openProjectInDetail(_ item: HomeProject) {
     if let path = item.project?.path {
-      sidebarPath.append(.project(hostId: item.host.id, path: path))
+      onOpenRouteInDetail(.project(hostId: item.host.id, path: path))
     } else {
-      sidebarPath.append(.noProject(hostId: item.host.id))
+      onOpenRouteInDetail(.noProject(hostId: item.host.id))
     }
   }
 

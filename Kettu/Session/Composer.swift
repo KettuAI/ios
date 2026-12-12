@@ -16,6 +16,8 @@ struct ComposerArea: View {
   var keyboard: KeyboardInsetObserver? = nil
   /// Whether the enclosing `SessionScreen` is currently visible and should accept hardware keyboard shortcuts.
   var isActiveScreen: Bool = true
+  /// Uses a tighter editor line cap on compact-height viewports (e.g. iPhone Duo folded cover or landscape inner display).
+  var compactHeight: Bool = false
   @State private var focused = false
   @State private var highlighted = 0
   @State private var choosingPhotos = false
@@ -476,7 +478,7 @@ struct ComposerArea: View {
           // A hardware keyboard moves through the slash menu, picks with Return or Tab, and accepts
           // an empty-box next-message suggestion on Tab.
           PlainTextEditor(
-            placeholder: placeholder, text: $model.draft, lines: 2...6, isFocused: $focused,
+            placeholder: placeholder, text: $model.draft, lines: compactHeight ? 1...4 : 2...6, isFocused: $focused,
             onKey: { key in
               let matches = slashMatches
               if !matches.isEmpty {
