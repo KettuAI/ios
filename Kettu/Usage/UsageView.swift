@@ -9,7 +9,6 @@ struct UsageView: View {
   @Environment(\.inSplitLayout) private var inSplitLayout
   @Environment(\.splitSidebarDocked) private var splitSidebarDocked
   @State private var model = UsagePageModel()
-  @State private var scrolled = false
   @State private var position = ScrollPosition(edge: .top)
   @State private var spending: ResetRequest?
   /// What the last spent reset did, shown a few seconds over the tab bar.
@@ -30,7 +29,7 @@ struct UsageView: View {
 
   private var live: [HostModel] { hosts.filter { $0.state.isConnected } }
 
-  /// The tab's own top bar, which needs the solid ground under it.
+  /// True when shown as the Usage tab root (with floating tab bar chrome) rather than pushed or split.
   private var ownBar: Bool { !pushed && !inSplitLayout }
 
   var body: some View {
@@ -57,14 +56,6 @@ struct UsageView: View {
     }
     .contentMargins(.bottom, ownBar ? 32 : 24, for: .scrollContent)
     .scrollPosition($position)
-    .onScrollGeometryChange(for: Bool.self) {
-      $0.contentOffset.y + $0.contentInsets.top > 4
-    } action: { _, now in
-      scrolled = now
-    }
-    .overlay(alignment: .top) {
-      if ownBar { TopBarGround(shown: scrolled) }
-    }
     .listGround()
     .modifier(
       UsageBars(
