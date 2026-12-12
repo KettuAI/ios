@@ -988,7 +988,7 @@ struct SessionScreen: View {
   /// to do; the other kinds can still be put aside to write a message.
   private func replyAnswers(_ request: OpenRequest) -> Bool {
     switch request {
-    case .questions, .plan, .mcpAsk, .publish, .report, .suggestion, .genui: false
+    case .questions, .plan, .mcpAsk, .publish, .report, .suggestion, .genui, .decision: false
     default: true
     }
   }

@@ -126,15 +126,8 @@ struct TabletSidebar: View {
   }
 
   private var topBar: some View {
-    let badge = OverviewBadgeState.resolve(
-      waitingCount: app.requests.items(in: app).count,
-      readyCount: OverviewRow.readyCount(app.hosts)
-    )
-    let badgeCount: Int =
-      switch badge {
-      case .waiting(let count), .ready(let count): count
-      case .hidden: 0
-      }
+    let badge = OverviewBadgeState.resolve(waitingCount: app.requests.items(in: app).count)
+    let badgeCount = badge.count
     let overviewTrailingPad: CGFloat = badgeCount > 99 ? 9 : badgeCount >= 10 ? 7 : badgeCount > 0 ? 4 : 0
     return HStack(spacing: 0) {
       HStack(spacing: 6) {
@@ -169,17 +162,12 @@ struct TabletSidebar: View {
         }
         .buttonStyle(.plain)
         .overlay(alignment: .topTrailing) {
-          switch badge {
-          case .waiting(let count):
+          if case .waiting(let count) = badge {
             ToolbarCountBadge(count: count, style: .attention, compact: true)
-          case .ready(let count):
-            ToolbarCountBadge(count: count, style: .muted, compact: true)
-          case .hidden:
-            EmptyView()
           }
         }
         .padding(.trailing, overviewTrailingPad)
-        .accessibilityLabel("Overview")
+        .accessibilityLabel("Inbox")
         .accessibilityValue(badge.displayText.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
 
         Button {

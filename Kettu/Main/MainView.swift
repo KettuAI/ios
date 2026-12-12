@@ -50,10 +50,10 @@ enum AppRoute: Hashable {
   /// The document a task's round handed in, to read and review over the task's page.
   case taskDocument(TaskRef, roundId: String)
   case search
-  /// Every task and session with something to say, on every computer.
+  /// Unified Inbox (blocking requests + non-blocking Agent messages + Running now).
   case overview
-  /// A row of the Overview's Inbox in full.
-  case overviewDetail(hostId: String, parentId: String)
+  /// Pushed reading & answering detail page for an Inbox item.
+  case inboxDetail(InboxDetailRoute)
   case newSession(NewSessionTarget)
   /// Reporting a problem from this iPhone; ticks its crash report when opened from the notice.
   case phoneReport(crash: Bool)
@@ -485,8 +485,7 @@ struct RouteView: View {
       if let host = app.host(ref.hostId) { TaskDocumentScreen(host: host, taskId: ref.taskId, roundId: roundId) }
     case .search: SearchView()
     case .overview: OverviewPage()
-    case .overviewDetail(let hostId, let parentId):
-      if let host = app.host(hostId) { OverviewDetail(host: host, parentId: parentId) }
+    case .inboxDetail(let route): InboxDetailPage(initialRoute: route)
     case .newSession(let target): NewSessionView(target: target, pushed: true)
     case .phoneReport(let crash): PhoneReportPage(crash: crash)
     case .newSubSession(let parent):
@@ -725,11 +724,11 @@ private struct SplitMain: View {
     .environment(\.splitSidebarToggle, isArtifactFullScreen ? nil : sidebarToggle)
     .environment(\.tabletWorkbench, workbench)
     .environment(
-      \.tabletOverviewSelect,
+      \.tabletInboxSelect,
       canDockTwoColumns
-        ? { hostId, parentId in
+        ? TabletInboxSelectAction { route in
           withAnimation(.snappy(duration: 0.22)) {
-            workbench.overviewDetail = OverviewSelection(hostId: hostId, parentId: parentId)
+            workbench.overviewDetail = route
             workbench.isOpen = true
           }
         }

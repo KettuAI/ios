@@ -1746,6 +1746,7 @@ final class HostModel: Identifiable {
       switch event {
       case .sessionPatches(let batch): receive([batch])
       case .sshLeases(let leases): applySshLeases(leases)
+      case .agentInboxChanged(let change): app?.agentInbox.applyEvent(hostId: id, event: change)
       case .other(_, let json):
         if let artifactEvent = ArtifactEvent(json: json) {
           switch artifactEvent {
@@ -1876,8 +1877,9 @@ final class HostModel: Identifiable {
       async let targetsList = try? client.botTargets()
       async let hostCloud = try? client.cloudEnabled()
       async let noProjectRead = try? client.noProject()
-      let (tasks, bots, targets, cloud, noProject) = await (
-        tasksList, botsList, targetsList, hostCloud, noProjectRead
+      async let inboxList = try? client.agentInboxList(status: .all)
+      let (tasks, bots, targets, cloud, noProject, inbox) = await (
+        tasksList, botsList, targetsList, hostCloud, noProjectRead, inboxList
       )
       guard !Task.isCancelled, reloadGeneration == generation, state == .connected else {
         await screensBack
@@ -1891,6 +1893,7 @@ final class HostModel: Identifiable {
       if let targets { botTargets = targets }
       if let cloud { setCloudEnabled(cloud) }
       if let noProject { cache.load(noProject: noProject) }
+      if let inbox { app?.agentInbox.applyList(hostId: id, items: inbox) }
       cachedAt = nil
       listsDropped = false
       saveLists()

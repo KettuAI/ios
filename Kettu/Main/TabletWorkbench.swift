@@ -2,13 +2,7 @@ import KettuKit
 import Observation
 import SwiftUI
 
-/// Selected Overview inbox item displayed side-by-side in iPad Column 3.
-struct OverviewSelection: Hashable {
-  let hostId: String
-  let parentId: String
-}
-
-/// Shared state for iPad's 3rd column (Workbench / Bot panel / Overview detail).
+/// Shared state for iPad's 3rd column (Workbench / Bot panel / Inbox detail).
 /// Exposed via `@Environment(\.tabletWorkbench)` so Session screens and Workstream 3's Workbench
 /// grid plug straight into Column 3 without modifying `MainView.swift`.
 @Observable
@@ -21,8 +15,8 @@ final class TabletWorkbenchState {
   var selectedPanel: WorkbenchPanel? = nil
   /// Active Bot panel tab when viewing a Bot in Column 2.
   var selectedBotTab: BotPanelRoute.Tab = .tasks
-  /// Active Overview item displayed in Column 3 when Overview is open in Column 2.
-  var overviewDetail: OverviewSelection? = nil
+  /// Active Inbox item displayed in Column 3 when Inbox is open in Column 2.
+  var overviewDetail: InboxDetailRoute? = nil
 
   func toggle() {
     withAnimation(.snappy(duration: 0.24)) {
@@ -54,6 +48,15 @@ final class TabletWorkbenchState {
   }
 }
 
+/// Value-type action wrapper for selecting an Inbox item into iPad Column 3 without storing a raw closure in `@Entry`.
+struct TabletInboxSelectAction {
+  let select: @MainActor (InboxDetailRoute) -> Void
+
+  @MainActor func callAsFunction(_ route: InboxDetailRoute) {
+    select(route)
+  }
+}
+
 extension EnvironmentValues {
   /// Live state for iPad's 3rd column Workbench (`nil` on compact iPhone layouts).
   @Entry var tabletWorkbench: TabletWorkbenchState? = nil
@@ -62,9 +65,9 @@ extension EnvironmentValues {
   /// When provided, `TabletWorkbenchColumn` renders this builder whenever `selectedPanel == nil`.
   @Entry var tabletWorkbenchGridBuilder: ((SessionModel, @escaping (WorkbenchPanel) -> Void) -> AnyView)? = nil
 
-  /// Hook injected on iPad when Overview is open in Column 2 so tapping an inbox row displays
-  /// `OverviewDetail` side-by-side in Column 3 instead of pushing over the list.
-  @Entry var tabletOverviewSelect: ((String, String) -> Void)? = nil
+  /// Hook injected on iPad when Inbox is open in Column 2 so tapping an inbox row displays
+  /// `InboxDetailPage` side-by-side in Column 3 instead of pushing over the list.
+  @Entry var tabletInboxSelect: TabletInboxSelectAction? = nil
 }
 
 /// Convenience host modifier for Workstream 3 to plug its hi-fi Workbench grid into iPad Column 3.
@@ -119,7 +122,7 @@ struct TabletWorkbenchToggleButton: View {
 /// - For a session: Workbench 3-column tile grid + quick actions, drilling into any `SessionPanelPage`
 ///   with a `<` back button returning to the grid.
 /// - For a Bot: Tasks / Memory / Space panel via `BotPanelView`.
-/// - For Overview: `OverviewDetail` side-by-side with the inbox list.
+/// - For Inbox: `InboxDetailPage` side-by-side with the inbox list.
 struct TabletWorkbenchColumn: View {
   let context: TabletColumn3Context
   @Bindable var state: TabletWorkbenchState
@@ -318,11 +321,11 @@ struct TabletWorkbenchColumn: View {
       }
 
     case .overview:
-      if let detail = state.overviewDetail, let host = app.host(detail.hostId) {
+      if let detail = state.overviewDetail {
         NavigationStack {
-          OverviewDetail(host: host, parentId: detail.parentId)
+          InboxDetailPage(initialRoute: detail, embedded: true)
         }
-        .id("\(detail.hostId)/\(detail.parentId)")
+        .id(detail)
       } else {
         placeholder(icon: .overview, text: "Select an item to inspect")
       }

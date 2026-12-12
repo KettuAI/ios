@@ -893,6 +893,8 @@ public enum HostEvent: Sendable {
   case botTargetsChanged
   /// A target computer reconnected with pending Bot dispatches.
   case botHostOnline(hostId: String, hostName: String, pendingCount: Int, botIds: [String])
+  /// Non-blocking Agent Inbox state changed (`agentInbox.changed`).
+  case agentInboxChanged(AgentInboxChangedEvent)
   /// An event the app's other parts read themselves, such as `artifacts.changed`.
   case other(type: String, json: JSONValue)
 
@@ -930,6 +932,11 @@ public enum HostEvent: Sendable {
         hostName: json["hostName"]?.stringValue ?? "",
         pendingCount: json["pendingCount"]?.intValue ?? 0,
         botIds: botIds)
+    case "agentInbox.changed":
+      let item = json["item"].flatMap { $0 == .null ? nil : try? $0.decode(as: AgentInboxItem.self) }
+      let removedId = json["removedId"]?.stringValue
+      let allRead = json["allRead"]?.boolValue
+      self = .agentInboxChanged(AgentInboxChangedEvent(item: item, removedId: removedId, allRead: allRead))
     default: self = .other(type: type, json: json)
     }
   }
