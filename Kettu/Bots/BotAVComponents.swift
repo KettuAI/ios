@@ -1359,11 +1359,8 @@ struct BotColumnSheet: View {
   @AppStorage("botColumnLastSegment") private var storedSegment: String = BotPanelRoute.Tab.tasks.rawValue
   @State private var segment: BotPanelRoute.Tab = .tasks
   @State private var space: BotSpaceList?
-  @State private var selectedTask: BotRequest?
-  @State private var selectedMemoryEntry: MemoryEntry?
-  @State private var selectedFile: BotWorkspaceEntry?
+  @State private var path: [BotSidebarRoute] = []
   @State private var addingMemory = false
-  @State private var showWorkRecord = false
   @State private var showPausedCalls = false
   @State private var failure: String?
 
@@ -1372,7 +1369,7 @@ struct BotColumnSheet: View {
   private var memoryProposalCount: Int { host.botMemoryProposals[botId]?.count ?? 0 }
 
   var body: some View {
-    NavigationStack {
+    NavigationStack(path: $path) {
       Group {
         if let bot {
           ScrollView {
@@ -1402,18 +1399,18 @@ struct BotColumnSheet: View {
                   onOpenPanel(tab)
                 },
                 onOpenTask: { req in
-                  selectedTask = req
+                  path.append(.task(req.id))
                 },
                 onOpenChat: { chatId in
                   dismiss()
                   onOpenChat(chatId)
                 },
                 onOpenMemoryEntry: { entry in
-                  selectedMemoryEntry = entry
+                  path.append(.memoryEntry(entry.id))
                 },
                 onAddMemory: { addingMemory = true },
                 onOpenFile: { entry in
-                  selectedFile = entry
+                  path.append(.spaceFile(entry))
                 },
                 onAddFile: {
                   dismiss()
@@ -1431,7 +1428,7 @@ struct BotColumnSheet: View {
                   .monospacedDigit()
                 Spacer()
                 Button {
-                  showWorkRecord = true
+                  path.append(.workRecord)
                 } label: {
                   HStack(spacing: 2) {
                     Text("Work record")
@@ -1448,8 +1445,12 @@ struct BotColumnSheet: View {
             }
           }
           .background(Palette.app)
+          .navigationTitle(Text(segment.title))
           .navigationBarTitleDisplayMode(.inline)
           .toolbar {
+            ToolbarItem(placement: .principal) {
+              EmptyView()
+            }
             ToolbarItem(placement: .topBarLeading) {
               Button {
                 dismiss()
@@ -1468,18 +1469,6 @@ struct BotColumnSheet: View {
               .accessibilityLabel("Close")
             }
           }
-          .navigationDestination(item: $selectedTask) { req in
-            BotTaskDetailView(host: host, bot: bot, requestId: req.id)
-          }
-          .navigationDestination(item: $selectedMemoryEntry) { entry in
-            BotMemoryEntryView(host: host, bot: bot, entryId: entry.id)
-          }
-          .navigationDestination(item: $selectedFile) { entry in
-            BotSpaceFilePreview(host: host, bot: bot, entry: entry)
-          }
-          .navigationDestination(isPresented: $showWorkRecord) {
-            BotWorkRecordView(host: host, bot: bot)
-          }
           .sheet(isPresented: $addingMemory) {
             NavigationStack {
               MemoryEntryPage(host: host, scope: .bot(bot.id), id: nil)
@@ -1490,6 +1479,26 @@ struct BotColumnSheet: View {
           }
         } else {
           ContentUnavailableView("Bot not found", image: .bot)
+        }
+      }
+      .navigationDestination(for: BotSidebarRoute.self) { route in
+        if let bot {
+          switch route {
+          case .task(let requestId):
+            BotTaskDetailView(host: host, bot: bot, requestId: requestId)
+          case .doneIssues:
+            BotDoneIssuesView(host: host, bot: bot) { requestId in
+              path.append(.task(requestId))
+            }
+          case .workRecord:
+            BotWorkRecordView(host: host, bot: bot) { requestId in
+              path.append(.task(requestId))
+            }
+          case .memoryEntry(let entryId):
+            BotMemoryEntryView(host: host, bot: bot, entryId: entryId)
+          case .spaceFile(let entry):
+            BotSpaceFilePreview(host: host, bot: bot, entry: entry)
+          }
         }
       }
       .failureAlert($failure)

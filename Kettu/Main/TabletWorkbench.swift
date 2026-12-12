@@ -129,6 +129,7 @@ struct TabletWorkbenchColumn: View {
   var floating = false
   @Environment(AppModel.self) private var app
   @Environment(\.tabletWorkbenchGridBuilder) private var customGridBuilder
+  @State private var botPath: [BotSidebarRoute] = []
 
   /// When drilling into a concrete Workbench panel (`Files`, `Changes`, `Terminal`, etc.),
   /// `SessionPanelPage` already renders a native `NavigationStack` bar with its title, subtitle,
@@ -311,10 +312,38 @@ struct TabletWorkbenchColumn: View {
           .padding(.vertical, 10)
           .background(Palette.card)
           Rectangle().fill(Palette.line).frame(height: 0.5)
-          NavigationStack {
-            BotPanelView(host: host, botId: botId, initialTab: state.selectedBotTab)
+          NavigationStack(path: $botPath) {
+            BotPanelView(
+              host: host,
+              botId: botId,
+              initialTab: state.selectedBotTab,
+              embedded: true,
+              onNavigate: { route in botPath.append(route) }
+            )
+            .navigationDestination(for: BotSidebarRoute.self) { route in
+              if let bot = host.bot(botId) {
+                switch route {
+                case .task(let requestId):
+                  BotTaskDetailView(host: host, bot: bot, requestId: requestId)
+                case .doneIssues:
+                  BotDoneIssuesView(host: host, bot: bot) { requestId in
+                    botPath.append(.task(requestId))
+                  }
+                case .workRecord:
+                  BotWorkRecordView(host: host, bot: bot) { requestId in
+                    botPath.append(.task(requestId))
+                  }
+                case .memoryEntry(let entryId):
+                  BotMemoryEntryView(host: host, bot: bot, entryId: entryId)
+                case .spaceFile(let entry):
+                  BotSpaceFilePreview(host: host, bot: bot, entry: entry)
+                }
+              }
+            }
           }
-          .id("\(hostId)/\(botId)/\(state.selectedBotTab)")
+          .onChange(of: "\(hostId)/\(botId)/\(state.selectedBotTab.rawValue)") {
+            if !botPath.isEmpty { botPath = [] }
+          }
         }
       } else {
         placeholder(icon: .bot, text: "Bot unavailable")
