@@ -80125,6 +80125,36 @@
           }
         }
       }
+    },
+    "Project sidebar": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目侧边栏"
+          }
+        }
+      }
+    },
+    "Show work sessions under projects": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在项目侧边栏展示工作会话"
+          }
+        }
+      }
+    },
+    "List %@'s project work sessions under their projects while running and after completion. Turn off to manage them inside %@'s view only.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在项目列表中自动展示 %1$@ 的运行中与已完成工作会话；关闭后仅在 %2$@ 视图内查看和管理。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

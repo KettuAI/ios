@@ -17,11 +17,14 @@ struct HomeProject: Identifiable, Equatable {
 
   /// Builds one host's project rows: `No project` fixed first (when scratch sessions exist),
   /// then pinned projects (by `pinnedProjectOrder` then `pinnedAt`), then unpinned projects in host order.
-  static func rows(for host: HostModel) -> [HomeProject] {
+  static func rows(for host: HostModel, hiddenBotIds: Set<String> = []) -> [HomeProject] {
     var byPath: [String: [HomeNode]] = [:]
     var scratch: [HomeNode] = []
     for node in host.homeTree {
       if node.scratch { scratch.append(node) } else { byPath[node.projectPath, default: []].append(node) }
+    }
+    for node in host.projectBotWorkNodes(hiddenBotIds: hiddenBotIds) {
+      byPath[node.projectPath, default: []].append(node)
     }
     var out: [HomeProject] = []
     if !scratch.isEmpty {
@@ -53,11 +56,11 @@ struct HomeProject: Identifiable, Equatable {
   /// No project first, one for each computer that has such sessions, then each computer's
   /// projects in the order it keeps, the computers in this iPhone's order. Archived projects are
   /// left out; a pinned one keeps its place, as the phone pins none.
-  static func rows(_ hosts: [HostModel]) -> [HomeProject] {
+  static func rows(_ hosts: [HostModel], hiddenBotIds: Set<String> = []) -> [HomeProject] {
     var loose: [HomeProject] = []
     var placed: [HomeProject] = []
     for host in hosts {
-      for item in rows(for: host) {
+      for item in rows(for: host, hiddenBotIds: hiddenBotIds) {
         if item.project == nil { loose.append(item) } else { placed.append(item) }
       }
     }
@@ -744,6 +747,7 @@ enum TaskStepWords {
 /// sessions it has, then its latest few.
 private struct HomeProjectPeek: View {
   let item: HomeProject
+  @Environment(AppModel.self) private var app
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
@@ -789,11 +793,23 @@ private struct HomeProjectPeek: View {
       .overlay(alignment: .bottomTrailing) {
         if runs { TypingBadge(live: item.host.state.isConnected).offset(x: 7, y: 4) }
       }
-      Text(verbatim: node.title)
-        .font(Typography.body)
-        .fontWeight(unread ? .semibold : .medium)
-        .foregroundStyle(Palette.ink)
-        .lineLimit(1)
+      HStack(spacing: 5) {
+        Text(verbatim: node.title)
+          .font(Typography.body)
+          .fontWeight(unread ? .semibold : .medium)
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
+        if let summary, summary.isBotWork {
+          if let botRef = summary.bot {
+            let resolved = app.resolveBot(for: botRef, fallbackHost: item.host)
+            BotOriginBadge(ref: botRef, bot: resolved?.bot, botHost: resolved?.host, compact: true)
+          } else {
+            Image(icon: .bot)
+              .font(Typography.icon(12))
+              .foregroundStyle(Palette.ink3)
+          }
+        }
+      }
       Spacer(minLength: 8)
       HStack(spacing: 5) {
         if let summary, runs, node.host.reportsRunState, let plan = RunLine(summary: summary).plan {

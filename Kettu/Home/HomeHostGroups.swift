@@ -48,15 +48,16 @@ struct HomeProjectsSnapshot: Equatable {
     layout: HomeProjectLayout,
     sort: HomeProjectSort,
     showEmpty: Bool,
-    flatOrder: [String]
+    flatOrder: [String],
+    hiddenBotIds: Set<String> = []
   ) -> HomeProjectsSnapshot {
     let grouped = several && layout == .computer
 
-    // 1. 组装每台主机的分组模型（各主机内先按桌面 project.order，再按当前排序策略整理）
+    // 1. Assemble each host's group model (preserving desktop project.order, then current sort).
     var rawGroups: [HomeHostProjectGroup] = []
     var allRawItems: [HomeProject] = []
     for host in hosts {
-      let hostRows = HomeProject.rows(for: host)
+      let hostRows = HomeProject.rows(for: host, hiddenBotIds: hiddenBotIds)
       allRawItems.append(contentsOf: hostRows)
       let sortedHostRows = HomeProjectSorter.sortProjects(
         hostRows, by: sort, keepNoProjectFirstInCustom: true, descriptor: \.sortable
