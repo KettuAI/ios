@@ -226,7 +226,7 @@ struct ArtifactsView: View {
           if deletedCount > 0 && !selecting { libraryDeletedLink }
         }
       }
-      .padding(.bottom, selecting ? 96 : 28)
+      .padding(.bottom, 28)
     }
     .scrollDismissesKeyboard(.immediately)
     .onGeometryChange(for: CGFloat.self) {
@@ -912,7 +912,7 @@ private struct ArtifactsChrome: ViewModifier {
   func body(content: Content) -> some View {
     let chromed = applyTopChrome(to: content)
     chromed
-      .kettuSafeAreaBar(edge: .bottom) {
+      .kettuAnchoredBottomBar {
         if selecting {
           ArtifactsSelectionBar(
             selectedCount: selectedCount,
