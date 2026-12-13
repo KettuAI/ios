@@ -54080,6 +54080,22 @@
         }
       }
     },
+    "Report screenshots count": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld of %2$lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld / %2$lld"
+          }
+        }
+      }
+    },
     "Report sent to the Kettu Marketplace.": {
       "localizations": {
         "zh-Hans": {
