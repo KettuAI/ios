@@ -121,6 +121,7 @@ enum AppRoute: Hashable {
     case .session(let ref): .session(hostId: ref.hostId, sessionId: ref.sessionId)
     case .task(let ref): .task(hostId: ref.hostId, taskId: ref.taskId)
     case .bot(let ref): .bot(hostId: ref.hostId, botId: ref.botId)
+    case .botChat(let route): .botChat(hostId: route.hostId, botId: route.botId, chatId: route.chatId)
     case .routine(let hostId, let routineId): .routine(hostId: hostId, routineId: routineId)
     case .routineRun(let ref): .routineRun(hostId: ref.hostId, sessionId: ref.sessionId)
     default: .other
