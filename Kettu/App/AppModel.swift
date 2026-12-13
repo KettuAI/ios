@@ -11,6 +11,12 @@ struct SessionRef: Hashable, Codable {
   var sessionId: String
 }
 
+/// A paired desktop host opened in the full-screen Remote Desktop viewer.
+struct RemoteDesktopTarget: Identifiable, Hashable {
+  var hostId: String
+  var id: String { hostId }
+}
+
 /// A workflow task on one of the hosts, as the navigation names it.
 struct TaskRef: Hashable, Codable {
   var hostId: String
@@ -117,6 +123,8 @@ final class AppModel {
   var regular = false
   /// The pairing page over the tabs, when it is open.
   var pairing: PairingStart?
+  /// The full-screen Remote Desktop viewer over the tabs, when it is open.
+  var remoteDesktop: RemoteDesktopTarget?
   /// A pairing link another app opened Kettu with, until the welcome page or the tabs open it.
   var openedPairing: PairingStart?
   /// Face ID before Kettu shows, when the user turned it on.
