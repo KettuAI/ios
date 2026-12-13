@@ -935,7 +935,12 @@ final class AppModel {
         let homeId = context.botHomeHostId ?? hostId
         section = .sessions
         selection = nil
-        paths[.sessions] = [.bot(BotRef(hostId: homeId, botId: botId))]
+        let botRoute = AppRoute.bot(BotRef(hostId: homeId, botId: botId))
+        if let chatId = context.botChatId, !chatId.isEmpty {
+          paths[.sessions] = [botRoute, .botChat(BotChatRoute(hostId: homeId, botId: botId, chatId: chatId))]
+        } else {
+          paths[.sessions] = [botRoute]
+        }
         return
       }
       section = .sessions
@@ -1128,6 +1133,8 @@ final class AppModel {
       .task(TaskRef(hostId: hostId, taskId: taskId))
     case .bot(let hostId, let botId):
       .bot(BotRef(hostId: hostId, botId: botId))
+    case .botChat(let hostId, let botId, let chatId):
+      .botChat(BotChatRoute(hostId: hostId, botId: botId, chatId: chatId))
     case .routine(let hostId, let routineId):
       .routine(hostId: hostId, routineId: routineId)
     case .routineRun(let hostId, let sessionId):
@@ -1162,7 +1169,9 @@ final class AppModel {
     let botId = botRef?.botId
     let botHomeHostId = botRef?.homeHostId
     let resolvedBotHomeId = botHomeHostId ?? host.id
-    let botKnown = botId.map { self.host(resolvedBotHomeId)?.bot($0) != nil } ?? false
+    let resolvedBot = botId.flatMap { self.host(resolvedBotHomeId)?.bot($0) }
+    let botKnown = resolvedBot != nil
+    let botChatId = origin == .botMain ? resolvedBot?.chat(forSessionId: sessionId)?.id : nil
     let routineId = sessionView?.routine?.routineId ?? routineMatch(hostId: host.id, sessionId: sessionId)?.routine.id
     return ExternalSessionContext(
       hostId: host.id,
@@ -1174,6 +1183,7 @@ final class AppModel {
       taskId: summary?.task?.taskId,
       botId: botId,
       botHomeHostId: botHomeHostId,
+      botChatId: botChatId,
       routineId: routineId,
       projectKnown: projectKnown,
       botKnown: botKnown)
