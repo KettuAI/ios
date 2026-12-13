@@ -230,6 +230,19 @@ struct ProjectPage: View {
         app.folds.set(node, open: !open)
       }
       .equatable()
+      let swarmMembers = host.swarmSidebarMembers(for: summary)
+      if !swarmMembers.isEmpty {
+        ForEach(swarmMembers) { member in
+          SwarmSessionMemberRow(
+            member: member,
+            leadingIndent: 52,
+            trailingPadding: 20,
+            offline: host.isOffline
+          ) {
+            app.openSwarmSidebarMember(host: host, coordinator: summary, member: member)
+          }
+        }
+      }
     case .task(let task):
       TaskNodeRow(node: node, task: task, group: group, open: open, view: views.view(host, task.id), inProject: true) {
         app.folds.set(node, open: !open)
