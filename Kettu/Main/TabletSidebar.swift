@@ -241,6 +241,7 @@ struct TabletSidebar: View {
           onOpenRouteInDetail(.bot(botRef))
         }
         .opacity(filteredOffline ? 0.45 : 1)
+        .moveDisabled(true)
         .listRowSeparator(.hidden)
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
