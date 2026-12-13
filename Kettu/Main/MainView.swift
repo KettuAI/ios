@@ -182,6 +182,11 @@ struct MainView: View {
     .fullScreenCover(item: $app.pairing) { request in
       PairingView(app: app, link: request.link) { app.pairing = nil }
     }
+    .fullScreenCover(item: $app.remoteDesktop) { target in
+      if let host = app.host(target.hostId) {
+        RemoteDesktopView(host: host) { app.remoteDesktop = nil }
+      }
+    }
     .onOpenURL { app.handle($0, regular: sizeClass == .regular) }
     .onChange(of: app.openedPairing?.id, initial: true) { showOpenedPairing() }
     .onChange(of: app.lock.locked) { showOpenedPairing() }
