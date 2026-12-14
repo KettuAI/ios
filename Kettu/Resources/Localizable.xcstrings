@@ -83255,6 +83255,336 @@
           }
         }
       }
+    },
+    "%@ is using Computer Use on this computer. Taking control will pause the agent.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 正在此电脑上执行桌面操控，接管控制后将自动暂停智能体。"
+          }
+        }
+      }
+    },
+    "Bitrate": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "码率估算"
+          }
+        }
+      }
+    },
+    "Connect on the same LAN or over a VPN for direct access.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接至同一局域网，或通过 VPN 建立直连。"
+          }
+        }
+      }
+    },
+    "Could not establish a direct P2P path between this device and the host.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法在当前设备与目标主机之间建立 P2P 直连。"
+          }
+        }
+      }
+    },
+    "Decode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "解码耗时"
+          }
+        }
+      }
+    },
+    "Deploy a self-hosted kettu-relay for cross-network Remote Desktop streaming.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "部署自建 kettu-relay 以进行跨网远程桌面传输。"
+          }
+        }
+      }
+    },
+    "Direct P2P connection dropped. Reconnecting P2P…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "P2P 直连已中断，正在重新建立 P2P 连接…"
+          }
+        }
+      }
+    },
+    "Direct P2P connection timed out before both sides could reach each other.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "P2P 直连协商超时，两端未能建立直接通道。"
+          }
+        }
+      }
+    },
+    "Direct P2P is unavailable on this host or client. Update Kettu on both sides or use another direct path.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机或客户端暂不支持 WebRTC P2P，请升级两端 Kettu 或切换其他直连方式。"
+          }
+        }
+      }
+    },
+    "Direct or Self-Hosted Path Required": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要直连或自建中继路径"
+          }
+        }
+      }
+    },
+    "Dropped frames": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "丢帧数"
+          }
+        }
+      }
+    },
+    "E2E RTT": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "端到端延迟"
+          }
+        }
+      }
+    },
+    "Enable IPv6 direct connectivity if supported by your networks.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "若双方网络支持，可启用 IPv6 直连。"
+          }
+        }
+      }
+    },
+    "Encode": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编码耗时"
+          }
+        }
+      }
+    },
+    "Est. bandwidth": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用带宽"
+          }
+        }
+      }
+    },
+    "Establishing direct P2P connection to %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在与 %@ 建立 P2P 直连…"
+          }
+        }
+      }
+    },
+    "Frame rate": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实时帧率"
+          }
+        }
+      }
+    },
+    "HW": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "硬编"
+          }
+        }
+      }
+    },
+    "How to connect:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可用连接方式："
+          }
+        }
+      }
+    },
+    "IDR / min": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关键帧 / 分"
+          }
+        }
+      }
+    },
+    "LAN Direct": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "局域网直连"
+          }
+        }
+      }
+    },
+    "Local cursor": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本地光标渲染"
+          }
+        }
+      }
+    },
+    "Official relay servers do not carry Remote Desktop video traffic.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方中继不承载远程桌面视频流，请使用直连、P2P 或自建中继。"
+          }
+        }
+      }
+    },
+    "Own Relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自建中继"
+          }
+        }
+      }
+    },
+    "P2P Direct": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "P2P 直连"
+          }
+        }
+      }
+    },
+    "Remote Desktop is not available over official relays. Connect on the same network, via VPN, a self-hosted relay, or peer-to-peer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方中继不承载远程桌面视频流。请连接至同一局域网、VPN、自建中继或使用 P2P 直连。"
+          }
+        }
+      }
+    },
+    "Resolution": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分辨率"
+          }
+        }
+      }
+    },
+    "SW": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "软编"
+          }
+        }
+      }
+    },
+    "Self-Hosted Relay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自建中继"
+          }
+        }
+      }
+    },
+    "Stream diagnostics": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "画面与传输诊断"
+          }
+        }
+      }
+    },
+    "Symmetric NAT detected on this network (external port mappings vary across STUN servers), preventing direct P2P hole-punching.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测到对称型 NAT（多个 STUN 返回不同外网端口映射），当前网络环境无法完成 P2P UDP 打洞。"
+          }
+        }
+      }
+    },
+    "Too many P2P attempts in a short period. Wait a moment and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "短时间内 P2P 重试次数过多，请稍后再试。"
+          }
+        }
+      }
+    },
+    "UDP traffic appears to be blocked by a firewall or network policy (no STUN responses were received).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "检测到当前网络可能封锁了 UDP 出站流量（未收到任何 STUN 响应）。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

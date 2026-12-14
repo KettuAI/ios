@@ -1,4 +1,5 @@
 import KettuKit
+import KettuP2P
 import Network
 import Observation
 import SwiftUI
@@ -173,6 +174,7 @@ final class AppModel {
   @ObservationIgnored let knownHosts = KnownHostStore()
   @ObservationIgnored let ownRelayDiscoveryStore = OwnRelayDiscoveryStore()
   @ObservationIgnored private let deviceKeys = DeviceKeyStore.shared
+  @ObservationIgnored private var peerSystem: LibDataChannelPeerSystem?
   @ObservationIgnored let deviceCache = DeviceCache()
   @ObservationIgnored let draftStore = DraftStore()
   @ObservationIgnored private let network = NWPathMonitor()
@@ -230,6 +232,10 @@ final class AppModel {
 
   init() {
     pairingRequests.app = self
+    let regions = account.regions
+    peerSystem = LibDataChannelPeerSystem {
+      await regions.stunServers()
+    }
     LegacyDefaults.remove(from: defaults)
     ShownLanguage.show(language.localization)
     ownRelayDiscovery = try? ownRelayDiscoveryStore.summary()
@@ -431,7 +437,7 @@ final class AppModel {
     allHosts = known.map { host in
       let channel = RemoteChannel(
         host: host, client: client, deviceKey: { try deviceKeys.key() }, store: knownHosts,
-        relay: account.relayAccess, account: account.signedInId.read, cellularOnly: cellularOnly)
+        relay: account.relayAccess, account: account.signedInId.read, cellularOnly: cellularOnly, peers: peerSystem)
       let model = HostModel(
         info: host.info, channel: channel, deviceName: host.deviceName, deviceCache: deviceCache,
         drafts: draftStore)
@@ -481,7 +487,7 @@ final class AppModel {
     return RemoteChannel(
       pairing: code, device: PairingDevice(name: deviceName, model: UIDevice.current.model), client: client,
       deviceKey: { try deviceKeys.key() }, store: knownHosts, relay: account.relayAccess,
-      account: account.signedInId.read, cellularOnly: cellularOnly)
+      account: account.signedInId.read, cellularOnly: cellularOnly, peers: peerSystem)
   }
 
   /// 为未登录 daemon 代签发并挂载账号凭证的执行结果。
@@ -665,7 +671,7 @@ final class AppModel {
     let deviceKeys = deviceKeys
     let channel = RemoteChannel(
       host: host, client: client, deviceKey: { try deviceKeys.key() }, store: knownHosts, relay: account.relayAccess,
-      account: account.signedInId.read, cellularOnly: cellularOnly)
+      account: account.signedInId.read, cellularOnly: cellularOnly, peers: peerSystem)
     return added(host, on: channel)
   }
 

@@ -1207,6 +1207,27 @@ public actor RelayRegionService {
     return (drainedUntil[normalized] ?? .distantPast) > at
   }
 
+  /// Signed STUN servers from the verified region list (`host:port` / `[ipv6]:port`; ZERO TURN).
+  /// Returns empty while official relay use is inactive (local mode or signed out).
+  public func stunServers() -> [String] {
+    guard active else { return [] }
+    if let list, !list.stun.isEmpty {
+      return list.stun
+    }
+    for item in verifiedForwarded where !item.list.stun.isEmpty {
+      return item.list.stun
+    }
+    return []
+  }
+
+  /// Records one anonymous P2P NAT traversal outcome for the daily relay report.
+  /// Ignored while official relay use is inactive (local mode or relay disabled).
+  public func recordP2pPunch(opened: Bool, reason: P2pFailureReason? = nil) {
+    guard active else { return }
+    saved.stats.punched(opened: opened, reason: reason, at: now())
+    save()
+  }
+
   /// A relay's try ended: counted for the day, and one not reached records failure cooldown and
   /// triggers a region list refresh.
   public func dialed(_ origin: String, _ attempt: RelayAttempt) {
