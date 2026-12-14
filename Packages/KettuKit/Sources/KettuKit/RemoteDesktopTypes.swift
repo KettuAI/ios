@@ -524,6 +524,22 @@ public enum RemoteDesktopEvent: Hashable, Sendable {
     type.hasPrefix("remoteDesktop.")
   }
 
+  /// Viewer identifier for viewer-scoped events, or `nil` for host-wide status/unknown events.
+  public var viewerId: String? {
+    switch self {
+    case .frame(let frame):
+      frame.viewerId
+    case .cursor(let viewerId, _),
+      .displays(let viewerId, _, _),
+      .modeChanged(let viewerId, _, _),
+      .notice(let viewerId, _, _, _),
+      .closed(let viewerId, _, _):
+      viewerId
+    case .status, .other:
+      nil
+    }
+  }
+
   /// Decodes a `remoteDesktop.*` JSON event. Frame payloads accept both binary `$bytes` channel
   /// values and standard base64 strings seamlessly.
   public init(json: JSONValue) throws {
@@ -1083,5 +1099,81 @@ public struct RemoteDesktopViewport: Hashable, Sendable {
     scale = Self.minScale
     panX = 0
     panY = 0
+  }
+}
+
+/// Buffers viewer-scoped `remoteDesktop.*` events that arrive while `remoteDesktop.open` is still
+/// in flight, then replays matching events synchronously once `open` resolves with its `viewerId`.
+public struct RemoteDesktopOpenEventBuffer: Sendable {
+  public static let defaultMaxBuffered = 64
+
+  public let maxBuffered: Int
+  private var settled = false
+  private var viewerId: String?
+  private var buffered: [RemoteDesktopEvent] = []
+
+  public init(maxBuffered: Int = RemoteDesktopOpenEventBuffer.defaultMaxBuffered) {
+    self.maxBuffered = max(0, maxBuffered)
+  }
+
+  /// Number of viewer-scoped events currently queued awaiting `resolve(viewerId:dispatch:)`.
+  public var pendingCount: Int {
+    buffered.count
+  }
+
+  /// Accepts an incoming event: forwards host-wide events immediately, queues viewer-scoped events
+  /// while opening, or forwards matching viewer events once resolved.
+  public mutating func push(
+    _ event: RemoteDesktopEvent,
+    dispatch: (RemoteDesktopEvent) -> Void
+  ) {
+    guard let eventViewerId = event.viewerId else {
+      dispatch(event)
+      return
+    }
+    if !settled && viewerId == nil {
+      if buffered.count < maxBuffered {
+        buffered.append(event)
+      }
+      return
+    }
+    if let activeViewerId = viewerId, eventViewerId == activeViewerId {
+      dispatch(event)
+    }
+  }
+
+  /// Binds the buffer to `viewerId` and replays buffered events matching that viewer synchronously.
+  @discardableResult
+  public mutating func resolve(
+    viewerId: String,
+    dispatch: (RemoteDesktopEvent) -> Void
+  ) -> Int {
+    settled = true
+    self.viewerId = viewerId
+    let queued = buffered
+    buffered.removeAll(keepingCapacity: false)
+    var replayed = 0
+    for event in queued {
+      guard self.viewerId == viewerId else { break }
+      if event.viewerId == viewerId {
+        dispatch(event)
+        replayed += 1
+      }
+    }
+    return replayed
+  }
+
+  /// Drops any pending events and stops forwarding viewer-scoped events until `reset()`.
+  public mutating func clear() {
+    settled = true
+    viewerId = nil
+    buffered.removeAll(keepingCapacity: false)
+  }
+
+  /// Arms the buffer for a fresh `remoteDesktop.open` attempt.
+  public mutating func reset() {
+    settled = false
+    viewerId = nil
+    buffered.removeAll(keepingCapacity: false)
   }
 }

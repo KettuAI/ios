@@ -484,4 +484,76 @@ private final class RemoteDesktopStubChannel: HostChannel {
     let cursorScreenAfter = viewport.viewPoint(forNormalized: 0.98, y: 0.5, videoSize: video, containerSize: container)
     #expect(cursorScreenAfter.x <= container.width)
   }
+
+  @Test func requestKeyframeSendsViewerIdAndOpenEventBufferReplaysMatchingPreOpenEvents() async throws {
+    let channel = RemoteDesktopStubChannel { _, _ in ["ok": true] }
+    let client = RemoteDesktopClient(channel: channel)
+    try await client.requestKeyframe(viewerId: "v-42")
+    #expect(channel.requests.count == 1)
+    #expect(channel.requests[0].method == "remoteDesktop.requestKeyframe")
+    #expect(channel.requests[0].params == ["viewerId": "v-42"])
+
+    var buffer = RemoteDesktopOpenEventBuffer(maxBuffered: 4)
+    var delivered: [RemoteDesktopEvent] = []
+
+    // Host-wide status passes through immediately while open is in flight.
+    let statusEvent = RemoteDesktopEvent.status(
+      RemoteDesktopHostStatus(
+        supported: true, installed: true, enabled: true,
+        permissions: .init(screenRecording: true, accessibility: true),
+        permissionsReady: true, hardwareEncoder: true
+      )
+    )
+    buffer.push(statusEvent) { delivered.append($0) }
+    #expect(delivered.count == 1)
+    #expect(buffer.pendingCount == 0)
+
+    // Viewer-scoped frames arriving before open resolves are buffered in order.
+    let cfg = RemoteDesktopEvent.frame(
+      RemoteDesktopFrame(
+        viewerId: "v-1", kind: .config, displayIndex: 0, seq: 1, timestampUs: 100, width: 64, height: 48, data: rdAvcC)
+    )
+    let otherViewer = RemoteDesktopEvent.frame(
+      RemoteDesktopFrame(
+        viewerId: "v-other", kind: .key, displayIndex: 0, seq: 1, timestampUs: 150, width: 64, height: 48,
+        data: rdH264Key)
+    )
+    let key = RemoteDesktopEvent.frame(
+      RemoteDesktopFrame(
+        viewerId: "v-1", kind: .key, displayIndex: 0, seq: 2, timestampUs: 200, width: 64, height: 48, data: rdH264Key)
+    )
+    buffer.push(cfg) { delivered.append($0) }
+    buffer.push(otherViewer) { delivered.append($0) }
+    buffer.push(key) { delivered.append($0) }
+    #expect(delivered.count == 1)
+    #expect(buffer.pendingCount == 3)
+
+    // Resolving replays only matching viewerId events synchronously.
+    let replayed = buffer.resolve(viewerId: "v-1") { delivered.append($0) }
+    #expect(replayed == 2)
+    #expect(buffer.pendingCount == 0)
+    #expect(delivered == [statusEvent, cfg, key])
+
+    // Subsequent events for active viewer forward immediately; other viewers are ignored.
+    let delta = RemoteDesktopEvent.frame(
+      RemoteDesktopFrame(
+        viewerId: "v-1", kind: .delta, displayIndex: 0, seq: 3, timestampUs: 300, width: 64, height: 48,
+        data: Data([1, 2]))
+    )
+    buffer.push(delta) { delivered.append($0) }
+    buffer.push(otherViewer) { delivered.append($0) }
+    #expect(delivered == [statusEvent, cfg, key, delta])
+
+    // Clear stops forwarding until reset re-arms the buffer for a reconnect.
+    buffer.clear()
+    buffer.push(delta) { delivered.append($0) }
+    #expect(delivered.count == 4)
+
+    buffer.reset()
+    buffer.push(cfg) { delivered.append($0) }
+    #expect(buffer.pendingCount == 1)
+    let replayedAfterReset = buffer.resolve(viewerId: "v-1") { delivered.append($0) }
+    #expect(replayedAfterReset == 1)
+    #expect(delivered.count == 5)
+  }
 }

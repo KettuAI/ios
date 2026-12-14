@@ -83,6 +83,11 @@ public struct RemoteDesktopClient: Sendable {
     return result["paused"]?.boolValue ?? paused
   }
 
+  /// Requests a fresh H.264 configuration record + IDR keyframe for `viewerId` without toggling pause.
+  public func requestKeyframe(viewerId: String) async throws {
+    _ = try await send("remoteDesktop.requestKeyframe", ["viewerId": .string(viewerId)])
+  }
+
   /// Acknowledges decoded frames up to `seq` so the host's sliding-window backpressure advances.
   public func ack(viewerId: String, seq: Int, decodeMs: Double? = nil) async throws {
     var params: JSONObject = [

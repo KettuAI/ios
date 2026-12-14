@@ -77,6 +77,8 @@ final class RemoteDesktopStream {
   @ObservationIgnored private var openTask: Task<Void, Never>?
   @ObservationIgnored private var ackTask: Task<Void, Never>?
   @ObservationIgnored private var inputTask: Task<Void, Never>?
+  @ObservationIgnored private var firstFrameWatchdogTask: Task<Void, Never>?
+  @ObservationIgnored private var openBuffer = RemoteDesktopOpenEventBuffer()
   @ObservationIgnored private var gate = RemoteDesktopFrameGate()
   @ObservationIgnored private var acks = RemoteDesktopAcks()
   @ObservationIgnored private var inputs = RemoteDesktopInputQueue()
@@ -101,6 +103,7 @@ final class RemoteDesktopStream {
     openTask?.cancel()
     ackTask?.cancel()
     inputTask?.cancel()
+    firstFrameWatchdogTask?.cancel()
   }
 
   /// Active monitor metadata when reported by the host.
@@ -168,6 +171,9 @@ final class RemoteDesktopStream {
     ackTask = nil
     inputTask?.cancel()
     inputTask = nil
+    firstFrameWatchdogTask?.cancel()
+    firstFrameWatchdogTask = nil
+    openBuffer.clear()
     inputs.clear()
     acks.reset()
     gate.lost()
@@ -227,9 +233,17 @@ final class RemoteDesktopStream {
         guard let self else { return }
         do {
           _ = try await self.client.pause(viewerId: currentViewerId, paused: false)
+          guard self.generation == gen, self.viewerId == currentViewerId else { return }
+          if !self.hasRenderedFrame {
+            self.scheduleFirstFrameWatchdog(for: currentViewerId, generation: gen)
+          }
         } catch {
           guard self.generation == gen else { return }
-          self.openStream()
+          if (error as? HostRequestError)?.code == "restricted" {
+            self.failStream(with: error)
+          } else {
+            self.openStream()
+          }
         }
       }
     }
@@ -479,10 +493,14 @@ final class RemoteDesktopStream {
     ackTask = nil
     inputTask?.cancel()
     inputTask = nil
+    firstFrameWatchdogTask?.cancel()
+    firstFrameWatchdogTask = nil
+    openBuffer.reset()
     inputs.clear()
     acks.reset()
     gate.lost()
     decoder.reset()
+    lastRecovery = nil
     leftButtonHeld = false
     if let oldId = viewerId {
       viewerId = nil
@@ -533,11 +551,17 @@ final class RemoteDesktopStream {
           self.pausedByScene = true
           self.phase = .paused
           _ = try? await self.client.pause(viewerId: result.viewerId, paused: true)
+        } else {
+          self.scheduleFirstFrameWatchdog(for: result.viewerId, generation: gen)
+        }
+        self.openBuffer.resolve(viewerId: result.viewerId) { event in
+          self.apply(event)
         }
       } catch is CancellationError {
       } catch {
         guard self.generation == gen else { return }
-        self.phase = .failed(error.localizedDescription)
+        self.openBuffer.clear()
+        self.phase = .failed(self.host.words(for: error) ?? error.localizedDescription)
       }
     }
   }
@@ -575,7 +599,9 @@ final class RemoteDesktopStream {
         try? RemoteDesktopEvent(json: json)
       }.value
       guard let event else { return }
-      apply(event)
+      openBuffer.push(event) { event in
+        apply(event)
+      }
 
     case .closing, .deviceName, .host, .features, .terminal, .terminalsRestarted, .resync, .reach, .waiting:
       break
@@ -630,6 +656,9 @@ final class RemoteDesktopStream {
     case .closed(let eventViewerId, let reason, let rawReason):
       guard eventViewerId == viewerId else { return }
       viewerId = nil
+      firstFrameWatchdogTask?.cancel()
+      firstFrameWatchdogTask = nil
+      openBuffer.clear()
       leftButtonHeld = false
       inputs.clear()
       acks.reset()
@@ -679,6 +708,8 @@ final class RemoteDesktopStream {
           self.usingJpegFallback = true
           self.codec = .jpeg
           self.hasRenderedFrame = true
+          self.firstFrameWatchdogTask?.cancel()
+          self.firstFrameWatchdogTask = nil
           self.updateAverageDecodeMs(decodeMs)
           let pixelSize = CGSize(width: image.size.width * image.scale, height: image.size.height * image.scale)
           if pixelSize.width > 0, pixelSize.height > 0, self.pictureSize != pixelSize {
@@ -693,6 +724,7 @@ final class RemoteDesktopStream {
 
     case .skip:
       recordAck(seq: seq, decodeMs: nil)
+      requestKeyframeRecovery()
 
     case .decode:
       let startedAt = ContinuousClock.now
@@ -702,7 +734,11 @@ final class RemoteDesktopStream {
         switch outcome {
         case .shown(let size):
           self.updateAverageDecodeMs(decodeMs)
-          if !self.hasRenderedFrame { self.hasRenderedFrame = true }
+          if !self.hasRenderedFrame {
+            self.hasRenderedFrame = true
+            self.firstFrameWatchdogTask?.cancel()
+            self.firstFrameWatchdogTask = nil
+          }
           if self.usingJpegFallback {
             self.usingJpegFallback = false
             self.fallbackImage = nil
@@ -745,7 +781,11 @@ final class RemoteDesktopStream {
         do {
           try await self.client.ack(viewerId: currentViewerId, seq: pending.seq, decodeMs: pending.decodeMs)
         } catch {
-          if (error as? HostRequestError)?.code == "unavailable", self.generation == gen {
+          guard self.generation == gen else { break }
+          let code = (error as? HostRequestError)?.code
+          if code == "restricted" {
+            self.failStream(with: error)
+          } else if code == "unavailable" {
             self.requestKeyframeRecovery()
           }
           break
@@ -754,22 +794,78 @@ final class RemoteDesktopStream {
     }
   }
 
-  /// Rate-limited keyframe recovery using `pause(paused: false)` so the host emits fresh
-  /// `H264_CONFIG` + `H264_KEY` without tearing down the viewer session.
+  private func scheduleFirstFrameWatchdog(for targetViewerId: String, generation gen: Int) {
+    firstFrameWatchdogTask?.cancel()
+    firstFrameWatchdogTask = Task { [weak self] in
+      let delays: [Duration] = [.milliseconds(1500), .milliseconds(2500)]
+      for delay in delays {
+        try? await Task.sleep(for: delay)
+        guard !Task.isCancelled, let self else { return }
+        guard self.generation == gen, self.viewerId == targetViewerId, !self.hasRenderedFrame else { return }
+        if self.started, self.sceneActive, !self.pausedByScene, self.connectionState.isConnected {
+          self.requestKeyframeRecovery()
+        }
+      }
+    }
+  }
+
+  private func failStream(with error: any Error) {
+    generation += 1
+    openTask?.cancel()
+    openTask = nil
+    ackTask?.cancel()
+    ackTask = nil
+    inputTask?.cancel()
+    inputTask = nil
+    firstFrameWatchdogTask?.cancel()
+    firstFrameWatchdogTask = nil
+    openBuffer.clear()
+    viewerId = nil
+    leftButtonHeld = false
+    inputs.clear()
+    acks.reset()
+    gate.lost()
+    decoder.reset()
+    phase = .failed(host.words(for: error) ?? error.localizedDescription)
+  }
+
+  /// Rate-limited keyframe recovery using `remoteDesktop.requestKeyframe`, falling back to a
+  /// pause/resume cycle for older hosts so fresh `H264_CONFIG` + `H264_KEY` arrive without tearing
+  /// down the viewer session.
   private func requestKeyframeRecovery() {
     guard started, sceneActive, !pausedByScene, let currentViewerId = viewerId else { return }
     let now = ContinuousClock.now
-    if let lastRecovery, now - lastRecovery < .milliseconds(1500) { return }
+    if let lastRecovery, now - lastRecovery < .milliseconds(1200) { return }
     lastRecovery = now
     let gen = generation
     Task { [weak self] in
       guard let self else { return }
       do {
-        _ = try await self.client.pause(viewerId: currentViewerId, paused: false)
+        try await self.client.requestKeyframe(viewerId: currentViewerId)
       } catch {
-        guard self.generation == gen else { return }
-        if (error as? HostRequestError)?.code == "unavailable" {
+        guard self.generation == gen, self.viewerId == currentViewerId else { return }
+        let code = (error as? HostRequestError)?.code
+        if code == "restricted" {
+          self.failStream(with: error)
+          return
+        }
+        if code == "unavailable" {
           self.openStream()
+          return
+        }
+        // Older hosts without `remoteDesktop.requestKeyframe` re-emit config + keyframe on resume.
+        do {
+          _ = try await self.client.pause(viewerId: currentViewerId, paused: true)
+          guard self.generation == gen, self.viewerId == currentViewerId else { return }
+          _ = try await self.client.pause(viewerId: currentViewerId, paused: false)
+        } catch {
+          guard self.generation == gen, self.viewerId == currentViewerId else { return }
+          let fallbackCode = (error as? HostRequestError)?.code
+          if fallbackCode == "restricted" {
+            self.failStream(with: error)
+          } else if fallbackCode == "unavailable" {
+            self.openStream()
+          }
         }
       }
     }
