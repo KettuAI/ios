@@ -9832,6 +9832,36 @@
         }
       }
     },
+    "All files in this project are hidden or ignored.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个项目里的文件都处于隐藏或被忽略状态。"
+          }
+        }
+      }
+    },
+    "All files in this project are hidden.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个项目里的文件都是隐藏文件。"
+          }
+        }
+      }
+    },
+    "All files in this project are ignored by .gitignore.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个项目里的文件都被 .gitignore 忽略了。"
+          }
+        }
+      }
+    },
     "API error": {
       "localizations": {
         "zh-Hans": {
@@ -56198,6 +56228,16 @@
         }
       }
     },
+    "Show ignored files": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示被忽略的文件"
+          }
+        }
+      }
+    },
     "Show messages": {
       "localizations": {
         "zh-Hans": {
@@ -63282,6 +63322,16 @@
         }
       }
     },
+    "Swipe to view more": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "左右滑动查看更多"
+          }
+        }
+      }
+    },
     "Switch": {
       "localizations": {
         "zh-Hans": {
@@ -67100,6 +67150,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "该 Bot 已被移除或所属电脑当前不可用。"
+          }
+        }
+      }
+    },
+    "This folder has more files than the list shows.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个文件夹里的文件超出了列表显示上限。"
           }
         }
       }
