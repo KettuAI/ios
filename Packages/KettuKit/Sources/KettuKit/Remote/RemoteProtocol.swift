@@ -331,6 +331,10 @@ public let responseStreamFeature = "response-stream"
 /// 主机在 welcome 中声明支持 `sessions.list` 增量同步（携带 `since` 修订号返回 `SessionListDelta`）。
 public let sessionListDeltaFeature = "session-list-delta"
 
+/// Feature declared in `hello.features` when the client opts into explicit `devices.watchList` /
+/// `devices.unwatchList` polling while the device list is on screen.
+public let deviceListWatchFeature = "device-list-watch"
+
 /// The welcome's feature of a host that keeps one standby connection per session: a device that
 /// moves its session off the relay keeps that connection open, carrying only pings, and promotes it
 /// at once when the path it moved to fails.
@@ -349,12 +353,13 @@ enum StandbyRequest: String, Sendable {
 /// client's account goes only when it is one the hosts take, since any other voids the hello.
 func helloMessage(
   _ client: ClientInfo, pairing device: PairingDevice? = nil, resume: ResumeRequest? = nil, regions: Bool = false,
-  standby: StandbyRequest? = nil
+  standby: StandbyRequest? = nil, deviceListWatch: Bool = false
 ) -> JSONValue {
   var features: [JSONValue] = [
     .string(imageRefsFeature), .string(toolDigestsFeature), .string(toolOutputAppendFeature),
     .string(responseStreamFeature),
   ]
+  if deviceListWatch { features.append(.string(deviceListWatchFeature)) }
   if regions { features.append(.string(RelayRegions.channelFeature)) }
   var hello: JSONObject = [
     "type": "hello",
