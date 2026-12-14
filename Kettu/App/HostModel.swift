@@ -113,6 +113,8 @@ final class HostModel: Identifiable {
   @ObservationIgnored let screens: SessionScreens
   /// 按页面 token 管理前台 Bot 可见性声明与 `bots.show` 串行上报。
   @ObservationIgnored let botScreens: BotScreens
+  /// Ref-counts active device list views and syncs `devices.watchList` / `devices.unwatchList`.
+  @ObservationIgnored let deviceListWatcher: MobileDeviceListWatcher
   /// The app it belongs to, for what the other computers know, such as an account's newest limits.
   @ObservationIgnored weak var app: AppModel?
   /// 已创建的管理模型缓存，用于在不触发懒初始化的前提下同步连接状态变更。
@@ -436,6 +438,7 @@ final class HostModel: Identifiable {
     client = HostClient(channel: channel, artifactCache: artifactCache)
     screens = SessionScreens(client: client)
     botScreens = BotScreens(client: client)
+    deviceListWatcher = MobileDeviceListWatcher(devices: MobileDeviceClient(channel: channel))
     remote = channel as? RemoteChannel
     self.deviceName = deviceName
     self.deviceCache = deviceCache
@@ -1752,6 +1755,7 @@ final class HostModel: Identifiable {
         browserTabs.clear()
         clearSshLeases()
         botScreens.disconnected()
+        deviceListWatcher.disconnected()
         daemonBackfillTask?.cancel()
         daemonBackfillTask = nil
       }
@@ -1774,10 +1778,12 @@ final class HostModel: Identifiable {
           clearSshLeases()
           client.invalidateArtifactLists()
           botScreens.reconnected()
+          deviceListWatcher.reconnected()
           clearUnreadForVisibleBots()
           startReload()
         } else {
           botScreens.resumed()
+          deviceListWatcher.resumed()
           clearUnreadForVisibleBots()
           let visible = screens.sessionIds
           if !visible.isEmpty {
@@ -1845,6 +1851,9 @@ final class HostModel: Identifiable {
         return
       }
       if MobileDeviceEvent.isDeviceEvent(type) {
+        if type == "devices.restarted" {
+          deviceListWatcher.onDevicesRestarted()
+        }
         deviceFeed?.yield(.event(json))
         return
       }

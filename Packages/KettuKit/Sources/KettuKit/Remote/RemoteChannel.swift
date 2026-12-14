@@ -1105,7 +1105,8 @@ public actor RemoteChannel: HostChannel {
       }
       do {
         var channel = NoiseChannel(ciphers: ciphers)
-        let hello = helloMessage(client, pairing: pairing?.device, resume: resume, regions: regions)
+        let hello = helloMessage(
+          client, pairing: pairing?.device, resume: resume, regions: regions, deviceListWatch: true)
         for frame in try channel.seal(.json(hello)) {
           try transport.send(frame)
         }
@@ -1797,7 +1798,7 @@ public actor RemoteChannel: HostChannel {
     var channel = NoiseChannel(ciphers: opened.ciphers)
     let hello = helloMessage(
       helloClient(), resume: ResumeRequest(token: resumeToken ?? token, received: received),
-      regions: relay?.regions != nil, standby: .join)
+      regions: relay?.regions != nil, standby: .join, deviceListWatch: true)
     do {
       for frame in try channel.seal(.json(hello)) { try transport.send(frame) }
     } catch {
@@ -1870,7 +1871,8 @@ public actor RemoteChannel: HostChannel {
   ) async -> (NoiseChannel, Welcome)? {
     var channel = NoiseChannel(ciphers: ciphers)
     do {
-      let hello = helloMessage(client, resume: resume, regions: regions, standby: standby)
+      let hello = helloMessage(
+        client, resume: resume, regions: regions, standby: standby, deviceListWatch: true)
       for frame in try channel.seal(.json(hello)) { try transport.send(frame) }
     } catch {
       return nil

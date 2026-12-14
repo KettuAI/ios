@@ -648,7 +648,9 @@ public actor AccountPairing {
       for frame in try channel.seal(.json(Discovery.revealMessage(nonce))) { try transport.send(frame) }
       let transcript = DiscoveryTranscript(handshakeHash: hash, hostNonce: hostNonce!, deviceNonce: nonce)
       let code = transcript.code
-      for frame in try channel.seal(.json(helloMessage(client, pairing: device))) { try transport.send(frame) }
+      for frame in try channel.seal(.json(helloMessage(client, pairing: device, deviceListWatch: true))) {
+        try transport.send(frame)
+      }
       guard !done else { return }
       self.channel = channel
       self.code = code
