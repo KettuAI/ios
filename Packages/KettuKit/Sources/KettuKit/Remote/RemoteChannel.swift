@@ -80,6 +80,27 @@ public actor RemoteChannel: HostChannel {
     }
   }
 
+  /// Snapshot of connection parameters needed by `ClientDataLane` to dial an independent `role: "data"` lane.
+  public struct DataLaneContext: Sendable {
+    public let host: KnownHost
+    public let client: ClientInfo
+    public let deviceKey: @Sendable () throws -> NoiseKeyPair
+    public let addresses: [DirectAddress]
+    public let connect: Connect
+    public let relay: RelayAccess?
+    public let ownRelay: RelayEndpoint?
+    public let currentReach: HostReach?
+    public let isOnOfficialRelay: Bool
+    public let hostFeatures: Set<String>
+    public let hasLocalPeers: Bool
+    public let isConnected: Bool
+
+    public var supportsDataLane: Bool { hostFeatures.contains(dataLaneFeature) }
+    public var supportsP2p: Bool {
+      hasLocalPeers && (hostFeatures.contains(P2PConstants.dataFeature) || hostFeatures.contains(P2PConstants.feature))
+    }
+  }
+
   /// One round's way to the host through the relay.
   private typealias RelayRoute = @Sendable () async throws -> (any Transport, HostReach)
 
@@ -291,6 +312,7 @@ public actor RemoteChannel: HostChannel {
   private let store: KnownHostStore?
   private let connect: Connect
   private let relay: RelayAccess?
+  private let peers: (any PeerSystem)?
   private let timing: Timing
 
   private let stream: AsyncStream<ChannelMessage>
@@ -408,6 +430,12 @@ public actor RemoteChannel: HostChannel {
   private var regionWatch: Task<Void, Never>?
   /// The `relay.prefer` sent on this connection, sent again only once it changes.
   private var sentPrefer: JSONValue?
+  /// Active outbound P2P signaling offers keyed by attempt id.
+  private var p2pOffers: [String: PeerOffer] = [:]
+  /// Reusable established PeerConnection for single-PC dual-channel sharing.
+  private var activePeer: PeerOffer?
+  /// Exponential backoff after failed P2P punches (15s -> 30s -> 60s -> 120s).
+  private var p2pBackoff = P2pBackoff()
 
   /// - Parameters:
   ///   - deviceKey: the device's key, read for each connection, so it is made on first use.
@@ -418,12 +446,12 @@ public actor RemoteChannel: HostChannel {
   public init(
     host: KnownHost, client: ClientInfo, deviceKey: @escaping @Sendable () throws -> NoiseKeyPair,
     store: KnownHostStore? = nil, relay: RelayAccess? = nil, account: @escaping @Sendable () -> String? = { nil },
-    timing: Timing = Timing(), cellularOnly: Bool = false,
+    timing: Timing = Timing(), cellularOnly: Bool = false, peers: (any PeerSystem)? = nil,
     connect: @escaping Connect = { try await TCPTransport.connect(to: $0) }
   ) {
     self.init(
       host: host, pairing: nil, client: client, deviceKey: deviceKey, store: store, relay: relay, account: account,
-      timing: timing, cellularOnly: cellularOnly, connect: connect)
+      timing: timing, cellularOnly: cellularOnly, peers: peers, connect: connect)
   }
 
   /// A channel that pairs with the host of `code` on its first connection; `pair()` follows it.
@@ -434,19 +462,20 @@ public actor RemoteChannel: HostChannel {
     pairing code: PairingCode, device: PairingDevice, client: ClientInfo,
     deviceKey: @escaping @Sendable () throws -> NoiseKeyPair, store: KnownHostStore? = nil,
     relay: RelayAccess? = nil, account: @escaping @Sendable () -> String? = { nil }, timing: Timing = Timing(),
-    cellularOnly: Bool = false, connect: @escaping Connect = { try await TCPTransport.connect(to: $0) }
+    cellularOnly: Bool = false, peers: (any PeerSystem)? = nil,
+    connect: @escaping Connect = { try await TCPTransport.connect(to: $0) }
   ) {
     self.init(
       host: KnownHost(name: "", publicKey: code.hostKey, addresses: code.addresses, relay: code.relay),
       pairing: Pairing(secret: code.secret, device: device, addresses: code.addresses, relay: code.relay),
       client: client, deviceKey: deviceKey, store: store, relay: relay, account: account, timing: timing,
-      cellularOnly: cellularOnly, connect: connect)
+      cellularOnly: cellularOnly, peers: peers, connect: connect)
   }
 
   private init(
     host: KnownHost, pairing: Pairing?, client: ClientInfo, deviceKey: @escaping @Sendable () throws -> NoiseKeyPair,
     store: KnownHostStore?, relay: RelayAccess?, account: @escaping @Sendable () -> String?, timing: Timing,
-    cellularOnly: Bool, connect: @escaping Connect
+    cellularOnly: Bool, peers: (any PeerSystem)?, connect: @escaping Connect
   ) {
     self.host = host
     self.pairing = pairing
@@ -455,6 +484,7 @@ public actor RemoteChannel: HostChannel {
     self.deviceKey = deviceKey
     self.store = store
     self.relay = relay
+    self.peers = peers
     self.timing = timing
     self.cellularOnly = cellularOnly
     self.compareSchedule = CompareSchedule(slowGap: timing.slowCompareGap)
@@ -533,9 +563,13 @@ public actor RemoteChannel: HostChannel {
   public func setForeground(_ foreground: Bool) {
     guard self.foreground != foreground else { return }
     self.foreground = foreground
-    guard foreground else { return sendPace() }
+    guard foreground else {
+      closeP2pConnections()
+      return sendPace()
+    }
     cameForwardAt = .now
     failures = 0
+    p2pBackoff.reset()
     if let session, session.version >= keepaliveVersion, ContinuousClock.now - sentAt >= timing.hostSilence {
       // The host gave the connection up while the app was away, whatever the socket says; the
       // session it keeps resumes on the next one.
@@ -562,6 +596,7 @@ public actor RemoteChannel: HostChannel {
   public func networkChanged(cellularOnly: Bool? = nil) {
     if let cellularOnly { self.cellularOnly = cellularOnly }
     guard !stopped, !ended else { return }
+    p2pBackoff.reset()
     aside?.verify(quiet: timing.waitingQuiet, answer: timing.waitingAnswer)
     standby?.verify(quiet: timing.waitingQuiet, answer: timing.waitingAnswer)
     guard let session else {
@@ -775,6 +810,7 @@ public actor RemoteChannel: HostChannel {
     moved?.session.transport.close()
     moved = nil
     closeAsides()
+    closeP2pConnections()
     reconnectingTimer?.cancel()
     quietTimer?.cancel()
     drop()
@@ -1086,6 +1122,7 @@ public actor RemoteChannel: HostChannel {
     let addresses = dialableAddresses
     let relay = await relayRoute()
     let regions = self.relay?.regions != nil
+    let hasP2p = self.peers != nil
     guard !addresses.isEmpty || relay != nil else { return .failed(relay: nil) }
     let pairing = pairing.map { (secret: $0.secret, device: $0.device) }
     let limit = pairing == nil ? timing.attempt : min(timing.attempt, pairingTimeLeft)
@@ -1106,7 +1143,7 @@ public actor RemoteChannel: HostChannel {
       do {
         var channel = NoiseChannel(ciphers: ciphers)
         let hello = helloMessage(
-          client, pairing: pairing?.device, resume: resume, regions: regions, deviceListWatch: true)
+          client, pairing: pairing?.device, resume: resume, regions: regions, deviceListWatch: true, p2p: hasP2p)
         for frame in try channel.seal(.json(hello)) {
           try transport.send(frame)
         }
@@ -1640,7 +1677,7 @@ public actor RemoteChannel: HostChannel {
     moving = true
     let greeted = await Self.greet(
       target.transport, target.ciphers, client: helloClient(), resume: resume, regions: relay?.regions != nil,
-      standby: keep ? .keep : nil, limit: timing.attempt)
+      standby: keep ? .keep : nil, p2p: peers != nil, limit: timing.attempt)
     guard let (channel, welcome) = greeted, !stopped, self.connection == connection, session != nil else {
       target.transport.close()
       times.failed(target.reach.pathKey)
@@ -1798,7 +1835,7 @@ public actor RemoteChannel: HostChannel {
     var channel = NoiseChannel(ciphers: opened.ciphers)
     let hello = helloMessage(
       helloClient(), resume: ResumeRequest(token: resumeToken ?? token, received: received),
-      regions: relay?.regions != nil, standby: .join, deviceListWatch: true)
+      regions: relay?.regions != nil, standby: .join, deviceListWatch: true, p2p: peers != nil)
     do {
       for frame in try channel.seal(.json(hello)) { try transport.send(frame) }
     } catch {
@@ -1867,12 +1904,12 @@ public actor RemoteChannel: HostChannel {
   /// connection ends, the host answers with anything else, or `limit` passes.
   private static func greet(
     _ transport: any Transport, _ ciphers: NoiseTransportCiphers, client: ClientInfo, resume: ResumeRequest?,
-    regions: Bool, standby: StandbyRequest? = nil, limit: Duration
+    regions: Bool, standby: StandbyRequest? = nil, p2p: Bool = false, limit: Duration
   ) async -> (NoiseChannel, Welcome)? {
     var channel = NoiseChannel(ciphers: ciphers)
     do {
       let hello = helloMessage(
-        client, resume: resume, regions: regions, standby: standby, deviceListWatch: true)
+        client, resume: resume, regions: regions, standby: standby, deviceListWatch: true, p2p: p2p)
       for frame in try channel.seal(.json(hello)) { try transport.send(frame) }
     } catch {
       return nil
@@ -2052,6 +2089,12 @@ public actor RemoteChannel: HostChannel {
         // A reason this side does not know yet reconnects as after a drop.
         return .closing(value["reason"]?.stringValue.flatMap(ClosingReason.init(rawValue:)))
       default:
+        if P2pMessage.isP2pMessage(value) {
+          if let signal = P2pMessage(json: value) {
+            p2pOffers[signal.id]?.signal(signal)
+          }
+          continue
+        }
         // What a newer host adds is ignored.
         continue
       }
@@ -2665,6 +2708,7 @@ public actor RemoteChannel: HostChannel {
     closeConnection()
     // A connection kept beside it goes with the session, and with a path that failed with it.
     closeAsides()
+    closeP2pConnections()
     guard keep else { return endSession() }
     let kept = foreground ? timing.resume : timing.backgroundResume
     keptUntil = ContinuousClock.now + kept
@@ -2772,6 +2816,131 @@ public actor RemoteChannel: HostChannel {
     if let address, !addresses.contains(where: { $0.key == address.key }) { addresses.append(address) }
     host.addresses = addresses
     keep()
+  }
+
+  // MARK: Data Lane & WebRTC P2P
+
+  /// Returns a snapshot of connection parameters for dialing an independent `role: "data"` lane.
+  public func dataLaneContext() async -> DataLaneContext {
+    let main = relay?.main ?? Relay.main
+    let knownOfficial = await relay?.regions?.officialOrigins() ?? []
+    let own = host.relay?.ownEndpoint(main: main, officialOrigins: knownOfficial).map {
+      RelayEndpoint(origin: $0.url, pin: $0.pin, sendsToken: false)
+    }
+    return DataLaneContext(
+      host: host,
+      client: helloClient(),
+      deviceKey: deviceKey,
+      addresses: dialableAddresses,
+      connect: connect,
+      relay: relay,
+      ownRelay: own,
+      currentReach: session?.reach,
+      isOnOfficialRelay: onKettuRelay(session?.reach),
+      hostFeatures: session?.features ?? [],
+      hasLocalPeers: peers != nil,
+      isConnected: !stopped && !ended && session != nil
+    )
+  }
+
+  /// Opens a WebRTC `kettu-data` DataChannel transport over the active encrypted Control Lane.
+  /// Reuses an established PeerConnection when possible and records anonymous daily P2P punch stats.
+  public func openP2pDataTransport(bypassBackoff: Bool = false) async throws -> DataChannelTransport {
+    guard !stopped, !ended, let session else {
+      throw P2pPunchError(reason: .closed, message: "Host session is offline")
+    }
+    let features = session.features
+    guard features.contains(P2PConstants.dataFeature) || features.contains(P2PConstants.feature) else {
+      throw P2pPunchError(reason: .unsupported, message: "Host does not support WebRTC P2P")
+    }
+    guard let system = peers else {
+      throw P2pPunchError(reason: .unsupported, message: "Peer-to-peer transport is unavailable")
+    }
+    try Task.checkCancellation()
+
+    if let active = activePeer, active.isReusable {
+      do {
+        let transport = try await active.openChannel(.data)
+        if Task.isCancelled {
+          transport.close()
+          throw CancellationError()
+        }
+        p2pBackoff.recordSuccess()
+        await relay?.regions?.recordP2pPunch(opened: true)
+        return transport
+      } catch is CancellationError {
+        throw CancellationError()
+      } catch {
+        activePeer = nil
+      }
+    }
+
+    if bypassBackoff {
+      p2pBackoff.reset()
+    } else if !p2pBackoff.canAttempt() {
+      let waitMs = p2pBackoff.retryAfterMs()
+      throw P2pPunchError(
+        reason: .rateLimited,
+        message: "P2P punch cooling down (\(waitMs)ms)",
+        retryAfterMs: waitMs
+      )
+    }
+
+    let currentConnection = connection
+    let (signalStream, signalContinuation) = AsyncStream.makeStream(of: P2pMessage.self)
+    let forwarder = Task { [weak self] in
+      for await message in signalStream {
+        await self?.sendP2pMessage(message, onConnection: currentConnection)
+      }
+    }
+    let offer = PeerOffer(system: system, label: .data) { message in
+      signalContinuation.yield(message)
+    }
+    p2pOffers[offer.id] = offer
+
+    defer {
+      p2pOffers[offer.id] = nil
+      signalContinuation.finish()
+    }
+
+    do {
+      let transport = try await offer.waitForOpen()
+      if Task.isCancelled {
+        transport.close()
+        offer.close()
+        forwarder.cancel()
+        throw CancellationError()
+      }
+      activePeer = offer
+      p2pBackoff.recordSuccess()
+      await relay?.regions?.recordP2pPunch(opened: true)
+      return transport
+    } catch is CancellationError {
+      offer.close()
+      forwarder.cancel()
+      throw CancellationError()
+    } catch {
+      let punchError =
+        (error as? P2pPunchError)
+        ?? P2pPunchError(reason: .iceFailed, message: error.localizedDescription)
+      p2pBackoff.recordFailure(reason: punchError.reason)
+      await relay?.regions?.recordP2pPunch(opened: false, reason: punchError.reason)
+      throw punchError
+    }
+  }
+
+  /// Closes any active or in-flight WebRTC P2P connections (e.g. on backgrounding or disconnect).
+  public func closeP2pConnections() {
+    let pending = Array(p2pOffers.values)
+    p2pOffers.removeAll()
+    for offer in pending { offer.close() }
+    activePeer?.close()
+    activePeer = nil
+  }
+
+  private func sendP2pMessage(_ message: P2pMessage, onConnection expected: Int) {
+    guard !stopped, !ended, connection == expected, session != nil else { return }
+    sendJSON(message.json)
   }
 
   // MARK: Notifications
@@ -2911,11 +3080,6 @@ public actor RemoteChannel: HostChannel {
   public static var tooLarge: String { text("Larger than 20 MB, the most a computer takes.") }
 
   private static func hostError(_ error: JSONValue?) -> HostRequestError {
-    guard let code = error?["code"]?.stringValue, let message = error?["message"]?.stringValue else {
-      return HostRequestError(code: "internal", message: text("The host sent a malformed error."))
-    }
-    return HostRequestError(
-      code: code, message: message, reason: error?["data"]?["reason"]?.stringValue,
-      problems: (try? (error?["data"]?["problems"] ?? []).decode()) ?? [])
+    HostRequestError.from(hostError: error, fallbackMessage: text("The host sent a malformed error."))
   }
 }

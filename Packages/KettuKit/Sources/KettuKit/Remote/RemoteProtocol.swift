@@ -335,6 +335,15 @@ public let sessionListDeltaFeature = "session-list-delta"
 /// `devices.unwatchList` polling while the device list is on screen.
 public let deviceListWatchFeature = "device-list-watch"
 
+/// Welcome feature advertised by a host that accepts independent binary Data Lanes (`role: "data"`).
+public let dataLaneFeature = "data-lane"
+
+/// Role declared in `hello.role`: defaults to `"control"`; `"data"` opens an independent Data Lane.
+public enum HelloRole: String, Sendable, Hashable {
+  case control
+  case data
+}
+
 /// The welcome's feature of a host that keeps one standby connection per session: a device that
 /// moves its session off the relay keeps that connection open, carrying only pings, and promotes it
 /// at once when the path it moved to fails.
@@ -353,7 +362,7 @@ enum StandbyRequest: String, Sendable {
 /// client's account goes only when it is one the hosts take, since any other voids the hello.
 func helloMessage(
   _ client: ClientInfo, pairing device: PairingDevice? = nil, resume: ResumeRequest? = nil, regions: Bool = false,
-  standby: StandbyRequest? = nil, deviceListWatch: Bool = false
+  standby: StandbyRequest? = nil, deviceListWatch: Bool = false, role: HelloRole = .control, p2p: Bool = false
 ) -> JSONValue {
   var features: [JSONValue] = [
     .string(imageRefsFeature), .string(toolDigestsFeature), .string(toolOutputAppendFeature),
@@ -361,12 +370,17 @@ func helloMessage(
   ]
   if deviceListWatch { features.append(.string(deviceListWatchFeature)) }
   if regions { features.append(.string(RelayRegions.channelFeature)) }
+  if p2p {
+    features.append(.string(P2PConstants.feature))
+    features.append(.string(P2PConstants.dataFeature))
+  }
   var hello: JSONObject = [
     "type": "hello",
     "protocol": ["min": .int(minProtocolVersion), "max": .int(protocolVersion)],
     "client": ["kind": .string(client.kind), "version": .string(client.version), "platform": .string(client.platform)],
     "features": .array(features),
   ]
+  if role == .data { hello["role"] = .string(role.rawValue) }
   if let account = client.account, isAccountId(account) { hello["account"] = .string(account) }
   if let device { hello["device"] = ["name": .string(device.name), "model": .string(device.model)] }
   if let resume {

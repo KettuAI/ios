@@ -88,10 +88,13 @@ public struct RegionList: Hashable, Sendable {
   /// Only grows across every place's list.
   public var serial: Int
   public var regions: [ListedRegion]
+  /// Signed official UDP STUN servers (`host:port` or `[ipv6]:port`; ZERO TURN).
+  public var stun: [String]
 
-  public init(serial: Int, regions: [ListedRegion]) {
+  public init(serial: Int, regions: [ListedRegion], stun: [String] = []) {
     self.serial = serial
     self.regions = regions
+    self.stun = stun
   }
 
   public func region(id: String) -> ListedRegion? { regions.first { $0.id == id } }
@@ -246,6 +249,8 @@ public enum RelayRegions {
   public static let channelFeature = "relay-regions"
   /// The most regions taken from one list.
   public static let maxListed = 16
+  /// The most STUN servers taken from one list.
+  public static let maxStun = 8
   /// A device tells its host this many of its fastest regions.
   public static let preferred = 2
   /// The longest host leg a `relay.regions` may give, in milliseconds.
@@ -339,7 +344,15 @@ public enum RelayRegions {
       else { continue }
       kept.append(region)
     }
-    return RegionList(serial: serial, regions: kept)
+    var keptStun: [String] = []
+    if case .array(let stunEntries)? = json["stun"] {
+      for entry in stunEntries.prefix(maxStun) {
+        if let raw = entry.stringValue, P2PValidation.isBareStunHostPort(raw), !keptStun.contains(raw) {
+          keptStun.append(raw)
+        }
+      }
+    }
+    return RegionList(serial: serial, regions: kept, stun: keptStun)
   }
 
   private static func region(_ json: JSONValue, main: String) -> ListedRegion? {
