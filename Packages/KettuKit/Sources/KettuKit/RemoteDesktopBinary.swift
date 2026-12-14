@@ -694,7 +694,8 @@ public enum RemoteDesktopBinaryInbound: Sendable {
 }
 
 /// Manages one binary Remote Desktop viewer session (`rd/control` + `rd/video`) over an encrypted
-/// `ClientDataLane`, enforcing strict `.noOfficial` policy with zero official-relay fallback.
+/// `ClientDataLane`, enforcing strict `.noCommunity` policy (Direct/LAN -> P2P -> self-hosted or
+/// paid Official Relay Pro; strictly excluding Community Sponsored Pool and main relay).
 public final class RemoteDesktopBinarySession: Sendable {
   private struct State {
     var closed = false
@@ -729,7 +730,7 @@ public final class RemoteDesktopBinarySession: Sendable {
     state.withLock { $0.closed }
   }
 
-  /// Opens a new binary Remote Desktop session against `remote`, strictly enforcing `.noOfficial`.
+  /// Opens a new binary Remote Desktop session against `remote`, strictly enforcing `.noCommunity`.
   public static func open(
     via remote: RemoteChannel,
     params: RemoteDesktopBinaryOpenParams = RemoteDesktopBinaryOpenParams()
@@ -797,12 +798,13 @@ public final class RemoteDesktopBinarySession: Sendable {
     let ctx = await remote.dataLaneContext()
     guard !isClosed else { return }
 
-    // Legacy host without `"data-lane"`: ONLY permit RPC fallback on non-official-relay routes.
-    if ctx.isConnected, !ctx.supportsDataLane, !ctx.isOnOfficialRelay {
+    // Legacy host without `"data-lane"`: ONLY permit RPC fallback when not on a blocked community/main relay.
+    if ctx.isConnected, !ctx.supportsDataLane, !ctx.isOnBlockedRdRelay {
       let route: RemoteDesktopRouteKind = {
         switch ctx.currentReach {
         case .direct(let addr): addr.isPrivateLAN ? .lanDirect : .direct
         case .relay(_, _, _, true): .ownRelay
+        case .relay(_, _, _, false): .officialRelay
         default: .direct
         }
       }()
@@ -811,18 +813,18 @@ public final class RemoteDesktopBinarySession: Sendable {
       return
     }
 
-    emit(.phase(ctx.isOnOfficialRelay ? .p2p : .connecting, routeKind: nil))
+    emit(.phase(ctx.isOnBlockedRdRelay ? .p2p : .connecting, routeKind: nil))
 
     let lane: ClientDataLane
     do {
       lane = try await ClientDataLane.dial(
         via: remote,
-        policy: .noOfficial,
+        policy: .noCommunity,
         bypassP2pBackoff: params.bypassP2pBackoff,
         onStage: { [weak self] stage in
           guard let self else { return }
           switch stage {
-          case .dialingDirect:
+          case .dialingDirect, .dialingRelay:
             self.emit(.phase(.connecting, routeKind: nil))
           case .punchingP2p:
             self.emit(.phase(.p2p, routeKind: nil))
@@ -833,12 +835,13 @@ public final class RemoteDesktopBinarySession: Sendable {
       close()
       return
     } catch let error as HostRequestError {
-      // Fall back to legacy RPC ONLY if an older host responded `unavailable` on a non-official path.
-      if error.code == "unavailable", !ctx.isOnOfficialRelay {
+      // Fall back to legacy RPC ONLY if an older host responded `unavailable` on an allowed path.
+      if error.code == "unavailable", !ctx.isOnBlockedRdRelay {
         let route: RemoteDesktopRouteKind = {
           switch ctx.currentReach {
           case .direct(let addr): addr.isPrivateLAN ? .lanDirect : .direct
           case .relay(_, _, _, true): .ownRelay
+          case .relay(_, _, _, false): .officialRelay
           default: .direct
           }
         }()
@@ -864,8 +867,8 @@ public final class RemoteDesktopBinarySession: Sendable {
       return
     }
 
-    // Defense-in-depth fail-closed check: never stream Remote Desktop over any official relay.
-    guard lane.routeKind.satisfies(.noOfficial) else {
+    // Defense-in-depth fail-closed check: never stream Remote Desktop over Community Pool or main relay.
+    guard lane.routeKind.satisfies(.noCommunity) else {
       if ownsLane { lane.close() }
       emit(.error(ClientDataLane.officialRelayRestrictedError(p2pReason: .unsupported)))
       close()

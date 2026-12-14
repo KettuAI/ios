@@ -616,9 +616,11 @@ final class RemoteDesktopStream {
 
   // MARK: - Internal Open & Binary Data Lane Session
 
-  private var isControlLaneOnOfficialRelay: Bool {
-    if case .relay(_, _, _, false) = host.reach { return true }
-    return false
+  /// Whether the active control lane runs over a relay tier blocked for Remote Desktop
+  /// (Community Sponsored Pool or primary fallback main relay). Paid Official Relay (Pro) and
+  /// self-hosted relays are permitted.
+  private var isControlLaneOnBlockedRdRelay: Bool {
+    host.isOnBlockedRdRelay
   }
 
   private func openStream(bypassBackoff: Bool, isAutoReconnect: Bool = false) {
@@ -646,7 +648,7 @@ final class RemoteDesktopStream {
     let desiredQuality = quality
     let desiredDisplay: Int? = displays.isEmpty ? nil : activeDisplayIndex
 
-    // Prefer the binary Data Lane (`rd/control` + `rd/video`) with strict `.noOfficial` policy.
+    // Prefer the binary Data Lane (`rd/control` + `rd/video`) with strict `.noCommunity` QoS policy.
     if let remote = host.remote {
       usingLegacyRpc = false
       let params = RemoteDesktopBinaryOpenParams(
@@ -672,8 +674,8 @@ final class RemoteDesktopStream {
       return
     }
 
-    // Without a `RemoteChannel` (e.g. mock/preview channel), never allow official relay.
-    if isControlLaneOnOfficialRelay {
+    // Without a `RemoteChannel` (e.g. mock/preview channel), never allow community/main relays.
+    if isControlLaneOnBlockedRdRelay {
       phase = .restricted(
         RestrictionInfo(
           officialRelayRestricted: true,
@@ -712,8 +714,8 @@ final class RemoteDesktopStream {
       receiveBinaryVideo(packet, generation: gen)
 
     case .fallbackRpc(let route):
-      // Strict defense-in-depth: NEVER fall back to legacy RPC over an official relay.
-      guard !isControlLaneOnOfficialRelay, route != .relay else {
+      // Strict defense-in-depth: NEVER fall back to legacy RPC over community or main relays.
+      guard !isControlLaneOnBlockedRdRelay, route != .relay else {
         failStream(with: ClientDataLane.officialRelayRestrictedError(p2pReason: .unsupported))
         return
       }
@@ -882,8 +884,8 @@ final class RemoteDesktopStream {
   // MARK: - Legacy RPC Fallback (Non-Official Routes Only)
 
   private func openLegacyRpcStream(routeKind: RemoteDesktopRouteKind, generation gen: Int) {
-    // Hard ban: NEVER call legacy `remoteDesktop.open` over any official relay.
-    guard !isControlLaneOnOfficialRelay, routeKind != .relay else {
+    // Hard ban: NEVER call legacy `remoteDesktop.open` over community or main relays.
+    guard !isControlLaneOnBlockedRdRelay, routeKind != .relay else {
       failStream(with: ClientDataLane.officialRelayRestrictedError(p2pReason: .unsupported))
       return
     }

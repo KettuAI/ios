@@ -84,16 +84,21 @@ public enum LaneTarget: Hashable, Sendable {
 
 /// Relay restriction policy enforced when dialing or reusing a Data Lane connection.
 public enum DataLaneRelayPolicy: String, Hashable, Sendable {
-  /// Allow any relay (official regional, primary, or self-hosted).
+  /// Allow any relay (official Pro, community pool, primary, or self-hosted).
   case any
-  /// Disallow the primary fallback official relay; allow regional official and self-hosted relays.
+  /// Disallow the primary fallback relay; allow regional and self-hosted relays.
   case noMain = "no-main"
-  /// Disallow ALL official relays (primary and regional); only LAN/VPN direct, own relay, or P2P allowed.
+  /// Disallow Community Sponsored Pool and primary fallback relays; allow direct/LAN, P2P,
+  /// self-hosted relays, and paid Official Relay (Pro). Used by Remote Desktop.
+  case noCommunity = "no-community"
+  /// Disallow ALL cloud relays (official Pro, community, and main); only LAN/VPN direct,
+  /// self-hosted own relay, or P2P allowed.
   case noOfficial = "no-official"
 
-  /// Returns the stricter of two policies (`noOfficial` > `noMain` > `any`).
+  /// Returns the stricter of two policies (`noOfficial` > `noCommunity` > `noMain` > `any`).
   public func stricter(with other: DataLaneRelayPolicy) -> DataLaneRelayPolicy {
     if self == .noOfficial || other == .noOfficial { return .noOfficial }
+    if self == .noCommunity || other == .noCommunity { return .noCommunity }
     if self == .noMain || other == .noMain { return .noMain }
     return .any
   }
@@ -103,13 +108,22 @@ public enum DataLaneRelayPolicy: String, Hashable, Sendable {
 public enum DataLaneRouteKind: String, Codable, Hashable, Sendable {
   case lanDirect = "lan-direct"
   case direct
+  case ssh
   case p2p
   case ownRelay = "own-relay"
+  /// Paid Pro Official Relay tier (eligible for Remote Desktop traffic).
   case officialRelay = "official-relay"
+  /// Free Community Sponsored Pool relay (blocked for Remote Desktop video).
+  case communityRelay = "community-relay"
+  /// Primary fallback main relay (blocked for Remote Desktop video).
   case mainRelay = "main-relay"
 
   public var isOfficialRelay: Bool {
-    self == .officialRelay || self == .mainRelay
+    self == .officialRelay || self == .communityRelay || self == .mainRelay
+  }
+
+  public var isCommunityOrMainRelay: Bool {
+    self == .communityRelay || self == .mainRelay
   }
 
   public var isMainRelay: Bool {
@@ -120,6 +134,7 @@ public enum DataLaneRouteKind: String, Codable, Hashable, Sendable {
     switch policy {
     case .any: true
     case .noMain: !isMainRelay
+    case .noCommunity: !isCommunityOrMainRelay
     case .noOfficial: !isOfficialRelay
     }
   }

@@ -496,12 +496,12 @@ struct RemoteDesktopView: View {
         .font(Typography.icon(26, .semibold))
         .foregroundStyle(Palette.limitWarn)
 
-      Text("Direct or Self-Hosted Path Required")
+      Text("Direct, P2P, or Supported Relay Required")
         .font(Typography.scaled(15.5, .semibold, relativeTo: .subheadline))
         .foregroundStyle(.white)
         .multilineTextAlignment(.center)
 
-      Text("Official relay servers do not carry Remote Desktop video traffic.")
+      Text("The Community Sponsored Pool and main relay do not carry Remote Desktop video traffic.")
         .font(Typography.scaled(13, .regular, relativeTo: .footnote))
         .foregroundStyle(.white.opacity(0.82))
         .multilineTextAlignment(.center)
@@ -522,8 +522,8 @@ struct RemoteDesktopView: View {
           .font(Typography.scaled(12, .semibold, relativeTo: .caption))
           .foregroundStyle(.white.opacity(0.9))
         guidanceRow("Connect on the same LAN or over a VPN for direct access.")
-        guidanceRow("Enable IPv6 direct connectivity if supported by your networks.")
-        guidanceRow("Deploy a self-hosted kettu-relay for cross-network Remote Desktop streaming.")
+        guidanceRow("Enable Official Relay (Pro) on the host for cross-network streaming.")
+        guidanceRow("Deploy a self-hosted kettu-relay for unlimited private Remote Desktop streaming.")
       }
       .frame(maxWidth: .infinity, alignment: .leading)
       .padding(.top, 2)
@@ -605,6 +605,7 @@ struct RemoteDesktopView: View {
     case .direct: String(localized: "Direct")
     case .p2p: "P2P"
     case .ownRelay: String(localized: "Own Relay")
+    case .officialRelay: String(localized: "Official Relay")
     case .ssh: "SSH"
     case .local: String(localized: "Local")
     case .relay: String(localized: "Relay")
@@ -618,6 +619,7 @@ struct RemoteDesktopView: View {
     case .direct: String(localized: "Direct")
     case .p2p: String(localized: "P2P Direct")
     case .ownRelay: String(localized: "Self-Hosted Relay")
+    case .officialRelay: String(localized: "Official Relay (Pro)")
     case .ssh: "SSH"
     case .local: String(localized: "Local")
     case .relay: String(localized: "Relay")
