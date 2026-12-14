@@ -1989,12 +1989,36 @@ final class HostModel: Identifiable {
     agentProviders[agentId] ?? AgentProvidersConfig()
   }
 
+  /// Whether official/native models are disabled for this provider-capable agent.
+  func isOfficialDisabled(for agentId: String) -> Bool {
+    AgentProviderRouting.supportsModelProviders(agentId)
+      && agentProviderConfig(for: agentId).isOfficialDisabled
+  }
+
+  /// Whether this agent has at least one usable bound custom model provider.
+  func hasUsableBoundProvider(for agentId: String) -> Bool {
+    AgentProviderRouting.hasUsableBoundProvider(
+      agentId: agentId,
+      config: agentProviderConfig(for: agentId),
+      providers: providers
+    )
+  }
+
+  /// Whether starting a session with `status` is blocked by official sign-in.
+  /// Provider-only agents (with official disabled or a usable bound provider) bypass official sign-in blocks.
+  func requiresOfficialSignIn(_ status: AgentStatus) -> Bool {
+    guard status.signIn == "required", !status.isOff else { return false }
+    if isOfficialDisabled(for: status.id) { return false }
+    if hasUsableBoundProvider(for: status.id) { return false }
+    return true
+  }
+
   /// Resolves the bound custom providers for an agent, preserving binding order and skipping unavailable routes.
   func boundProviders(for agentId: String) -> [(
     provider: HostModelProvider, protocol: ProviderProtocol, mainModel: String
   )] {
     guard AgentProviderRouting.supportsModelProviders(agentId) else { return [] }
-    let byId = Dictionary(uniqueKeysWithValues: providers.map { ($0.id, $0) })
+    let byId = Dictionary(providers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     var out: [(provider: HostModelProvider, protocol: ProviderProtocol, mainModel: String)] = []
     for binding in agentProviderConfig(for: agentId).bindings {
       guard let provider = byId[binding.providerId] else { continue }
@@ -2006,25 +2030,18 @@ final class HostModel: Identifiable {
   }
 
   /// Resolves the agent's default provider selection for new sessions, or nil when official is default.
+  /// When official models are disabled, falls back to the first usable bound provider and never returns official.
   func defaultProviderView(for agentId: String) -> SessionProviderView? {
-    guard let selection = agentProviderConfig(for: agentId).defaultSelection,
-      selection.kind == .provider,
-      let providerId = selection.providerId
-    else { return nil }
-    guard let bound = boundProviders(for: agentId).first(where: { $0.provider.id == providerId }) else {
-      return nil
-    }
-    let model =
-      (selection.model?.isEmpty == false ? selection.model : nil)
-      ?? (!bound.mainModel.isEmpty ? bound.mainModel : nil)
-      ?? bound.provider.models.first(where: \.enabled)?.id
-      ?? bound.provider.models.first?.id
-    guard let model, !model.isEmpty else { return nil }
-    return SessionProviderView(providerId: providerId, model: model, protocol: bound.protocol)
+    AgentProviderRouting.resolveDefaultProvider(
+      agentId: agentId,
+      config: agentProviderConfig(for: agentId),
+      providers: providers
+    )
   }
 
   /// Persists the agent's default model/provider selection on the host (best-effort).
   func rememberAgentModelSelection(agentId: String, choice: AgentDefaultProviderChoice) {
+    if choice.kind == .official, isOfficialDisabled(for: agentId) { return }
     Task {
       if let updated = try? await client.setAgentDefaultProvider(agentId, choice: choice) {
         agentProviders[agentId] = updated

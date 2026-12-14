@@ -83585,6 +83585,46 @@
           }
         }
       }
+    },
+    "No model sources": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无模型来源"
+          }
+        }
+      }
+    },
+    "No model sources enabled": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未启用任何模型来源"
+          }
+        }
+      }
+    },
+    "No sources": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无模型来源"
+          }
+        }
+      }
+    },
+    "Official models are turned off and no Model API is enabled. Enable one in Agent Settings on your computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方模型已关闭，且未启用模型 API。请在电脑端智能体设置中开启。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
