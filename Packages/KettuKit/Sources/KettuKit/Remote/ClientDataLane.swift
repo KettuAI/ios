@@ -67,6 +67,7 @@ public final class ClientDataLane: Sendable {
   public enum DialStage: Sendable, Hashable {
     case dialingDirect
     case punchingP2p
+    case dialingRelay
   }
 
   private struct State {
@@ -252,11 +253,18 @@ public final class ClientDataLane: Sendable {
   }
 
   /// Dials an independent `role: "data"` lane to the host of `remote`, strictly enforcing `policy`.
-  /// Under `.noOfficial` (Remote Desktop), official relays (primary and regional) are NEVER dialed;
-  /// only direct LAN/VPN addresses, an owner-hosted self-hosted relay, or WebRTC P2P (`kettu-data`) are allowed.
+  ///
+  /// Under `.noCommunity` (Remote Desktop), cross-network routing follows strict QoS order:
+  /// 1. Direct LAN / VPN (`ctx.addresses`)
+  /// 2. WebRTC P2P NAT traversal (`kettu-data`)
+  /// 3. Permitted relays in effective chain order (self-hosted `own-relay` and paid Pro
+  ///    `official-relay` ONLY; Community Sponsored Pool and main relay are strictly excluded).
+  ///
+  /// Under `.noOfficial`, ALL cloud relays (official Pro, community, and main) are excluded;
+  /// only Direct LAN/VPN, self-hosted relays, and WebRTC P2P are permitted.
   public static func dial(
     via remote: RemoteChannel,
-    policy: DataLaneRelayPolicy = .noOfficial,
+    policy: DataLaneRelayPolicy = .noCommunity,
     bypassP2pBackoff: Bool = false,
     timeout: Duration = .seconds(10),
     onStage: (@Sendable (DialStage) -> Void)? = nil,
@@ -266,18 +274,143 @@ public final class ClientDataLane: Sendable {
     let key = try ctx.deviceKey()
     let hostKey = ctx.host.publicKey
 
-    let hasOfficialHostRelay: Bool = {
+    let hasCloudHostRelay: Bool = {
       guard let hostRelay = ctx.host.relay else { return false }
       let main = ctx.relay?.main ?? Relay.main
       return hostRelay.urls.contains { Relay.isTrusted($0, main: main) } || ctx.isOnOfficialRelay
     }()
 
-    let ownRelayEndpoint: RelayEndpoint? = ctx.ownRelay
-    let ownRelayHostId: String? = ctx.host.relay?.id
-    let canTryOwnRelay = ownRelayEndpoint != nil && ownRelayHostId != nil && ctx.relay != nil
+    let hostRelayId: String? = ctx.host.relay?.id
+    let normalizedMain = Relay.origin(of: ctx.relay?.main ?? Relay.main) ?? (ctx.relay?.main ?? Relay.main)
 
-    // Under `.noOfficial`, NEVER include any official relay endpoint (primary or regional).
-    // When neither direct addresses nor an owner-hosted relay are available, go straight to P2P.
+    // Defense-in-depth filter for relay candidates permitted under `policy`.
+    let permittedRelays: [RelayEndpoint] = {
+      guard hostRelayId != nil, ctx.relay != nil else { return [] }
+      switch policy {
+      case .noOfficial:
+        return ctx.ownRelays.filter { !$0.sendsToken }
+      case .noCommunity:
+        return ctx.allowedRdRelays.filter { endpoint in
+          if !endpoint.sendsToken { return true }
+          return endpoint.group == .official && endpoint.origin != normalizedMain
+        }
+      case .noMain:
+        return ctx.allowedRdRelays.filter { endpoint in
+          if !endpoint.sendsToken { return true }
+          return endpoint.group != .main && endpoint.origin != normalizedMain
+        }
+      case .any:
+        return ctx.allowedRdRelays
+      }
+    }()
+
+    if policy == .noCommunity {
+      // Stage 1: Direct LAN / VPN addresses first.
+      if !ctx.addresses.isEmpty {
+        onStage?(.dialingDirect)
+        let directProbeTimeout: Duration =
+          ((ctx.isOnOfficialRelay || ctx.isOnBlockedRdRelay) && (ctx.supportsP2p || !permittedRelays.isEmpty))
+          ? min(timeout, DataLaneConstants.officialRelayDirectTimeout)
+          : timeout
+        do {
+          let (transport, routeKind) = try await dialNonOfficialTransport(
+            addresses: ctx.addresses,
+            connect: ctx.connect,
+            ownRelay: nil,
+            hostRelayId: nil,
+            relayOpen: nil,
+            timeout: directProbeTimeout
+          )
+          guard routeKind.satisfies(policy) else {
+            transport.close()
+            throw officialRelayRestrictedError(p2pReason: .unsupported)
+          }
+          return try await handshake(
+            transport: transport,
+            hostKey: hostKey,
+            deviceKey: key,
+            client: ctx.client,
+            routeKind: routeKind,
+            p2pFeature: ctx.hasLocalPeers,
+            onEnded: onEnded
+          )
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch let error as HostRequestError
+          where error.code == "unavailable" || error.code == "forbidden" || error.isOfficialRelayRestricted
+        {
+          throw error
+        } catch {
+          Logger.remote.debug("Direct Data Lane dial failed: \(String(describing: error))")
+        }
+      }
+
+      // Stage 2: WebRTC P2P NAT Traversal before falling back to permitted relays.
+      var p2pError: HostRequestError?
+      if ctx.isConnected && ctx.supportsP2p {
+        do {
+          return try await dialP2p(
+            via: remote, ctx: ctx, hostKey: hostKey, deviceKey: key,
+            bypassBackoff: bypassP2pBackoff, onStage: onStage, onEnded: onEnded
+          )
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch let error as HostRequestError {
+          if error.code == "unavailable" || error.code == "forbidden" {
+            throw error
+          }
+          p2pError = error
+        } catch {
+          p2pError = officialRelayRestrictedError(p2pReason: .iceFailed)
+        }
+      }
+
+      // Stage 3: Permitted relays in effective chain order (self-hosted & paid Official Pro ONLY).
+      if !permittedRelays.isEmpty, let hostRelayId, let access = ctx.relay {
+        onStage?(.dialingRelay)
+        do {
+          let (transport, routeKind) = try await dialPermittedRelays(
+            relays: permittedRelays,
+            hostRelayId: hostRelayId,
+            mode: ctx.rdRelayMode,
+            access: access,
+            policy: policy,
+            timeout: timeout
+          )
+          guard routeKind.satisfies(policy) else {
+            transport.close()
+            throw officialRelayRestrictedError(p2pReason: p2pError?.p2pReason ?? .unsupported)
+          }
+          return try await handshake(
+            transport: transport,
+            hostKey: hostKey,
+            deviceKey: key,
+            client: ctx.client,
+            routeKind: routeKind,
+            p2pFeature: ctx.hasLocalPeers,
+            onEnded: onEnded
+          )
+        } catch is CancellationError {
+          throw CancellationError()
+        } catch let error as HostRequestError
+          where error.code == "unavailable" || error.code == "forbidden" || error.isOfficialRelayRestricted
+        {
+          throw error
+        } catch {
+          Logger.remote.debug("Permitted relay Data Lane dial failed: \(String(describing: error))")
+        }
+      }
+
+      if let p2pError { throw p2pError }
+      if ctx.isOnBlockedRdRelay || hasCloudHostRelay {
+        throw officialRelayRestrictedError(p2pReason: ctx.supportsP2p ? .iceFailed : .unsupported)
+      }
+      throw HostRequestError(code: "host_offline", message: "The host is unreachable.")
+    }
+
+    // Legacy `.noOfficial` / `.noMain` / `.any` flow.
+    let canTryOwnRelay = !permittedRelays.isEmpty && hostRelayId != nil && ctx.relay != nil
+
     if policy == .noOfficial, ctx.addresses.isEmpty, !canTryOwnRelay {
       return try await dialP2p(
         via: remote, ctx: ctx, hostKey: hostKey, deviceKey: key,
@@ -285,11 +418,8 @@ public final class ClientDataLane: Sendable {
       )
     }
 
-    // Attempt direct addresses and/or owner-hosted relay first.
     if !ctx.addresses.isEmpty || canTryOwnRelay {
       onStage?(.dialingDirect)
-      // When Control Lane is on an official relay and P2P is supported without an own relay,
-      // cap direct probing to 1.5s so LAN-unreachable devices pivot to WebRTC P2P quickly.
       let directProbeTimeout: Duration =
         (policy == .noOfficial && !canTryOwnRelay && ctx.isOnOfficialRelay && ctx.supportsP2p)
         ? min(timeout, DataLaneConstants.officialRelayDirectTimeout)
@@ -299,12 +429,11 @@ public final class ClientDataLane: Sendable {
         let (transport, routeKind) = try await dialNonOfficialTransport(
           addresses: ctx.addresses,
           connect: ctx.connect,
-          ownRelay: canTryOwnRelay ? ownRelayEndpoint : nil,
-          hostRelayId: ownRelayHostId,
+          ownRelays: canTryOwnRelay ? permittedRelays.filter { !$0.sendsToken } : [],
+          hostRelayId: hostRelayId,
           relayOpen: ctx.relay?.open,
           timeout: directProbeTimeout
         )
-        // Defense-in-depth fail-closed assertion.
         guard routeKind.satisfies(policy) else {
           transport.close()
           throw officialRelayRestrictedError(p2pReason: .unsupported)
@@ -323,16 +452,14 @@ public final class ClientDataLane: Sendable {
       } catch let error as HostRequestError
         where error.code == "unavailable" || error.code == "forbidden" || error.isOfficialRelayRestricted
       {
-        // Host responded on direct/own-relay and explicitly refused or lacks `data-lane`.
         throw error
       } catch {
-        // Direct and own-relay attempts did not reach the host; continue to P2P if `.noOfficial`.
         Logger.remote.debug("Direct/own-relay Data Lane dial failed: \(String(describing: error))")
       }
     }
 
     if policy == .noOfficial {
-      if ctx.supportsP2p || hasOfficialHostRelay || ctx.isOnOfficialRelay {
+      if ctx.supportsP2p || hasCloudHostRelay || ctx.isOnOfficialRelay {
         return try await dialP2p(
           via: remote, ctx: ctx, hostKey: hostKey, deviceKey: key,
           bypassBackoff: bypassP2pBackoff, onStage: onStage, onEnded: onEnded
@@ -341,10 +468,96 @@ public final class ClientDataLane: Sendable {
       throw HostRequestError(code: "host_offline", message: "The host is unreachable.")
     }
 
+    if !permittedRelays.isEmpty, let hostRelayId, let access = ctx.relay {
+      onStage?(.dialingRelay)
+      let (transport, routeKind) = try await dialPermittedRelays(
+        relays: permittedRelays,
+        hostRelayId: hostRelayId,
+        mode: ctx.rdRelayMode,
+        access: access,
+        policy: policy,
+        timeout: timeout
+      )
+      guard routeKind.satisfies(policy) else {
+        transport.close()
+        throw officialRelayRestrictedError(p2pReason: .unsupported)
+      }
+      return try await handshake(
+        transport: transport,
+        hostKey: hostKey,
+        deviceKey: key,
+        client: ctx.client,
+        routeKind: routeKind,
+        p2pFeature: ctx.hasLocalPeers,
+        onEnded: onEnded
+      )
+    }
+
     throw HostRequestError(code: "host_offline", message: "The host is unreachable.")
   }
 
-  /// Builds the canonical fail-closed official-relay restriction error with optional NAT diagnostics.
+  /// Dials permitted Data Lane relays (self-hosted own relays and/or paid Official Pro relays) in
+  /// effective chain order. Never sends an account token to any self-hosted relay and fail-closes
+  /// if any endpoint violates `policy`.
+  private static func dialPermittedRelays(
+    relays: [RelayEndpoint],
+    hostRelayId: String,
+    mode: RelayRoutingMode,
+    access: RemoteChannel.RelayAccess,
+    policy: DataLaneRelayPolicy,
+    timeout: Duration
+  ) async throws -> (any Transport, DataLaneRouteKind) {
+    let normalizedMain = Relay.origin(of: access.main) ?? access.main
+    let needsToken = relays.contains(where: \.sendsToken)
+    var token: String? = needsToken ? await access.token(nil) : nil
+    let activeRelays = token == nil ? relays.filter { !$0.sendsToken } : relays
+    guard !activeRelays.isEmpty else { throw TransportError.closed }
+
+    var result = try await Relay.dial(
+      relays: activeRelays,
+      id: hostRelayId,
+      token: token,
+      timeout: timeout,
+      stagger: access.stagger,
+      mode: mode,
+      open: access.open
+    )
+    if result.isOfficialAuthRefusal,
+      let currentToken = token, let fresh = await access.token(currentToken), fresh != currentToken
+    {
+      token = fresh
+      result = try await Relay.dial(
+        relays: activeRelays,
+        id: hostRelayId,
+        token: fresh,
+        timeout: timeout,
+        stagger: access.stagger,
+        mode: mode,
+        open: access.open
+      )
+    }
+    guard case .joined(let socket, let origin) = result else {
+      throw TransportError.closed
+    }
+    let matched = activeRelays.first { $0.origin == origin }
+    let routeKind: DataLaneRouteKind
+    if let matched, !matched.sendsToken {
+      routeKind = .ownRelay
+    } else if let matched, matched.group == .official, origin != normalizedMain {
+      routeKind = .officialRelay
+    } else if origin == normalizedMain {
+      routeKind = .mainRelay
+    } else {
+      routeKind = .communityRelay
+    }
+    guard routeKind.satisfies(policy) else {
+      socket.close()
+      throw officialRelayRestrictedError(p2pReason: .unsupported)
+    }
+    return (RelayTransport(socket), routeKind)
+  }
+
+  /// Builds the canonical fail-closed relay restriction error with optional NAT diagnostics.
   public static func officialRelayRestrictedError(
     p2pReason: P2pFailureReason? = nil,
     retryAfterMs: Int? = nil
@@ -352,7 +565,7 @@ public final class ClientDataLane: Sendable {
     HostRequestError(
       code: "restricted",
       message:
-        "Remote Desktop is not available over official relays. Connect on the same network, via VPN, a self-hosted relay, or peer-to-peer.",
+        "Remote Desktop is not available over the Community Sponsored Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Official Relay (Pro), or a self-hosted relay.",
       key: "remoteDesktop.officialRelayRestricted",
       officialRelayRestricted: true,
       p2pReason: p2pReason,
@@ -413,12 +626,13 @@ public final class ClientDataLane: Sendable {
     }
   }
 
-  /// Races direct LAN/VPN TCP addresses and (after a short direct head-start) an owner-hosted
-  /// self-hosted relay (`sendsToken: false`). Never touches any official relay.
+  /// Races direct LAN/VPN TCP addresses and (after a short direct head-start) owner-hosted
+  /// self-hosted relays (`sendsToken: false`). Never touches any cloud relay.
   private static func dialNonOfficialTransport(
     addresses: [DirectAddress],
     connect: @escaping RemoteChannel.Connect,
-    ownRelay: RelayEndpoint?,
+    ownRelay: RelayEndpoint? = nil,
+    ownRelays: [RelayEndpoint] = [],
     hostRelayId: String?,
     relayOpen: (@Sendable (URL, _ pin: String?) throws -> any RelaySocket)?,
     timeout: Duration
@@ -434,8 +648,9 @@ public final class ClientDataLane: Sendable {
       case timedOut
     }
 
+    let safeOwns = (ownRelays.isEmpty ? ownRelay.map { [$0] } ?? [] : ownRelays).filter { !$0.sendsToken }
     let directCount = addresses.count
-    let hasOwnRelay = ownRelay != nil && hostRelayId != nil && relayOpen != nil
+    let hasOwnRelay = !safeOwns.isEmpty && hostRelayId != nil && relayOpen != nil
     let headStart: Duration = (directCount > 0 && hasOwnRelay) ? DataLaneConstants.directHeadStart : .zero
     let (directFailedStream, directFailedContinuation) = AsyncStream.makeStream(of: Void.self)
     let remainingDirect = Mutex(directCount)
@@ -466,14 +681,14 @@ public final class ClientDataLane: Sendable {
         }
       }
 
-      if let ownRelay, let hostRelayId, let relayOpen, !ownRelay.sendsToken {
+      if hasOwnRelay, let hostRelayId, let relayOpen {
         group.addTask {
           if headStart > .zero {
             await Self.waitHeadStart(headStart, until: directFailedStream)
           }
           guard !Task.isCancelled else { return .ownRelayFailed }
           let result = try? await Relay.dial(
-            relays: [ownRelay],
+            relays: safeOwns,
             id: hostRelayId,
             token: nil,
             timeout: timeout,

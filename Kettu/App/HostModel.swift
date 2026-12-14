@@ -555,17 +555,22 @@ final class HostModel: Identifiable {
   /// The host's id on the relay, which a group's requests name it by.
   private(set) var relayId: String?
   /// Last `HostRelay` remembered from `KnownHost`, classified dynamically against verified official origins.
-  private var knownRelay: HostRelay?
-  /// Per-host relay route preference (`auto`, `own`, or `official`).
-  private(set) var relayRoutePreference: RelayRoutePreference = .auto
+  private(set) var knownRelay: HostRelay?
+  /// Per-host relay route override (`follow`, `auto`, `prefer:*`, or legacy `own`/`official`).
+  private(set) var relayRoutePreference: RelayRoutePreference = .follow
   /// Direct LAN/VPN addresses last reported by this host.
   private(set) var directAddresses: [DirectAddress] = []
 
-  /// The owner-hosted relay endpoint configured by this host, if any.
-  var ownRelayEndpoint: OwnRelayEndpoint? {
+  /// All owner-hosted relay endpoints configured by this host in priority order.
+  var ownRelayEndpoints: [OwnRelayEndpoint] {
     let main = app?.account.services.relay ?? CloudServices.current.relay
     let officialOrigins = app?.account.regionStatus.snapshot.officialOrigins ?? []
-    return knownRelay?.ownEndpoint(main: main, officialOrigins: officialOrigins)
+    return knownRelay?.ownEndpoints(main: main, officialOrigins: officialOrigins) ?? []
+  }
+
+  /// Primary owner-hosted relay endpoint configured by this host, if any.
+  var ownRelayEndpoint: OwnRelayEndpoint? {
+    ownRelayEndpoints.first
   }
 
   /// Normalized owner-hosted relay origin for this host, never matching a verified official relay.
@@ -577,15 +582,53 @@ final class HostModel: Identifiable {
     return officialOrigins.contains(normalized) ? nil : raw
   }
 
-  /// Whether this host can also be reached over official Kettu relays.
+  /// Whether this host can also be reached over cloud Kettu relays (Official Pro or Community Pool).
   var usesKettuRelay: Bool {
     let main = app?.account.services.relay ?? CloudServices.current.relay
     let officialOrigins = app?.account.regionStatus.snapshot.officialOrigins ?? []
+    if let groups = knownRelay?.groups {
+      return !groups.isEmpty
+    }
     return knownRelay?.usesOfficialRelay(main: main, officialOrigins: officialOrigins) ?? false
   }
 
-  /// Whether both an official Kettu relay and an owner-hosted relay are available for this host.
-  var isDualRelay: Bool { ownRelayEndpoint != nil && usesKettuRelay }
+  /// Whether both a cloud Kettu relay and an owner-hosted relay are available for this host.
+  var isDualRelay: Bool { !ownRelayEndpoints.isEmpty && usesKettuRelay }
+
+  /// Effective client-side relay chain and routing mode for this host.
+  var relayChain: (mode: RelayRoutingMode, slots: [RelayUIModel.HostChainSlot]) {
+    let main = app?.account.services.relay ?? CloudServices.current.relay
+    let snapshot = app?.account.regionStatus.snapshot ?? RelayRegionService.Snapshot()
+    return RelayUIModel.buildHostRelayChain(
+      hostRelay: knownRelay, regions: snapshot, routePreference: relayRoutePreference, main: main)
+  }
+
+  /// Whether this host offers multiple relay tiers/endpoints to choose or fail over between.
+  var hasMultipleRelays: Bool {
+    relayChain.slots.count >= 2 || isDualRelay || (knownRelay?.hasMultiRelayMetadata == true)
+  }
+
+  /// Classification of this host's active connection route, including failover status and RD gate.
+  var activeRouteInfo: RelayUIModel.HostActiveRoute {
+    let main = app?.account.services.relay ?? CloudServices.current.relay
+    let snapshot = app?.account.regionStatus.snapshot ?? RelayRegionService.Snapshot()
+    return RelayUIModel.classifyHostActiveRoute(
+      reach: reach, hostRelay: knownRelay, regions: snapshot, routePreference: relayRoutePreference, main: main)
+  }
+
+  /// Permitted Remote Desktop relay fallback chain (self-hosted & Official Pro ONLY).
+  var remoteDesktopRelayChain: [RelayUIModel.HostChainSlot] {
+    let main = app?.account.services.relay ?? CloudServices.current.relay
+    let snapshot = app?.account.regionStatus.snapshot ?? RelayRegionService.Snapshot()
+    return RelayUIModel.hostRemoteDesktopPath(
+      hostRelay: knownRelay, regions: snapshot, routePreference: relayRoutePreference, main: main)
+  }
+
+  /// Whether the active control lane is on a relay tier blocked for Remote Desktop
+  /// (Community Sponsored Pool or primary fallback main relay).
+  var isOnBlockedRdRelay: Bool {
+    activeRouteInfo.isBlockedForRd
+  }
 
   /// Keeps which account the host belongs to, its relay id, and dual-relay endpoints from KnownHost.
   func remember(_ known: KnownHost) {
@@ -651,17 +694,24 @@ final class HostModel: Identifiable {
 
   /// Privacy-safe localized description of how this device currently reaches the host.
   var reachLabel: String? {
-    switch reach {
-    case .direct(let address)?:
+    switch activeRouteInfo.kind {
+    case .direct(let address):
       return String(localized: "Direct · \(address.host)")
-    case .relay(let origin, _, _, true)?:
-      return String(localized: "Own relay · \(OwnRelay.name(origin))")
-    case .relay(let origin, let region, let regionNames, false)?:
+    case .ownRelay(_, let label, _):
+      return String(localized: "Own relay · \(label)")
+    case .officialRelay(let origin, let region, let regionNames):
       if let label = officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames) {
         return String(localized: "Official relay · \(label)")
       }
       return String(localized: "Official relay")
-    case .missed?, nil:
+    case .communityRelay(let origin, let region, let regionNames):
+      if let label = officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames) {
+        return String(localized: "Community pool · \(label)")
+      }
+      return String(localized: "Community pool")
+    case .mainRelay:
+      return String(localized: "Main relay")
+    case .disconnected:
       return nil
     }
   }

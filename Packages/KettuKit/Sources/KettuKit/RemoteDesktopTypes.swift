@@ -42,6 +42,7 @@ public enum RemoteDesktopRouteKind: String, Codable, Hashable, Sendable {
   case direct
   case p2p
   case ownRelay = "own-relay"
+  case officialRelay = "official-relay"
   case ssh
   case local
   case relay
@@ -50,9 +51,11 @@ public enum RemoteDesktopRouteKind: String, Codable, Hashable, Sendable {
     switch dataLaneRoute {
     case .lanDirect: self = .lanDirect
     case .direct: self = .direct
+    case .ssh: self = .ssh
     case .p2p: self = .p2p
     case .ownRelay: self = .ownRelay
-    case .officialRelay, .mainRelay: self = .relay
+    case .officialRelay: self = .officialRelay
+    case .communityRelay, .mainRelay: self = .relay
     }
   }
 }

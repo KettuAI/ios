@@ -902,7 +902,7 @@ private final class FakeRegionRelays: Sendable {
         for: hostAId, hostRelay: dualHost, includeOfficial: true, routePreference: .own) == ownA.url)
     let ownEndpoints = await service.rankedEndpoints(
       for: hostAId, hostRelay: dualHost, includeOfficial: true, routePreference: .own)
-    #expect(ownEndpoints.first == RelayEndpoint(origin: ownA.url, pin: nil, sendsToken: false))
+    #expect(ownEndpoints.first == RelayEndpoint(origin: ownA.url, pin: nil, sendsToken: false, tier: 0))
 
     // Per-host routePreference `.official` prioritizes official ahead of own even if own has lower RTT.
     await service.registerOwnRelays([ownA])
