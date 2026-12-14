@@ -267,12 +267,15 @@ final class HostModel: Identifiable {
     if botRequests != nextBotRequests { botRequests = nextBotRequests }
     if botChannels != cache.botChannels { botChannels = cache.botChannels }
     if botMemoryProposals != cache.botMemoryProposals { botMemoryProposals = cache.botMemoryProposals }
+    if projects != cache.projects {
+      projects = cache.projects
+      if !tasks.isEmpty { moved = true }
+    }
     if moved {
       buildHomeTreeWhole()
     } else if !touched.isEmpty {
       buildHomeParents(of: touched)
     }
-    if projects != cache.projects { projects = cache.projects }
     if noProject != cache.noProject { noProject = cache.noProject }
     if agents != cache.agents { agents = cache.agents }
     if agentOptions != cache.agentOptions { agentOptions = cache.agentOptions }
