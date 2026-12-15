@@ -384,7 +384,7 @@ private struct MemoryEditor: View {
     }
     .onChange(of: summary) { _, new in
       // The summary is one line in the index agents read, so a pasted break becomes a space.
-      var line = new.replacing(/\s*\n\s*/, with: " ")
+      var line = SafeTextParsers.collapseNewlines(new)
       if line.count > MemoryDraft.descriptionChars { line = String(line.prefix(MemoryDraft.descriptionChars)) }
       if line != new { summary = line }
     }

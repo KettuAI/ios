@@ -2912,6 +2912,28 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
       }
     }
     .padding(.top, 8)
+    .frame(maxWidth: .infinity)
+    .background(alignment: .top) {
+      if showsFloatingPlan {
+        // Soft top scrim gradient fade behind the floating PlanStrip area so scrolled message
+        // text underneath attenuates smoothly in both Light and Dark appearances.
+        LinearGradient(
+          stops: [
+            .init(color: Palette.app.opacity(0.92), location: 0),
+            .init(color: Palette.app.opacity(0.78), location: 0.48),
+            .init(color: Palette.app.opacity(0.36), location: 0.78),
+            .init(color: Palette.app.opacity(0), location: 1),
+          ],
+          startPoint: .top,
+          endPoint: .bottom
+        )
+        .padding(.bottom, -24)
+        .ignoresSafeArea(.container, edges: .horizontal)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .transition(.opacity)
+      }
+    }
     .animation(.easeOut(duration: 0.2), value: plan == nil)
     .animation(.easeOut(duration: 0.2), value: model.finding)
     .animation(.easeOut(duration: 0.2), value: hasTaskCrumb)

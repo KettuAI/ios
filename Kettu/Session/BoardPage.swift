@@ -571,7 +571,7 @@ extension KettuKit.BackgroundTask {
   /// The output without terminal escapes, and a line a progress bar redrew with `\r` as its last
   /// redraw.
   static func plain(_ output: String) -> String {
-    output.replacing(/\x{1B}\][^\x{07}\x{1B}]*(\x{07}|\x{1B}\\)|\x{1B}\[[0-9;?]*[ -\/]*[@-~]|\x{1B}[@-_]/, with: "")
+    SafeTextParsers.stripANSIEscapes(output)
       .replacingOccurrences(of: "\r\n", with: "\n")
       .split(separator: "\n", omittingEmptySubsequences: false)
       .map { line in line.split(separator: "\r", omittingEmptySubsequences: false).last { !$0.isEmpty } ?? "" }
