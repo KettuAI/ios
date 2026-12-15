@@ -7,7 +7,7 @@ import SwiftUI
 struct BoardPage: View {
   let session: SessionModel
   @Environment(AppModel.self) private var app
-  @Environment(\.horizontalSizeClass) private var sizeClass
+  @Environment(\.splitCanDockColumns) private var splitCanDockColumns
   @State private var details = SubSessionDetails()
   @State private var asks = PendingAsks()
   @State private var artifacts: [ArtifactSummary] = []
@@ -280,7 +280,7 @@ struct BoardPage: View {
   }
 
   private func open(_ agent: SessionSummary) {
-    app.open(SessionRef(hostId: host.id, sessionId: agent.id), regular: sizeClass == .regular)
+    app.open(SessionRef(hostId: host.id, sessionId: agent.id), regular: splitCanDockColumns)
   }
 
   /// The artifacts the session wrote, newest first, read again whenever the host says they changed.
