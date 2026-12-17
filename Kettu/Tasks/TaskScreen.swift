@@ -1,10 +1,12 @@
 import KettuKit
 import SwiftUI
 
-/// What a task's page can open: a step's session, a handed-in document, the picker for a step.
+/// What a task's page can open: a step's session, a handed-in document, the review of a round that
+/// handed in no document, the picker for a step.
 struct TaskActions {
   let openSession: (String) -> Void
   let openDocument: (String) -> Void
+  let openReview: () -> Void
   let pick: (String) -> Void
 }
 
@@ -176,6 +178,7 @@ struct TaskScreen: View {
     return TaskActions(
       openSession: { stepOpened = StepOpened(id: $0) },
       openDocument: { app.openDocument(of: taskRef, roundId: $0) },
+      openReview: { withAnimation(.snappy(duration: 0.3)) { docked = true } },
       pick: { picking = PickTarget(stepId: $0) })
   }
 

@@ -132,6 +132,8 @@ private func session(origin: String, task: JSONValue? = nil) -> JSONValue {
   return .object(json)
 }
 
+private enum WorkflowFixtureError: Error { case missingRound }
+
 @Suite struct WorkflowDecoding {
   @Test func readsATaskWithItsRoundsWaitingStepsAndNeeds() throws {
     let task: TaskView = try taskView().decode()
@@ -316,6 +318,53 @@ private func session(origin: String, task: JSONValue? = nil) -> JSONValue {
     _ = try await client.setWorkflowSettings(autoPick: ["codex": nil, "claude-code": true])
     #expect(channel.requests[0].params == ["taskId": "t-0123456789ab", "stepId": "review", "pick": nil])
     #expect(channel.requests[1].params == ["autoPick": ["codex": nil, "claude-code": true]])
+  }
+
+  /// A `you_review` step that hands in a note reaches review with no document, files or links.
+  private func noteOnlyReview(note: JSONValue) throws -> TaskView {
+    var view = try #require(taskView().objectValue)
+    guard case .array(var rounds)? = view["rounds"], var round = rounds[1].objectValue else {
+      throw WorkflowFixtureError.missingRound
+    }
+    round["state"] = "reviewing"
+    round["endedAt"] = 4_000
+    round["outcome"] = "Built"
+    round["note"] = note
+    round["document"] = nil
+    round["deliverables"] = []
+    round["asking"] = false
+    round["sentBack"] = nil
+    rounds[1] = .object(round)
+    view["rounds"] = .array(rounds)
+    view["needs"] = [["kind": "review", "stepId": "build", "roundId": "r2"]]
+    return try JSONValue.object(view).decode()
+  }
+
+  @Test func readsANoteOnlyRoundWaitingForReview() throws {
+    let withNote = try noteOnlyReview(note: "Shipped the shortcut; nothing else to attach.")
+    #expect(withNote.needs == [.review(stepId: "build", roundId: "r2")])
+    #expect(withNote.rounds[1].isNoteOnlyReview)
+    #expect(withNote.rounds[1].note == "Shipped the shortcut; nothing else to attach.")
+    // Without a note the round still waits for the person.
+    let bare = try noteOnlyReview(note: nil)
+    #expect(bare.needs == [.review(stepId: "build", roundId: "r2")])
+    #expect(bare.rounds[1].note == nil && bare.rounds[1].document == nil)
+    // An artifact-backed round keeps its document.
+    let documented: TaskView = try taskView().decode()
+    #expect(documented.rounds[0].document?.artifactId == "art_1" && !documented.rounds[0].isNoteOnlyReview)
+    #expect(!documented.rounds[1].isNoteOnlyReview)
+  }
+
+  @Test func reviewsANoteOnlyRoundWithoutADocument() async throws {
+    let channel = RecordingChannel(["tasks.review": taskView()])
+    let client = HostClient(channel: channel)
+    _ = try await client.reviewRound(taskId: "t-1", roundId: "r2", approve: true, note: nil)
+    _ = try await client.reviewRound(taskId: "t-1", roundId: "r2", approve: false, note: "Add the empty case.")
+    #expect(channel.requests[0].params == ["taskId": "t-1", "roundId": "r2", "approve": true])
+    #expect(
+      channel.requests[1].params == [
+        "taskId": "t-1", "roundId": "r2", "approve": false, "note": "Add the empty case.",
+      ])
   }
 
   @Test func leavesOutANoteNotWritten() async throws {
