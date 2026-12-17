@@ -230,7 +230,7 @@ private struct UsageDashboardSection: View {
   }
 
   @ViewBuilder private func dashboard(_ page: UsagePage, saved: UsagePageMerge.Result?) -> some View {
-    let days = page.days(agent: model.agent)
+    let days = saved == nil ? model.days(of: page) : page.days(agent: model.agent)
     let scopeId = hosts.map(\.id).joined(separator: "|")
     if page.summary.days.isEmpty && page.summary.first == nil {
       UsageEmpty(model: model, names: names, saved: saved)
@@ -543,6 +543,13 @@ final class UsagePageModel {
   /// The host read last, whose range the page shows.
   @ObservationIgnored private var latest: String?
   @ObservationIgnored private var syncs: Set<String> = []
+  /// Counts every merge request; an off-main merge publishes only while its number is still the
+  /// latest, so an older answer can never overwrite newer state.
+  @ObservationIgnored private var mergeGeneration = 0
+  @ObservationIgnored private var mergeTask: Task<Void, Never>?
+  /// Bumped whenever `page` changes, to key `daysCache`.
+  @ObservationIgnored private var pageRevision = 0
+  @ObservationIgnored private var daysCache: (revision: Int, agent: String?, days: [DayTotal])?
 
   init() {
     range = Self.kept.range
@@ -572,6 +579,15 @@ final class UsagePageModel {
   /// hosts before `.task(id:)` executes `open(_:)`; nil once they belong to these.
   func savedWhileSwitching(for hosts: [HostModel]) -> UsagePageMerge.Result? {
     activeHostKey == Self.hostKey(hosts) ? nil : Self.savedMerge(for: hosts, range: range)
+  }
+
+  /// The shown page's daily totals for the agent filter, worked out once per page and agent
+  /// instead of on every render. Only for the model's own page, never a `savedWhileSwitching` one.
+  func days(of page: UsagePage) -> [DayTotal] {
+    if let cache = daysCache, cache.revision == pageRevision, cache.agent == agent { return cache.days }
+    let days = page.days(agent: agent)
+    daysCache = (pageRevision, agent, days)
+    return days
   }
 
   /// Resolves the page synchronously, so switching to an offline host never renders the previous
@@ -704,7 +720,7 @@ final class UsagePageModel {
       case "usage.status":
         statuses[host.id] = try? (event["status"] ?? .null).decode()
         keep(host)
-        merge()
+        merge(offMain: true)
       default: break
       }
     }
@@ -731,7 +747,7 @@ final class UsagePageModel {
     else { return }
     statuses[host.id] = status
     keep(host)
-    merge()
+    merge(offMain: true)
   }
 
   private func readLimits(opening hosts: [HostModel]) async {
@@ -913,7 +929,7 @@ final class UsagePageModel {
         failures[host.id] = nil
         latest = host.id
         keep(host)
-        show()
+        show(offMain: true)
         return
       }
     } catch {
@@ -923,7 +939,7 @@ final class UsagePageModel {
         return
       }
       failures[host.id] = error.localizedDescription
-      show()
+      show(offMain: true)
     }
   }
 
@@ -975,21 +991,50 @@ final class UsagePageModel {
   private var earliest: Double? { pages.values.compactMap(\.summary.first).min() }
 
   /// The figures added up, and the failure when no host online could be read.
-  private func show() {
-    merge()
+  private func show(offMain: Bool = false) {
+    merge(offMain: offMain)
     let live = hosts.filter { $0.state.isConnected }
     error = live.allSatisfy { failures[$0.id] != nil } ? live.compactMap { failures[$0.id] }.first : nil
   }
 
   /// Adds up the hosts' pages that cover the same days: those just read, and an offline host's
   /// when it was last read for the same range.
-  private func merge() {
-    let result = UsagePageMerge.merge(
-      hosts: Self.hostSlots(hosts), pages: pages, statuses: statuses, latest: latest)
+  ///
+  /// Zero or one page merges at once. With several, `offMain` runs the sum off the main actor and
+  /// publishes it only if no newer merge was requested meanwhile; opening hosts stays synchronous
+  /// so the previous hosts' figures are never shown under the new ones.
+  private func merge(offMain: Bool = false) {
+    mergeGeneration &+= 1
+    mergeTask?.cancel()
+    mergeTask = nil
+    let slots = Self.hostSlots(hosts)
+    guard offMain, pages.count > 1 else {
+      publish(UsagePageMerge.merge(hosts: slots, pages: pages, statuses: statuses, latest: latest))
+      return
+    }
+    let (pages, statuses, latest, generation) = (pages, statuses, latest, mergeGeneration)
+    mergeTask = Task {
+      let result = await Self.mergeOffMain(hosts: slots, pages: pages, statuses: statuses, latest: latest)
+      guard !Task.isCancelled, generation == mergeGeneration else { return }
+      mergeTask = nil
+      publish(result)
+    }
+  }
+
+  private func publish(_ result: UsagePageMerge.Result) {
     // A scan tick or a read that changed nothing must not invalidate the figures.
     if result.used != used { used = result.used }
-    if result.page != page { page = result.page }
+    if result.page != page {
+      pageRevision += 1
+      page = result.page
+    }
     if result.status != status { status = result.status }
+  }
+
+  @concurrent private static func mergeOffMain(
+    hosts: [UsageHostSlot], pages: [String: UsagePage], statuses: [String: UsageStatus], latest: String?
+  ) async -> UsagePageMerge.Result {
+    UsagePageMerge.merge(hosts: hosts, pages: pages, statuses: statuses, latest: latest)
   }
 }
 
