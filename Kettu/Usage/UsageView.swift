@@ -60,7 +60,7 @@ struct UsageView: View {
     .modifier(
       UsageBars(
         pushed: pushed, host: pushed && hosts.count == 1 ? hosts.first : nil,
-        busy: model.readingLimits || model.syncing,
+        model: model,
         canRefresh: !live.isEmpty
       ) {
         Task { await model.refresh(live) }
@@ -130,15 +130,23 @@ struct UsageView: View {
     }
   #endif
 
+  /// Each part reads only the model's state it shows, so a limit read, a scan tick or a sync does
+  /// not run the charts' bodies again.
   @ViewBuilder private func content(_ hosts: [HostModel], names: UsageNames) -> some View {
-    let shownPage = model.displayPage(for: hosts)
-    let shownStatus = model.displayStatus(for: hosts)
-    let shownError = model.displayError(for: hosts)
-    let shownLoading = model.displayLoading(for: hosts)
-    let shownUsed = model.displayUsed(for: hosts)
-    let scopeId = hosts.map(\.id).joined(separator: "|")
-    let cards = PlanCard.cards(hosts, readings: app.planReadings, used: shownUsed, reads: model.limitReads)
-    UsageHello(model: model, hosts: hosts, cards: cards.cards)
+    UsageHello(model: model, hosts: hosts)
+    UsageHostLines(model: model, hosts: hosts)
+    UsageNotices(model: model, hosts: hosts, names: names)
+    UsagePlanLimits(model: model, hosts: hosts) { spending = $0 }
+    UsageDashboardSection(model: model, hosts: hosts, names: names)
+  }
+}
+
+/// A line above the figures about the computers shown: offline ones, and ones yet to answer.
+private struct UsageHostLines: View {
+  let model: UsagePageModel
+  let hosts: [HostModel]
+
+  var body: some View {
     ForEach(hosts.filter { !$0.state.isConnected }) { host in
       UsageHostLine(
         host: host,
@@ -149,54 +157,83 @@ struct UsageView: View {
     ForEach(hosts.filter { $0.state.isConnected && model.late.contains($0.id) }) { host in
       UsageHostLine(host: host, text: Text("has not answered yet"))
     }
-    notices(hosts, names: names, page: shownPage, status: shownStatus, error: shownError)
-    PlanLimitsSection(cards: cards.cards, unreported: cards.unreported) { card in
-      spending = ResetRequest(card: card, title: PlanCard.title(card, among: cards.cards))
-    }
-    if shownPage != nil || !live.isEmpty {
-      UsageRangeRow(model: model, page: shownPage)
-        .padding(.horizontal, 16)
-        .padding(.top, 22)
-      UsageFilterLine(model: model, names: names, status: shownStatus)
-        .padding(.horizontal, 20)
-        .padding(.top, 10)
-      if let page = shownPage {
-        dashboard(page, names: names, status: shownStatus, scopeId: scopeId)
-      } else if shownLoading {
-        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 60)
-      }
-      UsageFooter(model: model, page: shownPage)
-        .padding(.horizontal, 20)
-        .padding(.top, 14)
-    }
   }
+}
 
-  @ViewBuilder private func notices(
-    _ hosts: [HostModel], names: UsageNames, page: UsagePage?, status: UsageStatus?, error: String?
-  ) -> some View {
+/// What went wrong reading the usage, and the first read of the agents' logs under way.
+private struct UsageNotices: View {
+  let model: UsagePageModel
+  let hosts: [HostModel]
+  let names: UsageNames
+
+  var body: some View {
+    let saved = model.savedWhileSwitching(for: hosts)
+    let status = model.shownStatus(saved)
     if let status, status.unavailable {
       UsageNotice(
         text: Text(
           "The usage database on \(names.place) can't be read. Restart Kettu there; if it still can't, report the problem."
         ))
-    } else if let error {
+    } else if let error = model.displayError(for: hosts) {
       UsageNotice(
-        text: page == nil
+        text: model.shownPage(saved) == nil
           ? Text("The usage could not be read: \(error)")
           : Text("The usage could not be read. The figures below are the last ones read."),
-        action: ("Try again", { reload() }))
+        action: ("Try again", { model.load(hosts) }))
     }
     if let scanning = status?.scanning, scanning.bytes > 0 {
       UsageImporting(progress: scanning, logs: status?.logs ?? [], names: names)
     }
   }
+}
 
-  @ViewBuilder private func dashboard(
-    _ page: UsagePage, names: UsageNames, status: UsageStatus?, scopeId: String
-  ) -> some View {
+/// The plan limits of the accounts shown.
+private struct UsagePlanLimits: View {
+  let model: UsagePageModel
+  let hosts: [HostModel]
+  let spend: (ResetRequest) -> Void
+  @Environment(AppModel.self) private var app
+
+  var body: some View {
+    let cards = model.planCards(hosts, readings: app.planReadings)
+    PlanLimitsSection(cards: cards.cards, unreported: cards.unreported) { card in
+      spend(ResetRequest(card: card, title: PlanCard.title(card, among: cards.cards)))
+    }
+  }
+}
+
+/// The range, the filters and the figures. It reads the page, not the plan limits or the scan.
+private struct UsageDashboardSection: View {
+  let model: UsagePageModel
+  let hosts: [HostModel]
+  let names: UsageNames
+
+  var body: some View {
+    let saved = model.savedWhileSwitching(for: hosts)
+    let page = model.shownPage(saved)
+    if page != nil || hosts.contains(where: { $0.state.isConnected }) {
+      UsageRangeRow(model: model, page: page)
+        .padding(.horizontal, 16)
+        .padding(.top, 22)
+      UsageFilterLine(model: model, names: names, status: saved?.status)
+        .padding(.horizontal, 20)
+        .padding(.top, 10)
+      if let page {
+        dashboard(page, saved: saved)
+      } else if model.displayLoading(for: hosts) {
+        ProgressView().frame(maxWidth: .infinity).padding(.vertical, 60)
+      }
+      UsageFooter(model: model, page: page)
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+    }
+  }
+
+  @ViewBuilder private func dashboard(_ page: UsagePage, saved: UsagePageMerge.Result?) -> some View {
     let days = page.days(agent: model.agent)
+    let scopeId = hosts.map(\.id).joined(separator: "|")
     if page.summary.days.isEmpty && page.summary.first == nil {
-      UsageEmpty(names: names, fromComputer: status?.fromComputer == true)
+      UsageEmpty(model: model, names: names, saved: saved)
     } else {
       Group {
         OverviewCard(model: model, page: page, days: days)
@@ -223,13 +260,15 @@ struct ResetRequest: Identifiable {
 private struct UsageBars: ViewModifier {
   let pushed: Bool
   let host: HostModel?
-  /// Reading the limits or syncing the logs.
-  let busy: Bool
+  let model: UsagePageModel
   let canRefresh: Bool
   let refresh: () -> Void
   @Environment(AppModel.self) private var app
   @Environment(\.inSplitLayout) private var inSplitLayout
   @Environment(\.splitSidebarDocked) private var splitSidebarDocked
+
+  /// Reading the limits or syncing the logs; read here so only the bar follows it.
+  private var busy: Bool { model.readingLimits || model.syncing }
 
   func body(content: Content) -> some View {
     if pushed {
@@ -310,16 +349,17 @@ struct UsageNames {
 private struct UsageHello: View {
   let model: UsagePageModel
   let hosts: [HostModel]
-  let cards: [PlanCard]
+  @Environment(AppModel.self) private var app
   @AppStorage(PlanLimitDisplayMode.storageKey) private var displayMode = PlanLimitDisplayMode.used
 
   var body: some View {
+    let cards = model.planCards(hosts, readings: app.planReadings).cards
     let anyOnline = hosts.contains { $0.state.isConnected }
     let totals = hosts.filter { $0.state.isConnected }.compactMap { model.todayTotal($0.id) }
     let tokens = totals.reduce(0) { $0 + $1.total }
     TabHello(title: title(anyOnline: anyOnline, totals: totals, tokens: tokens)) {
       TimelineView(.periodic(from: .now, by: 60)) { context in
-        if let fullest = fullest(now: context.date.timeIntervalSince1970 * 1000) {
+        if let fullest = fullest(cards, now: context.date.timeIntervalSince1970 * 1000) {
           fullestSummary(fullest)
         }
       }
@@ -384,7 +424,7 @@ private struct UsageHello: View {
 
   /// The fullest week of any account shown, a used-up one first; else the fullest window of any
   /// length when none reports a week.
-  private func fullest(now: Double) -> (card: PlanCard, title: String, window: CardWindow)? {
+  private func fullest(_ cards: [PlanCard], now: Double) -> (card: PlanCard, title: String, window: CardWindow)? {
     let week = 7 * 86_400_000.0
     func pick(_ window: (PlanCard) -> CardWindow?) -> (card: PlanCard, title: String, window: CardWindow)? {
       cards.compactMap { card in window(card).map { (card, PlanCard.title(card, among: cards), $0) } }
@@ -528,16 +568,24 @@ final class UsagePageModel {
     return kept.total
   }
 
-  /// Resolves the page for `hosts` synchronously before `.task(id:)` executes `open(_:)`, so
-  /// switching to an offline host never renders the previous online host's charts for a frame.
-  func displayPage(for hosts: [HostModel]) -> UsagePage? {
-    activeHostKey == Self.hostKey(hosts) ? page : Self.savedMerge(for: hosts, range: range).page
+  /// What was last saved of `hosts`, merged once, while `page`/`status` still belong to other
+  /// hosts before `.task(id:)` executes `open(_:)`; nil once they belong to these.
+  func savedWhileSwitching(for hosts: [HostModel]) -> UsagePageMerge.Result? {
+    activeHostKey == Self.hostKey(hosts) ? nil : Self.savedMerge(for: hosts, range: range)
   }
 
+  /// Resolves the page synchronously, so switching to an offline host never renders the previous
+  /// online host's charts for a frame.
+  func shownPage(_ saved: UsagePageMerge.Result?) -> UsagePage? { saved.map(\.page) ?? page }
+
+  func shownStatus(_ saved: UsagePageMerge.Result?) -> UsageStatus? { saved.map(\.status) ?? status }
+
+  func shownUsed(_ saved: UsagePageMerge.Result?) -> [String: [String]] { saved?.used ?? used }
+
+  func displayPage(for hosts: [HostModel]) -> UsagePage? { shownPage(savedWhileSwitching(for: hosts)) }
+
   /// Resolves the usage status for `hosts` synchronously across host switches.
-  func displayStatus(for hosts: [HostModel]) -> UsageStatus? {
-    activeHostKey == Self.hostKey(hosts) ? status : Self.savedMerge(for: hosts, range: range).status
-  }
+  func displayStatus(for hosts: [HostModel]) -> UsageStatus? { shownStatus(savedWhileSwitching(for: hosts)) }
 
   /// Resolves the error banner for `hosts` synchronously across host switches.
   func displayError(for hosts: [HostModel]) -> String? {
@@ -549,9 +597,10 @@ final class UsagePageModel {
     activeHostKey == Self.hostKey(hosts) ? loading : hosts.contains { $0.state.isConnected }
   }
 
-  /// Resolves per-host used agent lists synchronously across host switches.
-  func displayUsed(for hosts: [HostModel]) -> [String: [String]] {
-    activeHostKey == Self.hostKey(hosts) ? used : Self.savedMerge(for: hosts, range: range).used
+  /// The plan cards of `hosts`, with the agents used and the limit reads under way.
+  func planCards(_ hosts: [HostModel], readings: PlanReadings) -> (cards: [PlanCard], unreported: [AgentStatus]) {
+    PlanCard.cards(
+      hosts, readings: readings, used: shownUsed(savedWhileSwitching(for: hosts)), reads: limitReads)
   }
 
   private static func hostSlots(_ hosts: [HostModel]) -> [UsageHostSlot] {
@@ -716,13 +765,15 @@ final class UsagePageModel {
         }
       }
     }
+    var reading = limitReads
+    for read in own { reading[read.key] = .reading }
+    for account in accounts { reading[account.key] = .reading }
+    if reading != limitReads { limitReads = reading }
     await withTaskGroup(of: (String, Bool).self) { group in
       for read in own {
-        limitReads[read.key] = .reading
         group.addTask { (read.key, (try? await read.client.refreshLimits(read.agentId)) != nil) }
       }
       for account in accounts {
-        limitReads[account.key] = .reading
         let ways = account.through.filter(\.running) + account.through.filter { !$0.running }
         group.addTask {
           for way in ways where !Task.isCancelled {
@@ -829,15 +880,11 @@ final class UsagePageModel {
     let current = { choice == self.range && scope == self.scope }
     do {
       for pass in 0..<2 {
-        let range = calendar.range(choice, today: today, first: first)
-        let heat = calendar.heatmapRange(today: today)
-        // The heatmap always shows the last 53 weeks, whatever the range.
-        let starts = calendar.dayStarts(DayRange(from: min(range.from, heat.from), to: max(range.to, heat.to)))
-        let clock = calendar.clockRange(range)
+        let plan = await Self.plan(calendar, choice: choice, today: today, first: first)
+        let (range, starts, clock) = (plan.range, plan.starts, plan.clock)
         let summary = try await client.usageSummary(
           dayStarts: starts, from: range.from, to: range.to, scope: scope,
-          clock: ClockRequest(
-            from: clock.from, to: clock.to, zones: calendar.clockZones(from: clock.from, to: clock.to)))
+          clock: ClockRequest(from: clock.from, to: clock.to, zones: plan.zones))
         guard !Task.isCancelled, self.hosts.contains(where: { $0.id == host.id }) else { return }
         guard current() else {
           stale.insert(host.id)
@@ -850,8 +897,7 @@ final class UsagePageModel {
           continue
         }
         var hours: UsagePage.HourlySummary?
-        if calendar.isOneDay(range) {
-          let hourStarts = calendar.hourStarts(range)
+        if let hourStarts = plan.hourStarts {
           let byHour = try? await client.usageSummary(
             dayStarts: hourStarts, from: range.from, to: range.to, scope: scope)
           guard !Task.isCancelled, self.hosts.contains(where: { $0.id == host.id }) else { return }
@@ -879,6 +925,31 @@ final class UsagePageModel {
       failures[host.id] = error.localizedDescription
       show()
     }
+  }
+
+  /// The days a read asks for, worked out off the main actor: the 53 weeks of day starts and the
+  /// time zones over the range are calendar arithmetic that would otherwise stall a scroll frame.
+  private struct ReadPlan: Sendable {
+    var range: DayRange
+    var starts: [Double]
+    var clock: DayRange
+    var zones: [ClockZone]
+    /// The hours of a one-day range, which its trend is by.
+    var hourStarts: [Double]?
+  }
+
+  @concurrent private static func plan(
+    _ calendar: UsageCalendar, choice: UsageRange, today: Double, first: Double?
+  ) async -> ReadPlan {
+    let range = calendar.range(choice, today: today, first: first)
+    let heat = calendar.heatmapRange(today: today)
+    // The heatmap always shows the last 53 weeks, whatever the range.
+    let starts = calendar.dayStarts(DayRange(from: min(range.from, heat.from), to: max(range.to, heat.to)))
+    let clock = calendar.clockRange(range)
+    return ReadPlan(
+      range: range, starts: starts, clock: clock,
+      zones: calendar.clockZones(from: clock.from, to: clock.to),
+      hourStarts: calendar.isOneDay(range) ? calendar.hourStarts(range) : nil)
   }
 
   private func sync(_ host: HostModel) async {
@@ -915,9 +986,10 @@ final class UsagePageModel {
   private func merge() {
     let result = UsagePageMerge.merge(
       hosts: Self.hostSlots(hosts), pages: pages, statuses: statuses, latest: latest)
+    // A scan tick or a read that changed nothing must not invalidate the figures.
     if result.used != used { used = result.used }
-    page = result.page
-    status = result.status
+    if result.page != page { page = result.page }
+    if result.status != status { status = result.status }
   }
 }
 
@@ -975,10 +1047,12 @@ private struct UsageImporting: View {
 
 /// Nothing recorded yet on the host.
 private struct UsageEmpty: View {
+  let model: UsagePageModel
   let names: UsageNames
-  let fromComputer: Bool
+  let saved: UsagePageMerge.Result?
 
   var body: some View {
+    let fromComputer = model.shownStatus(saved)?.fromComputer == true
     ContentUnavailableView {
       Label("No usage yet", image: .chart)
     } description: {
