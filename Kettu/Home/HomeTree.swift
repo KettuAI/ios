@@ -222,16 +222,33 @@ extension HostModel {
   /// Non-archived Bot work sessions (`origin == .botWork`) belonging to registered projects,
   /// immediately visible while running and after completion unless the owning Bot opts out.
   func projectBotWorkNodes(hiddenBotIds: Set<String> = []) -> [HomeNode] {
+    guard !cachedBotWorkNodes.isEmpty else { return [] }
+    return cachedBotWorkNodes.filter { $0.session?.isProjectListed(hiddenBotIds: hiddenBotIds) == true }
+  }
+
+  /// Builds the Bot work nodes again from the summaries; only when summaries changed, never from a
+  /// view's body. Most computers have none, which a scan of origins finds without building a node.
+  func refreshBotWorkNodes() {
     var nodes: [HomeNode] = []
     for summary in summaries.values
-    where summary.origin == .botWork && summary.isProjectListed(hiddenBotIds: hiddenBotIds)
-      && !isArchived(summary.id)
-    {
+    where summary.origin == .botWork && summary.isProjectListed() && !isArchivedInSummaries(summary.id) {
       if let parent = summary.parentId, summaries[parent] != nil { continue }
       let core = HomeTreeBuilder.sessionNode(summary, summaries: summaries, index: homeIndex)
       nodes.append(HomeNode(host: self, core: core))
     }
-    return nodes
+    nodes.sort { $0.id < $1.id }
+    setBotWorkNodes(nodes)
+  }
+
+  /// `isArchived` over the plain summaries, so it registers no observation of its own.
+  private func isArchivedInSummaries(_ id: String) -> Bool {
+    var seen: Set<String> = []
+    var current = summaries[id]
+    while let summary = current, seen.insert(summary.id).inserted {
+      if summary.archivedAt != nil { return true }
+      current = summary.parentId.flatMap { summaries[$0] }
+    }
+    return false
   }
 
   /// Builds the tree whole, as `HostModel.publish()` does when a session moved, projects changed,

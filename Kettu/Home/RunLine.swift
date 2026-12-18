@@ -46,7 +46,8 @@ final class RunLines {
       found[SessionRef(hostId: host.id, sessionId: summary.id)] = RunLine(
         thread: thread, earlierPlan: earlierPlan)
     }
-    lines = found
+    // Assigned only when it changed: an equal read would draw every Home row that reads a line.
+    if found != lines { lines = found }
   }
 
   /// The sessions whose line is read from their pages: those on hosts whose summaries do not say it.

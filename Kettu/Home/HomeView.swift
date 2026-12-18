@@ -111,8 +111,10 @@ struct HomeView: View {
         if inSplitLayout && !splitSidebarDocked {
           HostFilterChips().padding(.horizontal, 20).padding(.top, 8)
         }
-        HomeGreeting(line: greetingLine(nodes: nodes, running: groups.running), chosen: filtered)
-          .padding(.bottom, 4)
+        HomeGreetingSlot(
+          hosts: hosts, filtered: filtered, nodes: nodes, running: groups.running, empty: empty, reaching: reaching
+        )
+        .padding(.bottom, 4)
         if let filtered, filtered.isOffline {
           offline(filtered)
         }
@@ -182,18 +184,6 @@ struct HomeView: View {
     }
   }
 
-  /// Running counts sessions at work now and not waiting for the user, who is counted once, under
-  /// need you: the requests of the computers shown, as the request bar holds them.
-  private func greetingLine(nodes: [HomeNode], running: [HomeNode]) -> HomeGreeting.Line {
-    if isEmpty { return .empty }
-    if !reaching.isEmpty && filtered == nil { return .reaching(reaching) }
-    let ready = nodes.count { OverviewRow.state($0) == .ready }
-    let requests = app.requests.items(in: app, on: hosts)
-    return .status(
-      requests: requests.count, requestAgents: requests.flatMap(\.agentIds),
-      running: running.count, runningAgents: running.flatMap(\.runningAgents), ready: ready, host: filtered)
-  }
-
   /// The chosen computer is offline: what shows is what it last synced.
   private func offline(_ host: HostModel) -> some View {
     Banner(tone: .warn, icon: .wifiOff) {
@@ -209,11 +199,6 @@ struct HomeView: View {
   }
 
   // MARK: Projects browse & direct drag reorder
-
-  /// The running turn a project's row names, when it names one session.
-  private func run(_ item: HomeProject) -> RunLine? {
-    item.runningSession.flatMap { runs.line(item.host, $0) }
-  }
 
   /// Toggles collapse/expand across visible project groups/trees AND the Bots strip together.
   private func toggleCollapseAll(snapshot: HomeProjectsSnapshot, treeStates: [String: Bool], includesBots: Bool) {
@@ -324,8 +309,7 @@ struct HomeView: View {
         }
       )
     } else {
-      HomeProjectRow(item: item, run: run(item), several: several, showHostPill: showHostPill, drag: dragHandler)
-        .equatable()
+      HomeProjectRowSlot(item: item, runs: runs, several: several, showHostPill: showHostPill, drag: dragHandler)
         .plainRow()
     }
   }
@@ -441,7 +425,7 @@ struct HomeView: View {
   private func missingSteps(_ nodes: [HomeNode]) -> String {
     nodes.compactMap { node -> String? in
       guard let task = node.task, node.host.state.isConnected else { return nil }
-      let missing = task.steps.compactMap(\.sessionId).filter { node.host.summaries[$0] == nil }
+      let missing = task.steps.compactMap(\.sessionId).filter { node.host.summary($0) == nil }
       return missing.isEmpty ? nil : "\(node.host.id)/\(task.id):\(missing.joined(separator: ","))"
     }
     .joined(separator: ";")
@@ -450,7 +434,7 @@ struct HomeView: View {
   private func loadSteps(_ nodes: [HomeNode]) async {
     for node in nodes {
       guard let task = node.task, node.host.state.isConnected,
-        task.steps.contains(where: { $0.sessionId.map { node.host.summaries[$0] == nil } ?? false })
+        task.steps.contains(where: { $0.sessionId.map { node.host.summary($0) == nil } ?? false })
       else { continue }
       await node.host.loadTaskSessions(task.id)
     }
@@ -490,5 +474,47 @@ private struct HomeBars: ViewModifier {
     } else {
       content.tabTopBar(overview: true)
     }
+  }
+}
+
+/// Reads the streaming run lines in its own body, so a line change redraws one row, not the Home.
+private struct HomeProjectRowSlot: View {
+  let item: HomeProject
+  let runs: RunLines
+  let several: Bool
+  let showHostPill: Bool
+  let drag: HomeProjectDragHandler?
+
+  var body: some View {
+    let line = item.runningSession.flatMap { runs.line(item.host, $0) }
+    HomeProjectRow(item: item, run: line, several: several, showHostPill: showHostPill, drag: drag)
+      .equatable()
+  }
+}
+
+/// Reads the requests in its own body, so a request update redraws the greeting, not the Home.
+/// Running counts sessions at work now and not waiting for the user, who is counted once, under
+/// need you: the requests of the computers shown, as the request bar holds them.
+private struct HomeGreetingSlot: View {
+  @Environment(AppModel.self) private var app
+  let hosts: [HostModel]
+  let filtered: HostModel?
+  let nodes: [HomeNode]
+  let running: [HomeNode]
+  let empty: Bool
+  let reaching: [HostModel]
+
+  var body: some View {
+    HomeGreeting(line: line, chosen: filtered)
+  }
+
+  private var line: HomeGreeting.Line {
+    if empty { return .empty }
+    if !reaching.isEmpty && filtered == nil { return .reaching(reaching) }
+    let ready = nodes.count { OverviewRow.state($0) == .ready }
+    let requests = app.requests.items(in: app, on: hosts)
+    return .status(
+      requests: requests.count, requestAgents: requests.flatMap(\.agentIds),
+      running: running.count, runningAgents: running.flatMap(\.runningAgents), ready: ready, host: filtered)
   }
 }

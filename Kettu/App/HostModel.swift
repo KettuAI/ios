@@ -65,6 +65,12 @@ final class HostModel: Identifiable {
   /// Home's tree, built whole when a session moves in it or the tasks change, and otherwise only
   /// the parents whose sessions changed are built again.
   private(set) var cachedHomeTree: [HomeNode] = []
+  /// Bot work sessions Home lists under projects, kept as the summaries change so Home's body does
+  /// not read every summary or build these nodes again on each draw.
+  private(set) var cachedBotWorkNodes: [HomeNode] = []
+  func setBotWorkNodes(_ nodes: [HomeNode]) {
+    if nodes != cachedBotWorkNodes { cachedBotWorkNodes = nodes }
+  }
   /// The same parents by Home's groups, in the order each shows.
   private(set) var homeGroups = HomeGroups()
   @ObservationIgnored var homeIndex = HomeTreeIndex()
@@ -276,6 +282,7 @@ final class HostModel: Identifiable {
     } else if !touched.isEmpty {
       buildHomeParents(of: touched)
     }
+    if moved || !touched.isEmpty { refreshBotWorkNodes() }
     if noProject != cache.noProject { noProject = cache.noProject }
     if agents != cache.agents { agents = cache.agents }
     if agentOptions != cache.agentOptions { agentOptions = cache.agentOptions }
