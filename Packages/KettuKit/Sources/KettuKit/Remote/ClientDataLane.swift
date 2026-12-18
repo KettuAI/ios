@@ -257,8 +257,8 @@ public final class ClientDataLane: Sendable {
   /// Under `.noCommunity` (Remote Desktop), cross-network routing follows strict QoS order:
   /// 1. Direct LAN / VPN (`ctx.addresses`)
   /// 2. WebRTC P2P NAT traversal (`kettu-data`)
-  /// 3. Permitted relays in effective chain order (self-hosted `own-relay` and paid Pro
-  ///    `official-relay` ONLY; Community Sponsored Pool and main relay are strictly excluded).
+  /// 3. Permitted relays in effective chain order (self-hosted `own-relay` and Quality Relay Pool
+  ///    `official-relay` ONLY; Sponsor Relay Pool and main relay are strictly excluded).
   ///
   /// Under `.noOfficial`, ALL cloud relays (official Pro, community, and main) are excluded;
   /// only Direct LAN/VPN, self-hosted relays, and WebRTC P2P are permitted.
@@ -365,7 +365,7 @@ public final class ClientDataLane: Sendable {
         }
       }
 
-      // Stage 3: Permitted relays in effective chain order (self-hosted & paid Official Pro ONLY).
+      // Stage 3: Permitted relays in effective chain order (self-hosted & Quality Relay Pool ONLY).
       if !permittedRelays.isEmpty, let hostRelayId, let access = ctx.relay {
         onStage?(.dialingRelay)
         do {
@@ -496,7 +496,7 @@ public final class ClientDataLane: Sendable {
     throw HostRequestError(code: "host_offline", message: "The host is unreachable.")
   }
 
-  /// Dials permitted Data Lane relays (self-hosted own relays and/or paid Official Pro relays) in
+  /// Dials permitted Data Lane relays (self-hosted own relays and/or Quality Relay Pool relays) in
   /// effective chain order. Never sends an account token to any self-hosted relay and fail-closes
   /// if any endpoint violates `policy`.
   private static func dialPermittedRelays(
@@ -565,7 +565,7 @@ public final class ClientDataLane: Sendable {
     HostRequestError(
       code: "restricted",
       message:
-        "Remote Desktop is not available over the Community Sponsored Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Official Relay (Pro), or a self-hosted relay.",
+        "Remote Desktop is not available over the Sponsor Relay Pool or main relay. Connect on the same network, via VPN, peer-to-peer, the Quality Relay Pool, or a self-hosted relay.",
       key: "remoteDesktop.officialRelayRestricted",
       officialRelayRestricted: true,
       p2pReason: p2pReason,

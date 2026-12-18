@@ -625,7 +625,7 @@ final class HostModel: Identifiable {
   }
 
   /// Whether the active control lane is on a relay tier blocked for Remote Desktop
-  /// (Community Sponsored Pool or primary fallback main relay).
+  /// (Sponsor Relay Pool or primary fallback main relay).
   var isOnBlockedRdRelay: Bool {
     activeRouteInfo.isBlockedForRd
   }
@@ -689,7 +689,7 @@ final class HostModel: Identifiable {
     regionNames: [String: String] = [:]
   ) -> String {
     officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames)
-      ?? String(localized: "Official relay")
+      ?? String(localized: "Kettu relay")
   }
 
   /// Privacy-safe localized description of how this device currently reaches the host.
@@ -701,14 +701,14 @@ final class HostModel: Identifiable {
       return String(localized: "Own relay · \(label)")
     case .officialRelay(let origin, let region, let regionNames):
       if let label = officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames) {
-        return String(localized: "Official relay · \(label)")
+        return String(localized: "Quality Relay Pool · \(label)")
       }
-      return String(localized: "Official relay")
+      return String(localized: "Quality Relay Pool")
     case .communityRelay(let origin, let region, let regionNames):
       if let label = officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames) {
-        return String(localized: "Community pool · \(label)")
+        return String(localized: "Sponsor Relay Pool · \(label)")
       }
-      return String(localized: "Community pool")
+      return String(localized: "Sponsor Relay Pool")
     case .mainRelay:
       return String(localized: "Main relay")
     case .disconnected:

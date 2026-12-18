@@ -2,7 +2,7 @@ import KettuKit
 import SwiftUI
 
 /// Unified multi-relay combination & failover settings sections for hosts with `multiRelay == true`.
-/// Covers Official Relay (Pro), Community Sponsored Pool (Free · Unlimited), and 0–8 self-hosted
+/// Covers Quality Relay Pool, Sponsor Relay Pool (Free · Unlimited), and 0–8 self-hosted
 /// relays (up to 5 enabled simultaneously), routing mode (`priority` vs `auto`), live Normal &
 /// Remote Desktop route previews, priority ordering, and add/edit/remove actions.
 struct HostMultiRelaySections: View {
@@ -128,7 +128,7 @@ struct HostMultiRelaySections: View {
           chips: preview.rdChain,
           emptyNote: String(localized: "Direct / P2P only"))
         if preview.communitySkippedForRd {
-          Text("Community Sponsored Pool does not carry Remote Desktop video.")
+          Text("Sponsor Relay Pool does not carry Remote Desktop video.")
             .font(Typography.scaled(11.5, relativeTo: .caption2))
             .foregroundStyle(Palette.ink3)
             .fixedSize(horizontal: false, vertical: true)
@@ -166,8 +166,8 @@ struct HostMultiRelaySections: View {
 
   private func chipTitle(_ chip: RelayUIModel.PreviewChip) -> String {
     switch chip.kind {
-    case .official: String(localized: "Official Relay")
-    case .community: String(localized: "Community Pool")
+    case .official: String(localized: "Quality Relay Pool")
+    case .community: String(localized: "Sponsor Relay Pool")
     case .own: chip.ownLabel ?? String(localized: "Self-hosted")
     }
   }
@@ -398,9 +398,9 @@ struct HostMultiRelaySections: View {
   private func entryTitle(_ entry: RelayUIModel.ChainEntry) -> String {
     switch entry.kind {
     case .official:
-      String(localized: "Official Relay")
+      String(localized: "Quality Relay Pool")
     case .community:
-      String(localized: "Community Sponsored Pool")
+      String(localized: "Sponsor Relay Pool")
     case .own:
       entry.ownConfig?.name.flatMap { $0.isEmpty ? nil : $0 }
         ?? entry.ownReport?.name.flatMap { $0.isEmpty ? nil : $0 }
@@ -412,7 +412,7 @@ struct HostMultiRelaySections: View {
   @ViewBuilder private func entryBadge(_ entry: RelayUIModel.ChainEntry) -> some View {
     switch entry.kind {
     case .official:
-      Pill("Pro", tone: .fox)
+      Pill("Guaranteed", tone: .fox)
     case .community:
       Pill("Free · Unlimited", tone: .ok)
     case .own:
@@ -437,7 +437,7 @@ struct HostMultiRelaySections: View {
       case .signedOut:
         return String(localized: "\(host.displayName) is signed out of Kettu")
       case .proRequired:
-        return String(localized: "Kettu Pro required · supports Remote Desktop")
+        return String(localized: "Locked · unlock via points, quality sponsor nodes or Kettu Pro")
       }
     }
     switch entry.state {
@@ -506,7 +506,7 @@ struct HostMultiRelaySections: View {
           MultiRelayRegionRow(relay: relay, isActiveForThisDevice: isActiveRegion(relay))
         }
       } header: {
-        Text("Official Relay regions")
+        Text("Quality Relay Pool regions")
       }
     }
 
@@ -516,7 +516,7 @@ struct HostMultiRelaySections: View {
           MultiRelayRegionRow(relay: relay, isActiveForThisDevice: isActiveRegion(relay))
         }
       } header: {
-        Text("Community Sponsored Pool regions")
+        Text("Sponsor Relay Pool regions")
       }
     }
 
@@ -593,8 +593,8 @@ struct HostMultiRelaySections: View {
     if entry.kind == .official {
       if !next, case .officialRelay = host.activeRouteInfo.kind {
         askDisableCloudTier(
-          title: String(localized: "Turn off Official Relay?"),
-          tierName: String(localized: "Official Relay"),
+          title: String(localized: "Turn off Quality Relay Pool?"),
+          tierName: String(localized: "Quality Relay Pool"),
           hasBackup: enabledTotalCount > 1
         ) {
           onChange { try await admin.update(HostSettingsPatch().officialRelay(false)) }
@@ -614,8 +614,8 @@ struct HostMultiRelaySections: View {
       }()
       if !next && onCommunityOrMain {
         askDisableCloudTier(
-          title: String(localized: "Turn off Community Sponsored Pool?"),
-          tierName: String(localized: "Community Sponsored Pool"),
+          title: String(localized: "Turn off Sponsor Relay Pool?"),
+          tierName: String(localized: "Sponsor Relay Pool"),
           hasBackup: enabledTotalCount > 1
         ) {
           onChange { try await admin.update(HostSettingsPatch().communityRelay(false)) }

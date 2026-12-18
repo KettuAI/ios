@@ -21,7 +21,7 @@ extension HostModel {
   var needsKettuUpdate: Bool { closing == .updateHost && state != .connected }
 
   /// How this iPhone reaches the computer, as the computer picker says it: "Local network",
-  /// "Official relay · Tokyo", "Your relay", "Reconnecting · 2 min", "Offline since yesterday, 22:14".
+  /// "Kettu relay · Tokyo", "Your relay", "Reconnecting · 2 min", "Offline since yesterday, 22:14".
   func pickerConnection(at now: Date = .now) -> String {
     if needsKettuUpdate { return String(localized: "Update Kettu to connect") }
     if state != .connected && isRestartingForUpdate { return String(localized: "Restarting to install update…") }
@@ -33,9 +33,9 @@ extension HostModel {
         return String(localized: "Your relay")
       case .relay(let origin, let region, let regionNames, false)?:
         if let label = officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames) {
-          return String(localized: "Official relay · \(label)")
+          return String(localized: "Kettu relay · \(label)")
         }
-        return String(localized: "Official relay")
+        return String(localized: "Kettu relay")
       default: return HostSignal.online.name
       }
     case .connecting: return String(localized: "Connecting…")

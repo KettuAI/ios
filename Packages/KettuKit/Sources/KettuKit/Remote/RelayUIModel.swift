@@ -97,7 +97,7 @@ public enum RelayUIModel {
     public var normalChain: [PreviewChip]
     /// Relays permitted for Remote Desktop after Direct/LAN and P2P (self-hosted & Official Pro ONLY).
     public var rdChain: [PreviewChip]
-    /// True when Community Sponsored Pool is enabled for normal traffic but skipped for Remote Desktop.
+    /// True when Sponsor Relay Pool is enabled for normal traffic but skipped for Remote Desktop.
     public var communitySkippedForRd: Bool
 
     public var directOnlyRd: Bool { rdChain.isEmpty }
@@ -168,7 +168,7 @@ public enum RelayUIModel {
     public var isFailover: Bool
     /// The `#1` primary slot that is currently bypassed when `isFailover == true`.
     public var primarySlot: HostChainSlot?
-    /// Whether this active path is blocked for Remote Desktop (Community Sponsored Pool or main relay).
+    /// Whether this active path is blocked for Remote Desktop (Sponsor Relay Pool or main relay).
     public var isBlockedForRd: Bool
 
     public init(
@@ -533,7 +533,7 @@ public enum RelayUIModel {
   }
 
   /// Returns the permitted Remote Desktop relay fallback chain (self-hosted and paid Official Pro
-  /// ONLY; strictly excludes Community Sponsored Pool and main relay).
+  /// ONLY; strictly excludes Sponsor Relay Pool and main relay).
   public static func hostRemoteDesktopPath(
     hostRelay: HostRelay?,
     regions: RelayRegionService.Snapshot,
@@ -545,7 +545,7 @@ public enum RelayUIModel {
     return slots.filter { $0.kind == .own || $0.kind == .official }
   }
 
-  /// Splits client-visible cloud relay regions into Official Relay (Pro) and Community Sponsored Pool.
+  /// Splits client-visible cloud relay regions into Quality Relay Pool and Sponsor Relay Pool.
   public static func groupClientCloudRelays(
     _ regions: [ListedRegion]
   ) -> (official: [ListedRegion], community: [ListedRegion]) {

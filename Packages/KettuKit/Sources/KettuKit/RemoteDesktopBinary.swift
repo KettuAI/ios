@@ -695,7 +695,7 @@ public enum RemoteDesktopBinaryInbound: Sendable {
 
 /// Manages one binary Remote Desktop viewer session (`rd/control` + `rd/video`) over an encrypted
 /// `ClientDataLane`, enforcing strict `.noCommunity` policy (Direct/LAN -> P2P -> self-hosted or
-/// paid Official Relay Pro; strictly excluding Community Sponsored Pool and main relay).
+/// Quality Relay Pool; strictly excluding Sponsor Relay Pool and main relay).
 public final class RemoteDesktopBinarySession: Sendable {
   private struct State {
     var closed = false

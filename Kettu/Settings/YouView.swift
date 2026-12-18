@@ -347,9 +347,9 @@ struct YouView: View {
       if let label = app.account.regionStatus.regionLabel(
         origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
       {
-        return String(localized: "Official relay · \(label)")
+        return String(localized: "Kettu relay · \(label)")
       }
-      return String(localized: "Official relay")
+      return String(localized: "Kettu relay")
     default: return host.homeConnection
     }
   }

@@ -52,7 +52,7 @@ public struct SignedInAccount: Codable, Hashable, Sendable {
     return [.community]
   }
 
-  /// Whether this account is entitled to the paid Official Relay tier.
+  /// Whether this account is entitled to the Quality Relay Pool tier.
   public var hasOfficialRelayEntitlement: Bool {
     effectiveRelayGroups.contains(.official)
   }

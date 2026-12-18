@@ -501,7 +501,7 @@ struct RemoteDesktopView: View {
         .foregroundStyle(.white)
         .multilineTextAlignment(.center)
 
-      Text("The Community Sponsored Pool and main relay do not carry Remote Desktop video traffic.")
+      Text("The Sponsor Relay Pool and main relay do not carry Remote Desktop video traffic.")
         .font(Typography.scaled(13, .regular, relativeTo: .footnote))
         .foregroundStyle(.white.opacity(0.82))
         .multilineTextAlignment(.center)
@@ -522,7 +522,9 @@ struct RemoteDesktopView: View {
           .font(Typography.scaled(12, .semibold, relativeTo: .caption))
           .foregroundStyle(.white.opacity(0.9))
         guidanceRow("Connect on the same LAN or over a VPN for direct access.")
-        guidanceRow("Enable Official Relay (Pro) on the host for cross-network streaming.")
+        guidanceRow(
+          "Enable the Quality Relay Pool (unlocked via points redemption or promoted quality sponsor nodes) or a self-hosted relay on the host for cross-network streaming."
+        )
         guidanceRow("Deploy a self-hosted kettu-relay for unlimited private Remote Desktop streaming.")
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -605,7 +607,7 @@ struct RemoteDesktopView: View {
     case .direct: String(localized: "Direct")
     case .p2p: "P2P"
     case .ownRelay: String(localized: "Own Relay")
-    case .officialRelay: String(localized: "Official Relay")
+    case .officialRelay: String(localized: "Quality Relay Pool")
     case .ssh: "SSH"
     case .local: String(localized: "Local")
     case .relay: String(localized: "Relay")
@@ -619,7 +621,7 @@ struct RemoteDesktopView: View {
     case .direct: String(localized: "Direct")
     case .p2p: String(localized: "P2P Direct")
     case .ownRelay: String(localized: "Self-Hosted Relay")
-    case .officialRelay: String(localized: "Official Relay (Pro)")
+    case .officialRelay: String(localized: "Quality Relay Pool")
     case .ssh: "SSH"
     case .local: String(localized: "Local")
     case .relay: String(localized: "Relay")

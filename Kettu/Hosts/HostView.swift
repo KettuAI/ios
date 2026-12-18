@@ -145,17 +145,17 @@ private struct HostPageContent: View {
           if let label = app.account.regionStatus.regionLabel(
             origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
           {
-            String(localized: "Online · Official relay · \(label)")
+            String(localized: "Online · Quality Relay Pool · \(label)")
           } else {
-            String(localized: "Online · Official relay")
+            String(localized: "Online · Quality Relay Pool")
           }
         case .communityRelay(let origin, let region, let regionNames):
           if let label = app.account.regionStatus.regionLabel(
             origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
           {
-            String(localized: "Online · Community pool · \(label)")
+            String(localized: "Online · Sponsor Relay Pool · \(label)")
           } else {
-            String(localized: "Online · Community pool")
+            String(localized: "Online · Sponsor Relay Pool")
           }
         case .mainRelay:
           String(localized: "Online · Main relay")
@@ -230,10 +230,11 @@ private struct HostPageContent: View {
     for slot in slots {
       switch slot.kind {
       case .official:
-        options.append((.preferOfficial, String(localized: "Official Relay"), String(localized: "Pro"), .fox))
+        options.append(
+          (.preferOfficial, String(localized: "Quality Relay Pool"), String(localized: "Guaranteed"), .fox))
       case .community:
         options.append(
-          (.preferCommunity, String(localized: "Community Sponsored Pool"), String(localized: "Free"), .ok))
+          (.preferCommunity, String(localized: "Sponsor Relay Pool"), String(localized: "Free"), .ok))
       case .own:
         if let origin = slot.origin {
           let label = slot.ownLabel ?? OwnRelay.name(origin)
@@ -243,9 +244,10 @@ private struct HostPageContent: View {
     }
     if options.isEmpty {
       if host.usesKettuRelay {
-        options.append((.preferOfficial, String(localized: "Official Relay"), String(localized: "Pro"), .fox))
         options.append(
-          (.preferCommunity, String(localized: "Community Sponsored Pool"), String(localized: "Free"), .ok))
+          (.preferOfficial, String(localized: "Quality Relay Pool"), String(localized: "Guaranteed"), .fox))
+        options.append(
+          (.preferCommunity, String(localized: "Sponsor Relay Pool"), String(localized: "Free"), .ok))
       }
       for ep in host.ownRelayEndpoints {
         options.append(
@@ -348,9 +350,9 @@ private struct HostPageContent: View {
         "Local network comes first; otherwise picks the fastest healthy relay across all enabled tiers on this \(model)."
       )
     case .preferOfficial:
-      return Text("Prefers Official Relay (Pro) on this \(model) and falls back automatically if unavailable.")
+      return Text("Prefers Quality Relay Pool on this \(model) and falls back automatically if unavailable.")
     case .preferCommunity:
-      return Text("Prefers Community Sponsored Pool on this \(model) and falls back automatically if unavailable.")
+      return Text("Prefers Sponsor Relay Pool on this \(model) and falls back automatically if unavailable.")
     case .preferOwn(let origin):
       let label =
         host.ownRelayEndpoints.first(where: { $0.url == origin })?.name ?? OwnRelay.name(origin)
@@ -446,8 +448,8 @@ private struct HostPageContent: View {
     switch info.kind {
     case .direct: return (String(localized: "Direct"), .ok)
     case .ownRelay: return (String(localized: "Self-hosted"), .blue)
-    case .officialRelay: return (String(localized: "Pro"), .fox)
-    case .communityRelay: return (String(localized: "Community"), .ok)
+    case .officialRelay: return (String(localized: "Guaranteed"), .fox)
+    case .communityRelay: return (String(localized: "Sponsor Pool"), .ok)
     case .mainRelay: return (String(localized: "Fallback"), .neutral)
     case .disconnected: return nil
     }
@@ -455,8 +457,8 @@ private struct HostPageContent: View {
 
   private func slotDisplayName(_ slot: RelayUIModel.HostChainSlot) -> String {
     switch slot.kind {
-    case .official: String(localized: "Official Relay")
-    case .community: String(localized: "Community Pool")
+    case .official: String(localized: "Quality Relay Pool")
+    case .community: String(localized: "Sponsor Relay Pool")
     case .own: slot.ownLabel ?? slot.origin.map(OwnRelay.name) ?? String(localized: "Self-hosted")
     }
   }
@@ -496,15 +498,15 @@ private struct HostPageContent: View {
     case .officialRelay(let origin, let region, let regionNames):
       let label = regions.regionLabel(origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
       if let rtt = regions.roundTrip(origin) {
-        return label.map { "\($0) (\(rtt))" } ?? String(localized: "Official Relay (\(rtt))")
+        return label.map { "\($0) (\(rtt))" } ?? String(localized: "Quality Relay Pool (\(rtt))")
       }
-      return label ?? String(localized: "Official Relay")
+      return label ?? String(localized: "Quality Relay Pool")
     case .communityRelay(let origin, let region, let regionNames):
       let label = regions.regionLabel(origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
       if let rtt = regions.roundTrip(origin) {
-        return label.map { "\($0) (\(rtt))" } ?? String(localized: "Community Pool (\(rtt))")
+        return label.map { "\($0) (\(rtt))" } ?? String(localized: "Sponsor Relay Pool (\(rtt))")
       }
-      return label ?? String(localized: "Community Pool")
+      return label ?? String(localized: "Sponsor Relay Pool")
     case .mainRelay(let origin):
       if let rtt = regions.roundTrip(origin) {
         return String(localized: "Main relay (\(rtt))")

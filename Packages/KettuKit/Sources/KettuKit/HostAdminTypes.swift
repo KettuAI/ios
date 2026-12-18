@@ -143,9 +143,9 @@ public struct HostSettings: Codable, Hashable, Sendable {
     public var relay: Bool
     /// Host-level routing mode across configured relays (`priority` or `auto`); absent from older hosts.
     public var relayMode: RelayRoutingMode?
-    /// Whether the paid Official Relay (Pro) pool is enabled in the host chain; absent from older hosts.
+    /// Whether the Quality Relay Pool is enabled in the host chain; absent from older hosts.
     public var officialRelay: Bool?
-    /// Whether the free Community Sponsored Pool is enabled in the host chain; absent from older hosts.
+    /// Whether the free Sponsor Relay Pool is enabled in the host chain; absent from older hosts.
     public var communityRelay: Bool?
     /// Saved self-hosted relays (up to 8 saved, up to 5 enabled); absent from older hosts.
     public var ownRelays: [OwnRelayConfig]?
@@ -183,12 +183,12 @@ public struct HostSettings: Codable, Hashable, Sendable {
       return relayChoice.map { $0 == .kettu } ?? relay
     }
 
-    /// Whether the paid Official Relay (Pro) tier is enabled on this host.
+    /// Whether the Quality Relay Pool tier is enabled on this host.
     public var isOfficialRelayEnabled: Bool {
       officialRelay ?? false
     }
 
-    /// Whether the Community Sponsored Pool tier is enabled on this host.
+    /// Whether the Sponsor Relay Pool tier is enabled on this host.
     public var isCommunityRelayEnabled: Bool {
       communityRelay ?? kettuRelayEnabled
     }
@@ -577,9 +577,9 @@ public struct HostSettingsPatch: Hashable, Sendable {
   public func relay(_ on: Bool) -> Self { remote(["relay": .bool(on)]) }
   /// Sets the host routing mode (`priority` or `auto`).
   public func relayMode(_ mode: RelayRoutingMode) -> Self { remote(["relayMode": .string(mode.rawValue)]) }
-  /// Enables or disables the paid Official Relay (Pro) cloud tier on multi-relay hosts.
+  /// Enables or disables the Quality Relay Pool cloud tier on multi-relay hosts.
   public func officialRelay(_ on: Bool) -> Self { remote(["officialRelay": .bool(on)]) }
-  /// Enables or disables the Community Sponsored Pool cloud tier on multi-relay hosts.
+  /// Enables or disables the Sponsor Relay Pool cloud tier on multi-relay hosts.
   public func communityRelay(_ on: Bool) -> Self { remote(["communityRelay": .bool(on)]) }
   /// Sets the host's ordered relay priority slots (`"official"`, `"community"`, `"own:<id>"`).
   public func relayOrder(_ order: [String]) -> Self {
@@ -892,13 +892,13 @@ public struct RemoteAccessStatus: Hashable, Sendable {
   public var relayMode: RelayRoutingMode?
   /// Multi-relay: host slot order (`"official"`, `"community"`, `"own:<id>"`).
   public var relayOrder: [String]?
-  /// Multi-relay: whether the paid Official Relay (Pro) pool is enabled.
+  /// Multi-relay: whether the Quality Relay Pool is enabled.
   public var officialRelayEnabled: Bool?
-  /// Multi-relay: whether the Community Sponsored Pool is enabled.
+  /// Multi-relay: whether the Sponsor Relay Pool is enabled.
   public var communityRelayEnabled: Bool?
-  /// Multi-relay: paid Official Relay (Pro) region connections.
+  /// Multi-relay: Quality Relay Pool region connections.
   public var officialRelays: [RelayRegionStatus]?
-  /// Multi-relay: Community Sponsored Pool and fallback main relay connections.
+  /// Multi-relay: Sponsor Relay Pool and fallback main relay connections.
   public var communityRelays: [RelayRegionStatus]?
   /// Multi-relay: every usable cloud region from the signed list with connection state and RTT.
   public var availableRelays: [RelayRegionStatus]?
