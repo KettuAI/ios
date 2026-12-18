@@ -88,6 +88,8 @@ struct NewSessionView: View {
   @State private var caret = 0
   @State private var moveCaret: Int?
   @State private var highlighted = 0
+  @State private var slashPopover = SlashPopoverState()
+  @State private var completedSlash: CompletedSlash?
   @State private var files = MentionFiles()
   @State private var pluginMentions = PluginMentionSearch()
   /// Session vs Workflow mode and per-project workflow choice.
@@ -197,23 +199,22 @@ struct NewSessionView: View {
     return (preparedSession?.prepared?.commands ?? []).merged(withKettu: HostPlugins.of(host).commands)
   }
 
-  /// Highlighted leading `/command` token in the draft.
-  private var leadingCommand: [String] {
-    guard kind == .session, prompt.hasPrefix("/") else { return [] }
-    let word = String(prompt.dropFirst().prefix { !$0.isWhitespace })
-    return commands.contains { $0.name == word } && prompt.count > word.count + 1 ? ["/" + word] : []
+  /// Active `/word` slash completion query at the caret while focused in Session mode.
+  private var activeSlash: SlashQuery? {
+    guard kind == .session, focused, card == nil, !commands.isEmpty else { return nil }
+    return SlashQuery.nextPopoverState(
+      from: slashPopover,
+      text: prompt,
+      caret: caret,
+      commands: commands,
+      completed: completedSlash
+    ).slash
   }
 
-  /// Slash commands matching a draft that begins with `/`.
+  /// Slash commands matching the active slash word at the caret.
   private var slashMatches: [SlashCommand] {
-    guard kind == .session, prompt.hasPrefix("/"), !prompt.contains(where: \.isWhitespace) else { return [] }
-    let query = prompt.dropFirst().lowercased()
-    let all = commands
-    let prefix = all.filter { $0.name.lowercased().hasPrefix(query) }
-    let inside = all.filter {
-      !$0.name.lowercased().hasPrefix(query) && $0.name.lowercased().contains(query)
-    }
-    return prefix + inside
+    guard let slash = activeSlash else { return [] }
+    return SlashQuery.matching(commands, query: slash.query)
   }
 
   private var canMentionFiles: Bool {
@@ -739,13 +740,14 @@ struct NewSessionView: View {
   // MARK: The composer
 
   private var composer: some View {
-    let matches = slashMatches
+    let slash = activeSlash
+    let matches = slash.map { SlashQuery.matching(commands, query: $0.query) } ?? []
     let activeMention = matches.isEmpty ? mention : nil
     return VStack(spacing: 0) {
-      if !matches.isEmpty, let agent {
+      if let slash, !matches.isEmpty, let agent {
         SlashMenu(
-          commands: matches, query: String(prompt.dropFirst()), highlighted: min(highlighted, matches.count - 1),
-          agentId: agent, pick: pickSlashCommand
+          commands: matches, query: slash.query, highlighted: min(highlighted, matches.count - 1),
+          agentId: agent, pick: { pickSlashCommand($0, replacing: slash) }
         )
         .padding(.horizontal, 8)
         .padding(.bottom, 8)
@@ -786,19 +788,24 @@ struct NewSessionView: View {
             placeholder: "Describe a task…", text: $prompt,
             lines: (pageHeight > 0 && pageHeight < 720) ? 1...4 : 2...6, isFocused: $focused,
             onKey: { key in
-              let matches = slashMatches
-              guard !matches.isEmpty else { return false }
+              let currentSlash = activeSlash
+              let currentMatches = currentSlash.map { SlashQuery.matching(commands, query: $0.query) } ?? []
+              guard !currentMatches.isEmpty else { return false }
               switch key {
-              case .keyboardUpArrow: highlighted = max(0, min(highlighted, matches.count - 1) - 1)
-              case .keyboardDownArrow: highlighted = min(matches.count - 1, highlighted + 1)
-              case .keyboardReturnOrEnter, .keyboardTab: pickSlashCommand(matches[min(highlighted, matches.count - 1)])
+              case .keyboardUpArrow: highlighted = max(0, min(highlighted, currentMatches.count - 1) - 1)
+              case .keyboardDownArrow: highlighted = min(currentMatches.count - 1, highlighted + 1)
+              case .keyboardReturnOrEnter, .keyboardTab:
+                pickSlashCommand(currentMatches[min(highlighted, currentMatches.count - 1)], replacing: currentSlash)
               default: return false
               }
               return true
             },
             style: .callout,
-            references: leadingCommand,
+            references: SlashQuery.committedTokens(in: prompt, commands: commands, active: slash),
             chips: attachments?.mentionTokens ?? [],
+            tinted: matches.isEmpty
+              ? activeMention.map { NSRange(location: $0.start, length: 1 + ($0.query as NSString).length) }
+              : slash?.range,
             caret: $caret,
             moveCaret: $moveCaret,
             onPaste: { text in
@@ -808,6 +815,10 @@ struct NewSessionView: View {
             canSubmit: canStart,
             onSubmit: start
           )
+          .onChange(of: prompt) { highlighted = 0 }
+          .onChange(of: SlashTriggerInput(text: prompt, caret: caret)) { _, input in
+            syncSlashPopover(text: input.text, caret: input.caret)
+          }
           .padding(.horizontal, 8)
           controls
             .onGeometryChange(for: CGFloat?.self) {
@@ -842,7 +853,7 @@ struct NewSessionView: View {
       AttachMenu(
         attachments: kind == .session ? attachments : nil,
         commands: kind == .session ? commands : [],
-        addCommand: pickSlashCommand,
+        addCommand: { pickSlashCommand($0, replacing: activeSlash) },
         choosePhotos: { choosingPhotos = true },
         takePhoto: { takingPhoto = true },
         chooseFiles: { choosingFiles = true },
@@ -1059,15 +1070,54 @@ struct NewSessionView: View {
 
   // MARK: Slash & Mention Actions
 
-  private func pickSlashCommand(_ command: SlashCommand) {
-    prompt = "/\(command.name) "
-    moveCaret = (prompt as NSString).length
+  private func syncSlashPopover(text: String, caret: Int) {
+    let raw = SlashQuery.at(text, caret: caret)
+    if !SlashQuery.keepsCompleted(text, completed: completedSlash, raw: raw) {
+      completedSlash = nil
+    }
+    slashPopover =
+      SlashQuery.nextPopoverState(
+        from: slashPopover,
+        text: text,
+        caret: caret,
+        commands: commands,
+        completed: completedSlash
+      ).state
+  }
+
+  private func pickSlashCommand(_ command: SlashCommand, replacing slash: SlashQuery?) {
+    let insertedStart: Int
+    let next: (text: String, caret: Int)
+    if let slash {
+      insertedStart = slash.start
+      next = slash.replaced(in: prompt, with: command.name)
+    } else {
+      let inserted = SlashQuery.insertCommand(command.name, in: prompt, at: caret)
+      insertedStart = max(0, inserted.caret - (command.name as NSString).length - 2)
+      next = inserted
+    }
+    completedSlash = CompletedSlash(start: insertedStart, name: command.name)
+    slashPopover = SlashPopoverState(text: next.text, caret: next.caret, activeStart: nil)
+    highlighted = 0
+    prompt = next.text
+    caret = next.caret
+    moveCaret = next.caret
     focused = true
   }
 
   private func startCommand() {
-    if !prompt.hasPrefix("/") { prompt = "/" + prompt }
-    moveCaret = 1
+    card = nil
+    let (text, at) = SlashQuery.insert(in: prompt, at: caret)
+    completedSlash = nil
+    highlighted = 0
+    slashPopover = SlashPopoverState(
+      text: text,
+      caret: at,
+      activeStart: SlashQuery.at(text, caret: at)?.start
+    )
+    prompt = text
+    caret = at
+    moveCaret = at
     focused = true
   }
 
