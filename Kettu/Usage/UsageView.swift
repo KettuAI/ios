@@ -230,12 +230,13 @@ private struct UsageDashboardSection: View {
   }
 
   @ViewBuilder private func dashboard(_ page: UsagePage, saved: UsagePageMerge.Result?) -> some View {
-    let days = saved == nil ? model.days(of: page) : page.days(agent: model.agent)
+    let days = saved == nil ? model.days(of: page) : model.savedDays(of: page, for: hosts)
     let scopeId = hosts.map(\.id).joined(separator: "|")
     if page.summary.days.isEmpty && page.summary.first == nil {
       UsageEmpty(model: model, names: names, saved: saved)
     } else {
-      Group {
+      // Each card builds when it scrolls near, not all at once as the page opens.
+      LazyVStack(alignment: .leading, spacing: 12) {
         OverviewCard(model: model, page: page, days: days)
         TrendCard(model: model, page: page, days: days, names: names, scopeId: scopeId)
         BreakdownCard(model: model, page: page, names: names, scopeId: scopeId)
@@ -481,7 +482,18 @@ final class UsagePageModel {
   enum LimitRead { case reading, failed }
 
   @ObservationIgnored private static var kept = Filters()
-  @ObservationIgnored static var saved: [String: Saved] = [:]
+  @ObservationIgnored static var saved: [String: Saved] = [:] {
+    didSet { savedRevision &+= 1 }
+  }
+  /// Bumped whenever `saved` changes, to key `savedCache`.
+  @ObservationIgnored private static var savedRevision = 0
+  /// The last merge of `saved` for a set of hosts and a range, with its daily totals per agent, so
+  /// the first frame of a pushed page, its notices and `open(_:)` merge the same figures once.
+  @ObservationIgnored private static var savedCache:
+    (
+      revision: Int, key: [String], range: UsageRange, result: UsagePageMerge.Result,
+      days: (agent: String?, days: [DayTotal])?
+    )?
   /// Each host's tokens today, kept while the app runs.
   @ObservationIgnored static var todayKept: [String: Today] = [:]
   /// When opening the page last asked each host's agents for their plan limits.
@@ -581,6 +593,18 @@ final class UsagePageModel {
     activeHostKey == Self.hostKey(hosts) ? nil : Self.savedMerge(for: hosts, range: range)
   }
 
+  /// The daily totals of a `savedWhileSwitching` page, worked out once per merge and agent.
+  func savedDays(of page: UsagePage, for hosts: [HostModel]) -> [DayTotal] {
+    let key = Self.hostKey(hosts)
+    if let cache = Self.savedCache, cache.revision == Self.savedRevision, cache.key == key, cache.range == range {
+      if let days = cache.days, days.agent == agent { return days.days }
+      let days = page.days(agent: agent)
+      Self.savedCache?.days = (agent, days)
+      return days
+    }
+    return page.days(agent: agent)
+  }
+
   /// The shown page's daily totals for the agent filter, worked out once per page and agent
   /// instead of on every render. Only for the model's own page, never a `savedWhileSwitching` one.
   func days(of page: UsagePage) -> [DayTotal] {
@@ -628,6 +652,16 @@ final class UsagePageModel {
   }
 
   private static func savedMerge(for hosts: [HostModel], range: UsageRange) -> UsagePageMerge.Result {
+    let key = hostKey(hosts)
+    if let cache = savedCache, cache.revision == savedRevision, cache.key == key, cache.range == range {
+      return cache.result
+    }
+    let result = mergeSaved(for: hosts, range: range)
+    savedCache = (savedRevision, key, range, result, nil)
+    return result
+  }
+
+  private static func mergeSaved(for hosts: [HostModel], range: UsageRange) -> UsagePageMerge.Result {
     let allOffline = !hosts.contains { $0.state.isConnected }
     var savedPages: [String: UsagePage] = [:]
     var savedStatuses: [String: UsageStatus] = [:]
@@ -687,7 +721,8 @@ final class UsagePageModel {
       }
       statuses[host.id] = Self.saved[host.id]?.status
     }
-    show()
+    // `pages` and `statuses` are exactly what was saved, which the page's first frame merged already.
+    show(reusing: Self.savedMerge(for: hosts, range: range))
     guard !live.isEmpty else { return }
     // The page opens again each time a connection comes or goes; the limits are not asked each time.
     let due = live.filter { host in Self.limitsAsked[host.id].map { Date.now.timeIntervalSince($0) > 60 } ?? true }
@@ -991,8 +1026,8 @@ final class UsagePageModel {
   private var earliest: Double? { pages.values.compactMap(\.summary.first).min() }
 
   /// The figures added up, and the failure when no host online could be read.
-  private func show(offMain: Bool = false) {
-    merge(offMain: offMain)
+  private func show(offMain: Bool = false, reusing merged: UsagePageMerge.Result? = nil) {
+    merge(offMain: offMain, reusing: merged)
     let live = hosts.filter { $0.state.isConnected }
     error = live.allSatisfy { failures[$0.id] != nil } ? live.compactMap { failures[$0.id] }.first : nil
   }
@@ -1003,11 +1038,15 @@ final class UsagePageModel {
   /// Zero or one page merges at once. With several, `offMain` runs the sum off the main actor and
   /// publishes it only if no newer merge was requested meanwhile; opening hosts stays synchronous
   /// so the previous hosts' figures are never shown under the new ones.
-  private func merge(offMain: Bool = false) {
+  private func merge(offMain: Bool = false, reusing merged: UsagePageMerge.Result? = nil) {
     mergeGeneration &+= 1
     mergeTask?.cancel()
     mergeTask = nil
     let slots = Self.hostSlots(hosts)
+    if let merged {
+      publish(merged)
+      return
+    }
     guard offMain, pages.count > 1 else {
       publish(UsagePageMerge.merge(hosts: slots, pages: pages, statuses: statuses, latest: latest))
       return
