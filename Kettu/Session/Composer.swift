@@ -20,6 +20,8 @@ struct ComposerArea: View {
   var compactHeight: Bool = false
   @State private var focused = false
   @State private var highlighted = 0
+  @State private var slashPopover = SlashPopoverState()
+  @State private var completedSlash: CompletedSlash?
   @State private var choosingPhotos = false
   @State private var takingPhoto = false
   @State private var choosingFiles = false
@@ -149,24 +151,22 @@ struct ComposerArea: View {
     session.commands.merged(withKettu: HostPlugins.of(model.host).commands)
   }
 
-  /// The command the draft starts with, drawn in blue like the desktop's.
-  private var leadingCommand: [String] {
-    guard model.draft.hasPrefix("/") else { return [] }
-    let word = String(model.draft.dropFirst().prefix { !$0.isWhitespace })
-    return commands.contains { $0.name == word } && model.draft.count > word.count + 1 ? ["/" + word] : []
+  /// Active `/word` slash completion query at the caret while focused and uncovered by a floating card.
+  private var activeSlash: SlashQuery? {
+    guard focused, card == nil, !commands.isEmpty else { return nil }
+    return SlashQuery.nextPopoverState(
+      from: slashPopover,
+      text: model.draft,
+      caret: caret,
+      commands: commands,
+      completed: completedSlash
+    ).slash
   }
 
-  /// Commands matching a draft that is only a slash and part of a name, prefix matches first.
+  /// Commands matching the active slash word at the caret, prefix matches first.
   private var slashMatches: [SlashCommand] {
-    let draft = model.draft
-    guard draft.hasPrefix("/"), !draft.contains(where: \.isWhitespace) else { return [] }
-    let query = draft.dropFirst().lowercased()
-    let all = commands
-    let prefix = all.filter { $0.name.lowercased().hasPrefix(query) }
-    let inside = all.filter {
-      !$0.name.lowercased().hasPrefix(query) && $0.name.lowercased().contains(query)
-    }
-    return prefix + inside
+    guard let slash = activeSlash else { return [] }
+    return SlashQuery.matching(commands, query: slash.query)
   }
 
   /// Whether project files can be listed and attached via `@`.
@@ -258,13 +258,14 @@ struct ComposerArea: View {
   }
 
   private var stack: some View {
-    let matches = slashMatches
+    let slash = activeSlash
+    let matches = slash.map { SlashQuery.matching(commands, query: $0.query) } ?? []
     let mention = matches.isEmpty ? self.mention : nil
     return VStack(spacing: 0) {
-      if !matches.isEmpty {
+      if let slash, !matches.isEmpty {
         SlashMenu(
-          commands: matches, query: String(model.draft.dropFirst()), highlighted: min(highlighted, matches.count - 1),
-          agentId: agentId, pick: pick
+          commands: matches, query: slash.query, highlighted: min(highlighted, matches.count - 1),
+          agentId: agentId, pick: { pick($0, replacing: slash) }
         )
         .padding(.horizontal, 8)
         .padding(.bottom, 8)
@@ -394,7 +395,11 @@ struct ComposerArea: View {
       }
       .zIndex(1)
     }
-    .onChange(of: session.id) { queueOpen = false }
+    .onChange(of: session.id) {
+      queueOpen = false
+      slashPopover = SlashPopoverState()
+      completedSlash = nil
+    }
     .animation(.easeOut(duration: 0.22), value: model.switchingTo)
     .animation(.easeOut(duration: 0.22), value: historyOpen)
     .animation(.easeOut(duration: 0.22), value: session.computer)
@@ -433,6 +438,9 @@ struct ComposerArea: View {
       for (_, reference) in draftReferences { model.host.references.read(reference) }
       if let history, model.draft != history.text { self.history = nil }
       if history == nil { model.attachments.keepMentions(in: model.draft) }
+    }
+    .onChange(of: SlashTriggerInput(text: model.draft, caret: caret)) { _, input in
+      syncSlashPopover(text: input.text, caret: input.caret)
     }
     .overlay(alignment: .top) {
       if cachePopShown {
@@ -517,15 +525,19 @@ struct ComposerArea: View {
         if connected || reconnecting {
           // A hardware keyboard moves through the slash menu, picks with Return or Tab, and accepts
           // an empty-box next-message suggestion on Tab.
+          let slash = activeSlash
+          let matches = slash.map { SlashQuery.matching(commands, query: $0.query) } ?? []
           PlainTextEditor(
             placeholder: placeholder, text: $model.draft, lines: compactHeight ? 1...4 : 2...6, isFocused: $focused,
             onKey: { key in
-              let matches = slashMatches
-              if !matches.isEmpty {
+              let currentSlash = activeSlash
+              let currentMatches = currentSlash.map { SlashQuery.matching(commands, query: $0.query) } ?? []
+              if !currentMatches.isEmpty {
                 switch key {
-                case .keyboardUpArrow: highlighted = max(0, min(highlighted, matches.count - 1) - 1)
-                case .keyboardDownArrow: highlighted = min(matches.count - 1, highlighted + 1)
-                case .keyboardReturnOrEnter, .keyboardTab: pick(matches[min(highlighted, matches.count - 1)])
+                case .keyboardUpArrow: highlighted = max(0, min(highlighted, currentMatches.count - 1) - 1)
+                case .keyboardDownArrow: highlighted = min(currentMatches.count - 1, highlighted + 1)
+                case .keyboardReturnOrEnter, .keyboardTab:
+                  pick(currentMatches[min(highlighted, currentMatches.count - 1)], replacing: currentSlash)
                 default: return false
                 }
                 return true
@@ -537,11 +549,12 @@ struct ComposerArea: View {
               return false
             },
             style: .callout,
-            references: leadingCommand, chips: model.attachments.mentionTokens,
+            references: SlashQuery.committedTokens(in: model.draft, commands: commands, active: slash),
+            chips: model.attachments.mentionTokens,
             chipTitles: chipTitles,
-            tinted: slashMatches.isEmpty
+            tinted: matches.isEmpty
               ? mention.map { NSRange(location: $0.start, length: 1 + ($0.query as NSString).length) }
-              : NSRange(location: 0, length: (model.draft as NSString).length),
+              : slash?.range,
             caret: $caret, moveCaret: $moveCaret,
             onPaste: { text in
               (text as NSString).length > Self.pastedTextChars && model.attachments.attachPastedText(text)
@@ -585,7 +598,7 @@ struct ComposerArea: View {
     return HStack(spacing: 6) {
       AttachMenu(
         attachments: model.attachments, commands: commands,
-        addCommand: { model.draft = "/\($0.name) " + model.draft }, choosePhotos: { choosingPhotos = true },
+        addCommand: { pick($0, replacing: activeSlash) }, choosePhotos: { choosingPhotos = true },
         takePhoto: { takingPhoto = true }, chooseFiles: { choosingFiles = true }, mention: mentionAction,
         history: historyAction, command: commandAction,
         sideChat: session.sideChat == nil ? nil : { model.sideChatOpen = true },
@@ -1138,8 +1151,39 @@ struct ComposerArea: View {
     reduceMotion ? .opacity : .scale(scale: scale, anchor: anchor).combined(with: .opacity)
   }
 
-  private func pick(_ command: SlashCommand) {
-    model.draft = "/\(command.name) "
+  private func syncSlashPopover(text: String, caret: Int) {
+    let raw = SlashQuery.at(text, caret: caret)
+    if !SlashQuery.keepsCompleted(text, completed: completedSlash, raw: raw) {
+      completedSlash = nil
+    }
+    slashPopover =
+      SlashQuery.nextPopoverState(
+        from: slashPopover,
+        text: text,
+        caret: caret,
+        commands: commands,
+        completed: completedSlash
+      ).state
+  }
+
+  private func pick(_ command: SlashCommand, replacing slash: SlashQuery?) {
+    let insertedStart: Int
+    let next: (text: String, caret: Int)
+    if let slash {
+      insertedStart = slash.start
+      next = slash.replaced(in: model.draft, with: command.name)
+    } else {
+      let inserted = SlashQuery.insertCommand(command.name, in: model.draft, at: caret)
+      insertedStart = max(0, inserted.caret - (command.name as NSString).length - 2)
+      next = inserted
+    }
+    completedSlash = CompletedSlash(start: insertedStart, name: command.name)
+    slashPopover = SlashPopoverState(text: next.text, caret: next.caret, activeStart: nil)
+    highlighted = 0
+    model.draft = next.text
+    caret = next.caret
+    moveCaret = next.caret
+    focused = true
   }
 
   // MARK: Mentions and history
@@ -1158,10 +1202,20 @@ struct ComposerArea: View {
     commands.isEmpty ? nil : { startCommand() }
   }
 
-  /// Commands in the + menu: a slash in the box, which opens their list.
+  /// Commands in the + menu: a slash at the caret on a word boundary, which opens their list.
   private func startCommand() {
-    if !model.draft.hasPrefix("/") { model.draft = "/" + model.draft }
-    moveCaret = 1
+    card = nil
+    let (text, at) = SlashQuery.insert(in: model.draft, at: caret)
+    completedSlash = nil
+    highlighted = 0
+    slashPopover = SlashPopoverState(
+      text: text,
+      caret: at,
+      activeStart: SlashQuery.at(text, caret: at)?.start
+    )
+    model.draft = text
+    caret = at
+    moveCaret = at
     focused = true
   }
 

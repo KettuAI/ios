@@ -1,5 +1,6 @@
 import KettuKit
 import SwiftUI
+import UIKit
 
 /// 指向指定 Home Host 上某个 Bot 的导航标识符（统一推入方案 C 的 `BotPage`）。
 struct BotRef: Hashable, Codable {
@@ -51,6 +52,12 @@ struct BotChatView: View {
   @State private var sendError: String?
   @State private var activeSessionId: String?
   @State private var firstFocused = false
+  @State private var firstCaret = 0
+  @State private var firstMoveCaret: Int?
+  @State private var firstSlashHighlighted = 0
+  @State private var firstSlashPopover = SlashPopoverState()
+  @State private var firstCompletedSlash: CompletedSlash?
+  @State private var firstPreparedFor: String?
   @State private var firstCard: FirstCard?
   @State private var firstComposerArea: CGRect = .zero
   @State private var firstControlTop: CGFloat = 0
@@ -345,6 +352,9 @@ struct BotChatView: View {
       ensureFirstAttachments()
       if let draftQuote, !didApplyQuote, resolvedSessionId == nil {
         firstDraft = draftQuote
+        let endOffset = (draftQuote as NSString).length
+        firstCaret = endOffset
+        firstMoveCaret = endOffset
         didApplyQuote = true
         firstFocused = true
       }
@@ -372,6 +382,11 @@ struct BotChatView: View {
       activeSessionId = nil
       pendingModel = nil
       firstCard = nil
+      firstCaret = 0
+      firstMoveCaret = nil
+      firstSlashHighlighted = 0
+      firstSlashPopover = SlashPopoverState()
+      firstCompletedSlash = nil
       firstAttachments?.removeAll()
       firstAttachments = DraftAttachments(host: host, kept: false)
     }
@@ -404,6 +419,11 @@ struct BotChatView: View {
     currentChatId = nextChatId
     activeSessionId = nil
     firstDraft = ""
+    firstCaret = 0
+    firstMoveCaret = nil
+    firstSlashHighlighted = 0
+    firstSlashPopover = SlashPopoverState()
+    firstCompletedSlash = nil
     sendError = nil
     pendingModel = nil
     firstCard = nil
@@ -777,10 +797,159 @@ struct BotChatView: View {
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)
     .background { KeyboardInsetAnchor(observer: firstKeyboard).ignoresSafeArea() }
+    .task(id: host.id) {
+      await HostPlugins.of(host).follow()
+    }
+    .task(id: firstPreparedKey(for: bot)) {
+      await followFirstPrepared(for: bot)
+    }
+  }
+
+  private func firstPreparedKey(for bot: BotView) -> String {
+    "\(host.id)\n\(firstAgentId(for: bot))\n"
+  }
+
+  private func firstPreparedSession(for bot: BotView) -> SessionSummary? {
+    let key = firstPreparedKey(for: bot)
+    let agent = firstAgentId(for: bot)
+    guard firstPreparedFor == key, let held = host.prepared, held.agentId == agent else { return nil }
+    return held
+  }
+
+  private func followFirstPrepared(for bot: BotView) async {
+    let agent = firstAgentId(for: bot)
+    guard !agent.isEmpty else { return }
+    let key = firstPreparedKey(for: bot)
+    host.claimPrepared(key)
+    defer { host.releasePrepared(key) }
+    let updates = host.updates()
+    if host.state.isConnected {
+      await openFirstPrepared(agent: agent, key: key)
+    }
+    for await update in updates {
+      if case .connected = update {
+        await openFirstPrepared(agent: agent, key: key)
+      }
+    }
+  }
+
+  private func openFirstPrepared(agent: String, key: String) async {
+    let opening = Task {
+      try? await host.client.prepareSession(agentId: agent, projectPath: nil)
+    }
+    guard let summary = await opening.value else { return }
+    guard let currentBot = bot, resolvedSessionId == nil,
+      key == firstPreparedKey(for: currentBot), !Task.isCancelled
+    else {
+      if !host.preparedClaimedByOthers(key) { try? await host.client.discardSession(summary.id) }
+      return
+    }
+    host.hold(prepared: summary, for: key)
+    firstPreparedFor = key
+  }
+
+  private func firstAgentCommands(for bot: BotView) -> [SlashCommand] {
+    let agent = firstAgentId(for: bot)
+    if let preparedCommands = firstPreparedSession(for: bot)?.prepared?.commands, !preparedCommands.isEmpty {
+      return preparedCommands
+    }
+    for existing in bot.allChats {
+      guard let sid = existing.sessionId,
+        let session = host.loadedThread(sid)?.session,
+        session.agentId == agent,
+        !session.commands.isEmpty
+      else { continue }
+      return session.commands
+    }
+    return []
+  }
+
+  private func firstCommands(for bot: BotView) -> [SlashCommand] {
+    SlashQuery.botEmptyCommands(
+      agentCommands: firstAgentCommands(for: bot),
+      kettuCommands: HostPlugins.of(host).commands
+    )
+  }
+
+  private func firstActiveSlash(commands: [SlashCommand]) -> SlashQuery? {
+    guard host.state.isConnected, firstFocused, firstCard == nil, !commands.isEmpty else { return nil }
+    return SlashQuery.nextPopoverState(
+      from: firstSlashPopover,
+      text: firstDraft,
+      caret: firstCaret,
+      commands: commands,
+      completed: firstCompletedSlash
+    ).slash
+  }
+
+  private func syncFirstSlashPopover(text: String, caret: Int, commands: [SlashCommand]) {
+    let raw = SlashQuery.at(text, caret: caret)
+    if !SlashQuery.keepsCompleted(text, completed: firstCompletedSlash, raw: raw) {
+      firstCompletedSlash = nil
+    }
+    firstSlashPopover =
+      SlashQuery.nextPopoverState(
+        from: firstSlashPopover,
+        text: text,
+        caret: caret,
+        commands: commands,
+        completed: firstCompletedSlash
+      ).state
+  }
+
+  private func pickFirstSlashCommand(_ command: SlashCommand, replacing slash: SlashQuery?) {
+    let insertedStart: Int
+    let next: (text: String, caret: Int)
+    if let slash {
+      insertedStart = slash.start
+      next = slash.replaced(in: firstDraft, with: command.name)
+    } else {
+      let inserted = SlashQuery.insertCommand(command.name, in: firstDraft, at: firstCaret)
+      insertedStart = max(0, inserted.caret - (command.name as NSString).length - 2)
+      next = inserted
+    }
+    firstCompletedSlash = CompletedSlash(start: insertedStart, name: command.name)
+    firstSlashPopover = SlashPopoverState(text: next.text, caret: next.caret, activeStart: nil)
+    firstSlashHighlighted = 0
+    firstDraft = next.text
+    firstCaret = next.caret
+    firstMoveCaret = next.caret
+    firstFocused = true
+  }
+
+  private func startFirstCommand() {
+    firstCard = nil
+    let (text, at) = SlashQuery.insert(in: firstDraft, at: firstCaret)
+    firstCompletedSlash = nil
+    firstSlashHighlighted = 0
+    firstSlashPopover = SlashPopoverState(
+      text: text,
+      caret: at,
+      activeStart: SlashQuery.at(text, caret: at)?.start
+    )
+    firstDraft = text
+    firstCaret = at
+    firstMoveCaret = at
+    firstFocused = true
   }
 
   private func firstComposerStack(_ bot: BotView, header: BotChatHeaderContext) -> some View {
-    VStack(spacing: 0) {
+    let commands = firstCommands(for: bot)
+    let activeSlash = firstActiveSlash(commands: commands)
+    let matches = activeSlash.map { SlashQuery.matching(commands, query: $0.query) } ?? []
+    return VStack(spacing: 0) {
+      if let activeSlash, !matches.isEmpty {
+        SlashMenu(
+          commands: matches,
+          query: activeSlash.query,
+          highlighted: min(firstSlashHighlighted, matches.count - 1),
+          agentId: firstAgentId(for: bot)
+        ) { command in
+          pickFirstSlashCommand(command, replacing: activeSlash)
+        }
+        .padding(.horizontal, 8)
+        .padding(.bottom, 8)
+      }
       if let sendError {
         Text(verbatim: sendError)
           .font(Typography.facts)
@@ -795,8 +964,14 @@ struct BotChatView: View {
           .padding(.bottom, 7)
           .transition(.move(edge: .bottom).combined(with: .opacity))
       }
-      firstMessageComposer(bot, header: header)
-        .zIndex(1)
+      firstMessageComposer(
+        bot,
+        header: header,
+        commands: commands,
+        activeSlash: activeSlash,
+        slashMatches: matches
+      )
+      .zIndex(1)
     }
     .animation(.easeOut(duration: 0.22), value: activeWorkRequest?.id)
     .coordinateSpace(.named(ComposerCard.space))
@@ -811,7 +986,43 @@ struct BotChatView: View {
     .keyboardAway(while: firstCard == .model, focused: $firstFocused)
   }
 
-  private func firstMessageComposer(_ bot: BotView, header: BotChatHeaderContext) -> some View {
+  private func insertFirstPastedText(_ pasted: String) {
+    let draft = firstDraft as NSString
+    let at = min(max(0, firstCaret), draft.length)
+    let next = draft.replacingCharacters(in: NSRange(location: at, length: 0), with: pasted)
+    let nextCaret = at + (pasted as NSString).length
+    firstDraft = next
+    firstCaret = nextCaret
+    firstMoveCaret = nextCaret
+  }
+
+  private func handleFirstComposerKey(_ key: UIKeyboardHIDUsage, for bot: BotView) -> Bool {
+    let currentCommands = firstCommands(for: bot)
+    let currentSlash = firstActiveSlash(commands: currentCommands)
+    let currentMatches = currentSlash.map { SlashQuery.matching(currentCommands, query: $0.query) } ?? []
+    guard !currentMatches.isEmpty else { return false }
+    switch key {
+    case .keyboardUpArrow:
+      firstSlashHighlighted = max(0, min(firstSlashHighlighted, currentMatches.count - 1) - 1)
+    case .keyboardDownArrow:
+      firstSlashHighlighted = min(currentMatches.count - 1, firstSlashHighlighted + 1)
+    case .keyboardReturnOrEnter, .keyboardTab:
+      pickFirstSlashCommand(
+        currentMatches[min(firstSlashHighlighted, currentMatches.count - 1)],
+        replacing: currentSlash
+      )
+    default: return false
+    }
+    return true
+  }
+
+  private func firstMessageComposer(
+    _ bot: BotView,
+    header: BotChatHeaderContext,
+    commands: [SlashCommand],
+    activeSlash: SlashQuery?,
+    slashMatches: [SlashCommand]
+  ) -> some View {
     let connected = host.state.isConnected
     let trimmed = firstDraft.trimmingCharacters(in: .whitespacesAndNewlines)
     let attachments = activeFirstAttachments
@@ -833,9 +1044,7 @@ struct BotChatView: View {
         if let attachments, AttachmentTray.shows(attachments) {
           AttachmentTray(
             attachments: attachments,
-            pasteAsText: { pasted in
-              firstDraft = firstDraft.isEmpty ? pasted : "\(firstDraft)\n\(pasted)"
-            }
+            pasteAsText: insertFirstPastedText
           )
           .padding(.horizontal, 8)
         }
@@ -846,7 +1055,12 @@ struct BotChatView: View {
               text: $firstDraft,
               lines: 2...6,
               isFocused: $firstFocused,
+              onKey: { handleFirstComposerKey($0, for: bot) },
               style: .callout,
+              references: SlashQuery.committedTokens(in: firstDraft, commands: commands, active: activeSlash),
+              tinted: slashMatches.isEmpty ? nil : activeSlash?.range,
+              caret: $firstCaret,
+              moveCaret: $firstMoveCaret,
               onPaste: { text in
                 (text as NSString).length > Self.pastedTextChars
                   && (activeFirstAttachments?.attachPastedText(text) ?? false)
@@ -855,6 +1069,10 @@ struct BotChatView: View {
               canSubmit: canSend,
               onSubmit: { sendFirstMessage(bot: bot, text: trimmed) }
             )
+            .onChange(of: firstDraft) { firstSlashHighlighted = 0 }
+            .onChange(of: SlashTriggerInput(text: firstDraft, caret: firstCaret)) { _, input in
+              syncFirstSlashPopover(text: input.text, caret: input.caret, commands: firstCommands(for: bot))
+            }
           } else {
             Text("You can send when \(host.displayName) is back")
               .font(.callout)
@@ -868,11 +1086,12 @@ struct BotChatView: View {
         HStack(spacing: 6) {
           AttachMenu(
             attachments: attachments,
-            commands: [],
-            addCommand: { _ in },
+            commands: commands,
+            addCommand: { pickFirstSlashCommand($0, replacing: activeSlash) },
             choosePhotos: { firstChoosingPhotos = true },
             takePhoto: { firstTakingPhoto = true },
             chooseFiles: { firstChoosingFiles = true },
+            command: commands.isEmpty ? nil : { startFirstCommand() },
             quickDispatch: header.onQuickDispatch
           )
           .layoutPriority(3)
@@ -1225,6 +1444,11 @@ struct BotChatView: View {
     sendError = nil
     if includeAttachments {
       firstDraft = ""
+      firstCaret = 0
+      firstMoveCaret = nil
+      firstSlashHighlighted = 0
+      firstSlashPopover = SlashPopoverState()
+      firstCompletedSlash = nil
     }
     let chosenStart = pendingModel.map {
       BotChatStart(agentId: $0.agentId, model: $0.model, effort: $0.effort, mode: $0.mode)
@@ -1244,6 +1468,9 @@ struct BotChatView: View {
       } catch {
         if includeAttachments && firstDraft.isEmpty {
           firstDraft = previousDraft
+          let restoredEnd = (previousDraft as NSString).length
+          firstCaret = restoredEnd
+          firstMoveCaret = restoredEnd
         }
         attachments?.putBack(taken)
         sendError = host.words(for: error)
