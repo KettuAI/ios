@@ -789,6 +789,7 @@ struct SessionScreen: View {
         replyRuns: replyRuns,
         answersInDock: docks(thread.session),
         userBubbleLeadingInset: userBubbleLeadingInset,
+        userBubbleAvailableWidth: userBubbleAvailableWidth,
         topMargin: topMargin,
         hideTopScrollEdgeEffect: showsVerticalRail,
         listScroller: listScroller
@@ -1579,6 +1580,17 @@ struct SessionScreen: View {
   /// scaling smoothly on narrower outer displays.
   private var userBubbleLeadingInset: CGFloat {
     CGFloat(SessionViewportLayout.userBubbleLeadingInset(containerWidth: viewportMeasurement.width))
+  }
+
+  /// Available horizontal width for right-aligned user bubbles and sent-attachment grids inside
+  /// a thread row, excluding both row margins and the bubble's leading inset.
+  private var userBubbleAvailableWidth: CGFloat {
+    CGFloat(
+      SessionViewportLayout.userBubbleAvailableWidth(
+        containerWidth: viewportMeasurement.width,
+        horizontalInset: Double(threadHorizontalInset)
+      )
+    )
   }
 
   /// 计划气泡宽度：常规屏保持 326 pt，窄外屏按安全边距自动收窄避免越界。
@@ -2984,6 +2996,7 @@ private struct SessionListStyleModifier: ViewModifier {
   let replyRuns: ReplyRuns?
   let answersInDock: Bool
   let userBubbleLeadingInset: CGFloat
+  let userBubbleAvailableWidth: CGFloat
   let topMargin: CGFloat
   let hideTopScrollEdgeEffect: Bool
   let listScroller: ThreadListScroller
@@ -3007,6 +3020,7 @@ private struct SessionListStyleModifier: ViewModifier {
       )
       .environment(\.answersInDock, answersInDock)
       .environment(\.sessionUserBubbleLeadingInset, userBubbleLeadingInset)
+      .environment(\.sessionUserBubbleAvailableWidth, userBubbleAvailableWidth)
       .buttonStyle(.borderless)
       // Room for the capsule that floats over the top of the thread; the task's crumb takes its own.
       .contentMargins(.top, topMargin, for: .scrollContent)

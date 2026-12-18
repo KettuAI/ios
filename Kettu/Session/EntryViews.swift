@@ -204,6 +204,9 @@ struct ConversationItemView: View, Equatable {
 extension EnvironmentValues {
   /// Leading inset for right-aligned user bubbles, adapting smoothly on narrow outer displays.
   @Entry var sessionUserBubbleLeadingInset: CGFloat = CGFloat(SessionViewportLayout.standardUserBubbleLeadingInset)
+  /// Available width for right-aligned user bubbles and sent-attachment grids inside the active
+  /// session thread row, or `0` when the enclosing container has not measured it yet.
+  @Entry var sessionUserBubbleAvailableWidth: CGFloat = 0
 }
 
 /// The user's message: a bubble on the right, its Markdown drawn with each line break kept, any
@@ -236,6 +239,7 @@ struct UserMessage: View {
         }
         if !attachments.isEmpty {
           SentAttachments(attachments: attachments, model: model, contextMenu: optionalMenu)
+            .padding(.leading, bubbleLeadingInset)
         }
         if carries {
           richBubble.padding(.leading, bubbleLeadingInset)
@@ -250,6 +254,7 @@ struct UserMessage: View {
       if isRoutinePrompt, let routine = model.session?.routine { RoutineSentLine(routine: routine, host: model.host) }
       if entry.steered == true { note(icon: .subsession, Text("Steered")) }
     }
+    .frame(maxWidth: .infinity, alignment: .trailing)
     .sheet(isPresented: $full) { FullMessage(text: text, projectPath: model.folder) }
   }
 

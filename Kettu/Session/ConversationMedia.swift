@@ -379,18 +379,43 @@ struct InlineMedia: View {
 }
 
 /// What a sent message carried: a picture's thumbnail, opening the viewer when the thread keeps
-/// its bytes, or a file's name.
+/// its bytes, or a file's name. Wraps into a trailing-aligned multi-row grid bounded by the user
+/// bubble's available width and folds excess items past two rows into a `+N` expand tile.
 struct SentAttachments: View {
   let attachments: [Attachment]
   let model: SessionModel
   /// Optional long-press context menu shared with the parent message bubble.
   var contextMenu: (() -> AnyView)? = nil
 
+  @Environment(\.sessionUserBubbleAvailableWidth) private var environmentAvailableWidth
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @State private var expanded = false
+  @State private var measuredWidth: CGFloat = 0
+
+  private static let tileSize = CGFloat(SentAttachmentsLayout.tileSize)
+  private static let tileSpacing = CGFloat(SentAttachmentsLayout.tileSpacing)
+  private static let tileShape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+
+  private var effectiveAvailableWidth: Double? {
+    if measuredWidth > 0 { return Double(measuredWidth) }
+    if environmentAvailableWidth > 0 { return Double(environmentAvailableWidth) }
+    return nil
+  }
+
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-    HStack(spacing: 6) {
-      Spacer(minLength: 48)
-      ForEach(attachments, id: \.id) { attachment in
+    let plan = SentAttachmentsLayout.plan(
+      totalCount: attachments.count,
+      availableWidth: effectiveAvailableWidth,
+      expanded: expanded
+    )
+    let visibleAttachments = attachments.prefix(plan.visibleCount)
+    let fallbackWidth = CGFloat(SentAttachmentsLayout.rowWidth(columns: plan.columns))
+    TrailingWrapLayout(
+      spacing: Self.tileSpacing,
+      lineSpacing: Self.tileSpacing,
+      fallbackMaxWidth: fallbackWidth
+    ) {
+      ForEach(visibleAttachments, id: \.id) { attachment in
         Group {
           if let item = MediaItem(attachment: attachment, sessionId: model.id) {
             Button {
@@ -403,8 +428,20 @@ struct SentAttachments: View {
             tile(attachment)
           }
         }
-        .contentShape(.contextMenuPreview, shape)
+        .contentShape(.contextMenuPreview, Self.tileShape)
         .optionalContextMenu(contextMenu)
+      }
+      if plan.overflowCount > 0 {
+        moreTile(remaining: plan.overflowCount)
+      }
+    }
+    .frame(maxWidth: .infinity, alignment: .trailing)
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      GeometrySafety.nonNegativeFinite(proxy.size.width)
+    } action: { next in
+      guard next > 0 else { return }
+      if GeometrySafety.valueChangedMeaningfully(from: measuredWidth, to: next) {
+        measuredWidth = next
       }
     }
   }
@@ -432,7 +469,11 @@ struct SentAttachments: View {
         VStack(spacing: 4) {
           Image(icon: attachment.type == "image" ? .image : .doc).font(Typography.icon(20))
             .accessibilityHidden(true).foregroundStyle(Palette.iconInk)
-          Text(attachment.name).font(.caption2).foregroundStyle(Palette.ink2).lineLimit(2)
+          Text(attachment.name)
+            .font(.caption2)
+            .foregroundStyle(Palette.ink2)
+            .lineLimit(2)
+            .truncationMode(.middle)
             .multilineTextAlignment(.center)
         }
         .padding(6)
@@ -440,11 +481,113 @@ struct SentAttachments: View {
         .background(Palette.subtle)
       }
     }
-    .frame(width: 72, height: 72)
-    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Palette.lineSubtle, lineWidth: 1))
+    .frame(width: Self.tileSize, height: Self.tileSize)
+    .clipShape(Self.tileShape)
+    .overlay(Self.tileShape.strokeBorder(Palette.lineSubtle, lineWidth: 1))
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(attachment.name))
+  }
+
+  private func moreTile(remaining: Int) -> some View {
+    Button {
+      if reduceMotion {
+        expanded = true
+      } else {
+        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+          expanded = true
+        }
+      }
+    } label: {
+      VStack(spacing: 2) {
+        Text(verbatim: "+\(remaining)")
+          .font(Typography.scaled(16, .semibold, relativeTo: .callout))
+          .monospacedDigit()
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
+          .minimumScaleFactor(0.75)
+        Text("More")
+          .font(.caption2)
+          .foregroundStyle(Palette.ink3)
+          .lineLimit(1)
+          .minimumScaleFactor(0.8)
+      }
+      .padding(6)
+      .frame(width: Self.tileSize, height: Self.tileSize)
+      .background(Palette.subtle, in: Self.tileShape)
+      .overlay(Self.tileShape.strokeBorder(Palette.line, lineWidth: 1))
+      .contentShape(Self.tileShape)
+    }
+    .buttonStyle(.plain)
+    .contentShape(.contextMenuPreview, Self.tileShape)
+    .optionalContextMenu(contextMenu)
+    .accessibilityLabel(Text("Show \(remaining) more"))
+  }
+}
+
+/// Right-aligned multi-row wrapping layout that packs items left-to-right per row while anchoring
+/// every row flush to the trailing edge without ever exceeding a finite proposed width.
+private struct TrailingWrapLayout: Layout {
+  var spacing: CGFloat = CGFloat(SentAttachmentsLayout.tileSpacing)
+  var lineSpacing: CGFloat = CGFloat(SentAttachmentsLayout.tileSpacing)
+  var fallbackMaxWidth: CGFloat? = nil
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard !subviews.isEmpty else { return .zero }
+    let proposedWidth = GeometrySafety.proposalWidth(proposal.width)
+    let limit = resolvedLimit(proposedWidth: proposedWidth)
+    let sizes = subviews.map { measuredSize(of: $0, maxWidth: limit) }
+    let result = SentAttachmentsLayout.trailingRowFrames(
+      itemSizes: sizes,
+      maxWidth: limit,
+      spacing: spacing,
+      lineSpacing: lineSpacing
+    )
+    let resolvedWidth = proposedWidth.map { min(result.size.width, $0) } ?? result.size.width
+    return CGSize(
+      width: GeometrySafety.nonNegativeFinite(resolvedWidth),
+      height: GeometrySafety.nonNegativeFinite(result.size.height)
+    )
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard !subviews.isEmpty else { return }
+    let limit = GeometrySafety.nonNegativeFinite(bounds.width)
+    let sizes = subviews.map { measuredSize(of: $0, maxWidth: limit) }
+    let result = SentAttachmentsLayout.trailingRowFrames(
+      itemSizes: sizes,
+      maxWidth: limit,
+      spacing: spacing,
+      lineSpacing: lineSpacing
+    )
+    let originX = max(bounds.minX, bounds.maxX - result.size.width)
+    for (index, frame) in result.frames.enumerated() {
+      subviews[index].place(
+        at: CGPoint(x: originX + frame.minX, y: bounds.minY + frame.minY),
+        proposal: ProposedViewSize(frame.size)
+      )
+    }
+  }
+
+  private func resolvedLimit(proposedWidth: CGFloat?) -> CGFloat {
+    if let proposedWidth { return proposedWidth }
+    if let fallbackMaxWidth, fallbackMaxWidth.isFinite, fallbackMaxWidth > 0 {
+      return fallbackMaxWidth
+    }
+    return .infinity
+  }
+
+  private func measuredSize(of view: LayoutSubview, maxWidth limit: CGFloat) -> CGSize {
+    let raw = view.sizeThatFits(.unspecified)
+    let rawWidth = GeometrySafety.nonNegativeFinite(raw.width)
+    let rawHeight = GeometrySafety.nonNegativeFinite(raw.height)
+    if limit.isFinite, rawWidth > limit {
+      let constrained = view.sizeThatFits(ProposedViewSize(width: limit, height: nil))
+      return CGSize(
+        width: GeometrySafety.cappedDimension(constrained.width, max: limit),
+        height: GeometrySafety.nonNegativeFinite(constrained.height)
+      )
+    }
+    return CGSize(width: rawWidth, height: rawHeight)
   }
 }
 
