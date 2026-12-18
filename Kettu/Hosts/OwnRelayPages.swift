@@ -281,7 +281,8 @@ extension OwnRelayProblem {
   func text(host: String) -> String {
     switch self {
     case .address: String(localized: "Not a relay address. Use https:// and the relay's name or IP address.")
-    case .kettu: String(localized: "That's the Kettu relay. Enable Official Relay or Community Pool instead.")
+    case .kettu:
+      String(localized: "That's the Kettu relay. Enable the Quality Relay Pool or Sponsor Relay Pool instead.")
     case .http: String(localized: "Use https. Plain http works only for a relay on \(host) itself.")
     case .key: String(localized: "Enter the access key the relay printed.")
     case .unreachable: String(localized: "\(host) got no answer at this address.")

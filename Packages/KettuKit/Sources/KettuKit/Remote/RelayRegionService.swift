@@ -1271,7 +1271,7 @@ public actor RelayRegionService {
 
   /// Relay endpoints permitted for a binary Data Lane (`policy`), preserving the host's effective
   /// routing order and mode. Under `.noCommunity` (Remote Desktop), ONLY self-hosted own relays
-  /// and paid Official Relay (Pro) endpoints are returned; Community Sponsored Pool and main relay
+  /// and Quality Relay Pool endpoints are returned; Sponsor Relay Pool and main relay
   /// endpoints are strictly excluded.
   public func dataLaneRelayEndpoints(
     for hostId: String,

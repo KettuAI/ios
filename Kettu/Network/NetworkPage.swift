@@ -91,13 +91,13 @@ struct NetworkPage: View {
     return Text("Live · \(Inflected.text("^[\(devices) device](inflect: true)")), \(computers)")
   }
 
-  /// "Official, 1 of your own"; nil when no relay is in use.
+  /// "Kettu relay, 1 of your own"; nil when no relay is in use.
   private var relays: Text? {
     let official = app.account.isSignedIn && app.account.relayOn
     let own = Set(app.hosts.flatMap { $0.ownRelayEndpoints.map(\.url) }).count
     return switch (official, own) {
-    case (true, 0): Text("Official")
-    case (true, _): Text("Official, \(own) of your own")
+    case (true, 0): Text("Kettu relay")
+    case (true, _): Text("Kettu relay, \(own) of your own")
     case (false, 0): Text("Off")
     case (false, _): Text("\(own) of your own")
     }
@@ -170,8 +170,9 @@ extension HostModel {
       stops.append(
         RelayStop(
           id: community ? "community" : "official",
-          name: label.map { String(localized: "\($0) relay") } ?? String(localized: "Official relay"),
-          kind: community ? String(localized: "Community") : String(localized: "Official"),
+          name: label.map { String(localized: "\($0) relay") }
+            ?? (community ? String(localized: "Sponsor Relay Pool") : String(localized: "Quality Relay Pool")),
+          kind: community ? String(localized: "Sponsor Pool") : String(localized: "Guaranteed"),
           time: regions.roundTrip(origin), own: false, used: true))
     case .ownRelay(let origin, let label, _):
       stops.append(
@@ -181,7 +182,7 @@ extension HostModel {
     case .mainRelay(let origin):
       stops.append(
         RelayStop(
-          id: "official", name: String(localized: "Main relay"), kind: String(localized: "Official"),
+          id: "official", name: String(localized: "Main relay"), kind: String(localized: "Run by Kettu"),
           time: regions.roundTrip(origin), own: false, used: true))
     case .direct, .disconnected: break
     }
@@ -190,11 +191,11 @@ extension HostModel {
         switch slot.kind {
         case .official:
           RelayStop(
-            id: "official", name: String(localized: "Official relay"), kind: String(localized: "Official"),
+            id: "official", name: String(localized: "Quality Relay Pool"), kind: String(localized: "Guaranteed"),
             time: slot.rtt.map { String(localized: "\(String($0)) ms") }, own: false, used: false)
         case .community:
           RelayStop(
-            id: "community", name: String(localized: "Community pool"), kind: String(localized: "Community"),
+            id: "community", name: String(localized: "Sponsor Relay Pool"), kind: String(localized: "Sponsor Pool"),
             time: slot.rtt.map { String(localized: "\(String($0)) ms") }, own: false, used: false)
         case .own:
           RelayStop(
@@ -219,7 +220,7 @@ struct RelayStop: Identifiable, Hashable {
   let own: Bool
   let used: Bool
 
-  /// "Official · 48 ms".
+  /// "Guaranteed · 48 ms".
   var note: String { [kind, time].compactMap(\.self).joined(separator: " · ") }
 }
 
@@ -472,6 +473,7 @@ private struct NetworkBox<Icon: View>: View {
         }
       }
       .lineLimit(1)
+      .minimumScaleFactor(0.8)
       Spacer(minLength: 0)
     }
     .padding(.horizontal, 11)

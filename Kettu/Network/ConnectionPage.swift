@@ -90,13 +90,13 @@ struct ConnectionPage: View {
 
   private func name(_ slot: RelayUIModel.HostChainSlot) -> String {
     switch slot.kind {
-    case .official: String(localized: "Official relay")
-    case .community: String(localized: "Community pool")
+    case .official: String(localized: "Quality Relay Pool")
+    case .community: String(localized: "Sponsor Relay Pool")
     case .own: slot.ownLabel ?? slot.origin.map(OwnRelay.name) ?? String(localized: "Own relay")
     }
   }
 
-  /// The computer's picture never goes through the community pool.
+  /// The computer's picture never goes through the Sponsor Relay Pool.
   private var screenPath: String {
     let steps = [String(localized: "Local network"), String(localized: "Peer to peer")]
     return (steps + host.remoteDesktopRelayChain.map(name)).joined(separator: " → ")
@@ -142,10 +142,10 @@ struct ConnectionPage: View {
     ]
     let kinds = host.relayChain.slots.map(\.kind)
     if kinds.contains(.official) || (kinds.isEmpty && host.usesKettuRelay) {
-      items.append(Preference(preference: .preferOfficial, title: Text("Official relay")))
+      items.append(Preference(preference: .preferOfficial, title: Text("Quality Relay Pool")))
     }
     if kinds.contains(.community) || (kinds.isEmpty && host.usesKettuRelay) {
-      items.append(Preference(preference: .preferCommunity, title: Text("Community pool")))
+      items.append(Preference(preference: .preferCommunity, title: Text("Sponsor Relay Pool")))
     }
     for relay in host.ownRelayEndpoints {
       items.append(

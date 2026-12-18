@@ -695,7 +695,7 @@ public enum RemoteDesktopBinaryInbound: Sendable {
 
 /// Manages one binary Remote Desktop viewer session (`rd/control` + `rd/video`) over an encrypted
 /// `ClientDataLane`, enforcing strict `.noCommunity` policy (Direct/LAN -> P2P -> self-hosted or
-/// paid Official Relay Pro; strictly excluding Community Sponsored Pool and main relay).
+/// Quality Relay Pool; strictly excluding Sponsor Relay Pool and main relay).
 public final class RemoteDesktopBinarySession: Sendable {
   private struct State {
     var closed = false
@@ -867,7 +867,7 @@ public final class RemoteDesktopBinarySession: Sendable {
       return
     }
 
-    // Defense-in-depth fail-closed check: never stream Remote Desktop over Community Pool or main relay.
+    // Defense-in-depth fail-closed check: never stream Remote Desktop over Sponsor Relay Pool or main relay.
     guard lane.routeKind.satisfies(.noCommunity) else {
       if ownsLane { lane.close() }
       emit(.error(ClientDataLane.officialRelayRestrictedError(p2pReason: .unsupported)))

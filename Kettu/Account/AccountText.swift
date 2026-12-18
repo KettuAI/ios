@@ -67,11 +67,11 @@ extension HostReach {
         let safeNames = regionNames.filter { RelayRegionStatus.isSafeRegionLabel($0.value) }
         let lang = ShownLanguage.code ?? Bundle.main.preferredLocalizations.first ?? Locale.preferredLanguages.first
         let localized = RelayRegions.localizedName(fallback: region, names: safeNames, language: lang)
-        return String(localized: "Official relay · \(localized)")
+        return String(localized: "Kettu relay · \(localized)")
       }
-      return String(localized: "Official relay")
+      return String(localized: "Kettu relay")
     case .relay(_, nil, _, false):
-      return String(localized: "Official relay")
+      return String(localized: "Kettu relay")
     case .missed:
       return nil
     }

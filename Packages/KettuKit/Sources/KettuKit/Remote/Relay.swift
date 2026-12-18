@@ -254,7 +254,7 @@ public enum Relay {
 
 /// Cloud relay service tier carried in signed region lists, `kr1.` tokens, and host policies.
 public enum RelayGroup: String, Codable, Hashable, Sendable, CaseIterable {
-  /// Paid Pro official relay tier (eligible for Remote Desktop traffic).
+  /// Quality Relay Pool tier (eligible for Remote Desktop traffic).
   case official
   /// Community-sponsored free relay pool (not eligible for Remote Desktop video).
   case community

@@ -701,7 +701,7 @@ final class RemoteDesktopStream {
   // MARK: - Internal Open & Binary Data Lane Session
 
   /// Whether the active control lane runs over a relay tier blocked for Remote Desktop
-  /// (Community Sponsored Pool or primary fallback main relay). Paid Official Relay (Pro) and
+  /// (Sponsor Relay Pool or primary fallback main relay). Quality Relay Pool and
   /// self-hosted relays are permitted.
   private var isControlLaneOnBlockedRdRelay: Bool {
     host.isOnBlockedRdRelay

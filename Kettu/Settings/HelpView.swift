@@ -27,7 +27,7 @@ struct HelpView: View {
       id: 2,
       question: "Do I need a Kettu account to use Kettu on iPhone?",
       answer:
-        "No. You can pair directly on your local network or through your own self-hosted relay without signing in. A Kettu account adds the official relay, push notifications and E2EE Cloud sync."
+        "No. You can pair directly on your local network or through your own self-hosted relay without signing in. A Kettu account adds the Kettu relay, push notifications and E2EE Cloud sync."
     ),
     FaqItem(
       id: 3,
