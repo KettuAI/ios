@@ -570,7 +570,8 @@ public struct TaskView: Decodable, Hashable, Sendable, Identifiable {
 
   public var summary: TaskSummary
   public var text: String
-  public var pace: Pace
+  /// Nil from a host that no longer sends it: new tasks omit the legacy pace hint.
+  public var pace: Pace?
   public var paceReason: String?
   /// The workflow as it was when the task started; later changes never reach it.
   public var workflow: Workflow
@@ -596,7 +597,7 @@ public struct TaskView: Decodable, Hashable, Sendable, Identifiable {
     summary = try TaskSummary(from: decoder)
     let c = try decoder.container(keyedBy: Keys.self)
     text = try c.decode(String.self, forKey: .text)
-    pace = try c.decode(Pace.self, forKey: .pace)
+    pace = try c.decodeIfPresent(Pace.self, forKey: .pace)
     paceReason = try c.decodeIfPresent(String.self, forKey: .paceReason)
     workflow = try c.decode(Workflow.self, forKey: .workflow)
     workflowHash = try c.decode(String.self, forKey: .workflowHash)
