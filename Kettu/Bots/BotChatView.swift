@@ -47,10 +47,7 @@ struct BotChatView: View {
   @State private var firstChoosingPhotos = false
   @State private var firstTakingPhoto = false
   @State private var firstChoosingFiles = false
-  @State private var sendingFirst = false
-  @State private var creatingChat = false
-  @State private var sendError: String?
-  @State private var activeSessionId: String?
+  @State private var firstSendState: BotFirstMessageState
   @State private var firstFocused = false
   @State private var firstCaret = 0
   @State private var firstMoveCaret: Int?
@@ -79,6 +76,13 @@ struct BotChatView: View {
     self.chatId = chatId
     self.draftQuote = draftQuote
     _currentChatId = State(initialValue: chatId)
+    let initialChatId =
+      host.bot(botId).flatMap { $0.chat(id: chatId) ?? $0.defaultChat ?? $0.allChats.first }?.id ?? chatId
+    _firstSendState = State(
+      initialValue: BotFirstMessageState(
+        target: BotFirstMessageTarget(hostId: host.id, botId: botId, chatId: initialChatId)
+      )
+    )
   }
 
   private var activeFirstAttachments: DraftAttachments? {
@@ -101,10 +105,25 @@ struct BotChatView: View {
     return currentChatId == (bot.defaultChat?.id ?? "main")
   }
 
+  private var currentFirstMessageTarget: BotFirstMessageTarget {
+    BotFirstMessageTarget(hostId: host.id, botId: botId, chatId: chat?.id ?? currentChatId)
+  }
+
+  private var sendingFirst: Bool {
+    firstSendState.isSending(for: currentFirstMessageTarget)
+  }
+
+  private var sendError: String? {
+    firstSendState.sendError(for: currentFirstMessageTarget)
+  }
+
   private var resolvedSessionId: String? {
-    if let sid = chat?.sessionId, !sid.isEmpty { return sid }
-    if isDefaultChat, let mainId = bot?.mainSessionId, !mainId.isEmpty { return mainId }
-    return activeSessionId
+    firstSendState.resolvedSessionId(
+      chatSessionId: chat?.sessionId,
+      isDefaultChat: isDefaultChat,
+      mainSessionId: bot?.mainSessionId,
+      for: currentFirstMessageTarget
+    )
   }
 
   /// 是否是全 Bot 唯一一条尚未发送任何消息的空白默认槽位。
@@ -359,8 +378,12 @@ struct BotChatView: View {
         firstFocused = true
       }
     }
-    .onChange(of: host.id, initial: true) {
-      ensureFirstAttachments()
+    .onChange(of: host.id, initial: true) { oldId, newId in
+      if oldId != newId {
+        switchToChat(chatId)
+      } else {
+        ensureFirstAttachments()
+      }
     }
     .onChange(of: resolvedSessionId) { _, sid in
       if sid != nil { firstCard = nil }
@@ -378,22 +401,15 @@ struct BotChatView: View {
       if shown { firstCard = nil }
     }
     .onChange(of: botId) {
-      currentChatId = chatId
-      activeSessionId = nil
-      pendingModel = nil
-      firstCard = nil
-      firstCaret = 0
-      firstMoveCaret = nil
-      firstSlashHighlighted = 0
-      firstSlashPopover = SlashPopoverState()
-      firstCompletedSlash = nil
-      firstAttachments?.removeAll()
-      firstAttachments = DraftAttachments(host: host, kept: false)
+      switchToChat(chatId)
     }
     .onChange(of: chatId) { _, next in
       if currentChatId != next {
         switchToChat(next)
       }
+    }
+    .onChange(of: currentFirstMessageTarget) { _, next in
+      firstSendState.syncTarget(to: next)
     }
     .attachmentPickers(
       activeFirstAttachments, photos: $firstChoosingPhotos, camera: $firstTakingPhoto, files: $firstChoosingFiles
@@ -415,16 +431,21 @@ struct BotChatView: View {
     }
   }
 
+  private func resolvedTarget(for nextChatId: String) -> BotFirstMessageTarget {
+    let resolvedChatId =
+      bot.flatMap { $0.chat(id: nextChatId) ?? $0.defaultChat ?? $0.allChats.first }?.id ?? nextChatId
+    return BotFirstMessageTarget(hostId: host.id, botId: botId, chatId: resolvedChatId)
+  }
+
   private func switchToChat(_ nextChatId: String) {
     currentChatId = nextChatId
-    activeSessionId = nil
+    firstSendState.switchTarget(to: resolvedTarget(for: nextChatId))
     firstDraft = ""
     firstCaret = 0
     firstMoveCaret = nil
     firstSlashHighlighted = 0
     firstSlashPopover = SlashPopoverState()
     firstCompletedSlash = nil
-    sendError = nil
     pendingModel = nil
     firstCard = nil
     firstAttachments?.removeAll()
@@ -432,15 +453,17 @@ struct BotChatView: View {
   }
 
   private func startNewChat(_ bot: BotView) {
-    guard !creatingChat else { return }
-    creatingChat = true
+    let target = BotNewChatTarget(hostId: host.id, botId: bot.id)
+    guard let token = firstSendState.beginNewChat(for: target) else { return }
+    let requestHost = host
     Task {
-      defer { creatingChat = false }
       do {
-        let result = try await host.newBotChat(bot.id)
+        let result = try await requestHost.newBotChat(target.botId)
+        guard firstSendState.completeNewChat(token) else { return }
         switchToChat(result.chatId)
       } catch {
-        host.actionError = host.words(for: error)
+        guard firstSendState.failNewChat(token) else { return }
+        requestHost.actionError = requestHost.words(for: error)
       }
     }
   }
@@ -1427,6 +1450,8 @@ struct BotChatView: View {
   }
 
   private func sendFirstMessage(bot: BotView, text: String, includeAttachments: Bool = true) {
+    let target = BotFirstMessageTarget(hostId: host.id, botId: bot.id, chatId: chat?.id ?? currentChatId)
+    guard !firstSendState.isSending(for: target) else { return }
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
     let attachments = activeFirstAttachments
     let shouldTakeAttachments =
@@ -1434,14 +1459,18 @@ struct BotChatView: View {
     let taken = shouldTakeAttachments ? (attachments?.take() ?? .empty) : .empty
     let attachmentBlocks = taken.content
     guard !trimmed.isEmpty || !attachmentBlocks.isEmpty else { return }
+    guard let token = firstSendState.beginSend(for: target) else {
+      if shouldTakeAttachments {
+        attachments?.putBack(taken)
+      }
+      return
+    }
 
     let content: [UserContent]? =
       attachmentBlocks.isEmpty
       ? nil
       : (trimmed.isEmpty ? [] : [.text(trimmed)]) + attachmentBlocks
     let previousDraft = firstDraft
-    sendingFirst = true
-    sendError = nil
     if includeAttachments {
       firstDraft = ""
       firstCaret = 0
@@ -1453,29 +1482,39 @@ struct BotChatView: View {
     let chosenStart = pendingModel.map {
       BotChatStart(agentId: $0.agentId, model: $0.model, effort: $0.effort, mode: $0.mode)
     }
-    let targetChatId = chat?.id ?? currentChatId
+    let isMainRoute = isDefaultChat && target.chatId == "main"
+    let requestHost = host
     Task {
       do {
         let result: BotSendMainResult
-        if isDefaultChat && targetChatId == "main" {
-          result = try await host.sendBotMain(
-            botId: bot.id, text: trimmed, content: content, start: chosenStart)
+        if isMainRoute {
+          result = try await requestHost.sendBotMain(
+            botId: target.botId, text: trimmed, content: content, start: chosenStart)
         } else {
-          result = try await host.sendBotChat(
-            botId: bot.id, chatId: targetChatId, text: trimmed, content: content, start: chosenStart)
+          result = try await requestHost.sendBotChat(
+            botId: target.botId, chatId: target.chatId, text: trimmed, content: content, start: chosenStart)
         }
-        activeSessionId = result.sessionId
+        firstSendState.completeSend(token, sessionId: result.sessionId)
       } catch {
-        if includeAttachments && firstDraft.isEmpty {
-          firstDraft = previousDraft
-          let restoredEnd = (previousDraft as NSString).length
-          firstCaret = restoredEnd
-          firstMoveCaret = restoredEnd
+        let errorMessage = requestHost.words(for: error)
+        if firstSendState.failSend(token, message: errorMessage) {
+          if includeAttachments && firstDraft.isEmpty {
+            firstDraft = previousDraft
+            let restoredEnd = (previousDraft as NSString).length
+            firstCaret = restoredEnd
+            firstMoveCaret = restoredEnd
+          }
+          if shouldTakeAttachments {
+            if attachments === activeFirstAttachments {
+              attachments?.putBack(taken)
+            } else if !taken.records.isEmpty {
+              requestHost.removeAttachments(taken.records)
+            }
+          }
+        } else if !taken.records.isEmpty {
+          requestHost.removeAttachments(taken.records)
         }
-        attachments?.putBack(taken)
-        sendError = host.words(for: error)
       }
-      sendingFirst = false
     }
   }
 }
