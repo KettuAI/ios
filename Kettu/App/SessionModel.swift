@@ -82,6 +82,10 @@ final class SessionModel {
   /// Counts the times the thread was replaced as a whole, by a snapshot or a saved copy, as
   /// against patched or given earlier entries.
   private(set) var threadGeneration = 0
+  /// Monotonic counter incremented when disk-backed `.file` media in this session should revalidate.
+  /// Only views rendering `.file` media observe this property.
+  private(set) var mediaGeneration: UInt64 = 0
+  @ObservationIgnored private var mediaRefreshTask: Task<Void, Never>?
   /// The host's earlier page is on its way.
   private(set) var loadingOlder = false
   /// Steps whose whole entry is being read, and those whose read failed.
@@ -510,10 +514,44 @@ final class SessionModel {
     host.screenChanged(id)
     if let tapClaim { releaseTap(tapClaim) }
     if thread == nil { drawCached() }
+    let generationBeforeLoad = threadGeneration
     await load()
+    // Re-entering a session whose thread is still live does not trigger `readSnapshot`, so
+    // invalidate here once to ensure any overwritten disk files revalidate via `length: 0`.
+    if threadGeneration == generationBeforeLoad {
+      invalidateSessionMedia(immediate: true)
+    }
     // What was held when the app last ran, or while no screen showed the session, goes now.
     if cachedAt == nil { sendHeld() }
     await attachments.confirmRestored()
+  }
+
+  /// Marks disk-backed `.file` media in this session stale and notifies mounted media views to
+  /// revalidate (debounced for bursts of tool completions, or immediate on session entry/snapshot).
+  func invalidateSessionMedia(immediate: Bool = false) {
+    MediaLoading.invalidateSession(hostId: host.id, sessionId: id)
+    if immediate {
+      bumpMediaGeneration()
+    } else {
+      scheduleMediaRefresh()
+    }
+  }
+
+  /// Notifies mounted `.file` media views to revalidate after an external/host-wide invalidation.
+  func bumpMediaGeneration() {
+    mediaRefreshTask?.cancel()
+    mediaRefreshTask = nil
+    mediaGeneration &+= 1
+  }
+
+  private func scheduleMediaRefresh() {
+    mediaRefreshTask?.cancel()
+    mediaRefreshTask = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(180))
+      guard !Task.isCancelled, let self else { return }
+      self.mediaRefreshTask = nil
+      self.mediaGeneration &+= 1
+    }
   }
 
   /// The screen drew the live thread for the first time since the tap.
@@ -661,6 +699,9 @@ final class SessionModel {
   /// Drops the conversation, which the host no longer lets this device see.
   func forget(because reason: ClosingReason) {
     cancelOpening()
+    mediaRefreshTask?.cancel()
+    mediaRefreshTask = nil
+    MediaLoading.forgetSession(hostId: host.id, sessionId: id)
     heldQueue.cancelDrain()
     summarizeSend.cancel()
     thread = nil
@@ -780,6 +821,7 @@ final class SessionModel {
       self.thread = thread
       threadChanged(.whole)
       threadGeneration += 1
+      invalidateSessionMedia(immediate: true)
       older = snapshot.older
       needsRead = false
       cachedAt = nil
@@ -867,6 +909,17 @@ final class SessionModel {
     let interval = Signposts.session.beginInterval("Apply patches", id: Signposts.session.makeSignpostID())
     defer { Signposts.session.endInterval("Apply patches", interval) }
     do {
+      let oldSeq = seq
+      let mayMutateDisk = batches.contains { batch in
+        batch.seq > oldSeq
+          && batch.patches.contains { patch in
+            switch patch {
+            case .entryAppendText, .entryAppendOutput, .sessionUpdate: false
+            default: true
+            }
+          }
+      }
+      let previousEntries = mayMutateDisk ? current.byId : [:]
       // Apply incremental patches onto a local copy before publishing so a throwing patch never
       // leaves partial state behind and avoids force-unwrapping `thread`.
       let result = try optimisticSends.apply(
@@ -874,6 +927,12 @@ final class SessionModel {
       thread = current
       seq = result.lastSeq
       threadChanged(result.structural ? .whole : .entries(result.touchedIds))
+      if mayMutateDisk,
+        MediaThreadMutation.mayHaveMutatedMedia(
+          previous: previousEntries, current: current.byId, batches: batches, after: oldSeq)
+      {
+        invalidateSessionMedia(immediate: false)
+      }
       host.saveThread(of: self)
     } catch {
       // A gap, as when something was dropped on the way, or a patch that does not apply: the
