@@ -78,6 +78,26 @@ final class DraftAttachments {
     /// The host's records it holds, to remove there when its message is dropped.
     var records: [String] { items.compactMap(\.record?.id) }
 
+    /// `@file` mention tokens keyed by host record id.
+    var mentionsByRecordId: [String: String] {
+      var result: [String: String] = [:]
+      for item in items {
+        guard let id = item.record?.id, let mention = item.mention else { continue }
+        result[id] = mention
+      }
+      return result
+    }
+
+    /// Original pasted-text contents keyed by host record id.
+    var pastedByRecordId: [String: String] {
+      var result: [String: String] = [:]
+      for item in items {
+        guard let id = item.record?.id, let pasted = item.pasted else { continue }
+        result[id] = pasted
+      }
+      return result
+    }
+
     /// What a saved draft keeps of it, as `saved` gives the draft's.
     var saved: (items: [SessionDraft.Item], surfaces: [SessionDraft.Surface]) {
       DraftAttachments.saved(items, surfaces)
@@ -108,15 +128,23 @@ final class DraftAttachments {
     surfaces = taken.surfaces + surfaces.filter { surface in !taken.surfaces.contains { $0.token == surface.token } }
   }
 
-  /// Prepends host-held attachments and surface references from a rewound message ahead of what
-  /// the composer already holds, deduplicating by record id and token.
-  func prependRestored(attachments restored: [Attachment], surfaces restoredSurfaces: [ContentRef]) {
+  /// Prepends host-held attachments and surface references from a rewound or edited queued message
+  /// ahead of what the composer already holds, deduplicating by record id and token.
+  func prependRestored(
+    attachments restored: [Attachment],
+    surfaces restoredSurfaces: [ContentRef],
+    mentions: [String: String] = [:],
+    pasted: [String: String] = [:]
+  ) {
     if !restored.isEmpty {
       let existingIds = Set(items.compactMap(\.record?.id))
       var seen = existingIds
       var added: [DraftAttachment] = []
       for record in restored where seen.insert(record.id).inserted {
-        added.append(DraftAttachment(record: record))
+        var tile = DraftAttachment(record: record)
+        tile.mention = mentions[record.id]
+        tile.pasted = pasted[record.id]
+        added.append(tile)
       }
       if !added.isEmpty {
         items = Array((added + items).prefix(AttachmentLimits.count))
@@ -226,13 +254,7 @@ final class DraftAttachments {
 
   /// The mention token for a terminal, browser page, device, or plugin reference, or nil for other refs.
   static func surfaceToken(for ref: ContentRef) -> String? {
-    switch ref {
-    case .terminal(let id, _): surfaceToken(kind: "terminal", id: id)
-    case .page(let tabId, _): surfaceToken(kind: "page", id: tabId)
-    case .device(let id, _): surfaceToken(kind: "device", id: id)
-    case .plugin(let mention): "@" + mention.word
-    default: nil
-    }
+    ref.surfaceMentionToken
   }
 
   /// Adds a picture from the photo library or the camera as "Image 1", "Image 2", its tile at once

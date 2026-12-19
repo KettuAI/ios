@@ -266,6 +266,7 @@ struct ComposerQueue: View {
             showFoldedCount: showFoldedCount,
             canSendNow: running && item.isSendable,
             sendingNow: model.isSendingQueuedNow,
+            editingQueued: model.isEditingQueued || model.rewinding || model.puttingBack,
             onTap: {
               if !effectiveOpen && !isSingle {
                 expandStack()
@@ -409,6 +410,7 @@ private struct QueueStackCard: View {
   let showFoldedCount: Bool
   let canSendNow: Bool
   let sendingNow: Bool
+  let editingQueued: Bool
   let onTap: () -> Void
   let sendNow: () -> Void
   let edit: () -> Void
@@ -519,7 +521,7 @@ private struct QueueStackCard: View {
           if canSendNow {
             action(.send, label: "Send now", primary: true, disabled: sendingNow, run: sendNow)
           }
-          action(.edit, label: "Edit", run: edit)
+          action(.edit, label: "Edit", disabled: editingQueued, run: edit)
           action(.close, label: "Remove", run: remove)
         }
       }
