@@ -1444,6 +1444,33 @@ private struct MoveSetup: Sendable {
     #expect(setup.relays.opened.dropFirst(openedBeforeDrop).first?.host() == URL(string: mainRelay)?.host())
     await channel.stop()
   }
+
+  @Test func reconnectClosesStandbyInsteadOfResumingSilently() async throws {
+    let setup = await RelaySetup(addresses: [MoveSetup.loopback])
+    setup.relays.latency.withLock { $0 = .milliseconds(30) }
+    await setup.base.host.useRelay(setup.hostRelay)
+    await setup.base.host.listen(at: [MoveSetup.loopback])
+    await setup.base.host.speak(3)
+    await setup.base.host.offer(features: [standbyFeature])
+
+    let channel = setup.channel()
+    let recorder = Recorder(channel.messages())
+    try await recorder.until { $0.states.last == .connected }
+    #expect(recorder.reaches.last == .direct(MoveSetup.loopback))
+    try await waitFor { await channel.hasStandby }
+    let standbySocket = try #require(setup.relays.sockets.first)
+
+    // Explicit `reconnect()` must close the standby and establish a brand-new non-resumed session
+    // instead of silently promoting the standby while keeping `.connected`.
+    await channel.reconnect()
+    try await waitFor { standbySocket.isClosed }
+    try await recorder.until { $0.states.count == 4 }
+    #expect(recorder.states == [.connecting, .connected, .reconnecting, .connected])
+    #expect(recorder.resumes == 0)
+    #expect(await setup.base.host.promotes.isEmpty)
+    #expect(try await channel.request("echo", "fresh-after-standby") == "fresh-after-standby")
+    await channel.stop()
+  }
 }
 
 extension TestHost {

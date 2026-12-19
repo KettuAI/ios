@@ -150,8 +150,8 @@ final class HostModel: Identifiable {
   @ObservationIgnored private var task: Task<Void, Never>?
   /// Active full reload triggered by a non-resumed connection; cancelled when a newer connect or disconnect occurs.
   @ObservationIgnored private var reloadTask: Task<Void, Never>?
-  /// Monotonic counter invalidating stale reload tasks across rapid relay hops and reconnects.
-  @ObservationIgnored private var reloadGeneration = 0
+  /// Coordinates displayed connection state, monotonic reload generations, and retry recovery.
+  @ObservationIgnored private var connectionRecovery = HostConnectionRecovery()
   /// Coalesces deferred off-screen thread release onto the next main-actor turn.
   @ObservationIgnored private var pendingReleaseThreads = false
   /// 存量未登录 daemon 后台静默补登任务与退避状态。
@@ -752,9 +752,20 @@ final class HostModel: Identifiable {
 
   /// Tries to connect at once instead of at the end of the wait.
   func retry() {
-    guard let remote else { return }
     nextTry = nil
-    Task { await remote.retry() }
+    switch connectionRecovery.retry(hasRemote: remote != nil, forceReconnect: isRestartingForUpdate) {
+    case .none:
+      return
+    case .retryTransport:
+      guard let remote else { return }
+      Task { await remote.retry() }
+    case .reconnectTransport:
+      guard let remote else { return }
+      Task { await remote.reconnect() }
+    case .reloadInPlace(let generation):
+      state = connectionRecovery.displayedState
+      startReload(generation: generation)
+    }
   }
 
   func setForeground(_ foreground: Bool) {
@@ -783,7 +794,7 @@ final class HostModel: Identifiable {
   func stop() {
     task?.cancel()
     task = nil
-    reloadGeneration += 1
+    connectionRecovery.stop()
     reloadTask?.cancel()
     reloadTask = nil
     sessionModels.values.forEach { $0.cancelOpening() }
@@ -1800,8 +1811,8 @@ final class HostModel: Identifiable {
         dropped()
         app?.pairingRequests.dropped(id)
       }
+      let reloadGeneration = connectionRecovery.channelStateChanged(state, resuming: resuming)
       if state != .connected {
-        reloadGeneration += 1
         reloadTask?.cancel()
         reloadTask = nil
         viewers = [:]
@@ -1812,7 +1823,7 @@ final class HostModel: Identifiable {
         daemonBackfillTask?.cancel()
         daemonBackfillTask = nil
       }
-      self.state = state
+      self.state = connectionRecovery.displayedState
       createdAdmin?.connectionChanged(connected: state == .connected)
       terminalFeed?.yield(.state(state))
       deviceFeed?.yield(.state(state))
@@ -1833,7 +1844,6 @@ final class HostModel: Identifiable {
           botScreens.reconnected()
           deviceListWatcher.reconnected()
           clearUnreadForVisibleBots()
-          startReload()
         } else {
           botScreens.resumed()
           deviceListWatcher.resumed()
@@ -1847,6 +1857,9 @@ final class HostModel: Identifiable {
               }
             }
           }
+        }
+        if let reloadGeneration {
+          startReload(generation: reloadGeneration)
         }
         maybeBackfillDaemonAccount()
         resuming = false
@@ -2099,15 +2112,13 @@ final class HostModel: Identifiable {
     }
   }
 
-  /// Starts a full reload for the latest connection, cancelling any superseded reload first.
-  private func startReload() {
-    reloadGeneration += 1
-    let generation = reloadGeneration
+  /// Starts a full reload for `generation`, cancelling any superseded reload first.
+  private func startReload(generation: Int) {
     reloadTask?.cancel()
     reloadTask = Task { [weak self] in
       guard let self else { return }
       await self.reload(generation: generation)
-      if self.reloadGeneration == generation { self.reloadTask = nil }
+      if self.connectionRecovery.reloadGeneration == generation { self.reloadTask = nil }
     }
   }
 
@@ -2125,7 +2136,7 @@ final class HostModel: Identifiable {
       async let agents = client.agents()
       async let options = client.agentOptions()
       let lists = try await (sessions, projects, agents, options)
-      guard !Task.isCancelled, reloadGeneration == generation, state == .connected else {
+      guard !Task.isCancelled, connectionRecovery.isCurrentReload(generation) else {
         await screensBack
         return
       }
@@ -2155,7 +2166,7 @@ final class HostModel: Identifiable {
         tasksList, botsList, targetsList, hostCloud, noProjectRead, inboxList, providersList, agentProvidersMap,
         rdStatusTask
       )
-      guard !Task.isCancelled, reloadGeneration == generation, state == .connected else {
+      guard !Task.isCancelled, connectionRecovery.reloadSucceeded(generation: generation) else {
         await screensBack
         return
       }
@@ -2174,11 +2185,11 @@ final class HostModel: Identifiable {
       listsDropped = false
       saveLists()
     } catch {
-      guard !Task.isCancelled, reloadGeneration == generation, state == .connected else {
+      guard !Task.isCancelled, connectionRecovery.reloadFailed(generation: generation) else {
         await screensBack
         return
       }
-      state = .unreachable
+      state = connectionRecovery.displayedState
     }
     await screensBack
   }
@@ -2186,7 +2197,7 @@ final class HostModel: Identifiable {
   /// Each session on screen is watched and read again, all in one round trip, the host hears which
   /// are in front, and each catches up on what it missed meanwhile.
   private func reopenScreens(generation: Int) async {
-    guard !Task.isCancelled, reloadGeneration == generation, state == .connected else { return }
+    guard !Task.isCancelled, connectionRecovery.isCurrentReload(generation) else { return }
     let visible = screens.sessionIds
     for (id, model) in sessionModels where !visible.contains(id) {
       model.unwatched()
@@ -2194,7 +2205,7 @@ final class HostModel: Identifiable {
     let reopening = visible.compactMap { sessionModels[$0] }
     for model in reopening { model.reconnecting() }
     let snapshots = await screens.reconnected()
-    guard !Task.isCancelled, reloadGeneration == generation, state == .connected else { return }
+    guard !Task.isCancelled, connectionRecovery.isCurrentReload(generation) else { return }
     let tasks = reopening.map { model in
       let snapshot = snapshots[model.id]
       return Task { await model.reopened(snapshot) }
