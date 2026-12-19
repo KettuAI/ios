@@ -148,10 +148,10 @@ final class SessionModel {
   private(set) var puttingBack = false
   /// Pending Edit from here confirmation facts presented as a sheet on `SessionScreen`.
   var pendingEditFacts: EditFromFacts?
+  /// Coordinates offline-held messages so each message stays persisted until confirmed by the host.
+  private let heldQueue = HeldMessageQueue<HeldMessage>()
   /// Messages written while the computer was being reached again, sent in order once it is back.
-  private(set) var held: [HeldMessage] = [] {
-    didSet { keepDraft() }
-  }
+  var held: [HeldMessage] { heldQueue.messages }
 
   /// The thread's entries in order.
   var entries: [ThreadEntry] {
@@ -254,16 +254,24 @@ final class SessionModel {
     if let saved = host.savedDraft(id) {
       attachments.restore(saved)
       draft = saved.text
-      held = saved.held.map(HeldMessage.init(saved:))
+      heldQueue.restore(saved.held.map(HeldMessage.init(saved:)))
     }
     attachments.changed = { [weak self] in self?.keepDraft() }
   }
 
-  /// Keeps what the box holds and the messages held on disk, so they outlive the app.
-  private func keepDraft() {
+  private func currentSessionDraft() -> SessionDraft {
     let (items, surfaces) = attachments.saved
-    host.keepDraft(
-      SessionDraft(text: draft, items: items, surfaces: surfaces, held: held.map(\.saved)), for: id)
+    return SessionDraft(text: draft, items: items, surfaces: surfaces, held: held.map(\.saved))
+  }
+
+  /// Keeps what the box holds and the messages held on disk, so they outlive the app.
+  private func keepDraft(immediate: Bool = false) {
+    host.keepDraft(currentSessionDraft(), for: id, immediate: immediate)
+  }
+
+  /// Saves the draft and held queue and waits until `DraftStore` writes them to disk.
+  private func persistDraftNow() async {
+    await host.saveAndFlushDraft(currentSessionDraft(), for: id)
   }
 
   var session: SessionView? { thread?.session }
@@ -637,6 +645,7 @@ final class SessionModel {
   /// Drops the conversation, which the host no longer lets this device see.
   func forget(because reason: ClosingReason) {
     cancelOpening()
+    heldQueue.cancelDrain()
     thread = nil
     threadChanged(.whole)
     cachedAt = nil
@@ -699,13 +708,18 @@ final class SessionModel {
   func reopened(_ snapshot: Result<SessionSnapshot, any Error>?) async {
     guard let snapshot else {
       await load()
+      if cachedAt == nil { sendHeld() }
       return
     }
     if let opening {
-      if await opening.value { return }
+      if await opening.value {
+        if cachedAt == nil { sendHeld() }
+        return
+      }
       guard !Task.isCancelled else { return }
     }
     await read { _ in try snapshot.get() }
+    if cachedAt == nil { sendHeld() }
   }
 
   private func read(_ snapshot: @escaping (SessionModel) async throws -> SessionSnapshot?) async {
@@ -1132,9 +1146,12 @@ final class SessionModel {
     var taken = take()
     let refs = taken.attachments.content
     let commented = taken.comments
-    if !host.state.isConnected {
-      // Kept on the phone while the computer is reached again, and sent as typed once it is back.
-      held.append(HeldMessage(text: text, taken: taken.attachments, comments: commented))
+    if !host.state.isConnected || (!held.isEmpty && switchingTo == nil) {
+      // Kept on the phone while the computer is reached again (or while earlier held messages are
+      // still draining), and sent as typed once it is back.
+      heldQueue.append(HeldMessage(text: text, taken: taken.attachments, comments: commented))
+      keepDraft(immediate: true)
+      if host.state.isConnected { sendHeld() }
       return
     }
     let message = Self.commentedMessage(commented, text)
@@ -1310,29 +1327,38 @@ final class SessionModel {
   }
 
   /// Drops a message held while the computer was away, and the attachments it added there.
+  /// Messages currently awaiting host confirmation are not dropped mid-flight.
   func removeHeld(_ message: HeldMessage) {
-    held.removeAll { $0.id == message.id }
+    guard heldQueue.remove(id: message.id) != nil else { return }
+    keepDraft(immediate: true)
     host.removeAttachments(message.taken.records)
   }
 
-  /// Sends what was held while the computer was away, oldest first, through the usual path; one
-  /// the computer refuses goes back into the box.
+  /// Sends what was held while the computer was away, oldest first, through the usual path. Each
+  /// message stays persisted until the host confirms receipt; one the computer refuses goes back
+  /// into the box.
   func sendHeld() {
-    guard host.state.isConnected, session != nil, !held.isEmpty else { return }
-    let waiting = held
-    held = []
-    Task {
-      for message in waiting {
+    heldQueue.startDrain(
+      canSend: { [weak self] in
+        guard let self else { return false }
+        return self.host.state.isConnected && self.session != nil
+      },
+      send: { [weak self] message in
+        guard let self else { throw CancellationError() }
         let content: [UserContent] =
           (message.message.isEmpty ? [] : [.text(message.message)]) + message.taken.content
-        do {
-          // Through the queue, which sends at once when no turn runs and keeps their order.
-          _ = try await host.client.queue(id, content: content, comments: message.marker)
-        } catch {
-          putBack(Taken(draft: message.text, attachments: message.taken, comments: message.comments), because: error)
-        }
+        // Through the queue, which sends at once when no turn runs and keeps their order.
+        _ = try await self.host.client.queue(self.id, content: content, comments: message.marker)
+      },
+      onPutBack: { [weak self] message, error in
+        self?.putBack(
+          Taken(draft: message.text, attachments: message.taken, comments: message.comments),
+          because: error)
+      },
+      persistAndFlush: { [weak self] in
+        await self?.persistDraftNow()
       }
-    }
+    )
   }
 
   /// Adds a comment on the passage in `replyQuote`; with `send`, sends it with the draft now.
