@@ -136,45 +136,39 @@ final class DraftAttachments {
   }
 
   /// Replaces the draft's attachments and surface references with what Put back restored, reusing
-  /// matching tiles and releasing only newly uploaded unsent records that are no longer kept.
-  func replaceRestored(attachments restored: [Attachment], surfaces restoredSurfaces: [ContentRef]) {
-    let existingById = Dictionary(
-      items.compactMap { item in item.record.map { ($0.id, item) } },
-      uniquingKeysWith: { first, _ in first }
-    )
-    var seenIds: Set<String> = []
-    var nextItems: [DraftAttachment] = []
-    for record in restored where seenIds.insert(record.id).inserted {
-      nextItems.append(existingById[record.id] ?? DraftAttachment(record: record))
-    }
-    let keptIds = seenIds
-    if let client = host?.client {
-      // Only remove unsent uploads added during the edit; never remove already-sent message records.
-      let droppedUnsent = items.compactMap { item -> String? in
-        guard let record = item.record, !keptIds.contains(record.id), record.sent == nil else { return nil }
-        return record.id
-      }
-      if !droppedUnsent.isEmpty {
-        Task {
-          for id in droppedUnsent { try? await client.removeAttachment(id) }
-        }
-      }
-    }
-    items = Array(nextItems.prefix(AttachmentLimits.count))
+  /// matching tiles, preserving items and mentions added after `snapshot` was captured, and
+  /// releasing only dropped unsent uploads.
+  func replaceRestored(
+    attachments restored: [Attachment],
+    surfaces restoredSurfaces: [ContentRef],
+    preserving snapshot: PutBackDraftSnapshot? = nil
+  ) {
+    let attachmentIdsAtStart = snapshot?.attachmentIds ?? Set(items.map(\.id))
+    let surfaceTokensAtStart = snapshot?.surfaceTokens ?? Set(surfaces.map(\.token))
 
-    var existingTokens: [ContentRef: String] = [:]
-    for entry in surfaces where existingTokens[entry.ref] == nil {
-      existingTokens[entry.ref] = entry.token
+    let mergedAttachments = Rewind.reconcilePutBackAttachments(
+      restored: restored,
+      current: items,
+      attachmentIdsAtStart: attachmentIdsAtStart,
+      limit: AttachmentLimits.count,
+      itemId: \.id,
+      recordOf: \.record,
+      makeItem: DraftAttachment.init(record:)
+    )
+    if let client = host?.client, !mergedAttachments.droppedUnsentRecordIds.isEmpty {
+      let droppedUnsent = mergedAttachments.droppedUnsentRecordIds
+      Task {
+        for id in droppedUnsent { try? await client.removeAttachment(id) }
+      }
     }
-    var seenTokens: Set<String> = []
-    var nextSurfaces: [(token: String, ref: ContentRef)] = []
-    for ref in restoredSurfaces {
-      guard let token = existingTokens[ref] ?? Self.surfaceToken(for: ref),
-        seenTokens.insert(token).inserted
-      else { continue }
-      nextSurfaces.append((token, ref))
-    }
-    surfaces = nextSurfaces
+    items = mergedAttachments.items
+
+    surfaces = Rewind.reconcilePutBackSurfaces(
+      restored: restoredSurfaces,
+      current: surfaces,
+      surfaceTokensAtStart: surfaceTokensAtStart,
+      tokenForRef: Self.surfaceToken(for:)
+    )
   }
 
   /// What a saved draft keeps: the attachments the host holds, without their bytes, and the
