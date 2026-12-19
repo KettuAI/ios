@@ -39,6 +39,9 @@ struct BotChatView: View {
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
 
   @State private var currentChatId: String
+  /// Tracks a chat ID that has already been observed with a live session so only remotely deleted
+  /// populated chats passively fall back to `defaultChat`, never a newly started empty chat.
+  @State private var seenPopulatedChatId: String?
   @State private var asks = PendingAsks()
   @State private var selectedWaitingId: String?
   @State private var messageInstead = false
@@ -76,8 +79,20 @@ struct BotChatView: View {
     self.chatId = chatId
     self.draftQuote = draftQuote
     _currentChatId = State(initialValue: chatId)
+    let initialBot = host.bot(botId)
+    let initialSeenPopulated = initialBot?.chat(id: chatId)?.sessionId?.isEmpty == false ? chatId : nil
+    _seenPopulatedChatId = State(initialValue: initialSeenPopulated)
+    let initialTarget = BotFirstMessageTarget(hostId: host.id, botId: botId, chatId: chatId)
     let initialChatId =
-      host.bot(botId).flatMap { $0.chat(id: chatId) ?? $0.defaultChat ?? $0.allChats.first }?.id ?? chatId
+      initialBot.map {
+        BotChatResolution.resolve(
+          bot: $0,
+          hostId: host.id,
+          requestedChatId: chatId,
+          allowDefaultFallback: initialSeenPopulated == chatId,
+          firstSendState: BotFirstMessageState(target: initialTarget)
+        ).effectiveChatId
+      } ?? chatId
     _firstSendState = State(
       initialValue: BotFirstMessageState(
         target: BotFirstMessageTarget(hostId: host.id, botId: botId, chatId: initialChatId)
@@ -94,19 +109,27 @@ struct BotChatView: View {
 
   private var bot: BotView? { host.bot(botId) }
 
-  private var chat: BotChat? {
+  private var chatResolution: BotChatResolution? {
     guard let bot else { return nil }
-    return bot.chat(id: currentChatId) ?? bot.defaultChat ?? bot.allChats.first
+    return BotChatResolution.resolve(
+      bot: bot,
+      hostId: host.id,
+      requestedChatId: currentChatId,
+      allowDefaultFallback: seenPopulatedChatId == currentChatId,
+      firstSendState: firstSendState
+    )
+  }
+
+  private var chat: BotChat? {
+    chatResolution?.chat
   }
 
   private var isDefaultChat: Bool {
-    guard let bot else { return false }
-    if let chat { return bot.isDefaultChat(chat) }
-    return currentChatId == (bot.defaultChat?.id ?? "main")
+    chatResolution?.isDefaultChat ?? false
   }
 
   private var currentFirstMessageTarget: BotFirstMessageTarget {
-    BotFirstMessageTarget(hostId: host.id, botId: botId, chatId: chat?.id ?? currentChatId)
+    BotFirstMessageTarget(hostId: host.id, botId: botId, chatId: chatResolution?.effectiveChatId ?? currentChatId)
   }
 
   private var sendingFirst: Bool {
@@ -118,12 +141,7 @@ struct BotChatView: View {
   }
 
   private var resolvedSessionId: String? {
-    firstSendState.resolvedSessionId(
-      chatSessionId: chat?.sessionId,
-      isDefaultChat: isDefaultChat,
-      mainSessionId: bot?.mainSessionId,
-      for: currentFirstMessageTarget
-    )
+    chatResolution?.sessionId
   }
 
   /// 是否是全 Bot 唯一一条尚未发送任何消息的空白默认槽位。
@@ -255,6 +273,7 @@ struct BotChatView: View {
             botHeader: headerCtx,
             botApprovalDock: shouldShowApprovalDock ? AnyView(approvalDock) : nil
           )
+          .id("\(host.id)/\(sessionId)")
           .safeAreaInset(edge: .top, spacing: 0) {
             statusBannerOverlay(bot)
           }
@@ -385,8 +404,13 @@ struct BotChatView: View {
         ensureFirstAttachments()
       }
     }
-    .onChange(of: resolvedSessionId) { _, sid in
-      if sid != nil { firstCard = nil }
+    .onChange(of: resolvedSessionId, initial: true) { _, sid in
+      if let sid, !sid.isEmpty {
+        firstCard = nil
+        if bot?.chat(id: currentChatId)?.sessionId?.isEmpty == false {
+          seenPopulatedChatId = currentChatId
+        }
+      }
     }
     .trackBotVisibility(host: host, botId: botId, chatSessionId: resolvedSessionId)
     .onChange(of: dockWaitingWorkItems.map(\.id)) { old, new in
@@ -431,18 +455,32 @@ struct BotChatView: View {
     }
   }
 
-  private func resolvedTarget(for nextChatId: String) -> BotFirstMessageTarget {
+  private func resolvedTarget(for nextChatId: String, allowDefaultFallback: Bool) -> BotFirstMessageTarget {
+    let fallbackTarget = BotFirstMessageTarget(hostId: host.id, botId: botId, chatId: nextChatId)
     let resolvedChatId =
-      bot.flatMap { $0.chat(id: nextChatId) ?? $0.defaultChat ?? $0.allChats.first }?.id ?? nextChatId
+      bot.map {
+        BotChatResolution.resolve(
+          bot: $0,
+          hostId: host.id,
+          requestedChatId: nextChatId,
+          allowDefaultFallback: allowDefaultFallback,
+          firstSendState: BotFirstMessageState(target: fallbackTarget)
+        ).effectiveChatId
+      } ?? nextChatId
     return BotFirstMessageTarget(hostId: host.id, botId: botId, chatId: resolvedChatId)
   }
 
   private func switchToChat(_ nextChatId: String) {
     currentChatId = nextChatId
-    firstSendState.switchTarget(to: resolvedTarget(for: nextChatId))
+    let nextSeenPopulated = bot?.chat(id: nextChatId)?.sessionId?.isEmpty == false ? nextChatId : nil
+    seenPopulatedChatId = nextSeenPopulated
+    firstSendState.switchTarget(
+      to: resolvedTarget(for: nextChatId, allowDefaultFallback: nextSeenPopulated == nextChatId)
+    )
     firstDraft = ""
     firstCaret = 0
     firstMoveCaret = nil
+    firstFocused = false
     firstSlashHighlighted = 0
     firstSlashPopover = SlashPopoverState()
     firstCompletedSlash = nil
@@ -450,6 +488,7 @@ struct BotChatView: View {
     firstCard = nil
     firstAttachments?.removeAll()
     firstAttachments = DraftAttachments(host: host, kept: false)
+    firstKeyboard.reconcileNow()
   }
 
   private func startNewChat(_ bot: BotView) {
@@ -794,18 +833,7 @@ struct BotChatView: View {
       }
       if phase == .idle { firstKeyboard.reconcileIfNeeded() }
     }
-    .background(Palette.app)
-    .navigationBarTitleDisplayMode(.inline)
-    .measureMenuSafeTop($firstSafeTop)
-    .toolbarVisibility(.hidden, for: .tabBar)
-    .toolbar {
-      ToolbarItem(placement: .principal) {
-        BotNavTitleView(context: headerCtx)
-      }
-      ToolbarItem(placement: .topBarTrailing) {
-        BotNavTrailingActions(context: headerCtx)
-      }
-    }
+    .background { Palette.app.ignoresSafeArea() }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       KeyboardSafeBottomBar(observer: firstKeyboard) {
         Group {
@@ -816,10 +844,23 @@ struct BotChatView: View {
             firstComposerStack(bot, header: headerCtx)
           }
         }
+        .frame(maxWidth: .infinity)
       }
+      .frame(maxWidth: .infinity)
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)
     .background { KeyboardInsetAnchor(observer: firstKeyboard).ignoresSafeArea() }
+    .navigationBarTitleDisplayMode(.inline)
+    .toolbarVisibility(.hidden, for: .tabBar)
+    .toolbar {
+      ToolbarItem(placement: .principal) {
+        BotNavTitleView(context: headerCtx)
+      }
+      ToolbarItem(placement: .topBarTrailing) {
+        BotNavTrailingActions(context: headerCtx)
+      }
+    }
+    .measureMenuSafeTop($firstSafeTop)
     .task(id: host.id) {
       await HostPlugins.of(host).follow()
     }

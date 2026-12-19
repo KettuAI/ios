@@ -587,4 +587,282 @@ struct BotFirstMessageStateTests {
     #expect(harness.resolvedEmptySessionId == "sess-b-2")
     #expect(harness.sendError == nil)
   }
+
+  // MARK: - BotChatResolution & HostCache New-Chat Race Guards
+
+  @Test func explicitNewChatMissingFromStaleSnapshotDoesNotFallBackToDefaultChat() {
+    let populatedMain = BotChat(
+      id: "main", kind: .main, sessionId: "sess-main", title: "Main", archived: false, createdAt: 1, updatedAt: 100
+    )
+    let staleBot = BotView(
+      id: "bot-1", name: "Dev", handle: "dev",
+      mainSessionId: "sess-main",
+      defaultChatId: "main",
+      chats: [populatedMain],
+      updatedAt: 100
+    )
+    let state = BotFirstMessageState(target: chatBTarget)
+
+    // Newly created chat "chat-b" is absent from a stale Bot snapshot -> must remain empty on
+    // "chat-b" (sessionId == nil) instead of hijacking onto defaultChat's "sess-main".
+    let resolution = BotChatResolution.resolve(
+      bot: staleBot,
+      hostId: "host-1",
+      requestedChatId: "chat-b",
+      allowDefaultFallback: false,
+      firstSendState: state
+    )
+    #expect(resolution.chat == nil)
+    #expect(resolution.effectiveChatId == "chat-b")
+    #expect(!resolution.isDefaultChat)
+    #expect(resolution.sessionId == nil)
+
+    // Once the first message succeeds on "chat-b", its scoped activeSessionId resolves cleanly.
+    var sentState = state
+    let token = sentState.beginSend(for: chatBTarget)!
+    let completed = sentState.completeSend(token, sessionId: "sess-b")
+    #expect(completed)
+    let afterSend = BotChatResolution.resolve(
+      bot: staleBot,
+      hostId: "host-1",
+      requestedChatId: "chat-b",
+      allowDefaultFallback: false,
+      firstSendState: sentState
+    )
+    #expect(afterSend.effectiveChatId == "chat-b")
+    #expect(afterSend.sessionId == "sess-b")
+  }
+
+  @Test func legacyMainAndRemotelyDeletedPopulatedChatsStillFallBackToDefaultChat() {
+    let activeDefault = BotChat(
+      id: "chat-2", kind: .user, sessionId: "sess-2", title: "Active", archived: false, createdAt: 2, updatedAt: 200
+    )
+    let bot = BotView(
+      id: "bot-1", name: "Dev", handle: "dev",
+      mainSessionId: "sess-2",
+      defaultChatId: "chat-2",
+      chats: [activeDefault],
+      updatedAt: 200
+    )
+
+    // Legacy "main" alias falls back to the dynamic default chat when "main" no longer exists.
+    let mainAlias = BotChatResolution.resolve(
+      bot: bot,
+      hostId: "host-1",
+      requestedChatId: "main",
+      allowDefaultFallback: false,
+      firstSendState: BotFirstMessageState(target: mainTarget)
+    )
+    #expect(mainAlias.chat?.id == "chat-2")
+    #expect(mainAlias.effectiveChatId == "chat-2")
+    #expect(mainAlias.isDefaultChat)
+    #expect(mainAlias.sessionId == "sess-2")
+
+    // A previously-seen populated non-"main" chat deleted remotely falls back when allowed.
+    let deletedPopulated = BotChatResolution.resolve(
+      bot: bot,
+      hostId: "host-1",
+      requestedChatId: "chat-deleted",
+      allowDefaultFallback: true,
+      firstSendState: BotFirstMessageState(
+        target: BotFirstMessageTarget(hostId: "host-1", botId: "bot-1", chatId: "chat-deleted")
+      )
+    )
+    #expect(deletedPopulated.chat?.id == "chat-2")
+    #expect(deletedPopulated.effectiveChatId == "chat-2")
+    #expect(deletedPopulated.sessionId == "sess-2")
+  }
+
+  @Test func emptyNewDefaultChatNeverInheritsStaleOrArchivedMainSessionId() {
+    // 1. New empty `.user` chat promoted to defaultChat while stale `mainSessionId` lingers.
+    let emptyNew = BotChat(
+      id: "chat-new", kind: .user, sessionId: nil, title: "", archived: false, createdAt: 10, updatedAt: 200
+    )
+    let archivedMain = BotChat(
+      id: "main", kind: .main, sessionId: "sess-archived", title: "Old", archived: true, createdAt: 1, updatedAt: 50
+    )
+    let botWithEmptyDefault = BotView(
+      id: "bot-1", name: "Dev", handle: "dev",
+      mainSessionId: "sess-archived",
+      defaultChatId: "chat-new",
+      chats: [archivedMain, emptyNew],
+      updatedAt: 200
+    )
+    let emptyTarget = BotFirstMessageTarget(hostId: "host-1", botId: "bot-1", chatId: "chat-new")
+    let res1 = BotChatResolution.resolve(
+      bot: botWithEmptyDefault,
+      hostId: "host-1",
+      requestedChatId: "chat-new",
+      allowDefaultFallback: false,
+      firstSendState: BotFirstMessageState(target: emptyTarget)
+    )
+    #expect(res1.chat?.id == "chat-new")
+    #expect(res1.isDefaultChat)
+    #expect(res1.sessionId == nil)
+
+    // 2. Empty `.user` default chat with an orphaned stale `mainSessionId` not present in `chats`.
+    let botOrphanMain = BotView(
+      id: "bot-1", name: "Dev", handle: "dev",
+      mainSessionId: "sess-stale",
+      defaultChatId: "chat-new",
+      chats: [emptyNew],
+      updatedAt: 200
+    )
+    let res2 = BotChatResolution.resolve(
+      bot: botOrphanMain,
+      hostId: "host-1",
+      requestedChatId: "chat-new",
+      allowDefaultFallback: false,
+      firstSendState: BotFirstMessageState(target: emptyTarget)
+    )
+    #expect(res2.chat?.id == "chat-new")
+    #expect(res2.isDefaultChat)
+    #expect(res2.sessionId == nil)
+
+    // 3. All chats archived while `mainSessionId` still points to the archived chat:
+    // opening the blank default slot must stay empty (not resurrect `sess-archived`), while
+    // explicitly opening archived "main" from Archived Chats still opens the archived session.
+    let allArchived = BotView(
+      id: "bot-1", name: "Dev", handle: "dev",
+      mainSessionId: "sess-archived",
+      defaultChatId: nil,
+      chats: [archivedMain],
+      updatedAt: 200
+    )
+    let blankDefaultId = allArchived.defaultChat!.id
+    let blankTarget = BotFirstMessageTarget(hostId: "host-1", botId: "bot-1", chatId: blankDefaultId)
+    let res3 = BotChatResolution.resolve(
+      bot: allArchived,
+      hostId: "host-1",
+      requestedChatId: blankDefaultId,
+      allowDefaultFallback: false,
+      firstSendState: BotFirstMessageState(target: blankTarget)
+    )
+    #expect(res3.chat?.archived == false)
+    #expect(res3.isDefaultChat)
+    #expect(res3.sessionId == nil)
+
+    let archivedExplicit = BotChatResolution.resolve(
+      bot: allArchived,
+      hostId: "host-1",
+      requestedChatId: "main",
+      allowDefaultFallback: false,
+      firstSendState: BotFirstMessageState(target: mainTarget)
+    )
+    #expect(archivedExplicit.chat?.archived == true)
+    #expect(archivedExplicit.sessionId == "sess-archived")
+
+    // 4. Legacy pre-multi-chat host (`chats == nil`) still resolves `mainSessionId`.
+    let legacyHostBot = BotView(
+      id: "bot-1", name: "Dev", handle: "dev",
+      mainSessionId: "sess-legacy",
+      chats: nil,
+      updatedAt: 100
+    )
+    let res4 = BotChatResolution.resolve(
+      bot: legacyHostBot,
+      hostId: "host-1",
+      requestedChatId: "main",
+      allowDefaultFallback: false,
+      firstSendState: BotFirstMessageState(target: mainTarget)
+    )
+    #expect(res4.chat?.id == "main")
+    #expect(res4.isDefaultChat)
+    #expect(res4.sessionId == "sess-legacy")
+  }
+
+  @Test func hostCachePreservesNewlyCreatedBotChatAcrossStaleEventsAndInFlightReloads() {
+    let existingMain = BotChat(
+      id: "main", kind: .main, sessionId: "sess-main", title: "Main", archived: false, createdAt: 1, updatedAt: 100
+    )
+    let createdChat = BotChat(
+      id: "chat-new", kind: .user, sessionId: nil, title: "", archived: false, createdAt: 105, updatedAt: 105
+    )
+    let preCreateBot = BotView(
+      id: "bot-1", name: "Dev", handle: "dev",
+      mainSessionId: "sess-main",
+      defaultChatId: "main",
+      chats: [existingMain],
+      updatedAt: 100,
+      unread: true
+    )
+    let postCreateBot = BotView(
+      id: "bot-1", name: "Dev", handle: "dev",
+      mainSessionId: "sess-main",
+      defaultChatId: "main",
+      chats: [existingMain, createdChat],
+      updatedAt: 105,
+      unread: false
+    )
+
+    var cache = HostCache()
+    cache.load(bots: BotList(bots: [preCreateBot], requests: [], channels: []))
+
+    // Start an in-flight `bots.list` reload and `bots.get` BEFORE `newBotChat` returns.
+    let preReloadEpoch = cache.botMutationEpoch
+
+    // `bots.newChat` returns and records the newly created empty chat.
+    cache.applyNewBotChat(BotNewChatResult(chatId: "chat-new", bot: postCreateBot))
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-new") != nil)
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-new")?.sessionId == nil)
+
+    // Stale `bot.changed` event from before `newBotChat` arrives (with updated metadata like activeCount = 2)
+    // and omits "chat-new": cache must keep "chat-new" while applying the event's metadata.
+    var staleEventBot = preCreateBot
+    staleEventBot.activeCount = 2
+    staleEventBot.unread = false
+    cache.apply(.botChanged(staleEventBot))
+    #expect(cache.bots["bot-1"]?.activeCount == 2)
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-new") != nil)
+
+    // Matching `bot.changed` arrives with "chat-new" still empty.
+    cache.apply(.botChanged(postCreateBot))
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-new") != nil)
+
+    // Earlier in-flight `bots.list` reload (started at preReloadEpoch) finishes late without "chat-new":
+    // cache must STILL preserve "chat-new".
+    cache.load(bots: BotList(bots: [preCreateBot], requests: [], channels: []), startedAtEpoch: preReloadEpoch)
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-new") != nil)
+
+    // Earlier in-flight `bots.get` (started at preReloadEpoch) finishes late without "chat-new":
+    // cache must STILL preserve "chat-new".
+    cache.applyBotSnapshot(preCreateBot, startedAtEpoch: preReloadEpoch)
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-new") != nil)
+
+    // A fresh `bots.list` started AFTER `applyNewBotChat` that omits "chat-new" legitimately clears it.
+    let postCreateEpoch = cache.botMutationEpoch
+    cache.load(bots: BotList(bots: [preCreateBot], requests: [], channels: []), startedAtEpoch: postCreateEpoch)
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-new") == nil)
+  }
+
+  @Test func hostCacheSynthesizesMissingNewChatAndAcceptsNewerRemovalOrLocalMutation() {
+    let existingMain = BotChat(
+      id: "main", kind: .main, sessionId: "sess-main", title: "Main", archived: false, createdAt: 1, updatedAt: 100
+    )
+    // Host returns chatId "chat-synth" even though `result.bot.chats` omitted it.
+    let partialResultBot = BotView(
+      id: "bot-1", name: "Dev", handle: "dev",
+      mainSessionId: "sess-main",
+      defaultChatId: "main",
+      chats: [existingMain],
+      updatedAt: 110
+    )
+
+    var cache = HostCache()
+    cache.applyNewBotChat(BotNewChatResult(chatId: "chat-synth", bot: partialResultBot))
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-synth") != nil)
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-synth")?.sessionId == nil)
+
+    // Strictly newer `bot.changed` event (updatedAt: 120 > 110) omitting "chat-synth" removes it.
+    var newerBot = partialResultBot
+    newerBot.updatedAt = 120
+    cache.apply(.botChanged(newerBot))
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-synth") == nil)
+
+    // Authoritative local mutation (e.g., archiving/closing empty chat) clears the pending guard immediately.
+    cache.applyNewBotChat(BotNewChatResult(chatId: "chat-close", bot: newerBot))
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-close") != nil)
+    cache.applyBotMutation(newerBot)
+    #expect(cache.bots["bot-1"]?.chat(id: "chat-close") == nil)
+  }
 }
