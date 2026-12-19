@@ -951,9 +951,10 @@ final class SessionModel {
     return hasText || !attachments.isEmpty || !comments.isEmpty
   }
 
-  /// Whether the draft can go: text or attachments, every attachment added, to a live thread.
+  /// Whether the draft can go: text or attachments, every attachment added, to a live thread,
+  /// and neither Edit from here nor Put back is in flight.
   var canSend: Bool {
-    hasDraftContent && attachments.isReady && (cachedAt == nil || host.signal.isBusy)
+    !rewinding && !puttingBack && hasDraftContent && attachments.isReady && (cachedAt == nil || host.signal.isBusy)
   }
 
   /// What a message took out of the box, to put back as it was if the computer refuses it.
@@ -1001,6 +1002,7 @@ final class SessionModel {
 
   /// Fills the composer with `text` and sends it immediately via the standard send pipeline.
   func sendSuggestion(_ text: String, runningMode: RunningSendMode? = nil) {
+    guard !rewinding, !puttingBack else { return }
     guard let accepted = PromptSuggestion.acceptedText(text) else { return }
     draft = accepted
     send(runningMode: runningMode)
@@ -1093,7 +1095,8 @@ final class SessionModel {
     }
   }
 
-  /// Restores turns set aside by Edit from here and restores the composer draft saved before it.
+  /// Restores turns set aside by Edit from here and restores the composer draft saved before it,
+  /// preserving any text, comments, attachments, or mentions added while Put back was in flight.
   func putBackRewound() {
     guard !puttingBack, !rewinding else { return }
     guard host.state.isConnected else {
@@ -1101,15 +1104,36 @@ final class SessionModel {
       return
     }
     actionFailure = nil
+    let snapshot = PutBackDraftSnapshot(
+      text: draft,
+      commentIds: Set(comments.map(\.id)),
+      attachmentIds: Set(attachments.items.map(\.id)),
+      surfaceTokens: Set(attachments.surfaces.map(\.token))
+    )
     puttingBack = true
     Task {
       defer { puttingBack = false }
       do {
         let returned = try await host.client.putBack(id)
         let payload = Rewind.extractDraftPayload(from: returned)
-        draft = payload.text
-        comments = []
-        attachments.replaceRestored(attachments: payload.attachments, surfaces: payload.surfaces)
+        let nextDraft = Rewind.reconcilePutBackDraft(
+          restored: payload.text,
+          draftAtStart: snapshot.text,
+          currentDraft: draft
+        )
+        attachments.replaceRestored(
+          attachments: payload.attachments,
+          surfaces: payload.surfaces,
+          preserving: snapshot
+        )
+        comments = Rewind.reconcilePutBackComments(
+          current: comments,
+          commentIdsAtStart: snapshot.commentIds,
+          id: \.id
+        )
+        if draft != nextDraft {
+          draft = nextDraft
+        }
       } catch is CancellationError {
         return
       } catch {
