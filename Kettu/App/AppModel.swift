@@ -181,6 +181,8 @@ final class AppModel {
   @ObservationIgnored private let deviceKeys = DeviceKeyStore.shared
   @ObservationIgnored private var peerSystem: LibDataChannelPeerSystem?
   @ObservationIgnored let deviceCache = DeviceCache()
+  /// A read of the shares waiting is under way, so a second return to the front does not start another.
+  @ObservationIgnored var receivingShares = false
   @ObservationIgnored let draftStore = DraftStore()
   @ObservationIgnored private let network = NWPathMonitor()
   /// The interfaces and gateways of the last network path, empty while there is none.
