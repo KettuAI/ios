@@ -1851,20 +1851,10 @@ extension ToolEntry {
     }
   }
 
-  /// What the step acted on: a file's name alone, a command as typed, or the tool's own title.
+  /// What the step acted on: a file's name alone, a command as typed, a parsed search/fetch target,
+  /// or the tool's own title.
   var target: String {
-    switch toolKind {
-    case .read, .edit, .delete, .move:
-      if let path { return (path as NSString).lastPathComponent }
-      // A title such as "Read File" says no more than the verb.
-      return title.lowercased().hasPrefix(verb.lowercased()) ? "" : title
-    case .execute:
-      // Without the input, the title is the agent's own label and may already say "Run".
-      return (rawInput ?? title.replacingOccurrences(of: "^[Rr]un\\s+", with: "", options: .regularExpression))
-        .replacingOccurrences(of: "\n", with: " ")
-    case .switchMode, .other: return ""
-    default: return rawInput ?? title
-    }
+    stepTarget(verb: verb)
   }
 }
 
