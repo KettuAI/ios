@@ -154,19 +154,30 @@ struct NewSessionView: View {
   }
   private var mode: ConfigOption? { options.first { $0.category == .mode } }
   private var library: WorkflowLibrary? { host.map(WorkflowLibrary.of) }
+  private struct WorkflowChoiceSyncKey: Equatable {
+    let hostId: String?
+    let project: String?
+    let kind: NewSessionKind
+    let loaded: Bool
+    let error: String?
+    let entries: [WorkflowEntry]
+  }
+
+  private var workflowChoiceSyncKey: WorkflowChoiceSyncKey {
+    WorkflowChoiceSyncKey(
+      hostId: host?.id,
+      project: project,
+      kind: kind,
+      loaded: library?.loaded ?? false,
+      error: library?.error,
+      entries: library?.entries ?? []
+    )
+  }
+
   /// The workflow the message starts a task through when Workflow mode is active.
   private var workflow: (entry: WorkflowEntry, workflow: Workflow)? {
-    guard kind == .workflow, let host, let project else { return nil }
-    let rememberedId = workflowChoice.chosen(host: host.id, project: project)
-    if let id = rememberedId, let entry = library?.entry(id), entry.block == nil, let wf = entry.workflow {
-      return (entry, wf)
-    }
-    if let first = library?.entries.first(where: { $0.block == nil && $0.workflow != nil }),
-      let wf = first.workflow
-    {
-      return (first, wf)
-    }
-    return nil
+    guard kind == .workflow, let host, let project, let entries = library?.entries else { return nil }
+    return workflowChoice.resolve(host: host.id, project: project, entries: entries)
   }
   /// The project's checkout while it can have a worktree.
   private var worktreePlace: WorktreePlace? {
@@ -294,9 +305,19 @@ struct NewSessionView: View {
       } else if let last, last.host.id == hostId {
         agentId = last.agentId
       }
-      // Restore remembered Workflow mode for this project when present.
-      if let host, let project, workflowChoice.chosen(host: host.id, project: project) != nil {
-        kind = .workflow
+      // Restore remembered Workflow mode for this project when present (reconciling stale choices
+      // immediately when the library is already loaded).
+      if let host, let project {
+        let remembered =
+          if let library, library.loaded {
+            workflowChoice.reconcile(
+              host: host.id, project: project, entries: library.entries, loaded: library.loaded, error: library.error)
+          } else {
+            workflowChoice.chosen(host: host.id, project: project)
+          }
+        if remembered != nil {
+          kind = .workflow
+        }
       }
       if !pushed, Self.hasRoomForInitialKeyboard { focused = true }
     }
@@ -326,6 +347,7 @@ struct NewSessionView: View {
       }
     }
     .onChange(of: options) { applyRoleSuggests() }
+    .onChange(of: workflowChoiceSyncKey) { reconcileWorkflowChoice() }
     .onChange(of: workflow?.entry.id, initial: true) { firstToStepAgent() }
     .onChange(of: agents.map(\.id)) { firstToStepAgent() }
     .sheet(item: $picking) { choice in
@@ -493,12 +515,17 @@ struct NewSessionView: View {
     if next == .session {
       if let project { workflowChoice.choose(nil, host: host.id, project: project) }
     } else if let project {
-      if workflowChoice.chosen(host: host.id, project: project) == nil {
-        if let first = library?.entries.first(where: { $0.block == nil && $0.workflow != nil }) {
-          workflowChoice.choose(first.id, host: host.id, project: project)
-        } else {
-          choosingWorkflow = true
-        }
+      let previous = workflowChoice.chosen(host: host.id, project: project)
+      let selected = workflowChoice.selectForWorkflowMode(
+        host: host.id,
+        project: project,
+        entries: library?.entries ?? [],
+        loaded: library?.loaded ?? false,
+        error: library?.error
+      )
+      if selected?.id != previous { taskPins = [:] }
+      if selected == nil && (library?.loaded == true || previous == nil) {
+        choosingWorkflow = true
       }
       firstToStepAgent()
     }
@@ -1532,10 +1559,23 @@ struct NewSessionView: View {
     return { choosingWorkflow = true }
   }
 
+  private func reconcileWorkflowChoice() {
+    guard kind == .workflow, let host, let project, let library else { return }
+    let previous = workflowChoice.chosen(host: host.id, project: project)
+    let reconciled = workflowChoice.reconcile(
+      host: host.id, project: project, entries: library.entries, loaded: library.loaded, error: library.error)
+    if reconciled != previous {
+      taskPins = [:]
+    }
+  }
+
   private func chooseWorkflow(_ id: String?) {
     guard let host, let project else { return }
-    if id != workflow?.entry.id { taskPins = [:] }
-    workflowChoice.choose(id, host: host.id, project: project)
+    let previous = workflow?.entry.id
+    guard workflowChoice.chooseUsable(id, host: host.id, project: project, entries: library?.entries ?? []) else {
+      return
+    }
+    if id != previous { taskPins = [:] }
     kind = id == nil ? .session : .workflow
   }
 
@@ -1593,7 +1633,7 @@ struct NewSessionView: View {
   }
 
   private func startTask(_ entry: WorkflowEntry) {
-    guard let host, let agent, let project else { return }
+    guard entry.usable, let host, let agent, let project else { return }
     starting = true
     let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
     let start = TaskStart(
