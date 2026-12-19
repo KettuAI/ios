@@ -108,7 +108,7 @@ final class RelayRegionStatus {
       fallbackRegion: fallbackRegion,
       fallbackNames: fallbackNames,
       language: language
-    ) ?? String(localized: "Official relay")
+    ) ?? String(localized: "Kettu relay")
   }
 
   /// Extracts safe fallback region metadata from any connected official host using `origin`.
@@ -233,7 +233,7 @@ struct ConnectionView: View {
           } label: {
             HStack(spacing: 10) {
               TwoLineLabel(
-                title: Text("Official relay region"),
+                title: Text("Kettu relay region"),
                 note: Text(verbatim: officialPreferenceSummary(use: use)),
                 icon: .globe
               )
@@ -263,7 +263,7 @@ struct ConnectionView: View {
           }
         }
       } header: {
-        Text("Official relay")
+        Text("Kettu relay")
       } footer: {
         if !signedIn {
           FormFootnoteMark {
@@ -290,11 +290,11 @@ struct ConnectionView: View {
             if !ownRelayHostNames.isEmpty {
               let names = ownRelayHostNames.formatted(.list(type: .and))
               Text(
-                "Official relay is off. Official regional connections are disconnected, while your own relay connections for \(names) remain active and unaffected."
+                "Kettu relay is off. Kettu regional connections are disconnected, while your own relay connections for \(names) remain active and unaffected."
               )
             } else {
               Text(
-                "Official relay is off. Official regional connections are disconnected; local network, VPN, and any owner-hosted relay connections remain unaffected."
+                "Kettu relay is off. Kettu regional connections are disconnected; local network, VPN, and any owner-hosted relay connections remain unaffected."
               )
             }
           }
@@ -468,22 +468,24 @@ struct ConnectionView: View {
         return (detail, Text("Own relay"), active.isFailover ? .warn : .blue)
       case .officialRelay(let origin, let region, let regionNames):
         let label = regions.regionLabel(origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
-        let base = label.map { String(localized: "Official relay · \($0)") } ?? String(localized: "Official relay")
+        let base =
+          label.map { String(localized: "Quality Relay Pool · \($0)") } ?? String(localized: "Quality Relay Pool")
         let detail = active.isFailover ? String(localized: "Backup · \(base)") : base
         if let rtt = regions.roundTrip(origin) {
           let tone: Tone = active.isFailover ? .warn : ((regions.roundTripMs(origin) ?? Int.max) < 80 ? .ok : .fox)
           return (detail, Text(verbatim: rtt), tone)
         }
-        return (detail, Text("Pro"), active.isFailover ? .warn : .fox)
+        return (detail, Text("Guaranteed"), active.isFailover ? .warn : .fox)
       case .communityRelay(let origin, let region, let regionNames):
         let label = regions.regionLabel(origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
-        let base = label.map { String(localized: "Community pool · \($0)") } ?? String(localized: "Community pool")
+        let base =
+          label.map { String(localized: "Sponsor Relay Pool · \($0)") } ?? String(localized: "Sponsor Relay Pool")
         let detail = active.isFailover ? String(localized: "Backup · \(base)") : base
         if let rtt = regions.roundTrip(origin) {
           let tone: Tone = active.isFailover ? .warn : ((regions.roundTripMs(origin) ?? Int.max) < 80 ? .ok : .neutral)
           return (detail, Text(verbatim: rtt), tone)
         }
-        return (detail, Text("Community"), active.isFailover ? .warn : .neutral)
+        return (detail, Text("Sponsor Pool"), active.isFailover ? .warn : .neutral)
       case .mainRelay(let origin):
         let base = String(localized: "Main relay")
         let detail = active.isFailover ? String(localized: "Backup · \(base)") : base
@@ -498,7 +500,7 @@ struct ConnectionView: View {
       return (host.statusLabel, Text("Connecting"), .blue)
     default:
       if officialPaused {
-        return (String(localized: "Official relay off (direct only)"), Text("Paused"), .neutral)
+        return (String(localized: "Kettu relay off (direct only)"), Text("Paused"), .neutral)
       }
       return (host.notice ?? String(localized: "Offline"), Text("Offline"), .neutral)
     }
@@ -571,13 +573,15 @@ private struct OfficialRelayRegionSheet: View {
             }
           } header: {
             HStack(spacing: 6) {
-              Text("Official Relay")
-              Pill("Pro", tone: .fox)
+              Text("Quality Relay Pool")
+              Pill("Guaranteed", tone: .fox)
             }
           } footer: {
             FormFootnoteMark {
               if !app.account.hasOfficialRelayEntitlement {
-                Text("Requires Kettu Pro. Supports Remote Desktop video streaming.")
+                Text(
+                  "Unlock with points redemption, promoted quality sponsor nodes, or Kettu Pro. Supports Remote Desktop video streaming."
+                )
               } else {
                 Text("Dedicated low-latency nodes that also support Remote Desktop.")
               }
@@ -598,8 +602,12 @@ private struct OfficialRelayRegionSheet: View {
             }
           } header: {
             HStack(spacing: 6) {
-              Text("Community Sponsored Pool")
+              Text("Sponsor Relay Pool")
               Pill("Free", tone: .ok)
+            }
+          } footer: {
+            FormFootnoteMark {
+              Text("Free for signed-in accounts. Does not carry Remote Desktop video.")
             }
           }
         }
@@ -710,7 +718,7 @@ private struct OfficialRelayRegionSheet: View {
       .frame(width: 22)
   }
 
-  /// Active cloud regions split into Official Relay (Pro) and Community Sponsored Pool, ordered by latency.
+  /// Active cloud regions split into Quality Relay Pool and Sponsor Relay Pool, ordered by latency.
   private func groupedRegionOrigins() -> (official: [String], community: [String]) {
     let listed = regions.snapshot.regions.map(\.origin)
     let all = (listed.isEmpty ? [main] : listed) + use.kettuOrigins.filter { !listed.contains($0) }.sorted()

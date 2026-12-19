@@ -804,9 +804,9 @@ struct RemoteAccessPage: View {
         if let label = app.account.regionStatus.regionLabel(
           origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
         {
-          return String(localized: "Online · Official relay · \(label)")
+          return String(localized: "Online · Kettu relay · \(label)")
         }
-        return String(localized: "Online · Official relay")
+        return String(localized: "Online · Kettu relay")
       default: return String(localized: "Online")
       }
     }
@@ -1610,9 +1610,9 @@ struct DevicePage: View {
       if let label = app.account.regionStatus.regionLabel(
         origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
       {
-        return String(localized: "Online · Official relay · \(label)")
+        return String(localized: "Online · Kettu relay · \(label)")
       }
-      return String(localized: "Online · Official relay")
+      return String(localized: "Online · Kettu relay")
     case .direct: return String(localized: "Online · Local network")
     default: return String(localized: "Online")
     }

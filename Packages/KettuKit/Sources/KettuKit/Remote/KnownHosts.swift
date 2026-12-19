@@ -4,15 +4,15 @@ import Synchronization
 import os
 
 /// Per-host relay route override controlling how this device routes to a host across
-/// self-hosted relays, paid Official Relay (Pro), and Community Sponsored Pool tiers.
+/// self-hosted relays, Quality Relay Pool, and Sponsor Relay Pool tiers.
 public enum RelayRoutePreference: Hashable, Sendable, Codable {
   /// Follow the host's configured routing mode and priority order (default).
   case follow
   /// Automatically pick the fastest healthy relay on this device regardless of host order.
   case auto
-  /// Prefer the paid Official Relay (Pro) cloud tier.
+  /// Prefer the Quality Relay Pool cloud tier.
   case preferOfficial
-  /// Prefer the Community Sponsored Pool cloud tier.
+  /// Prefer the Sponsor Relay Pool cloud tier.
   case preferCommunity
   /// Prefer a specific self-hosted relay identified by its normalized origin.
   case preferOwn(origin: String)

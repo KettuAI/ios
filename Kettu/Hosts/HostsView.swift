@@ -463,9 +463,9 @@ extension HostModel {
       return (.relay, Text("Own relay"))
     case .relay(let origin, let region, let regionNames, false):
       if let label = officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames) {
-        return (.relay, Text("Official relay · \(label)"))
+        return (.relay, Text("Kettu relay · \(label)"))
       }
-      return (.relay, Text("Official relay"))
+      return (.relay, Text("Kettu relay"))
     default: return nil
     }
   }
@@ -477,7 +477,7 @@ extension HostModel {
     return parts.isEmpty ? nil : parts.joined(separator: " · ")
   }
 
-  /// The list's connection line: "Local network", "Official relay · Shanghai", "Own relay · Dual relay",
+  /// The list's connection line: "Local network", "Kettu relay · Shanghai", "Own relay · Dual relay",
   /// "Offline · yesterday, 18:20", or what the connection is doing.
   func listConnection(at now: Date) -> String {
     if !state.isConnected && isRestartingForUpdate {

@@ -2,7 +2,7 @@ import KettuKit
 import SwiftUI
 
 extension HostModel {
-  /// How the computer is connected, as Home's menus say it: "Local network", "Official relay · Tokyo",
+  /// How the computer is connected, as Home's menus say it: "Local network", "Kettu relay · Tokyo",
   /// "Own relay · relay.example", or "Offline since yesterday, 18:02".
   var homeConnection: String {
     switch signal {
@@ -13,10 +13,10 @@ extension HostModel {
         return String(localized: "Own relay · \(OwnRelay.name(origin))")
       case .relay(let origin, let region, let regionNames, false)?:
         if let label = officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames) {
-          return String(localized: "Official relay · \(label)")
+          return String(localized: "Kettu relay · \(label)")
         }
-        return String(localized: "Official relay")
-      default: return String(localized: "Official relay")
+        return String(localized: "Kettu relay")
+      default: return String(localized: "Kettu relay")
       }
     case .connecting: return String(localized: "Connecting…")
     case .reconnecting: return String(localized: "Reconnecting")

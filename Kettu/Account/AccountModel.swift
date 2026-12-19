@@ -37,7 +37,7 @@ final class AccountModel {
     return account?.effectiveRelayGroups ?? []
   }
 
-  /// Whether this signed-in account is entitled to the paid Official Relay (Pro) tier.
+  /// Whether this signed-in account is entitled to the Quality Relay Pool tier.
   var hasOfficialRelayEntitlement: Bool {
     entitledRelayGroups.contains(.official)
   }
