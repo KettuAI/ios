@@ -99,12 +99,18 @@ final class SessionModel {
   let queueSend = QueueSendNowCoordinator()
   /// Coordinates editing queued prompts back into the composer without dropping non-text payloads.
   let queueEdit = QueueEditCoordinator()
+  /// Coordinates two-step expired-cache Summarize-first sends (`/compact` + queued draft).
+  let summarizeSend = SummarizeFirstCoordinator()
   /// Tracks dismissal and optimistic in-flight suppression for the composer's next-message guess.
   private(set) var suggestionState = PromptSuggestionState()
   /// The values chosen for the agent picked to take over, such as its model, and whether it sums
   /// up the earlier conversation first.
   var switchOptions: [String: ConfigValue] = [:]
   var switchSummarize = false
+  /// When enabled from the expired-cache pop, compacts the conversation before sending the draft.
+  var summarizeBeforeSend = false
+  /// Last observed prompt cache metadata for this session so cache refreshes clear `summarizeBeforeSend`.
+  @ObservationIgnored private var observedPromptCache: PromptCache?
   /// The last request that failed, said over the composer or the dock until it is closed.
   var actionFailure: ActionFailure?
   /// Tracks whether an older host rejected direct `bot_work` approval with `restricted` without a usable fallback.
@@ -405,6 +411,13 @@ final class SessionModel {
     if agentId != session?.agentId { agentId = session?.agentId }
     if projectPath != session?.projectPath { projectPath = session?.projectPath }
     if status != session?.status { status = session?.status }
+    if let session {
+      let nextCache = session.usage?.cache
+      if let previousCache = observedPromptCache, previousCache != nextCache {
+        summarizeBeforeSend = false
+      }
+      observedPromptCache = nextCache
+    }
     suggestionState.observe(suggestion: session?.suggestion, isActivelyRunning: session?.isActivelyRunning ?? false)
     if let queue = session?.queue { queueEdit.reconcileQueue(queue) }
     mirrorSummary()
@@ -649,6 +662,7 @@ final class SessionModel {
   func forget(because reason: ClosingReason) {
     cancelOpening()
     heldQueue.cancelDrain()
+    summarizeSend.cancel()
     thread = nil
     threadChanged(.whole)
     cachedAt = nil
@@ -951,6 +965,9 @@ final class SessionModel {
   /// Whether a queued prompt edit (`sessions.unqueue`) is currently in flight.
   var isEditingQueued: Bool { queueEdit.isEditing }
 
+  /// Whether a two-step Summarize-first (`/compact` + queued draft) send is currently in flight.
+  var isSummarizingBeforeSend: Bool { summarizeSend.isInFlight }
+
   /// 输入框是否包含草稿内容（非空白文本、附件或批注评论，包含尚未上传完成的附件）。
   var hasDraftContent: Bool {
     let hasText = !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -958,10 +975,11 @@ final class SessionModel {
   }
 
   /// Whether the draft can go: text or attachments, every attachment added, to a live thread,
-  /// and neither Edit from here, Put back, nor queued-message Edit is in flight.
+  /// and neither Edit from here, Put back, queued-message Edit, nor Summarize-first compaction is
+  /// in flight.
   var canSend: Bool {
-    !rewinding && !puttingBack && !queueEdit.isEditing && hasDraftContent && attachments.isReady
-      && (cachedAt == nil || host.signal.isBusy)
+    !rewinding && !puttingBack && !queueEdit.isEditing && !summarizeSend.isInFlight && hasDraftContent
+      && attachments.isReady && (cachedAt == nil || host.signal.isBusy)
   }
 
   /// What a message took out of the box, to put back as it was if the computer refuses it.
@@ -1028,14 +1046,18 @@ final class SessionModel {
 
   /// Fills the composer with `text` and sends it immediately via the standard send pipeline.
   func sendSuggestion(_ text: String, runningMode: RunningSendMode? = nil) {
-    guard !rewinding, !puttingBack, !queueEdit.isEditing else { return }
+    guard !rewinding, !puttingBack, !queueEdit.isEditing, !summarizeSend.isInFlight else { return }
     guard let accepted = PromptSuggestion.acceptedText(text) else { return }
     draft = accepted
     send(runningMode: runningMode)
   }
 
   /// Runs what sends a message the box held; a failure puts the message back.
-  private func send(_ taken: Taken, _ action: @escaping () async throws -> Void) {
+  private func send(
+    _ taken: Taken,
+    onFailure: (() -> Void)? = nil,
+    _ action: @escaping () async throws -> Void
+  ) {
     let hold = suggestionState.beginSend(current: session?.suggestion)
     Task {
       do {
@@ -1044,6 +1066,7 @@ final class SessionModel {
       } catch {
         suggestionState.endSend(hold, failed: true)
         putBack(taken, because: error)
+        onFailure?()
       }
     }
   }
@@ -1178,13 +1201,30 @@ final class SessionModel {
   /// Sends the draft and its attachments. While a turn is running, respects `runningMode` (or the
   /// device's stored `RunningSendMode` preference when nil), falling back to queueing when the
   /// active agent does not support steering.
-  func send(runningMode: RunningSendMode? = nil) {
-    let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+  ///
+  /// When `summarizeFirst` is true on an idle, non-switching session:
+  /// - If `hasCompactCommand` is true, enqueues `/compact` first and then unconditionally enqueues
+  ///   the draft via `sessions.queue` (never falling back to `sessions.prompt` while local status
+  ///   sync lags). If `/compact` fails, aborts before sending the draft, restores the draft with an
+  ///   error, and restores `summarizeBeforeSend` if the cache metadata has not changed.
+  /// - Otherwise prepends a summarize instruction to non-empty draft text while keeping the
+  ///   original draft for rollback on failure.
+  func send(
+    runningMode: RunningSendMode? = nil,
+    summarizeFirst: Bool = false,
+    hasCompactCommand: Bool = false,
+    forceQueue: Bool = false
+  ) {
+    let rawText = draft.trimmingCharacters(in: .whitespacesAndNewlines)
     guard canSend, let session else { return }
     actionFailure = nil
     // `/btw` asks beside the session, unless the agent has a command of that name.
-    if text.hasPrefix("/btw "), session.sideChat != nil, !session.commands.contains(where: { $0.name == "btw" }) {
-      let question = String(text.dropFirst(5)).trimmingCharacters(in: .whitespacesAndNewlines)
+    if ComposerSummarizeFirst.isSideQuestion(
+      trimmedText: rawText,
+      hasSideChat: session.sideChat != nil,
+      sessionCommands: session.commands
+    ) {
+      let question = String(rawText.dropFirst(5)).trimmingCharacters(in: .whitespacesAndNewlines)
       guard !question.isEmpty else { return }
       // The attachments stay in the box, since a side question takes none.
       let taken = Taken(draft: draft, attachments: .empty, comments: [])
@@ -1193,6 +1233,70 @@ final class SessionModel {
       send(taken) { try await self.host.client.sideAsk(self.id, question: question) }
       return
     }
+
+    let cacheAtSend = session.usage?.cache
+    let summarizeAction = ComposerSummarizeFirst.resolve(
+      summarizeRequested: summarizeFirst,
+      isSwitchingAgent: switchingTo != nil,
+      isActivelyRunning: session.isActivelyRunning,
+      hasCompactCommand: hasCompactCommand,
+      draftText: rawText
+    )
+
+    if case .compactThenQueue = summarizeAction {
+      guard !summarizeSend.isInFlight else { return }
+      guard host.state.isConnected else {
+        fail(HostRequestError(code: "offline", message: ""), notSent: true)
+        return
+      }
+      guard held.isEmpty else {
+        fail(HostRequestError(code: "busy", message: ""), notSent: true)
+        sendHeld()
+        return
+      }
+      let taken = take()
+      let refs = taken.attachments.content
+      let commented = taken.comments
+      let message = Self.commentedMessage(commented, rawText)
+      let content: [UserContent] = (message.isEmpty ? [] : [.text(message)]) + refs
+      let marker = PassageComment.queuedMarker(commented, text: rawText)
+      let hold = suggestionState.beginSend(current: session.suggestion)
+      summarizeBeforeSend = false
+      _ = summarizeSend.startCompactThenQueue(
+        sessionId: id,
+        content: content,
+        comments: marker,
+        using: host.client
+      ) { [weak self] queuedId in
+        guard let self else { return }
+        self.recordQueued(queuedId, text: rawText, taken: taken)
+        self.suggestionState.endSend(hold, failed: false)
+      } onFailure: { [weak self] error in
+        guard let self else { return }
+        self.suggestionState.endSend(hold, failed: true)
+        self.putBack(taken, because: error.underlying)
+        if error.stage == .compact, self.session?.usage?.cache == cacheAtSend {
+          self.summarizeBeforeSend = true
+        }
+      }
+      return
+    }
+
+    let text: String
+    let onSendFailure: (() -> Void)?
+    if case .prependInstruction(let prefixed) = summarizeAction {
+      text = prefixed
+      summarizeBeforeSend = false
+      onSendFailure = { [weak self] in
+        guard let self, self.session?.usage?.cache == cacheAtSend else { return }
+        self.summarizeBeforeSend = true
+      }
+    } else {
+      text = rawText
+      summarizeBeforeSend = false
+      onSendFailure = nil
+    }
+
     var taken = take()
     let refs = taken.attachments.content
     let commented = taken.comments
@@ -1206,61 +1310,7 @@ final class SessionModel {
     }
     let message = Self.commentedMessage(commented, text)
     let content: [UserContent] = (message.isEmpty ? [] : [.text(message)]) + refs
-    if !commented.isEmpty, switchingTo == nil {
-      let marker = PassageComment.queuedMarker(commented, text: text)
-      if session.isActivelyRunning {
-        let effectiveMode = (runningMode ?? RunningSendMode.current()).effectiveMode(supportsSteering: supportsSteering)
-        if effectiveMode == .steer {
-          queueAndSteer(taken, text: text, content: content, comments: marker)
-        } else {
-          send(taken) {
-            let queuedId = try await self.host.client.queue(self.id, content: content, comments: marker)
-            self.recordQueued(queuedId, text: text, taken: taken)
-          }
-        }
-      } else {
-        let optimisticId = appendOptimistic(content: content)
-        let hold = suggestionState.beginSend(current: session.suggestion)
-        Task {
-          do {
-            let queuedId = try await self.host.client.queue(self.id, content: content, comments: marker)
-            self.recordQueued(queuedId, text: text, taken: taken)
-            self.suggestionState.endSend(hold, failed: false)
-            if queuedId != nil { self.rollbackOptimistic(optimisticId) }
-          } catch {
-            self.suggestionState.endSend(hold, failed: true)
-            self.rollbackOptimistic(optimisticId)
-            self.putBack(taken, because: error)
-          }
-        }
-      }
-    } else if session.isActivelyRunning {
-      let effectiveMode = (runningMode ?? RunningSendMode.current()).effectiveMode(supportsSteering: supportsSteering)
-      if effectiveMode == .steer {
-        queueAndSteer(taken, text: text, content: content)
-      } else {
-        send(taken) {
-          let queuedId = try await self.host.client.queue(self.id, content: content)
-          self.recordQueued(queuedId, text: text, taken: taken)
-        }
-      }
-    } else if session.isWaitingBackground {
-      // 后台任务空闲等待态下，追问直接通过 `sessions.queue` 投递为新回合（与桌面端一致）。
-      let optimisticId = appendOptimistic(content: content)
-      let hold = suggestionState.beginSend(current: session.suggestion)
-      Task {
-        do {
-          let queuedId = try await self.host.client.queue(self.id, content: content)
-          self.recordQueued(queuedId, text: text, taken: taken)
-          self.suggestionState.endSend(hold, failed: false)
-          if queuedId != nil { self.rollbackOptimistic(optimisticId) }
-        } catch {
-          self.suggestionState.endSend(hold, failed: true)
-          self.rollbackOptimistic(optimisticId)
-          self.putBack(taken, because: error)
-        }
-      }
-    } else if let agent = switchingTo {
+    if let agent = switchingTo, !forceQueue, !session.isActivelyRunning, !session.isWaitingBackground {
       let options = switchOptions
       let summarize = switchSummarize
       let provider: SessionProviderArg? =
@@ -1281,7 +1331,44 @@ final class SessionModel {
         try await self.host.client.switchAgent(
           self.id, agentId: agent, content: content, options: options, summarize: summarize, provider: provider)
       }
-    } else {
+      return
+    }
+
+    let marker = switchingTo == nil ? PassageComment.queuedMarker(commented, text: text) : nil
+    let route = ComposerSendRoute.resolve(
+      isActivelyRunning: session.isActivelyRunning,
+      isWaitingBackground: session.isWaitingBackground,
+      hasComments: !commented.isEmpty && switchingTo == nil,
+      runningMode: runningMode ?? RunningSendMode.current(),
+      supportsSteering: supportsSteering,
+      forceQueue: forceQueue
+    )
+
+    switch route {
+    case .queueAndSteer:
+      queueAndSteer(taken, text: text, content: content, comments: marker)
+    case .queue(optimistic: false):
+      send(taken, onFailure: onSendFailure) {
+        let queuedId = try await self.host.client.queue(self.id, content: content, comments: marker)
+        self.recordQueued(queuedId, text: text, taken: taken)
+      }
+    case .queue(optimistic: true):
+      let optimisticId = appendOptimistic(content: content)
+      let hold = suggestionState.beginSend(current: session.suggestion)
+      Task {
+        do {
+          let queuedId = try await self.host.client.queue(self.id, content: content, comments: marker)
+          self.recordQueued(queuedId, text: text, taken: taken)
+          self.suggestionState.endSend(hold, failed: false)
+          if queuedId != nil { self.rollbackOptimistic(optimisticId) }
+        } catch {
+          self.suggestionState.endSend(hold, failed: true)
+          self.rollbackOptimistic(optimisticId)
+          self.putBack(taken, because: error)
+          onSendFailure?()
+        }
+      }
+    case .prompt:
       let optimisticId = appendOptimistic(content: content)
       let hold = suggestionState.beginSend(current: session.suggestion)
       Task {
@@ -1292,6 +1379,7 @@ final class SessionModel {
           self.suggestionState.endSend(hold, failed: true)
           self.rollbackOptimistic(optimisticId)
           self.putBack(taken, because: error)
+          onSendFailure?()
         }
       }
     }

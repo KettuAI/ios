@@ -42,8 +42,6 @@ struct ComposerArea: View {
   @State private var history: InputHistory?
   /// The expired cache's pop was closed, or the message it warned about went.
   @State private var cachePopDismissed = false
-  /// When enabled from the expired-cache pop, compacts the conversation before sending the draft.
-  @State private var summarizeBeforeSend = false
   @State private var historyOpen = false
   /// The model button's press that slides onto a row of the model menu.
   @State private var slide = ModelSlide()
@@ -399,6 +397,7 @@ struct ComposerArea: View {
       queueOpen = false
       slashPopover = SlashPopoverState()
       completedSlash = nil
+      cachePopDismissed = false
     }
     .animation(.easeOut(duration: 0.22), value: model.switchingTo)
     .animation(.easeOut(duration: 0.22), value: historyOpen)
@@ -447,9 +446,12 @@ struct ComposerArea: View {
         CacheExpiredPop(
           tokens: cacheSnapshot.cachedContextTokens,
           estimate: cacheSnapshot.expiry?.estimate ?? false,
-          summarizeFirst: $summarizeBeforeSend
+          summarizeFirst: $model.summarizeBeforeSend
         ) {
-          withAnimation(.easeOut(duration: 0.18)) { cachePopDismissed = true }
+          withAnimation(.easeOut(duration: 0.18)) {
+            cachePopDismissed = true
+            model.summarizeBeforeSend = false
+          }
         }
         .alignmentGuide(.top) { $0[.bottom] + 8 }
         .transition(.opacity.combined(with: .move(edge: .bottom)))
@@ -458,7 +460,6 @@ struct ComposerArea: View {
     .animation(.easeOut(duration: 0.2), value: cachePopShown)
     .onChange(of: session.usage?.cache) {
       cachePopDismissed = false
-      summarizeBeforeSend = false
     }
     .coordinateSpace(.named(ComposerCard.space))
     .onGeometryChange(for: CGRect.self) {
@@ -673,23 +674,13 @@ struct ComposerArea: View {
 
   /// Sends the current draft, compacting first when `Summarize first` is active on an expired cache.
   private func sendCurrentDraft() {
-    let shouldSummarize = summarizeBeforeSend && cachePopShown && model.switchingTo == nil && !running
-    summarizeBeforeSend = false
-    if shouldSummarize {
-      let hasCompact = commands.contains { $0.name == "compact" }
-      if hasCompact {
-        Task {
-          _ = try? await model.host.client.queue(model.id, content: [.text("/compact")])
-          model.send(runningMode: .queue)
-        }
-        return
-      }
-      let trimmed = model.draft.trimmingCharacters(in: .whitespacesAndNewlines)
-      if !trimmed.isEmpty {
-        model.draft = "First summarize the earlier conversation concisely, then handle this request:\n\n" + trimmed
-      }
-    }
-    model.send(runningMode: runningSendMode)
+    let shouldSummarize = model.summarizeBeforeSend && cacheExpiredEligible && model.switchingTo == nil && !running
+    let hasCompact = ComposerSummarizeFirst.supportsCompactCommand(commands)
+    model.send(
+      runningMode: runningSendMode,
+      summarizeFirst: shouldSummarize,
+      hasCompactCommand: hasCompact
+    )
   }
 
   /// Resolved state for the primary action button and separate Stop button.
@@ -1266,16 +1257,22 @@ struct ComposerArea: View {
     moveCaret = (history.draft as NSString).length
   }
 
-  /// Once the prompt cache has expired, typing a message brings a pop over the composer that says
-  /// what the next message costs; it never stands in the way of Send.
-  private var cachePopShown: Bool {
-    // A failure says its own pop in the same place.
-    guard !cachePopDismissed, !running, !model.draft.isEmpty, model.actionFailure == nil,
+  /// Whether the session currently has an expired prompt cache eligible for Summarize-first
+  /// handling, independent of whether `FailurePop` temporarily occupies the overlay slot.
+  private var cacheExpiredEligible: Bool {
+    guard !cachePopDismissed, !running, !model.draft.isEmpty,
       let expiry = cacheSnapshot.expiry, !expiry.estimate
     else {
       return false
     }
     return expiry.phase(now: Date.now.timeIntervalSince1970 * 1000) == .expired
+  }
+
+  /// Once the prompt cache has expired, typing a message brings a pop over the composer that says
+  /// what the next message costs; it never stands in the way of Send.
+  private var cachePopShown: Bool {
+    // A failure says its own pop in the same place.
+    cacheExpiredEligible && model.actionFailure == nil
   }
 
   /// Next-message suggestion shown in the empty box when the session is idle and nothing else
