@@ -230,3 +230,104 @@ public struct BotFirstMessageState: Equatable, Sendable {
     return true
   }
 }
+
+/// Pure resolution of the active `BotChat`, target chat ID, default-chat status, and displayed
+/// session ID for `BotChatView`.
+///
+/// Protects newly started empty Bot chats against two races that could hide or replace the
+/// empty-chat composer:
+/// 1. Explicit non-`"main"` chat IDs temporarily absent from a stale `BotView` snapshot stay on
+///    their own empty target instead of silently falling back to `bot.defaultChat`.
+/// 2. Explicit empty multi-chat records (`kind != .main`, or a `mainSessionId` already owned by an
+///    archived or different chat) never inherit a stale `bot.mainSessionId`.
+public struct BotChatResolution: Equatable, Sendable {
+  /// The resolved `BotChat` from `bot.allChats`, or `nil` when an explicit non-`"main"` chat ID
+  /// is pending snapshot catch-up.
+  public let chat: BotChat?
+  /// Effective chat ID used for `BotFirstMessageTarget` and `bots.sendChat`.
+  public let effectiveChatId: String
+  /// Whether this resolved chat is the Bot's current default chat.
+  public let isDefaultChat: Bool
+  /// Session ID to present in `SessionScreen`, or `nil` when the empty-chat composer must show.
+  public let sessionId: String?
+
+  public init(
+    chat: BotChat?,
+    effectiveChatId: String,
+    isDefaultChat: Bool,
+    sessionId: String?
+  ) {
+    self.chat = chat
+    self.effectiveChatId = effectiveChatId
+    self.isDefaultChat = isDefaultChat
+    self.sessionId = sessionId
+  }
+
+  public static func resolve(
+    bot: BotView,
+    hostId: String,
+    requestedChatId: String,
+    allowDefaultFallback: Bool,
+    firstSendState: BotFirstMessageState
+  ) -> BotChatResolution {
+    let exactChat = bot.chat(id: requestedChatId)
+    let canFallBackToDefault =
+      requestedChatId.isEmpty || requestedChatId == "main" || allowDefaultFallback
+    let resolvedChat: BotChat? =
+      if let exactChat {
+        exactChat
+      } else if canFallBackToDefault {
+        bot.defaultChat ?? bot.allChats.first
+      } else {
+        nil
+      }
+
+    let effectiveChatId = resolvedChat?.id ?? requestedChatId
+    let isDefaultChat: Bool =
+      if let resolvedChat {
+        bot.isDefaultChat(resolvedChat)
+      } else if canFallBackToDefault {
+        requestedChatId == (bot.defaultChat?.id ?? "main")
+      } else {
+        false
+      }
+
+    let target = BotFirstMessageTarget(hostId: hostId, botId: bot.id, chatId: effectiveChatId)
+    let legacyMainSessionId = Self.legacyFallbackMainSessionId(
+      bot: bot,
+      resolvedChat: resolvedChat,
+      isDefaultChat: isDefaultChat
+    )
+    let sessionId = firstSendState.resolvedSessionId(
+      chatSessionId: resolvedChat?.sessionId,
+      isDefaultChat: isDefaultChat,
+      mainSessionId: legacyMainSessionId,
+      for: target
+    )
+
+    return BotChatResolution(
+      chat: resolvedChat,
+      effectiveChatId: effectiveChatId,
+      isDefaultChat: isDefaultChat,
+      sessionId: sessionId
+    )
+  }
+
+  /// Permits `bot.mainSessionId` as a fallback only for legacy pre-multi-chat payloads or an
+  /// unassigned `kind == .main` default slot whose `mainSessionId` is not owned by another chat.
+  private static func legacyFallbackMainSessionId(
+    bot: BotView,
+    resolvedChat: BotChat?,
+    isDefaultChat: Bool
+  ) -> String? {
+    guard isDefaultChat else { return nil }
+    let rawChats = bot.chats ?? []
+    guard let legacyMain = bot.legacyUnassignedMainSessionId(in: rawChats) else { return nil }
+    if let resolvedChat {
+      // Explicit `.user` or `.channel` empty chats (such as chats returned by `bots.newChat`)
+      // must never inherit `bot.mainSessionId`, even when they are the Bot's default chat.
+      guard resolvedChat.kind == .main else { return nil }
+    }
+    return legacyMain
+  }
+}
