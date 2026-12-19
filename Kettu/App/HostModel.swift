@@ -495,8 +495,12 @@ final class HostModel: Identifiable {
     drafts?.draft(sessionId, on: id)
   }
 
-  func keepDraft(_ draft: SessionDraft, for sessionId: String) {
-    drafts?.save(draft, for: sessionId, on: id)
+  func keepDraft(_ draft: SessionDraft, for sessionId: String, immediate: Bool = false) {
+    drafts?.save(draft, for: sessionId, on: id, immediate: immediate)
+  }
+
+  func saveAndFlushDraft(_ draft: SessionDraft, for sessionId: String) async {
+    await drafts?.saveAndFlush(draft, for: sessionId, on: id)
   }
 
   /// Removes the records of a message that will not go, now or once the host is back.
