@@ -773,7 +773,12 @@ final class HostModel: Identifiable {
   }
 
   func setForeground(_ foreground: Bool) {
-    if foreground { followers.values.forEach { $0.yield(.foreground) } }
+    if foreground {
+      if MediaLoading.invalidateHost(hostId: id, minInterval: .seconds(5)) {
+        sessionModels.values.forEach { $0.bumpMediaGeneration() }
+      }
+      followers.values.forEach { $0.yield(.foreground) }
+    }
     references.setForeground(foreground)
     guard let remote else { return }
     Task { await remote.setForeground(foreground) }
@@ -1847,10 +1852,15 @@ final class HostModel: Identifiable {
           browserTabs.clear()
           clearSshLeases()
           client.invalidateArtifactLists()
+          MediaLoading.invalidateHost(hostId: id)
+          sessionModels.values.forEach { $0.bumpMediaGeneration() }
           botScreens.reconnected()
           deviceListWatcher.reconnected()
           clearUnreadForVisibleBots()
         } else {
+          if MediaLoading.invalidateHost(hostId: id, minInterval: .seconds(5)) {
+            sessionModels.values.forEach { $0.bumpMediaGeneration() }
+          }
           botScreens.resumed()
           deviceListWatcher.resumed()
           clearUnreadForVisibleBots()
@@ -1994,6 +2004,7 @@ final class HostModel: Identifiable {
         case .sessionRemoved(let sessionId, _):
           viewers[sessionId] = nil
           browserTabs.forget(sessionId)
+          MediaLoading.forgetSession(hostId: id, sessionId: sessionId)
         case .botTargetsChanged:
           Task { await self.refreshBotTargets() }
         default: break
