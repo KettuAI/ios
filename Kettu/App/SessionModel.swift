@@ -984,9 +984,16 @@ final class SessionModel {
     }
   }
 
-  /// Empties the box for a message.
-  private func take() -> Taken {
-    let taken = Taken(draft: draft, attachments: attachments.take(), comments: comments)
+  /// Empties the box for a message, keeping unsent tray attachments when `attachmentDisposition`
+  /// is `.preserveTrayAttachments`.
+  private func take(
+    attachmentDisposition: PermissionDenyAttachmentDisposition = .takeAll
+  ) -> Taken {
+    let taken = Taken(
+      draft: draft,
+      attachments: attachments.take(disposition: attachmentDisposition),
+      comments: comments
+    )
     draft = ""
     comments = []
     return taken
@@ -994,9 +1001,11 @@ final class SessionModel {
 
   /// Puts back a message that did not go, ahead of anything written since, and says why.
   private func putBack(_ taken: Taken, because error: any Error) {
-    draft = draft.isEmpty ? taken.draft : "\(taken.draft)\n\(draft)"
     attachments.putBack(taken.attachments)
     comments = taken.comments + comments
+    if !taken.draft.isEmpty {
+      draft = draft.isEmpty ? taken.draft : "\(taken.draft)\n\(draft)"
+    }
     if let picked = taken.switchTo, switchingTo == nil {
       switchingTo = picked.agentId
       switchOptions = picked.options
@@ -1339,28 +1348,44 @@ final class SessionModel {
   }
 
   /// Denies the request in the dock with the draft as what to do instead: the denial first, then
-  /// the words, sent into the turn the denial lets go on. An option that takes a note carries them.
+  /// the words, sent into the turn the denial lets go on. An option that takes a note carries the
+  /// text directly while preserving any unsent tray attachments in the composer.
   func deny(_ tool: ToolEntry) {
-    guard let permission = tool.permission else { return }
-    let deny =
-      permission.options.first { $0.kind == .rejectOnce } ?? permission.options.first { $0.kind == .rejectAlways }
-    guard let deny, let drafted = takeDraft() else { return }
+    guard canSend, let permission = tool.permission else { return }
+    guard
+      let plan = PermissionDenyPlan.resolve(
+        permission: permission,
+        draftText: draft,
+        comments: comments,
+        hasAttachments: !attachments.isEmpty || !attachments.surfaces.isEmpty
+      ),
+      let drafted = takeDraft(attachmentDisposition: plan.attachmentDisposition)
+    else { return }
     let content = drafted.content
     let marker = drafted.marker
     let snapshot = drafted.taken.queuedSnapshot(text: drafted.text)
-    let note = deny.note == true ? content.plainText : nil
+    let unusedMentionRecords = PermissionDenyPlan.unsentMentionRecordIdsToCleanUp(
+      disposition: plan.attachmentDisposition,
+      takenRecords: drafted.taken.attachments.attachmentRecords
+    )
     send(drafted.taken) {
-      try await self.host.client.respondToPermission(
-        self.id, requestId: permission.requestId, optionId: deny.id, note: note)
-      if note == nil { try await self.steer(content, comments: marker, snapshot: snapshot) }
+      try await plan.execute(sessionId: self.id, using: self.host.client) {
+        try await self.steer(content, comments: marker, snapshot: snapshot)
+      }
+      if !unusedMentionRecords.isEmpty {
+        self.host.removeAttachments(unusedMentionRecords)
+      }
     }
   }
 
-  /// The draft, comments, and attachments as content, emptying the box; nil when it cannot go.
-  private func takeDraft() -> (taken: Taken, text: String, content: [UserContent], marker: QueuedComments?)? {
+  /// The draft, comments, and selected attachments as content, emptying the taken parts of the
+  /// box; nil when it cannot go.
+  private func takeDraft(
+    attachmentDisposition: PermissionDenyAttachmentDisposition = .takeAll
+  ) -> (taken: Taken, text: String, content: [UserContent], marker: QueuedComments?)? {
     let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
     guard canSend else { return nil }
-    let taken = take()
+    let taken = take(attachmentDisposition: attachmentDisposition)
     let message = Self.commentedMessage(taken.comments, text)
     let content: [UserContent] = (message.isEmpty ? [] : [.text(message)]) + taken.attachments.content
     let marker = PassageComment.queuedMarker(taken.comments, text: text)

@@ -78,6 +78,9 @@ final class DraftAttachments {
     /// The host's records it holds, to remove there when its message is dropped.
     var records: [String] { items.compactMap(\.record?.id) }
 
+    /// The full host attachment records held in this snapshot.
+    var attachmentRecords: [Attachment] { items.compactMap(\.record) }
+
     /// `@file` mention tokens keyed by host record id.
     var mentionsByRecordId: [String: String] {
       var result: [String: String] = [:]
@@ -114,18 +117,32 @@ final class DraftAttachments {
     }
   }
 
-  /// Empties the draft for a message, handing over what it held.
-  func take() -> Taken {
-    let taken = Taken(items: items, surfaces: surfaces)
-    items = []
-    surfaces = []
-    return taken
+  /// Takes attachments from the draft for a message according to `disposition`, keeping unsent
+  /// tray attachments in the composer when `disposition` is `.preserveTrayAttachments`.
+  func take(disposition: PermissionDenyAttachmentDisposition = .takeAll) -> Taken {
+    let (keptItems, takenItems) = PermissionDenyPlan.partitionAttachments(
+      items,
+      disposition: disposition,
+      isMention: { $0.mention != nil }
+    )
+    let takenSurfaces = surfaces
+    if !takenItems.isEmpty {
+      items = keptItems
+    }
+    if !takenSurfaces.isEmpty {
+      surfaces = []
+    }
+    return Taken(items: takenItems, surfaces: takenSurfaces)
   }
 
   /// Puts back what a message that did not go took, ahead of what was added since.
   func putBack(_ taken: Taken) {
-    items = taken.items + items.filter { item in !taken.items.contains { $0.id == item.id } }
-    surfaces = taken.surfaces + surfaces.filter { surface in !taken.surfaces.contains { $0.token == surface.token } }
+    if !taken.items.isEmpty {
+      items = taken.items + items.filter { item in !taken.items.contains { $0.id == item.id } }
+    }
+    if !taken.surfaces.isEmpty {
+      surfaces = taken.surfaces + surfaces.filter { surface in !taken.surfaces.contains { $0.token == surface.token } }
+    }
   }
 
   /// Prepends host-held attachments and surface references from a rewound or edited queued message
