@@ -51,6 +51,7 @@ struct ComposerArea: View {
   @Environment(\.menuSafeTop) private var menuSafeTop
 
   private var running: Bool { session.isActivelyRunning }
+  private var displayedQueue: [QueuedPrompt] { model.displayedQueue(for: session.queue) }
   private var steersByDefault: Bool {
     runningSendMode.effectiveMode(supportsSteering: model.supportsSteering) == .steer
   }
@@ -336,12 +337,12 @@ struct ComposerArea: View {
       } else if !running, let limit = RateLimitCard.resolve(model, session) {
         RateLimitCard(model: model, session: session, resolved: limit)
           .transition(.move(edge: .bottom).combined(with: .opacity))
-      } else if !session.queue.isEmpty {
+      } else if !displayedQueue.isEmpty {
         let canTuckUnderTray =
           model.held.isEmpty && !(isBotMainComposer && activeBotWorkRequest != nil)
         ComposerQueue(
           model: model,
-          queue: session.queue,
+          queue: displayedQueue,
           paused: session.queuePaused,
           running: running,
           open: $queueOpen,
@@ -689,7 +690,7 @@ struct ComposerArea: View {
       ComposerControlsInput(
         status: session.status,
         waitingBackground: session.waitingBackground == true,
-        queue: session.queue,
+        queue: displayedQueue,
         queuePaused: session.queuePaused,
         hasDraftContent: model.hasDraftContent,
         canSendDraft: model.canSend,
