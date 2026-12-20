@@ -8852,6 +8852,26 @@
         }
       }
     },
+    "4–16 letters or numbers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "4–16 位字母或数字"
+          }
+        }
+      }
+    },
+    "4–16 letters or numbers, case-insensitive.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "支持 4–16 位字母或数字，不区分大小写。"
+          }
+        }
+      }
+    },
     "5 hours": {
       "localizations": {
         "zh-Hans": {
@@ -26832,6 +26852,16 @@
         }
       }
     },
+    "Edit access code": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改访问码"
+          }
+        }
+      }
+    },
     "Edit Bot": {
       "localizations": {
         "zh-Hans": {
@@ -36930,6 +36960,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "最近 %@"
+          }
+        }
+      }
+    },
+    "Leave blank for a random 4-character code, or enter 4–16 letters or numbers.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留空将随机生成 4 位访问码，或输入 4–16 位字母或数字。"
+          }
+        }
+      }
+    },
+    "Leave blank for random": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留空则随机生成"
           }
         }
       }
@@ -51644,6 +51694,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "读 %1$@ · 写 %2$@"
+          }
+        }
+      }
+    },
+    "Random": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随机生成"
+          }
+        }
+      }
+    },
+    "Regenerate": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "随机生成"
           }
         }
       }
@@ -72136,6 +72206,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用 %@ 协助处理这个项目"
+          }
+        }
+      }
+    },
+    "Use 4–16 letters (A–Z) and numbers (0–9).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 4–16 位英文字母或数字。"
           }
         }
       }
