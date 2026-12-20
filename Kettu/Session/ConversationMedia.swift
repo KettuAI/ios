@@ -563,13 +563,23 @@ struct SentAttachments: View {
     return decoded
   }
 
+  private static func tileIcon(for attachment: Attachment) -> ImageResource {
+    if attachment.type == "image" { return .image }
+    if attachment.mimeType?.lowercased().hasPrefix("video/") == true
+      || PhotoLibraryAttachment.isVideoFileName(attachment.name)
+    {
+      return .video
+    }
+    return .doc
+  }
+
   private func tile(_ attachment: Attachment) -> some View {
     Group {
       if let thumb = Self.cachedThumb(id: attachment.id, dataURL: attachment.thumb) {
         Image(uiImage: thumb).resizable().scaledToFill()
       } else {
         VStack(spacing: 4) {
-          Image(icon: attachment.type == "image" ? .image : .doc).font(Typography.icon(20))
+          Image(icon: Self.tileIcon(for: attachment)).font(Typography.icon(20))
             .accessibilityHidden(true).foregroundStyle(Palette.iconInk)
           Text(attachment.name)
             .font(.caption2)
