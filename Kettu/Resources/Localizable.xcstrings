@@ -85465,6 +85465,26 @@
           }
         }
       }
+    },
+    "This video can't be read.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取此视频。"
+          }
+        }
+      }
+    },
+    "Video %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "视频 %lld"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

@@ -1,3 +1,4 @@
+import AVFoundation
 import KettuKit
 import Observation
 import SwiftUI
@@ -290,26 +291,76 @@ final class DraftAttachments {
     }
   }
 
-  /// Adds a file from Files under its own name: a picture as a picture, text as text, and any
-  /// other file as a file, which the host keeps and gives the agent a link to.
-  func attachFile(_ url: URL) {
+  /// Adds a file from Files or a staged temporary export under its own name: a picture as a
+  /// picture, text as text, and any other file (including video) as a file, which the host keeps
+  /// and gives the agent a link to. When `cleanupDirectory` is set, that temporary directory is
+  /// removed once reading finishes or fails.
+  func attachFile(_ url: URL, cleanupDirectory: URL? = nil) {
     let name = url.lastPathComponent
     let picture = UTType(filenameExtension: url.pathExtension)?.conforms(to: .image) == true
-    let tile = DraftAttachment(name: name, kind: picture ? .image : .file)
+    let video = !picture && PhotoLibraryAttachment.isVideoFileName(name)
+    let tile = DraftAttachment(name: name, kind: picture ? .image : (video ? .video : .file))
+    items.append(tile)
+    Task {
+      defer {
+        if let cleanupDirectory {
+          try? FileManager.default.removeItem(at: cleanupDirectory)
+        }
+      }
+      await uploadFile(
+        tileId: tile.id,
+        url: url,
+        name: name,
+        picture: picture,
+        video: video,
+        cleanupDirectory: cleanupDirectory
+      )
+    }
+  }
+
+  /// Adds a video picked from the photo library, showing an `.adding` tile while Photos exports it
+  /// to a temporary file, then routing the staged URL through the same size-checked upload pipeline
+  /// as `attachFile(_:)` and removing its temporary directory once read or failed.
+  func attachVideo(
+    contentTypes: [UTType],
+    _ load: @escaping @Sendable (_ fallbackBaseName: String) async throws -> PhotoLibraryVideoOutcome
+  ) {
+    let fallbackBaseName = String(localized: "Video \(nextVideoNumber)")
+    let placeholderName = PhotoLibraryAttachment.defaultVideoFileName(
+      baseName: fallbackBaseName,
+      contentTypes: contentTypes
+    )
+    let tile = DraftAttachment(name: placeholderName, kind: .video)
     items.append(tile)
     Task {
       do {
-        let data = try await Task.detached(priority: .userInitiated) {
-          let scoped = url.startAccessingSecurityScopedResource()
-          defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-          return try Data(contentsOf: url)
-        }.value
-        if picture { return await addImage(tile.id, data, name: name) }
-        guard data.count <= ByteStreams.maxUpload else { return fail(tile.id, message: RemoteChannel.tooLarge) }
-        guard let host else { return }
-        let mimeType = AttachmentFile.mimeType(data, name: name)
-        let record = try await host.client.addAttachment(bytes: data, mimeType: mimeType, name: name, thumb: nil)
-        added(tile.id, record)
+        let outcome = try await load(fallbackBaseName)
+        switch outcome {
+        case .staged(let staged):
+          defer { staged.cleanup() }
+          guard items.contains(where: { $0.id == tile.id }) else { return }
+          let name = staged.url.lastPathComponent
+          update(tile.id) { $0.name = name }
+          await uploadFile(
+            tileId: tile.id,
+            url: staged.url,
+            name: name,
+            picture: false,
+            video: true,
+            cleanupDirectory: staged.directory
+          )
+        case .tooLarge(let fileName, _):
+          if !fileName.isEmpty {
+            update(tile.id) { $0.name = fileName }
+          }
+          fail(tile.id, message: RemoteChannel.tooLarge)
+        case .unreadable:
+          fail(tile.id, message: String(localized: "This video can't be read."))
+        case .failed(let message):
+          fail(tile.id, message: message)
+        }
+      } catch is CancellationError {
+        remove(tile.id)
       } catch {
         fail(tile.id, error)
       }
@@ -408,6 +459,16 @@ final class DraftAttachments {
   /// One past the highest "Image N" the draft holds.
   private var nextImageNumber: Int { nextNumber(of: "Image") }
 
+  /// One past the highest "Video N.<ext>" the draft holds.
+  private var nextVideoNumber: Int {
+    let numbers = items.compactMap { tile -> Int? in
+      let base = (tile.name as NSString).deletingPathExtension
+      guard let last = base.split(separator: " ").last, let number = Int(last) else { return nil }
+      return base == String(localized: "Video \(number)") ? number : nil
+    }
+    return (numbers.max() ?? 0) + 1
+  }
+
   /// One past the highest "Image N" or "Pasted text N" the draft holds.
   private func nextNumber(of kind: String) -> Int {
     let numbers = items.compactMap { tile -> Int? in
@@ -416,6 +477,72 @@ final class DraftAttachments {
       return tile.name == name ? number : nil
     }
     return (numbers.max() ?? 0) + 1
+  }
+
+  /// Reads a file from disk with size pre-checking (and bounded bytes for non-images), extracts a
+  /// best-effort first-frame thumbnail for videos, and uploads it to the host.
+  private func uploadFile(
+    tileId: UUID,
+    url: URL,
+    name: String,
+    picture: Bool,
+    video: Bool,
+    cleanupDirectory: URL?
+  ) async {
+    do {
+      if picture {
+        let data = try await Task.detached(priority: .userInitiated) {
+          defer {
+            if let cleanupDirectory {
+              try? FileManager.default.removeItem(at: cleanupDirectory)
+            }
+          }
+          let scoped = url.startAccessingSecurityScopedResource()
+          defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+          return try Data(contentsOf: url)
+        }.value
+        return await addImage(tileId, data, name: name)
+      }
+
+      let loaded = try await Task.detached(priority: .userInitiated) {
+        defer {
+          if let cleanupDirectory {
+            try? FileManager.default.removeItem(at: cleanupDirectory)
+          }
+        }
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let data = try AttachmentFile.readBoundedBytes(at: url, maxBytes: ByteStreams.maxUpload)
+        let thumb = video ? await Self.videoThumbnail(at: url) : nil
+        return (data, thumb)
+      }.value
+
+      guard items.contains(where: { $0.id == tileId }) else { return }
+      if let thumb = loaded.1 {
+        update(tileId) { $0.thumb = thumb }
+      }
+      guard let host else { return }
+      let mimeType = AttachmentFile.mimeType(loaded.0, name: name)
+      let record = try await host.client.addAttachment(bytes: loaded.0, mimeType: mimeType, name: name, thumb: nil)
+      added(tileId, record)
+    } catch AttachmentFile.ReadFailure.tooLarge {
+      fail(tileId, message: RemoteChannel.tooLarge)
+    } catch {
+      fail(tileId, error)
+    }
+  }
+
+  /// Extracts a small upright first frame for a local video file; returns `nil` on any failure.
+  private nonisolated static func videoThumbnail(at url: URL) async -> UIImage? {
+    let asset = AVURLAsset(url: url)
+    let generator = AVAssetImageGenerator(asset: asset)
+    generator.appliesPreferredTrackTransform = true
+    generator.maximumSize = CGSize(
+      width: AttachmentLimits.thumbSide,
+      height: AttachmentLimits.thumbSide
+    )
+    guard let frame = try? await generator.image(at: .zero).image else { return nil }
+    return UIImage(cgImage: frame)
   }
 
   /// Scaled and thumbnailed as the desktop does, then uploaded.
@@ -459,15 +586,22 @@ final class DraftAttachments {
 /// refused with why.
 struct DraftAttachment: Identifiable {
   enum Kind {
-    case image, file, folder, text
+    case image, video, file, folder, text
 
-    /// The kind of an attachment the host holds, by its `type`.
-    init(_ type: String) {
+    /// The kind of an attachment the host holds, by its `type` and metadata.
+    init(_ type: String, name: String = "", mimeType: String? = nil) {
       switch type {
       case "image": self = .image
       case "folder": self = .folder
       case "text": self = .text
-      default: self = .file
+      default:
+        if mimeType?.lowercased().hasPrefix("video/") == true
+          || PhotoLibraryAttachment.isVideoFileName(name)
+        {
+          self = .video
+        } else {
+          self = .file
+        }
       }
     }
   }
@@ -504,7 +638,7 @@ struct DraftAttachment: Identifiable {
 
   /// A ready tile restored from a host attachment record (for example after Edit from here or Put back).
   init(record: Attachment) {
-    self.init(name: record.name, kind: Kind(record.type))
+    self.init(name: record.name, kind: Kind(record.type, name: record.name, mimeType: record.mimeType))
     thumb = Self.image(dataURL: record.thumb)
     status = .ready(record)
   }
@@ -532,6 +666,8 @@ struct DraftAttachment: Identifiable {
     switch error {
     case let error as HostRequestError where error.code == "busy":
       String(localized: "Too many files are uploading at once. Remove this one and add it again.")
+    case AttachmentFile.ReadFailure.tooLarge:
+      RemoteChannel.tooLarge
     case AttachmentImage.Failure.tooLarge:
       String(localized: "This picture is too large to send, even scaled down.")
     case AttachmentImage.Failure.unreadable:
