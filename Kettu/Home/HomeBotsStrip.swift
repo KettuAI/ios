@@ -20,6 +20,7 @@ struct HomeBotsStrip: View {
   /// Optional override for selecting a Bot (e.g. iPad sidebar opening a Bot beside the sidebar).
   var onOpenBot: ((BotRef) -> Void)?
   @Environment(AppModel.self) private var app
+  @Environment(\.scenePhase) private var scenePhase
   @AppStorage(HomeBotOrder.key) private var saved = ""
   @AppStorage(HomeBotsStripStorage.collapsedKey) private var collapsed = false
   @State private var idleCleanupOpen = false
@@ -60,8 +61,14 @@ struct HomeBotsStrip: View {
               of: [UTType.plainText],
               delegate: BotStripContainerDropDelegate(session: drag)
             )
+            .modifier(BotDropLifecycleObserver(session: drag))
           }
           .scrollIndicators(.hidden)
+          .onScrollPhaseChange { _, newPhase in
+            if newPhase != .idle {
+              drag.scrollDidBegin()
+            }
+          }
 
           if !idleBots.isEmpty {
             idleBanner(idleBots)
@@ -70,6 +77,9 @@ struct HomeBotsStrip: View {
       }
       .onChange(of: collapsed) { drag.end() }
       .onChange(of: hosts.map(\.id)) { drag.end() }
+      .onChange(of: bots.map(\.id)) { _, ids in drag.reconcileVisibleBots(ids) }
+      .onChange(of: idleCleanupOpen) { _, open in if open { drag.end() } }
+      .onChange(of: scenePhase) { _, phase in drag.scenePhaseChanged(isActive: phase == .active) }
       .onDisappear { drag.end() }
       .sheet(isPresented: $idleCleanupOpen) {
         HomeBotsStripIdleSheet(items: idleBots)
@@ -225,11 +235,14 @@ struct HomeBotsStrip: View {
           HomeBotsStripTile(item: item, showCornerOS: several)
             .padding(6)
         }
+        .modifier(BotDragLifecycleObserver(session: drag))
         .contextMenu {
           menu(item)
         } preview: {
           HomeBotsStripPeek(item: item)
             .environment(app)
+            .onAppear { drag.contextMenuDidAppear() }
+            .onDisappear { drag.contextMenuDidDisappear() }
         }
         .onDrop(
           of: [UTType.plainText],
@@ -247,6 +260,8 @@ struct HomeBotsStrip: View {
         } preview: {
           HomeBotsStripPeek(item: item)
             .environment(app)
+            .onAppear { drag.contextMenuDidAppear() }
+            .onDisappear { drag.contextMenuDidDisappear() }
         }
     }
   }
@@ -255,18 +270,21 @@ struct HomeBotsStrip: View {
     let live = item.host.state.isConnected
     Section {
       Button {
+        drag.end()
         let ref = BotRef(hostId: item.host.id, botId: item.bot.id)
         if let onOpenBot { onOpenBot(ref) } else { app.open(ref) }
       } label: {
         Label("Open Bot", image: .chat)
       }
       Button {
+        drag.end()
         startNewChat(for: item)
       } label: {
         Label("New chat", image: .newSession)
       }
       .disabled(!live)
       Button {
+        drag.end()
         app.open(.botPanel(BotPanelRoute(hostId: item.host.id, botId: item.bot.id, tab: .tasks)))
       } label: {
         Label("Tasks", image: .taskDaily)
@@ -274,12 +292,14 @@ struct HomeBotsStrip: View {
     }
     Section {
       Button {
+        drag.end()
         item.host.setBotPaused(item.bot.id, paused: !item.bot.paused)
       } label: {
         Label(item.bot.paused ? "Resume" : "Pause", image: item.bot.paused ? .play : .pause)
       }
       .disabled(!live)
       Button {
+        drag.end()
         app.open(.botSettings(BotSettingsRoute(hostId: item.host.id, botId: item.bot.id, tab: .brain)))
       } label: {
         Label("Bot settings", image: .settings)
@@ -358,52 +378,197 @@ struct HomeBotsStrip: View {
   }
 }
 
-/// Shared drag-and-drop session state for horizontal Bot strips so active slot, drop target,
-/// anti-jitter swap cooldown, and cancel/drop-outside cleanup stay synchronized.
+/// Shared drag-and-drop session controller for horizontal Bot strips so active slot, drop target,
+/// anti-jitter swap cooldown, and drag end/cancel/scene-lifecycle cleanup stay synchronized without
+/// relying solely on `NSItemProvider.deinit`.
 @Observable
 final class BotDragSession {
-  var draggingId: String?
-  var dropTargetId: String?
-  private var lastSwapTargetId: String?
-  private var lastSwapTime: TimeInterval = 0
+  /// Bot ID currently rendering the translucent dashed drag placeholder (`nil` until an actual
+  /// drag session activates, so long-press context menus never leave stuck placeholders).
+  private(set) var draggingId: String?
+  /// Currently highlighted target Bot ID during an active drag.
+  private(set) var dropTargetId: String?
+  @ObservationIgnored private var state = BotDragState()
+  @ObservationIgnored private var cleanupTask: Task<Void, Never>?
+
+  isolated deinit {
+    cleanupTask?.cancel()
+    cleanupTask = nil
+  }
+
+  /// Whether a local Bot drag (prepared or active) can be accepted by strip drop targets.
+  var canAcceptDrop: Bool { state.canAcceptDrop }
 
   func begin(_ botId: String) -> NSItemProvider {
-    draggingId = botId
-    dropTargetId = nil
-    lastSwapTargetId = nil
-    lastSwapTime = 0
-    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    let (token, transition) = state.begin(botId: botId)
+    apply(transition)
     return BotDragItemProvider(botId: botId) { [weak self] in
       Task { @MainActor [weak self] in
-        self?.endIfActive(botId)
+        self?.providerDidDeallocate(token: token)
       }
     }
   }
 
-  func recordSwap(to targetId: String, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
-    if lastSwapTargetId == targetId, now - lastSwapTime < 0.16 {
-      return false
-    }
-    lastSwapTargetId = targetId
-    lastSwapTime = now
-    return true
+  func dragSessionDidActivate() {
+    apply(state.markSessionActive())
   }
 
-  func endIfActive(_ botId: String) {
-    guard draggingId == botId else { return }
-    end()
+  func dropEnteredTile(_ targetId: String) -> String? {
+    let (movingBotId, transition) = state.dropEnteredTile(targetId)
+    apply(transition)
+    return movingBotId
+  }
+
+  func dropUpdatedTile(_ targetId: String) -> Bool {
+    let (accepted, transition) = state.dropUpdatedTile(targetId)
+    apply(transition)
+    return accepted
+  }
+
+  func dropExitedTile(_ targetId: String) {
+    apply(state.dropExitedTile(targetId))
+  }
+
+  func dropEnteredContainer() {
+    apply(state.dropEnteredContainer())
+  }
+
+  func dropUpdatedContainer() -> Bool {
+    let (accepted, transition) = state.dropUpdatedContainer()
+    apply(transition)
+    return accepted
+  }
+
+  func dropExitedContainer() {
+    apply(state.dropExitedContainer())
+  }
+
+  func performDrop() -> Bool {
+    let (handled, transition) = state.performDrop()
+    apply(transition)
+    return handled
+  }
+
+  func recordSwap(to targetId: String, now: TimeInterval = ProcessInfo.processInfo.systemUptime) -> Bool {
+    state.recordSwap(to: targetId, now: now)
+  }
+
+  func contextMenuDidAppear() {
+    apply(state.contextMenuDidAppear())
+  }
+
+  func contextMenuDidDisappear() {
+    apply(state.contextMenuDidDisappear())
+  }
+
+  func scrollDidBegin() {
+    apply(state.scrollDidBegin())
+  }
+
+  func scenePhaseChanged(isActive: Bool) {
+    apply(state.scenePhaseChanged(isActive: isActive))
+  }
+
+  func reconcileVisibleBots(_ visibleBotIds: [String]) {
+    apply(state.reconcileVisibleBots(visibleBotIds))
   }
 
   func end() {
-    draggingId = nil
-    dropTargetId = nil
-    lastSwapTargetId = nil
-    lastSwapTime = 0
+    apply(state.end())
+  }
+
+  private func providerDidDeallocate(token: BotDragState.Token) {
+    apply(state.providerDidDeallocate(token: token))
+  }
+
+  private func expire(token: BotDragState.Token) {
+    if state.activeToken == token {
+      cleanupTask = nil
+    }
+    apply(state.expire(token: token))
+  }
+
+  private func apply(_ transition: BotDragState.Transition) {
+    if transition.didActivateDrag {
+      UIImpactFeedbackGenerator(style: .light).impactOccurred()
+    }
+    let nextDragging = state.visibleDraggingId
+    if draggingId != nextDragging {
+      draggingId = nextDragging
+    }
+    let nextTarget = state.dropTargetId
+    if dropTargetId != nextTarget {
+      dropTargetId = nextTarget
+    }
+    switch transition.cleanup {
+    case .unchanged:
+      break
+    case .cancel:
+      cleanupTask?.cancel()
+      cleanupTask = nil
+    case .schedule(let token, let delay):
+      cleanupTask?.cancel()
+      cleanupTask = Task { [weak self] in
+        try? await Task.sleep(for: .seconds(delay))
+        guard !Task.isCancelled else { return }
+        self?.expire(token: token)
+      }
+    }
   }
 }
 
-/// Process-local drag item provider whose deallocation clears active drag state even when the
-/// user cancels the drag or drops outside the Bot strip.
+/// Observes SwiftUI drag session phase transitions on iOS 27+ so drag end/cancel clears state
+/// immediately even when a drag is cancelled or dropped outside the Bot strip.
+struct BotDragLifecycleObserver: ViewModifier {
+  let session: BotDragSession
+
+  func body(content: Content) -> some View {
+    if #available(iOS 27.0, *) {
+      content.onDragSessionUpdated { dragSession in
+        switch dragSession.phase {
+        case .initial:
+          break
+        case .active:
+          session.dragSessionDidActivate()
+        case .ending, .ended, .dataTransferCompleted:
+          session.end()
+        @unknown default:
+          break
+        }
+      }
+    } else {
+      content
+    }
+  }
+}
+
+/// Observes SwiftUI drop session lifecycle on iOS 27+ so exiting or ending a drop clears strip
+/// drag visuals promptly.
+struct BotDropLifecycleObserver: ViewModifier {
+  let session: BotDragSession
+
+  func body(content: Content) -> some View {
+    if #available(iOS 27.0, *) {
+      content.onDropSessionUpdated { dropSession in
+        switch dropSession.phase {
+        case .entering, .active:
+          break
+        case .exiting:
+          session.dropExitedContainer()
+        case .ended, .dataTransferCompleted:
+          session.end()
+        @unknown default:
+          break
+        }
+      }
+    } else {
+      content
+    }
+  }
+}
+
+/// Process-local drag item provider whose token-guarded deallocation acts as a secondary fallback
+/// cleanup if a drag ends outside the Bot strip.
 private nonisolated final class BotDragItemProvider: NSItemProvider, @unchecked Sendable {
   private let onEnd: @Sendable () -> Void
 
@@ -426,12 +591,11 @@ struct BotStripDropDelegate: DropDelegate {
   @Binding var saved: String
 
   func validateDrop(info: DropInfo) -> Bool {
-    session.draggingId != nil
+    session.canAcceptDrop
   }
 
   func dropEntered(info: DropInfo) {
-    guard let moving = session.draggingId, moving != targetId else { return }
-    session.dropTargetId = targetId
+    guard let moving = session.dropEnteredTile(targetId), moving != targetId else { return }
     guard session.recordSwap(to: targetId) else { return }
     // Re-evaluate against the latest saved order so rapid multi-tile drags never use a stale snapshot.
     let current = HomeBotOrder.ordered(allBots, saved: saved)
@@ -443,19 +607,15 @@ struct BotStripDropDelegate: DropDelegate {
   }
 
   func dropUpdated(info: DropInfo) -> DropProposal? {
-    DropProposal(operation: session.draggingId != nil ? .move : .cancel)
+    DropProposal(operation: session.dropUpdatedTile(targetId) ? .move : .cancel)
   }
 
   func dropExited(info: DropInfo) {
-    if session.dropTargetId == targetId {
-      session.dropTargetId = nil
-    }
+    session.dropExitedTile(targetId)
   }
 
   func performDrop(info: DropInfo) -> Bool {
-    guard session.draggingId != nil else { return false }
-    session.end()
-    return true
+    session.performDrop()
   }
 }
 
@@ -465,17 +625,23 @@ struct BotStripContainerDropDelegate: DropDelegate {
   let session: BotDragSession
 
   func validateDrop(info: DropInfo) -> Bool {
-    session.draggingId != nil
+    session.canAcceptDrop
+  }
+
+  func dropEntered(info: DropInfo) {
+    session.dropEnteredContainer()
   }
 
   func dropUpdated(info: DropInfo) -> DropProposal? {
-    DropProposal(operation: session.draggingId != nil ? .move : .cancel)
+    DropProposal(operation: session.dropUpdatedContainer() ? .move : .cancel)
+  }
+
+  func dropExited(info: DropInfo) {
+    session.dropExitedContainer()
   }
 
   func performDrop(info: DropInfo) -> Bool {
-    guard session.draggingId != nil else { return false }
-    session.end()
-    return true
+    session.performDrop()
   }
 }
 

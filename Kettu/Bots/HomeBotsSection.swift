@@ -75,6 +75,7 @@ struct HomeBotsSection: View {
   /// 从 Bot 长按菜单快捷进入首页排序编辑态。
   var onEditOrder: (() -> Void)?
   @Environment(AppModel.self) private var app
+  @Environment(\.scenePhase) private var scenePhase
   @AppStorage(HomeBotOrder.key) private var saved = ""
   @State private var idleCleanupOpen = false
   @State private var drag = BotDragSession()
@@ -106,8 +107,14 @@ struct HomeBotsSection: View {
             of: [UTType.plainText],
             delegate: BotStripContainerDropDelegate(session: drag)
           )
+          .modifier(BotDropLifecycleObserver(session: drag))
         }
         .scrollIndicators(.hidden)
+        .onScrollPhaseChange { _, newPhase in
+          if newPhase != .idle {
+            drag.scrollDidBegin()
+          }
+        }
 
         // 30 天无活跃且未挂载例行/渠道/Webhook 的闲置 Bot 轻提示条
         if !idleBots.isEmpty && !editing {
@@ -117,6 +124,9 @@ struct HomeBotsSection: View {
       .moveDisabled(true)
       .onChange(of: editing) { drag.end() }
       .onChange(of: hosts.map(\.id)) { drag.end() }
+      .onChange(of: bots.map(\.id)) { _, ids in drag.reconcileVisibleBots(ids) }
+      .onChange(of: idleCleanupOpen) { _, open in if open { drag.end() } }
+      .onChange(of: scenePhase) { _, phase in drag.scenePhaseChanged(isActive: phase == .active) }
       .onDisappear { drag.end() }
       .sheet(isPresented: $idleCleanupOpen) {
         IdleBotsCleanupSheet(items: idleBots)
@@ -262,6 +272,7 @@ struct HomeBotsSection: View {
         HomeBotTile(item: item, showHost: several, editing: false)
           .padding(6)
       }
+      .modifier(BotDragLifecycleObserver(session: drag))
       .onDrop(
         of: [UTType.plainText],
         delegate: BotStripDropDelegate(
