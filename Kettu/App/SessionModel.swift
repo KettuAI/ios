@@ -105,6 +105,8 @@ final class SessionModel {
   let queueEdit = QueueEditCoordinator()
   /// Coordinates two-step expired-cache Summarize-first sends (`/compact` + queued draft).
   let summarizeSend = SummarizeFirstCoordinator()
+  /// Locally tracked optimistic queued prompts awaiting host `session.patches` reconciliation.
+  private(set) var optimisticQueue = OptimisticQueue()
   /// Tracks dismissal and optimistic in-flight suppression for the composer's next-message guess.
   private(set) var suggestionState = PromptSuggestionState()
   /// The values chosen for the agent picked to take over, such as its model, and whether it sums
@@ -229,6 +231,8 @@ final class SessionModel {
   @ObservationIgnored private var seq = 0
   /// 本地挂起中的乐观发送气泡队列，待主机回声后无感原位替换或失败时撤回。
   @ObservationIgnored private var optimisticSends = OptimisticSendQueue()
+  /// Logical tick captured when `reconnecting()` begins before `HostModel` requests a reconnect snapshot.
+  @ObservationIgnored private var pendingReconnectSnapshotTick: UInt64?
   /// Batches that wait for a snapshot, or for a thread that is not live to be live again.
   @ObservationIgnored private var early: [PatchBatch] = []
   /// The thread went stale only because the connection dropped, so a resumed session makes it
@@ -287,6 +291,12 @@ final class SessionModel {
   }
 
   var session: SessionView? { thread?.session }
+
+  /// Effective queue rendered in `ComposerQueue`, overlaying optimistic local queue entries onto
+  /// `hostQueue` while filtering out items already confirmed removed via `sessions.unqueue`.
+  func displayedQueue(for hostQueue: [QueuedPrompt]) -> [QueuedPrompt] {
+    optimisticQueue.merged(with: hostQueue)
+  }
 
   /// The session's agent by its harness's name, such as Claude Code for any of its accounts, or
   /// "the agent".
@@ -693,6 +703,8 @@ final class SessionModel {
     droppedLive = false
     early = []
     optimisticSends.clear()
+    optimisticQueue.clear()
+    pendingReconnectSnapshotTick = nil
     needsRead = true
   }
 
@@ -710,6 +722,8 @@ final class SessionModel {
     droppedLive = false
     early = []
     optimisticSends.clear()
+    optimisticQueue.clear()
+    pendingReconnectSnapshotTick = nil
     failure = reason.notice
   }
 
@@ -759,6 +773,7 @@ final class SessionModel {
   /// others on screen, so the batches that come from now on wait for its snapshot.
   func reconnecting() {
     awaitingSnapshot = true
+    pendingReconnectSnapshotTick = optimisticQueue.currentTick
   }
 
   /// Takes the snapshot the reconnect read with its watch, or watches and reads the session again
@@ -799,6 +814,8 @@ final class SessionModel {
   private func readSnapshot(
     _ read: (SessionModel) async throws -> SessionSnapshot?, generation: Int
   ) async -> Bool {
+    let snapshotStartTick = pendingReconnectSnapshotTick ?? optimisticQueue.currentTick
+    pendingReconnectSnapshotTick = nil
     defer {
       if readGeneration == generation { awaitingSnapshot = false }
     }
@@ -815,9 +832,20 @@ final class SessionModel {
       let held = early
       early = []
       seq = try thread.apply(held, after: snapshot.seq, partial: snapshot.older != nil)
-      // Reconcile pending optimistic bubbles against the authoritative snapshot so echoed messages
-      // settle cleanly without duplicates while unsent ones stay at the tail.
-      optimisticSends.reconcileSnapshot(&thread, ownDeviceId: ownDeviceId)
+      // Reconcile pending optimistic bubbles and queued prompts against the authoritative snapshot
+      // so echoed/accepted items settle cleanly without duplicates while unsent ones stay visible.
+      let claimedUserEntryIds = optimisticSends.reconcileSnapshot(&thread, ownDeviceId: ownDeviceId)
+      let drainedQueuedIds = optimisticQueue.reconcileSnapshot(
+        thread,
+        snapshotStartTick: snapshotStartTick,
+        earlyBatches: held,
+        afterSeq: snapshot.seq,
+        ownDeviceId: ownDeviceId,
+        claimedUserEntryIds: claimedUserEntryIds
+      )
+      for drainedId in drainedQueuedIds {
+        queueEdit.forget(drainedId)
+      }
       self.thread = thread
       threadChanged(.whole)
       threadGeneration += 1
@@ -910,6 +938,7 @@ final class SessionModel {
     defer { Signposts.session.endInterval("Apply patches", interval) }
     do {
       let oldSeq = seq
+      let previousHostQueue = current.session.queue
       let mayMutateDisk = batches.contains { batch in
         batch.seq > oldSeq
           && batch.patches.contains { patch in
@@ -926,6 +955,18 @@ final class SessionModel {
         batches, after: seq, partial: older != nil, ownDeviceId: ownDeviceId, to: &current)
       thread = current
       seq = result.lastSeq
+      let drainedQueuedIds = optimisticQueue.reconcilePatches(
+        batches,
+        after: oldSeq,
+        previousHostQueue: previousHostQueue,
+        currentHostQueue: current.session.queue,
+        sessionStatus: current.session.status,
+        ownDeviceId: ownDeviceId,
+        claimedUserEntryIds: result.settledUserEntryIds
+      )
+      for drainedId in drainedQueuedIds {
+        queueEdit.forget(drainedId)
+      }
       threadChanged(result.structural ? .whole : .entries(result.touchedIds))
       if mayMutateDisk,
         MediaThreadMutation.mayHaveMutatedMedia(
@@ -976,11 +1017,14 @@ final class SessionModel {
   }
 
   /// 撤回指定 ID 的乐观发送气泡（发送 RPC 失败或转入排队队列时调用）。
-  private func rollbackOptimistic(_ optimisticId: String?) {
-    guard let optimisticId else { return }
+  @discardableResult
+  private func rollbackOptimistic(_ optimisticId: String?) -> Bool {
+    guard let optimisticId else { return false }
     if optimisticSends.rollback(id: optimisticId, from: &thread) {
       threadChanged(.whole)
+      return true
     }
+    return false
   }
 
   /// What the batches after `seq` changed of the thread.
@@ -1313,6 +1357,7 @@ final class SessionModel {
         sendHeld()
         return
       }
+      let afterEntryId = thread?.order.last { !PendingOptimisticSend.isOptimistic(id: $0) }
       let taken = take()
       let refs = taken.attachments.content
       let commented = taken.comments
@@ -1329,6 +1374,18 @@ final class SessionModel {
       ) { [weak self] queuedId in
         guard let self else { return }
         self.recordQueued(queuedId, text: rawText, taken: taken)
+        if let queuedId {
+          self.optimisticQueue.insertConfirmed(
+            hostId: queuedId,
+            content: content,
+            comments: marker,
+            afterEntryId: afterEntryId,
+            wasEmpty: afterEntryId == nil,
+            currentHostQueue: self.session?.queue ?? [],
+            currentThread: self.thread,
+            ownDeviceId: self.ownDeviceId
+          )
+        }
         self.suggestionState.endSend(hold, failed: false)
       } onFailure: { [weak self] error in
         guard let self else { return }
@@ -1407,11 +1464,24 @@ final class SessionModel {
     case .queueAndSteer:
       queueAndSteer(taken, text: text, content: content, comments: marker)
     case .queue(optimistic: false):
-      send(taken, onFailure: onSendFailure) {
+      let pendingQueue = optimisticQueue.enqueue(content: content, comments: marker, in: thread)
+      send(
+        taken,
+        onFailure: { [weak self] in
+          self?.optimisticQueue.rollback(localId: pendingQueue.localId)
+          onSendFailure?()
+        }
+      ) {
         let queuedId = try await self.host.client.queue(self.id, content: content, comments: marker)
         self.recordQueued(queuedId, text: text, taken: taken)
+        self.optimisticQueue.confirm(
+          localId: pendingQueue.localId,
+          itemId: queuedId,
+          currentHostQueue: self.session?.queue ?? []
+        )
       }
     case .queue(optimistic: true):
+      let afterEntryId = thread?.order.last { !PendingOptimisticSend.isOptimistic(id: $0) }
       let optimisticId = appendOptimistic(content: content)
       let hold = suggestionState.beginSend(current: session.suggestion)
       Task {
@@ -1419,7 +1489,21 @@ final class SessionModel {
           let queuedId = try await self.host.client.queue(self.id, content: content, comments: marker)
           self.recordQueued(queuedId, text: text, taken: taken)
           self.suggestionState.endSend(hold, failed: false)
-          if queuedId != nil { self.rollbackOptimistic(optimisticId) }
+          if let queuedId {
+            let wasUnsettled = self.rollbackOptimistic(optimisticId)
+            if wasUnsettled {
+              self.optimisticQueue.insertConfirmed(
+                hostId: queuedId,
+                content: content,
+                comments: marker,
+                afterEntryId: afterEntryId,
+                wasEmpty: afterEntryId == nil,
+                currentHostQueue: self.session?.queue ?? [],
+                currentThread: self.thread,
+                ownDeviceId: self.ownDeviceId
+              )
+            }
+          }
         } catch {
           self.suggestionState.endSend(hold, failed: true)
           self.rollbackOptimistic(optimisticId)
@@ -1455,6 +1539,7 @@ final class SessionModel {
   private func queueAndSteer(
     _ taken: Taken, text: String, content: [UserContent], comments: QueuedComments? = nil
   ) {
+    let afterEntryId = thread?.order.last { !PendingOptimisticSend.isOptimistic(id: $0) }
     let optimisticId = appendOptimistic(content: content, steered: true)
     Task {
       do {
@@ -1465,7 +1550,19 @@ final class SessionModel {
         do {
           try await self.host.client.steer(self.id, itemId: itemId)
         } catch {
-          self.rollbackOptimistic(optimisticId)
+          let wasUnsettled = self.rollbackOptimistic(optimisticId)
+          if wasUnsettled {
+            self.optimisticQueue.insertConfirmed(
+              hostId: itemId,
+              content: content,
+              comments: comments,
+              afterEntryId: afterEntryId,
+              wasEmpty: afterEntryId == nil,
+              currentHostQueue: self.session?.queue ?? [],
+              currentThread: self.thread,
+              ownDeviceId: self.ownDeviceId
+            )
+          }
           self.fail(error)
         }
       } catch {
@@ -1481,12 +1578,18 @@ final class SessionModel {
   /// turn and sends it as the next one. Once queued, a failed steer leaves it in the queue.
   func sendIntoTurn() {
     guard let drafted = takeDraft() else { return }
+    let afterEntryId = thread?.order.last { !PendingOptimisticSend.isOptimistic(id: $0) }
     let optimisticId = appendOptimistic(content: drafted.content, steered: true)
     let snapshot = drafted.taken.queuedSnapshot(text: drafted.text)
     Task {
       do {
         try await self.steer(
-          drafted.content, comments: drafted.marker, optimisticId: optimisticId, snapshot: snapshot)
+          drafted.content,
+          comments: drafted.marker,
+          optimisticId: optimisticId,
+          afterEntryId: afterEntryId,
+          snapshot: snapshot
+        )
       } catch {
         self.rollbackOptimistic(optimisticId)
         self.putBack(drafted.taken, because: error)
@@ -1508,6 +1611,7 @@ final class SessionModel {
       ),
       let drafted = takeDraft(attachmentDisposition: plan.attachmentDisposition)
     else { return }
+    let afterEntryId = thread?.order.last { !PendingOptimisticSend.isOptimistic(id: $0) }
     let content = drafted.content
     let marker = drafted.marker
     let snapshot = drafted.taken.queuedSnapshot(text: drafted.text)
@@ -1517,7 +1621,7 @@ final class SessionModel {
     )
     send(drafted.taken) {
       try await plan.execute(sessionId: self.id, using: self.host.client) {
-        try await self.steer(content, comments: marker, snapshot: snapshot)
+        try await self.steer(content, comments: marker, afterEntryId: afterEntryId, snapshot: snapshot)
       }
       if !unusedMentionRecords.isEmpty {
         self.host.removeAttachments(unusedMentionRecords)
@@ -1545,6 +1649,7 @@ final class SessionModel {
     _ content: [UserContent],
     comments: QueuedComments? = nil,
     optimisticId: String? = nil,
+    afterEntryId: String? = nil,
     snapshot: LocalQueuedPromptSnapshot? = nil
   ) async throws {
     guard let itemId = try await host.client.queue(id, content: content, comments: comments) else { return }
@@ -1552,7 +1657,19 @@ final class SessionModel {
     do {
       try await host.client.sendNow(id, itemId: itemId)
     } catch {
-      rollbackOptimistic(optimisticId)
+      let wasUnsettled = optimisticId == nil ? true : rollbackOptimistic(optimisticId)
+      if wasUnsettled {
+        optimisticQueue.insertConfirmed(
+          hostId: itemId,
+          content: content,
+          comments: comments,
+          afterEntryId: afterEntryId,
+          wasEmpty: afterEntryId == nil,
+          currentHostQueue: session?.queue ?? [],
+          currentThread: thread,
+          ownDeviceId: ownDeviceId
+        )
+      }
       fail(error)
     }
   }
@@ -1576,6 +1693,7 @@ final class SessionModel {
       },
       send: { [weak self] message in
         guard let self else { throw CancellationError() }
+        let afterEntryId = self.thread?.order.last { !PendingOptimisticSend.isOptimistic(id: $0) }
         let content: [UserContent] =
           (message.message.isEmpty ? [] : [.text(message.message)]) + message.taken.content
         // Through the queue, which sends at once when no turn runs and keeps their order.
@@ -1589,6 +1707,16 @@ final class SessionModel {
               attachmentMentions: message.taken.mentionsByRecordId,
               pastedTexts: message.taken.pastedByRecordId
             )
+          )
+          self.optimisticQueue.insertConfirmed(
+            hostId: queuedId,
+            content: content,
+            comments: message.marker,
+            afterEntryId: afterEntryId,
+            wasEmpty: afterEntryId == nil,
+            currentHostQueue: self.session?.queue ?? [],
+            currentThread: self.thread,
+            ownDeviceId: self.ownDeviceId
           )
         }
       },
@@ -1870,10 +1998,17 @@ final class SessionModel {
   /// 立即发送指定队列消息：若智能体支持实时插入则直接并入当前轮次，否则由主机停止当前轮次并作为下一轮发送。
   /// 在途期间忽略重复触发；操作失败时保留队列消息并展示错误原因。
   func sendNow(_ itemId: String) {
+    guard !PendingQueuedPrompt.isOptimistic(id: itemId) else { return }
     guard !queueSend.isSending else { return }
     actionFailure = nil
     _ = queueSend.startSendNow(sessionId: id, itemId: itemId, using: host.client) { [weak self] error in
-      self?.fail(error)
+      guard let self else { return }
+      if let hostError = error as? HostRequestError, hostError.code == "not_found" {
+        if self.optimisticQueue.discardMissing(hostId: itemId) {
+          self.queueEdit.forget(itemId)
+        }
+      }
+      self.fail(error)
     }
   }
 
@@ -1882,6 +2017,7 @@ final class SessionModel {
   /// Takes a queued message back into the composer to edit, restoring its text, structured passage
   /// comments, attachments, and surface references after removing it from the host queue.
   func edit(_ item: QueuedPrompt) {
+    guard !item.isOptimisticPending else { return }
     guard !queueEdit.isEditing, !rewinding, !puttingBack else { return }
     guard queueSend.inFlightItemId != item.id else { return }
     guard host.state.isConnected else {
@@ -1903,6 +2039,7 @@ final class SessionModel {
       guard let self else { return }
       switch outcome {
       case .restored(let payload, let localSnapshot):
+        self.optimisticQueue.markRemoved(hostId: item.id)
         let nextDraft = QueuedPromptEdit.mergeDraft(restored: payload.text, into: self.draft)
         let mentions = QueuedPromptEdit.resolvedAttachmentMentions(
           for: payload.attachments,
@@ -1940,7 +2077,13 @@ final class SessionModel {
         break
       }
     } onError: { [weak self] error in
-      self?.fail(error)
+      guard let self else { return }
+      if let hostError = error as? HostRequestError, hostError.code == "not_found" {
+        if self.optimisticQueue.discardMissing(hostId: item.id) {
+          self.queueEdit.forget(item.id)
+        }
+      }
+      self.fail(error)
     }
   }
 
@@ -2156,9 +2299,20 @@ final class SessionModel {
   }
 
   func unqueue(_ itemId: String) {
-    run {
-      try await self.host.client.unqueue(self.id, itemId: itemId)
-      self.queueEdit.forget(itemId)
+    guard !PendingQueuedPrompt.isOptimistic(id: itemId) else { return }
+    Task {
+      do {
+        try await self.host.client.unqueue(self.id, itemId: itemId)
+        self.queueEdit.forget(itemId)
+        self.optimisticQueue.markRemoved(hostId: itemId)
+      } catch {
+        if let hostError = error as? HostRequestError, hostError.code == "not_found" {
+          if self.optimisticQueue.discardMissing(hostId: itemId) {
+            self.queueEdit.forget(itemId)
+          }
+        }
+        self.fail(error)
+      }
     }
   }
 
