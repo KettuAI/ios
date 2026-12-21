@@ -202,7 +202,9 @@ struct BotSettingsView: View {
             host: host,
             botId: bot.id
           ) { picked in
-            saveChanges(BotChanges(avatar: picked))
+            if picked != bot.avatar {
+              saveChanges(BotChanges(avatar: picked))
+            }
           }
         }
         .sheet(isPresented: $addResourceOpen) {

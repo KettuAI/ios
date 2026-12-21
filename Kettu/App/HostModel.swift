@@ -62,6 +62,9 @@ final class HostModel: Identifiable {
   @ObservationIgnored private var hasLoadedHostSshLeases = false
   @ObservationIgnored private var loadedSshLeaseSessions: Set<String> = []
   @ObservationIgnored private var botAvatarImages: [String: UIImage] = [:]
+  @ObservationIgnored private var botAvatarTasks: [String: Task<UIImage?, Never>] = [:]
+  @ObservationIgnored private var botAvatarGenerations: [String: Int] = [:]
+  private(set) var botAvatarVersions: [String: Int] = [:]
   /// Home's tree, built whole when a session moves in it or the tasks change, and otherwise only
   /// the parents whose sessions changed are built again.
   private(set) var cachedHomeTree: [HomeNode] = []
@@ -1146,6 +1149,7 @@ final class HostModel: Identifiable {
     async let listTask = try? client.bots()
     async let targetsTask = try? client.botTargets()
     if let list = await listTask {
+      invalidateChangedBotAvatars(incoming: list)
       cache.load(bots: list, startedAtEpoch: startedAtEpoch)
       saveLists()
     }
@@ -1251,6 +1255,7 @@ final class HostModel: Identifiable {
     let startedAtEpoch = cache.botMutationEpoch
     guard state.isConnected, var fresh = try? await client.bot(botId) else { return }
     if botScreens.isShowing(botId), fresh.unread { fresh.unread = false }
+    invalidateBotAvatarIfChanged(previous: cache.bots[botId], incoming: fresh)
     cache.applyBotSnapshot(fresh, startedAtEpoch: startedAtEpoch)
     saveLists()
   }
@@ -1264,6 +1269,7 @@ final class HostModel: Identifiable {
   func moveBotHome(_ botId: String, toHostId hostId: String) async throws {
     try await client.moveBotHome(botId, hostId: hostId)
     cache.apply(.botRemoved(botId: botId))
+    invalidateBotAvatarCache(botId)
     saveLists()
   }
 
@@ -1283,7 +1289,7 @@ final class HostModel: Identifiable {
   ) async throws -> BotView {
     let updated = try await client.uploadBotAvatar(
       botId: botId, mimeType: mimeType, dataBase64: dataBase64, crop: crop)
-    botAvatarImages[botId] = nil
+    invalidateBotAvatarCache(botId)
     cache.apply(.botChanged(updated))
     saveLists()
     return updated
@@ -1569,6 +1575,7 @@ final class HostModel: Identifiable {
   /// 增量更新 Bot 配置、受管项目、权限上限或 ROLE.md，并刷新本地状态。
   func updateBot(_ botId: String, changes: BotChanges) async throws -> BotView {
     let updated = try await client.updateBot(botId, changes: changes)
+    invalidateBotAvatarIfChanged(previous: cache.bots[botId], incoming: updated)
     cache.apply(.botChanged(updated))
     saveLists()
     return updated
@@ -1578,7 +1585,7 @@ final class HostModel: Identifiable {
   func deleteBot(_ botId: String, keepSessions: Bool = true) async throws {
     try await client.deleteBot(botId, keepSessions: keepSessions)
     cache.apply(.botRemoved(botId: botId))
-    botAvatarImages[botId] = nil
+    invalidateBotAvatarCache(botId)
     saveLists()
   }
 
@@ -1759,14 +1766,86 @@ final class HostModel: Identifiable {
     return updated
   }
 
-  /// Loads and caches a custom uploaded Bot avatar image via `bots.readAvatar`.
-  func botAvatarImage(_ botId: String) async -> UIImage? {
-    if let cached = botAvatarImages[botId] { return cached }
-    guard state.isConnected, let dataUrl = try? await client.readBotAvatar(botId) else { return nil }
-    guard let comma = dataUrl.firstIndex(of: ",") else { return nil }
-    let base64 = String(dataUrl[dataUrl.index(after: comma)...])
-    guard let data = Data(base64Encoded: base64), let image = UIImage(data: data) else { return nil }
-    botAvatarImages[botId] = image
+  private func botAvatarCacheKey(_ botId: String, file: String?) -> String {
+    "\(botId):\(file ?? "")"
+  }
+
+  private func invalidateBotAvatarCache(_ botId: String) {
+    let prefix = "\(botId):"
+    botAvatarImages = botAvatarImages.filter { !$0.key.hasPrefix(prefix) }
+    for (key, task) in botAvatarTasks where key.hasPrefix(prefix) {
+      task.cancel()
+      botAvatarTasks.removeValue(forKey: key)
+    }
+    botAvatarGenerations[botId, default: 0] += 1
+    botAvatarVersions[botId, default: 0] += 1
+  }
+
+  private func invalidateBotAvatarIfChanged(previous: BotView?, incoming: BotView) {
+    guard let previous else { return }
+    if previous.avatar != incoming.avatar {
+      invalidateBotAvatarCache(incoming.id)
+    } else if previous.updatedAt != incoming.updatedAt {
+      switch incoming.avatar {
+      case .image, .pack:
+        invalidateBotAvatarCache(incoming.id)
+      case .preset, .monogram:
+        break
+      }
+    }
+  }
+
+  private func invalidateChangedBotAvatars(incoming list: BotList) {
+    let incomingById = Dictionary(uniqueKeysWithValues: list.bots.map { ($0.id, $0) })
+    for (botId, previous) in cache.bots {
+      if let next = incomingById[botId] {
+        invalidateBotAvatarIfChanged(previous: previous, incoming: next)
+      } else {
+        invalidateBotAvatarCache(botId)
+      }
+    }
+  }
+
+  /// Returns a synchronously cached Bot avatar image for `(botId, file)`, if already decoded.
+  func cachedBotAvatarImage(_ botId: String, file: String? = nil) -> UIImage? {
+    botAvatarImages[botAvatarCacheKey(botId, file: file)]
+  }
+
+  /// Monotonic per-Bot avatar cache version used by views to reload after host-side avatar edits.
+  func botAvatarVersion(_ botId: String) -> Int {
+    botAvatarVersions[botId] ?? 0
+  }
+
+  /// Loads and caches a custom uploaded or installed pack Bot avatar image via `bots.readAvatar`,
+  /// decoding raster images (PNG/WebP/JPEG) natively and rasterizing SVG pack assets off-screen.
+  func botAvatarImage(_ botId: String, file: String? = nil) async -> UIImage? {
+    let key = botAvatarCacheKey(botId, file: file)
+    if let cached = botAvatarImages[key] { return cached }
+    if let inFlight = botAvatarTasks[key] {
+      return await inFlight.value
+    }
+    guard state.isConnected else { return nil }
+    let generation = botAvatarGenerations[botId] ?? 0
+    let client = self.client
+    let task = Task<UIImage?, Never> {
+      guard let dataUrl = try? await client.readBotAvatar(botId, file: file),
+        let asset = BotAvatarAssetData.parse(dataURL: dataUrl)
+      else { return nil }
+      if let svg = asset.svgMarkup {
+        return await BlockRenderer.shared.renderSvg(svg)?.image
+      }
+      let bytes = asset.data
+      return await Task.detached(priority: .userInitiated) {
+        UIImage(data: bytes)?.preparingForDisplay()
+      }.value
+    }
+    botAvatarTasks[key] = task
+    let image = await task.value
+    guard (botAvatarGenerations[botId] ?? 0) == generation else { return nil }
+    botAvatarTasks.removeValue(forKey: key)
+    if let image {
+      botAvatarImages[key] = image
+    }
     return image
   }
   func markUnread(_ id: String, _ unread: Bool) { run { try await self.client.markUnread(id, unread: unread) } }
@@ -1996,6 +2075,14 @@ final class HostModel: Identifiable {
         } else {
           normalizedEvent = event
         }
+        switch normalizedEvent {
+        case .botChanged(let bot):
+          invalidateBotAvatarIfChanged(previous: cache.bots[bot.id], incoming: bot)
+        case .botRemoved(let botId):
+          invalidateBotAvatarCache(botId)
+        default:
+          break
+        }
         cache.apply(normalizedEvent)
         saveLists()
         // A task's page reads its whole view from the event, of which the list keeps the summary.
@@ -2190,6 +2277,7 @@ final class HostModel: Identifiable {
       }
       if let tasks { cache.load(tasks: tasks) }
       if let bots {
+        invalidateChangedBotAvatars(incoming: bots)
         cache.load(bots: bots, startedAtEpoch: botsStartedAtEpoch)
         clearUnreadForVisibleBots()
       }

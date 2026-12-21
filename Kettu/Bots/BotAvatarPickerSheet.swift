@@ -34,6 +34,7 @@ struct BotAvatarPickerSheet: View {
   @State private var selectedPhotoItem: PhotosPickerItem?
   @State private var photoPickerPresented = false
   @State private var uploadedAvatar: BotAvatar?
+  @State private var keepingInitialPack: Bool
   @State private var uploading = false
   @State private var failure: String?
 
@@ -55,29 +56,41 @@ struct BotAvatarPickerSheet: View {
       _preset = State(initialValue: p.resolvedAnimal)
       _palette = State(initialValue: pal)
       _monogramText = State(initialValue: String(botName.prefix(2)).uppercased())
+      _keepingInitialPack = State(initialValue: false)
     case .monogram(let text, let pal):
       _mode = State(initialValue: .monogram)
       _preset = State(initialValue: .fox)
       _palette = State(initialValue: pal)
       _monogramText = State(initialValue: text)
+      _keepingInitialPack = State(initialValue: false)
     case .image:
       _mode = State(initialValue: host != nil && botId != nil ? .photo : .animal)
       _preset = State(initialValue: .fox)
       _palette = State(initialValue: .fox)
       _monogramText = State(initialValue: String(botName.prefix(2)).uppercased())
+      _keepingInitialPack = State(initialValue: false)
+    case .pack(let pack):
+      _mode = State(initialValue: host != nil && botId != nil ? .photo : .animal)
+      _preset = State(initialValue: .fox)
+      _palette = State(initialValue: pack.palette ?? .fox)
+      _monogramText = State(initialValue: String(botName.prefix(2)).uppercased())
+      _keepingInitialPack = State(initialValue: true)
     }
   }
 
   private var previewAvatar: BotAvatar {
+    if keepingInitialPack {
+      return initialAvatar
+    }
     switch mode {
     case .animal:
-      .preset(preset: preset, palette: palette)
+      return .preset(preset: preset, palette: palette)
     case .monogram:
-      .monogram(
+      return .monogram(
         text: monogramText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "B" : monogramText,
         palette: palette)
     case .photo:
-      uploadedAvatar ?? initialAvatar
+      return uploadedAvatar ?? initialAvatar
     }
   }
 
@@ -135,6 +148,11 @@ struct BotAvatarPickerSheet: View {
           .disabled(uploading)
         }
       }
+      .onChange(of: mode) { _, newMode in
+        if newMode == .monogram {
+          keepingInitialPack = false
+        }
+      }
       .onChange(of: selectedPhotoItem) { _, item in
         if let item { uploadPhoto(item) }
       }
@@ -147,6 +165,7 @@ struct BotAvatarPickerSheet: View {
     HStack(spacing: 12) {
       ForEach(BotAvatarPalette.allCases, id: \.self) { pal in
         Button {
+          keepingInitialPack = false
           palette = pal
         } label: {
           Circle()
@@ -173,8 +192,9 @@ struct BotAvatarPickerSheet: View {
     let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 4)
     return LazyVGrid(columns: columns, spacing: 14) {
       ForEach(BotAvatarPreset.allPresets, id: \.rawValue) { item in
-        let selected = item == preset
+        let selected = !keepingInitialPack && item == preset
         Button {
+          keepingInitialPack = false
           preset = item
         } label: {
           VStack(spacing: 5) {
@@ -270,6 +290,7 @@ struct BotAvatarPickerSheet: View {
         let jpeg = image.jpegData(compressionQuality: 0.85) ?? raw
         let updated = try await host.uploadBotAvatar(
           botId, mimeType: "image/jpeg", dataBase64: jpeg.base64EncodedString())
+        keepingInitialPack = false
         uploadedAvatar = updated.avatar
       } catch {
         failure = host.words(for: error)
