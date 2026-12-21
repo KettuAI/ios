@@ -262,6 +262,7 @@ final class AppModel {
         ConversationItem.trimMemory()
         MarkdownText.trimMemory()
         BlockRenderer.shared.trimMemory()
+        ProjectIconImageCache.trimMemory()
         MediaLoading.trimMemory()
       }
     }

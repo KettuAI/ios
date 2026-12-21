@@ -285,6 +285,19 @@ struct SessionListView: View {
             .tag(Optional(project.path))
           case .emoji(let emoji):
             Text(verbatim: "\(emoji) \(project.name)").tag(Optional(project.path))
+          case .image(let value, let dataUrl):
+            if let dataUrl,
+              let rendered = ProjectIconImageCache.menuImage(value: value, dataUrl: dataUrl, size: 18)
+            {
+              Label {
+                Text(verbatim: project.name)
+              } icon: {
+                Image(uiImage: rendered)
+              }
+              .tag(Optional(project.path))
+            } else {
+              Text(verbatim: project.name).tag(Optional(project.path))
+            }
           }
         }
       }
