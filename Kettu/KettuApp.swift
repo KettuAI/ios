@@ -14,6 +14,9 @@ struct KettuApp: App {
 
   init() {
     Typography.registerFonts()
+    ProjectIconImageCache.registerSvgRasterizer { svg in
+      await BlockRenderer.shared.renderSvg(svg)?.image
+    }
     let textSize = UserDefaults.standard.object(forKey: TextSizeChoice.key) as? Int ?? TextSizeChoice.followsIOS
     Typography.sizeTraits = TextSizeChoice.traits(textSize)
     _drawnTextSize = State(initialValue: textSize)
