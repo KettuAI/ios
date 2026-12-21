@@ -5,14 +5,15 @@ import UserNotifications
 
 /// The pages under You, each a route so You, Search and a gallery reach them the same way.
 enum YouPage: Hashable {
-  case account, name, notifications, lock, input, appearance, appIcon, storage, connection, help, whatsNew, about,
-    acknowledgements
+  case account, name, notifications, notificationSounds, lock, input, appearance, appIcon, storage, connection, help,
+    whatsNew, about, acknowledgements
 
   @MainActor @ViewBuilder var view: some View {
     switch self {
     case .account: AccountView()
     case .name: DeviceNameSettingView()
     case .notifications: YouNotificationsView()
+    case .notificationSounds: NotificationSoundsView()
     case .lock: LockView()
     case .input: InputSettingsView()
     case .appearance: AppearanceView()

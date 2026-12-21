@@ -52,12 +52,14 @@ public struct PushNotice: Codable, Hashable, Sendable {
   public var allowsTextReply: Bool?
   /// Optional notification sound scenario override carried from the host (such as `bot` or `subtask`).
   public var soundScenario: KettuNotificationSoundScenario?
+  /// Optional plan limit level (`"warning"`, `"reached"`, or `"reset"`) carried on `.planLimit` notices.
+  public var limitLevel: String?
 
   public init(
     host: String, hostName: String, tag: String, kind: Kind, sessionId: String? = nil, agentId: String? = nil,
     requestId: String? = nil, deviceId: String? = nil, allow: String? = nil, deny: String? = nil,
     quickOptionIds: [String]? = nil, allowsTextReply: Bool? = nil,
-    soundScenario: KettuNotificationSoundScenario? = nil
+    soundScenario: KettuNotificationSoundScenario? = nil, limitLevel: String? = nil
   ) {
     self.host = host
     self.hostName = hostName
@@ -72,6 +74,7 @@ public struct PushNotice: Codable, Hashable, Sendable {
     self.quickOptionIds = quickOptionIds
     self.allowsTextReply = allowsTextReply
     self.soundScenario = soundScenario
+    self.limitLevel = limitLevel
   }
 
   /// The notice of a notification's content; nil for content no notification shows.
@@ -136,7 +139,7 @@ public struct PushNotice: Codable, Hashable, Sendable {
       host: content.host, hostName: content.hostName, tag: content.tag, kind: kind, sessionId: content.sessionId,
       agentId: agentId, requestId: requestId, deviceId: deviceId, allow: allowId,
       deny: denyId, quickOptionIds: quickOptionIds, allowsTextReply: allowsTextReply,
-      soundScenario: content.facts.soundScenario)
+      soundScenario: content.facts.soundScenario, limitLevel: content.facts.limitLevel)
   }
 
   /// The category whose actions answer or manage the notification, nil when none apply.

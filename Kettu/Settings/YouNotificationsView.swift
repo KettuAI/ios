@@ -7,9 +7,13 @@ import UserNotifications
 /// (`All activity` / `Needs you only`), and Lock Screen details privacy toggle.
 struct YouNotificationsView: View {
   @Environment(AppModel.self) private var app
+  @Environment(ThemeStore.self) private var themes
+  @State private var themeSounds = ThemeSoundManager.shared
 
   var body: some View {
     @Bindable var notifications = NotificationsModel.shared
+    let _ = themeSounds.revision
+    let _ = themes.generation
     let denied = notifications.authorization == .denied
     let device = UIDevice.current.model
     Form {
@@ -94,6 +98,25 @@ struct YouNotificationsView: View {
               icon: .sliders)
           }
           .pickerStyle(.menu)
+          Toggle(isOn: $notifications.liveActivitySound) {
+            TwoLineLabel(
+              title: Text("Play sound on state changes"),
+              note: Text("Alert on approvals, finished turns, errors, or limits; silent while running"),
+              icon: .volumeUp)
+          }
+        }
+        NavigationLink(value: AppRoute.you(.notificationSounds)) {
+          LabeledContent {
+            Text(
+              verbatim: notifications.soundsSummary(
+                themeName: themes.activeThemeName,
+                hasThemeSounds: themeSounds.hasAnyActiveThemeSound))
+          } label: {
+            TwoLineLabel(
+              title: Text("Sounds"),
+              note: Text("Different tones by status, with preview"),
+              icon: .volume)
+          }
         }
         Toggle(isOn: $notifications.showDetails) {
           TwoLineLabel(

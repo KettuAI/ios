@@ -85585,6 +85585,386 @@
           }
         }
       }
+    },
+    "Play sound on state changes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态变化时播放提示音"
+          }
+        }
+      }
+    },
+    "Alert on approvals, finished turns, errors, or limits; silent while running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跃迁至需审批、完成、报错或限额时响铃，运行中保持静默"
+          }
+        }
+      }
+    },
+    "Different tones by status, with preview": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按状态选择不同提示音，支持试听"
+          }
+        }
+      }
+    },
+    "Notification sounds": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提示音"
+          }
+        }
+      }
+    },
+    "Alert tones by status and Dynamic Island sound alerts": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按状态区分提示音与灵动岛声音提醒"
+          }
+        }
+      }
+    },
+    "By status": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按状态"
+          }
+        }
+      }
+    },
+    "Unchanged categories follow the active theme (%@). Picking a tone overrides that category.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未改选的档位默认跟随当前主题「%@」的音效，单档手动改选后以自选为准。"
+          }
+        }
+      }
+    },
+    "When an installed theme includes sounds, unchanged categories follow the theme by default.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "安装含音效的主题时，未改选的档位默认跟随主题；单档手动改选后以自选为准。"
+          }
+        }
+      }
+    },
+    "Security notifications such as device pairing requests always use the system default sound.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备配对等安全通知始终保持系统默认提示音。"
+          }
+        }
+      }
+    },
+    "Reset to defaults": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复默认提示音"
+          }
+        }
+      }
+    },
+    "Follow theme": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随主题"
+          }
+        }
+      }
+    },
+    "Needs approval / prompts": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要审批 / 提问"
+          }
+        }
+      }
+    },
+    "Permission requests and agent questions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权限审批请求与 Agent 提问"
+          }
+        }
+      }
+    },
+    "Regular session turn finishes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "普通会话回合完成"
+          }
+        }
+      }
+    },
+    "Errors or interruptions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "报错或中断"
+          }
+        }
+      }
+    },
+    "Failed turns, paused routines, and reached plan limits": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行报错、中断与套餐限额触顶"
+          }
+        }
+      }
+    },
+    "Bot messages & summaries": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 消息与汇总"
+          }
+        }
+      }
+    },
+    "Bot replies and completed work summaries": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bot 发送消息或任务汇总"
+          }
+        }
+      }
+    },
+    "Subagent / routine": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "子任务 / 定时任务"
+          }
+        }
+      }
+    },
+    "Subagent turns and scheduled routine completions": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "子任务或定时任务完成"
+          }
+        }
+      }
+    },
+    "Glass": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "玻璃清音"
+          }
+        }
+      }
+    },
+    "Pop": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻柔水滴"
+          }
+        }
+      }
+    },
+    "Tink": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "短促双音"
+          }
+        }
+      }
+    },
+    "Chime": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "柔和风铃"
+          }
+        }
+      }
+    },
+    "Basso": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "低沉提示"
+          }
+        }
+      }
+    },
+    "System default": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "系统默认"
+          }
+        }
+      }
+    },
+    "None (Muted)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "静音"
+          }
+        }
+      }
+    },
+    "Muted": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已静音"
+          }
+        }
+      }
+    },
+    "Sound for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的提示音"
+          }
+        }
+      }
+    },
+    "%@: Muted": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：已静音"
+          }
+        }
+      }
+    },
+    "Preview sound for %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "试听「%@」提示音"
+          }
+        }
+      }
+    },
+    "Agent question": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent 提问"
+          }
+        }
+      }
+    },
+    "A question is waiting for your choice": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有一个问题正等待你选择"
+          }
+        }
+      }
+    },
+    "A request is waiting for your confirmation": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有一项请求正等待你确认"
+          }
+        }
+      }
+    },
+    "Session error": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话出错"
+          }
+        }
+      }
+    },
+    "A session stopped with an error": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有一个会话因错误停止"
+          }
+        }
+      }
+    },
+    "Plan limit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "套餐额度"
+          }
+        }
+      }
+    },
+    "A subscription limit needs attention": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有套餐额度需要留意"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
