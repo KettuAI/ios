@@ -182,10 +182,7 @@ struct MainView: View {
     }
     .animation(.snappy, value: app.toast?.id)
     .popHost()
-    .sheet(item: $app.newSession) { target in
-      NewSessionView(target: target)
-    }
-    .sheet(isPresented: $requests.sheet) { RequestSheet() }
+    .drawer(isPresented: $requests.sheet) { NeedDrawer() }
     .modifier(RequestReads())
     .pairingRequestSheet(app.pairingRequests)
     .fullScreenCover(item: $app.pairing) { request in
@@ -566,9 +563,9 @@ struct RouteView: View {
     case .taskDocument(let ref, let roundId):
       if let host = app.host(ref.hostId) { TaskDocumentScreen(host: host, taskId: ref.taskId, roundId: roundId) }
     case .search: SearchView()
-    case .overview: OverviewPage()
+    case .overview: NeedPage()
     case .inboxDetail(let route): InboxDetailPage(initialRoute: route)
-    case .newSession(let target): NewSessionView(target: target, pushed: true)
+    case .newSession(let target): NewSessionView(target: target)
     case .phoneReport(let crash): PhoneReportPage(crash: crash)
     case .newSubSession(let parent):
       if let host = app.host(parent.hostId) { NewSubSessionPage(host: host, parentId: parent.sessionId) }

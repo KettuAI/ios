@@ -114,8 +114,6 @@ final class AppModel {
   }
   /// Which parents on Home are folded, as the user left them.
   let folds = HomeFolds()
-  /// New session while it is open as the iPad's sheet; the iPhone pushes it as a page.
-  var newSession: NewSessionTarget?
   /// The iPad's layout, where every page is pushed on the detail column.
   var regular = false
   /// True when `SplitMain` is wide enough (`>= 820pt`) to dock two columns and present sessions
@@ -856,22 +854,19 @@ final class AppModel {
     return path[path.count - 2] == route
   }
 
-  /// Opens New session: a pushed page on iPhone, a sheet over the page in front on iPad.
+  /// Opens New session as a page of the stack in front, in place of one already on top.
   func startNewSession(_ target: NewSessionTarget = NewSessionTarget()) {
-    if regular { newSession = target } else { open(.newSession(target)) }
+    if case .newSession? = paths[stack]?.last { paths[stack]?.removeLast() }
+    open(.newSession(target))
   }
 
   /// Opens the session New session started, in place of New session itself.
   func openStarted(_ ref: SessionRef) {
     pendingExternalBackfill = nil
-    prefetch(ref)
     if usesSplitSelection {
-      newSession = nil
       open(ref, regular: true)
-    } else if newSession != nil {
-      newSession = nil
-      open(ref, regular: false)
     } else {
+      prefetch(ref)
       var path = paths[stack] ?? []
       if !path.isEmpty { path.removeLast() }
       path.append(.session(ref))

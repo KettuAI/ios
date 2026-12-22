@@ -26,15 +26,12 @@ struct ComposerArea: View {
   @State private var takingPhoto = false
   @State private var choosingFiles = false
   @State private var attachDialogOpen = false
-  @State private var card: ComposerCard?
-  /// Model & agent picker bottom sheet state (`g3-session/model.html`).
+  /// The drawer of agents and models.
   @State private var modelSheetOpen = false
   @State private var queueOpen = false
-  @State private var area: CGRect = .zero
   /// Stable global top Y of `ComposerTray` so expanding/collapsing the queue above it never
   /// feeds back into its own height calculation.
   @State private var trayTop: CGFloat = 0
-  @State private var controlTop: CGFloat = 0
   @State private var caret = 0
   @State private var moveCaret: Int?
   @State private var files = MentionFiles()
@@ -43,12 +40,9 @@ struct ComposerArea: View {
   /// The expired cache's pop was closed, or the message it warned about went.
   @State private var cachePopDismissed = false
   @State private var historyOpen = false
-  /// The model button's press that slides onto a row of the model menu.
-  @State private var slide = ModelSlide()
   @AppStorage(RunningSendMode.storageKey) private var runningSendMode = RunningSendMode.queue
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
-  @Environment(\.menuSafeTop) private var menuSafeTop
 
   private var running: Bool { session.isActivelyRunning }
   private var displayedQueue: [QueuedPrompt] { model.displayedQueue(for: session.queue) }
@@ -150,9 +144,9 @@ struct ComposerArea: View {
     session.commands.merged(withKettu: HostPlugins.of(model.host).commands)
   }
 
-  /// Active `/word` slash completion query at the caret while focused and uncovered by a floating card.
+  /// Active `/word` slash completion query at the caret while focused.
   private var activeSlash: SlashQuery? {
-    guard focused, card == nil, !commands.isEmpty else { return nil }
+    guard focused, !commands.isEmpty else { return nil }
     return SlashQuery.nextPopoverState(
       from: slashPopover,
       text: model.draft,
@@ -462,42 +456,6 @@ struct ComposerArea: View {
     .onChange(of: session.usage?.cache) {
       cachePopDismissed = false
     }
-    .coordinateSpace(.named(ComposerCard.space))
-    .onGeometryChange(for: CGRect.self) {
-      $0.frame(in: .global)
-    } action: { frame in
-      if GeometrySafety.rectChangedMeaningfully(from: area, to: frame) {
-        area = frame
-      }
-    }
-    .overlay(alignment: .bottom) { cardLayer }
-    .sheet(isPresented: $modelSheetOpen, onDismiss: { model.choosingAgent = false }) {
-      ComposerModelMenu(
-        model: model,
-        agentId: agentId,
-        options: options,
-        running: running,
-        activeProvider: activeProvider,
-        baseProvider: switchingOtherAgent ? activeProvider : model.baseProvider,
-        hasTurns: switchingOtherAgent ? false : model.hasTurns,
-        providers: model.host.providers,
-        agentProviders: model.host.agentProviders,
-        startsOnAgents: model.choosingAgent,
-        maxHeight: 640,
-        slide: slide,
-        sheetMode: true,
-        set: setOption,
-        pickProvider: { selection in model.selectProvider(selection) },
-        close: {
-          modelSheetOpen = false
-          model.choosingAgent = false
-        }
-      )
-      .equatable()
-      .presentationDetents([.medium, .large])
-      .presentationDragIndicator(.visible)
-      .kettuSheet()
-    }
     .keyboardAway(while: modelSheetOpen, focused: $focused)
   }
 
@@ -585,13 +543,6 @@ struct ComposerArea: View {
       }
       .padding(.horizontal, 8)
       controlRow
-        .onGeometryChange(for: CGFloat?.self) {
-          let frame = $0.frame(in: .named(ComposerCard.space))
-          return GeometrySafety.isValidRect(frame) ? frame.minY : nil
-        } action: { top in
-          guard let top, GeometrySafety.valueChangedMeaningfully(from: controlTop, to: top) else { return }
-          controlTop = top
-        }
     }
   }
 
@@ -609,19 +560,9 @@ struct ComposerArea: View {
       .layoutPriority(3)
       .offline(!connected)
       if let mode {
-        Button {
-          toggle(.mode)
-        } label: {
-          // The mode gives way to its icon before the model's name is cut.
-          ViewThatFits(in: .horizontal) {
-            ModeChipLabel(mode: mode)
-            ModeChipLabel(mode: mode, compact: true)
-          }
-        }
-        .buttonStyle(ComposerChipStyle(filled: true, open: card == .mode))
-        .layoutPriority(1)
-        .offline(!connected)
-        .accessibilityLabel(Text("Mode, \(mode.valueName)"))
+        ModeButton(mode: mode) { modeItems }
+          .layoutPriority(1)
+          .offline(!connected)
       }
       Spacer(minLength: 0)
       Button {
@@ -638,6 +579,20 @@ struct ComposerArea: View {
         )
       }
       .buttonStyle(ComposerChipStyle(open: modelSheetOpen, inset: 10))
+      .drawer(isPresented: $modelSheetOpen) {
+        AgentPanel(
+          host: model.host, agentId: agentId, options: options, running: running, activeProvider: activeProvider,
+          baseProvider: switchingOtherAgent ? activeProvider : model.baseProvider,
+          hasTurns: switchingOtherAgent ? false : model.hasTurns, set: setOption,
+          pickProvider: { model.selectProvider($0) },
+          choose: { agent, values, selection in
+            model.switchTo(agent, options: values)
+            if let selection { model.selectProvider(selection) }
+          },
+          takeoverNote: Text("Takes over from your next message"), startsOnOthers: model.choosingAgent
+        )
+        .onDisappear { model.choosingAgent = false }
+      }
       .layoutPriority(2)
       .offline(!connected)
       .accessibilityLabel(
@@ -1033,114 +988,26 @@ struct ComposerArea: View {
   // MARK: Menus
 
   private func openModelMenu() {
-    card = nil
     model.refreshModels()
     modelSheetOpen = true
   }
 
-  private func toggle(_ next: ComposerCard) {
-    if next == .model {
-      openModelMenu()
-      return
+  private var modeItems: [PopItem] {
+    guard let mode = options.first(where: { $0.category == .mode }) else { return [] }
+    let ceiling = isBotMainComposer ? botContext?.chatCeiling ?? .full : .full
+    let capped = botContext?.isOutsideGroup == true && ceiling != .full
+    let limits = botContext.flatMap { context -> (title: String, open: () -> Void)? in
+      guard isBotMainComposer else { return nil }
+      return capped
+        ? (String(localized: "Settings › Triggers"), context.onOpenEntries)
+        : (String(localized: "Settings › Access"), context.onOpenProjects)
     }
-    withAnimation(cardAnimation(opening: card != next)) { card = card == next ? nil : next }
-  }
-
-  private func closeCard() {
-    model.choosingAgent = false
-    modelSheetOpen = false
-    withAnimation(cardAnimation(opening: false)) { card = nil }
-  }
-
-  private func cardAnimation(opening: Bool) -> Animation {
-    if reduceMotion { return .easeOut(duration: 0.15) }
-    return opening ? .spring(response: 0.3, dampingFraction: 0.82) : .easeOut(duration: 0.15)
-  }
-
-  /// The open menu over the thread, right above its button, and under it a layer that closes the
-  /// menu on a tap without passing the tap on.
-  private var cardLayer: some View {
-    let bounds = GeometrySafety.overlayVerticalBounds(area: area, controlTop: controlTop)
-    let bottom = bounds.bottom
-    // What the menu may take: up to under the top bar, so the keyboard takes height from it.
-    let room = FloatingMenuLayout.maxHeightAbove(
-      anchorY: bounds.anchorY,
-      containerTop: menuSafeTop
-    )
-    let areaWidth = GeometrySafety.isValidRect(area) ? area.width : 0
-    let modeMenuLeading = CGFloat(
-      SessionViewportLayout.modeMenuLeadingPadding(
-        containerWidth: Double(areaWidth)
-      )
-    )
-    return ZStack(alignment: .bottomLeading) {
-      if card != nil {
-        Color.clear
-          .contentShape(Rectangle())
-          .onTapGesture(perform: closeCard)
-          .accessibilityHidden(true)
-      }
-      if card == .mode, let mode = options.first(where: { $0.category == .mode }) {
-        let botCeiling = botContext?.chatCeiling ?? .full
-        let botOutsideCapped = botContext?.isOutsideGroup == true && botCeiling != .full
-        let modeDisabled: ((String) -> Bool)? =
-          isBotMainComposer && botCeiling != .full
-          ? { !BotPermissionMode.isAllowed(agentId: agentId, mode: $0, ceiling: botCeiling) }
-          : nil
-        let footerNote: String? =
-          if isBotMainComposer, botContext != nil {
-            botOutsideCapped
-              ? String(
-                localized:
-                  "Outside group chats are capped at \(BotV2Labels.grantLevelTitle(botCeiling)); higher modes are locked."
-              )
-              : String(
-                localized:
-                  "Applies to this Bot's chat in its workspace; work sessions dispatched to projects stay within Access."
-              )
-          } else {
-            nil
-          }
-        let footerActionTitle: String? =
-          if isBotMainComposer, botContext != nil {
-            botOutsideCapped ? String(localized: "Settings › Triggers") : String(localized: "Settings › Access")
-          } else {
-            nil
-          }
-        ModeMenu(
-          option: mode,
-          running: running,
-          maxHeight: room,
-          isDisabled: modeDisabled,
-          footerNote: footerNote,
-          footerActionTitle: footerActionTitle,
-          onFooterAction: botContext.map { ctx in
-            {
-              closeCard()
-              if botOutsideCapped {
-                ctx.onOpenEntries()
-              } else {
-                ctx.onOpenProjects()
-              }
-            }
-          }
-        ) { value in
-          setOption(mode.id, .string(value))
-          closeCard()
-        }
-        .padding(.leading, modeMenuLeading)
-        .padding(.trailing, 12)
-        .padding(.bottom, bottom)
-        .transition(cardTransition(anchor: .bottomLeading))
-      }
-    }
-    .frame(height: bounds.totalHeight, alignment: .bottom)
-    .frame(maxWidth: .infinity)
-  }
-
-  /// Grows from its button.
-  private func cardTransition(anchor: UnitPoint, scale: CGFloat = 0.9) -> AnyTransition {
-    reduceMotion ? .opacity : .scale(scale: scale, anchor: anchor).combined(with: .opacity)
+    return ModeMenu.items(
+      mode, running: running,
+      isDisabled: ceiling == .full
+        ? nil : { !BotPermissionMode.isAllowed(agentId: agentId, mode: $0, ceiling: ceiling) },
+      limits: limits
+    ) { setOption(mode.id, .string($0)) }
   }
 
   private func syncSlashPopover(text: String, caret: Int) {
@@ -1196,7 +1063,6 @@ struct ComposerArea: View {
 
   /// Commands in the + menu: a slash at the caret on a word boundary, which opens their list.
   private func startCommand() {
-    card = nil
     let (text, at) = SlashQuery.insert(in: model.draft, at: caret)
     completedSlash = nil
     highlighted = 0
@@ -1337,65 +1203,6 @@ struct ComposerArea: View {
       return "Keep chatting; this doesn’t change the task"
     }
     return "Reply…"
-  }
-}
-
-/// Which of the composer's menus is open over the thread.
-enum ComposerCard: Equatable {
-  case model, mode
-
-  nonisolated static let space = "composer"
-}
-
-/// The model menu over a session's composer, redrawn only when what it shows changes: the composer
-/// redraws on every batch of a running turn, and the menu's actions only call into the session and
-/// the composer's state, so skipping a redraw with the same values never leaves a stale action.
-private struct ComposerModelMenu: View, Equatable {
-  let model: SessionModel
-  let agentId: String
-  let options: [ConfigOption]
-  let running: Bool
-  let activeProvider: SessionProviderView?
-  let baseProvider: SessionProviderView?
-  let hasTurns: Bool
-  let providers: [HostModelProvider]
-  let agentProviders: [String: AgentProvidersConfig]
-  let startsOnAgents: Bool
-  let maxHeight: CGFloat
-  let slide: ModelSlide
-  var sheetMode = false
-  let set: (String, ConfigValue) -> Void
-  let pickProvider: (ModelMenuProviderSelection) -> Void
-  let close: () -> Void
-
-  static func == (lhs: Self, rhs: Self) -> Bool {
-    lhs.model === rhs.model && lhs.agentId == rhs.agentId && lhs.options == rhs.options
-      && lhs.running == rhs.running && lhs.activeProvider == rhs.activeProvider
-      && lhs.baseProvider == rhs.baseProvider && lhs.hasTurns == rhs.hasTurns
-      && lhs.providers == rhs.providers && lhs.agentProviders == rhs.agentProviders
-      && lhs.startsOnAgents == rhs.startsOnAgents && lhs.maxHeight == rhs.maxHeight
-      && lhs.slide === rhs.slide && lhs.sheetMode == rhs.sheetMode
-  }
-
-  var body: some View {
-    ModelMenu(
-      agentId: agentId,
-      host: model.host,
-      options: options,
-      running: running,
-      set: set,
-      activeProvider: activeProvider,
-      baseProvider: baseProvider,
-      hasTurns: hasTurns,
-      onPickProvider: pickProvider,
-      agentNote: "Takes over from your next message",
-      startsOnAgents: startsOnAgents,
-      choose: { agent, values in model.switchTo(agent, options: values) },
-      close: close,
-      maxHeight: maxHeight,
-      slide: slide,
-      sheetMode: sheetMode
-    )
   }
 }
 
