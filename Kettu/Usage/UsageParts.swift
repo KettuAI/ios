@@ -103,7 +103,7 @@ struct UsagePick: View {
     HStack(spacing: 6) {
       Image(icon: icon).font(Typography.icon(16)).foregroundStyle(Palette.iconInk)
       text.font(Typography.scaled(14.5, relativeTo: .subheadline)).tracking(-0.15).lineLimit(1)
-        .foregroundStyle(Palette.ink)
+        .minimumScaleFactor(0.85).foregroundStyle(Palette.ink)
       Image(icon: .chevronDown).font(Typography.icon(13, .medium)).foregroundStyle(Palette.faint)
         .padding(.leading, -2)
     }
@@ -239,7 +239,7 @@ struct UsageNothing<Action: View>: View {
         .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
       title.font(Typography.scaled(17, .semibold, relativeTo: .headline)).tracking(-0.34)
         .foregroundStyle(Palette.ink).multilineTextAlignment(.center)
-        .padding(.top, 16).padding(.bottom, 6)
+        .padding(.top, 15).padding(.bottom, 9)
       note.font(Typography.scaled(14.5, relativeTo: .subheadline)).lineSpacing(3).foregroundStyle(Palette.ink3)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
@@ -324,7 +324,7 @@ struct UsageDrawerHead<Trail: View>: View {
     }
     .padding(.horizontal, 22)
     .padding(.top, 16)
-    .padding(.bottom, 8)
+    .padding(.bottom, 14)
   }
 }
 

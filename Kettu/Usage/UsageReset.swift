@@ -14,6 +14,10 @@ struct UsageResetDrawer: View {
   @State private var requestId = UUID()
   @State private var spending = false
   @State private var failure: String?
+  /// The account's mark, drawn to stand in the sentence.
+  @State private var mark: Image?
+  @Environment(\.displayScale) private var displayScale
+  @Environment(\.colorScheme) private var scheme
 
   private var resets: AccountResets? { card.card.resets }
   private var credits: [PlanResets.Credit] { resets?.each ?? [] }
@@ -23,14 +27,10 @@ struct UsageResetDrawer: View {
     VStack(spacing: 0) {
       UsageDrawerHead(title: Text("Use a reset?")) { EmptyView() }
       VStack(alignment: .leading, spacing: 0) {
-        HStack(alignment: .firstTextBaseline, spacing: 0) {
-          Text(
-            "The usage windows for \(Text(verbatim: card.name).fontWeight(.semibold).foregroundStyle(Palette.ink)) restart immediately."
-          )
-        }
-        .font(Typography.scaled(15.5, relativeTo: .callout)).lineSpacing(3).foregroundStyle(Palette.ink2)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 4).padding(.bottom, 14)
+        Text("The usage windows for \(who) restart immediately.")
+          .font(Typography.scaled(15.5, relativeTo: .callout)).lineSpacing(3).foregroundStyle(Palette.ink2)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, 4).padding(.bottom, 14)
         VStack(spacing: 0) {
           ForEach(Array(credits.enumerated()), id: \.element.id) { index, credit in row(credit, index) }
         }
@@ -64,7 +64,18 @@ struct UsageResetDrawer: View {
     }
     .drawerHeight(.fit)
     .onAppear { chosen = chosen ?? credits.first?.id }
+    .task(id: scheme) {
+      let drawing = ImageRenderer(
+        content: AgentMark(card.card.agentId, size: 17).environment(\.colorScheme, scheme))
+      drawing.scale = displayScale
+      mark = drawing.uiImage.map(Image.init(uiImage:))
+    }
     .sensoryFeedback(.selection, trigger: chosen)
+  }
+
+  private var who: Text {
+    let name = Text(verbatim: card.name).fontWeight(.semibold).foregroundStyle(Palette.ink)
+    return mark.map { Text("\(Text($0).baselineOffset(-2.5)) \(name)") } ?? name
   }
 
   private func row(_ credit: PlanResets.Credit, _ index: Int) -> some View {

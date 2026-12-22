@@ -44,7 +44,7 @@ struct UsageActivityCard: View {
       switch board.ask.range {
       case _ where board.ask.span != nil, .custom:
         String(localized: "days outside \(UsageWords.span(board.range, board.calendar)) are gray")
-      case .days(1): String(localized: "days before today are gray")
+      case .days(1): String(localized: "days outside today are gray")
       case .days(let n): String(localized: "days outside the last \(n) days are gray")
       case .all: ""
       }

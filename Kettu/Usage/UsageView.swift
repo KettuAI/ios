@@ -75,6 +75,7 @@ struct UsageView: View {
     .task(id: hosts.filter { $0.state.isConnected && $0.loaded }.map(\.id)) { await model.openLimits(hosts) }
     .task { await tick() }
     #if DEBUG
+      .frame(maxWidth: UsageGallery.width ?? .infinity)
       .task { await stage() }
     #endif
     .onChange(of: quota.cards.map(\.id), initial: true) { find(quota) }

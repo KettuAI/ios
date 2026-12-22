@@ -99,7 +99,7 @@ struct UsageDatesDrawer: View {
     let next = move(1)
     let before = move(-1)
     return HStack(spacing: 0) {
-      Text(verbatim: UsageFormat.date(month).formatted(.dateTime.month(.wide).year()))
+      Text(verbatim: UsageFormat.date(month).formatted(.dateTime.month(.abbreviated).year()))
         .font(Typography.scaled(17, .semibold, relativeTo: .headline)).tracking(-0.34).foregroundStyle(Palette.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityAddTraits(.isHeader)

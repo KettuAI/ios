@@ -9,7 +9,7 @@ struct UsageExport {
 
     var name: String { rawValue.uppercased() }
     var note: String { self == .csv ? String(localized: "Details") : String(localized: "Full summary") }
-    var icon: ImageResource { self == .csv ? .table : .code }
+    var icon: ImageResource { self == .csv ? .file : .code }
   }
 
   let page: UsagePage

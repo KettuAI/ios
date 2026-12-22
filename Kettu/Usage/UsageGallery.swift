@@ -20,6 +20,11 @@
     /// What the page sets up once it shows, launched with `-KettuUsageStage`: `stats`,
     /// `stats-dates`, or `limit`, as a limit's notice opens it.
     static var stage: String? { UserDefaults.standard.string(forKey: "KettuUsageStage") }
+    /// Holds the page to a width, launched with `-KettuUsageWidth`, to see it in a narrow window.
+    static var width: CGFloat? {
+      let width = UserDefaults.standard.double(forKey: "KettuUsageWidth")
+      return width > 0 ? width : nil
+    }
 
     static func hosts() -> [HostModel] {
       let now = Date.now.timeIntervalSince1970 * 1000
@@ -275,6 +280,7 @@
             guard total > 0 else { continue }
             for hour in 0..<24 {
               let start = day + Double(hour) * 3_600_000
+              guard start <= now else { break }
               let share = whole ? 1 : max(0, min(to, start + 3_600_000) - max(from, start)) / 3_600_000
               let value = total * Self.part(hour, ago: ago) * share
               sums[k].all += value
