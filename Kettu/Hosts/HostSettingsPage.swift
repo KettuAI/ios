@@ -50,7 +50,7 @@ struct HostSettingsPage: View {
     }
     Section {
       link(Text("Computer use"), icon: .cursor, value: computerUseValue(settings)) {
-        ComputerUsePage(host: host)
+        PermissionsPage(host: host)
       }
       link(Text("Mobile devices"), icon: .phone, value: nil) {
         AllowedDevicesPage(host: host)

@@ -400,6 +400,13 @@ final class AppModel {
         MarketplaceGallery.open(in: self)
         return
       }
+      if AgentsGallery.isOn {
+        allHosts = AgentsGallery.hosts()
+        allHosts.forEach { $0.app = self }
+        phase = .main
+        AgentsGallery.stage(self)
+        return
+      }
       if BotsGallery.isOn {
         allHosts = BotsGallery.hosts()
         allHosts.forEach { $0.app = self }
