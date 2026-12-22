@@ -1461,9 +1461,6 @@ private struct TabletSessionWorkbenchGrid: View {
       onOutline: {
         NotificationCenter.default.post(name: .kettuJumpToMessage, object: nil)
       },
-      onFind: {
-        NotificationCenter.default.post(name: .kettuToggleFind, object: nil)
-      },
       onInfo: {
         NotificationCenter.default.post(name: .kettuShowSessionInfo, object: nil)
       },

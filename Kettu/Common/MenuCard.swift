@@ -383,30 +383,6 @@ extension MenuButton where Trail == EmptyView {
   }
 }
 
-/// A menu level's first row, which goes back to the level before.
-struct MenuBack: View {
-  let title: Text
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      HStack(spacing: 11) {
-        Image(icon: .back)
-          .font(Typography.icon(16))
-          .foregroundStyle(Palette.iconInk)
-          .frame(width: Typography.iconSpace(20))
-        title.font(Typography.body.weight(.semibold)).foregroundStyle(Palette.ink).lineLimit(1)
-        Spacer(minLength: 0)
-      }
-      .padding(.horizontal, 12)
-      .frame(minHeight: 42)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(Text("Back"))
-  }
-}
-
 /// A quiet line at the foot of a `MenuCard`.
 struct MenuFoot: View {
   let text: Text

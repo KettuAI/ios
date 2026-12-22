@@ -249,7 +249,8 @@ struct KettuEventLine: View {
       case "plan":
         return String(localized: "sent its plan for review")
       case "elicitation":
-        return clean.isEmpty ? String(localized: "waits for an answer") : String(localized: "waits for an answer: \(clean)")
+        return clean.isEmpty
+          ? String(localized: "waits for an answer") : String(localized: "waits for an answer: \(clean)")
       default:
         return clean.isEmpty ? String(localized: "waits for an answer") : clean
       }
@@ -257,7 +258,8 @@ struct KettuEventLine: View {
       switch reason {
       case "background":
         return String(
-          localized: "The computer was cut off while background work ran; Kettu asked this work to check it and continue"
+          localized:
+            "The computer was cut off while background work ran; Kettu asked this work to check it and continue"
         )
       case "released":
         return String(localized: "Started again; Kettu asked this work to continue from where it stopped")
@@ -265,7 +267,8 @@ struct KettuEventLine: View {
         return String(localized: "The computer was cut off; Kettu asked this work to continue from where it stopped")
       }
     case .decisionAnswer(_, let answer, let optionId, let optionLabel, let note):
-      let chosen = optionLabel?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
+      let chosen =
+        optionLabel?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         ?? optionId?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         ?? String(localized: "an option")
       let cleanNote = note?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
