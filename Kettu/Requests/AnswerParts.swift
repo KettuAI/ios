@@ -397,9 +397,11 @@ struct PermissionWords {
 
 extension PendingPermission.Option {
   /// What choosing this always allows, named as the host names it, with commands in mono.
-  func alwaysWords(folder: String?) -> Text {
+  func alwaysWords() -> Text {
     if id == kettuAllowBotMcpOptionId { return Text("Always allow for this Bot") }
     if id == kettuAllowSessionOptionId { return Text("Always allow in this session") }
+    // An agent that says no more than this says it in English.
+    if name == "Always allow" { return Text("Always allow") }
     let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
     guard name.contains("`"), var words = try? AttributedString(markdown: name, options: options) else {
       return Text(verbatim: name)

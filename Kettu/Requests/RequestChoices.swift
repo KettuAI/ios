@@ -49,7 +49,7 @@ extension OpenRequest {
       if let once {
         out.append(
           main(
-            once.id, once.kind == .allowOnce ? Text("Allow once") : once.alwaysWords(folder: nil),
+            once.id, once.kind == .allowOnce ? Text("Allow once") : once.alwaysWords(),
             outlined: destroys
           ) { answerer.permission(requestId, once) })
       }
@@ -58,7 +58,7 @@ extension OpenRequest {
         let wide = option.kind == .allowAlways
         out.append(
           RequestAnswer(
-            id: option.id, title: wide ? option.alwaysWords(folder: nil) : Text(verbatim: option.name),
+            id: option.id, title: wide ? option.alwaysWords() : Text(verbatim: option.name),
             icon: option.id == kettuAllowBotMcpOptionId
               ? .bot : wide ? .checkDouble : option.kind.allows ? .check : .close,
             role: wide ? .more : .extra
