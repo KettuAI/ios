@@ -30,6 +30,11 @@ extension BotDisplay {
     return max(bot.needsYouCount, listed)
   }
 
+  /// A Bot's own words in a line or two, with its code and emphasis drawn.
+  static func inline(_ words: String) -> AttributedString {
+    (try? AttributedString(markdown: words)) ?? AttributedString(words)
+  }
+
   /// Access a Bot asks for that no waiting job shows already.
   @MainActor static func looseAsks(_ bot: BotView, waiting: [BotRequest]) -> [BotGrantAsk] {
     let shown = Set(waiting.compactMap { BotWorkApprovalTarget.resolve(bot: bot, request: $0).entryId })
@@ -204,7 +209,7 @@ struct BotAccessSwitch: View {
       half(level == .full ? Text("Full") : Text("Write"), on: writes) { if !writes { pick(.commands) } }
     }
     .padding(2)
-    .background(Palette.selected, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+    .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     .fixedSize()
   }
 

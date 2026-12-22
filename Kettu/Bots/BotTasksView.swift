@@ -444,7 +444,7 @@ struct BotTasksView: View {
     .botRow()
     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
       if online && request.canArchive {
-        Button("Put away", image: .archive) { archive([request], notDone: false) }.tint(Palette.ink3)
+        Button("Put away", image: .archiveBox) { archive([request], notDone: false) }.tint(Palette.ink3)
       }
     }
   }
@@ -691,7 +691,7 @@ private struct BotNotDoneDrawer: View {
           .botRow()
           .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if online && request.canArchive {
-              Button("Put away", image: .archive) { archive([request]) }.tint(Palette.ink3)
+              Button("Put away", image: .archiveBox) { archive([request]) }.tint(Palette.ink3)
             }
           }
         }

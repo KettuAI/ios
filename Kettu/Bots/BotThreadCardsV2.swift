@@ -277,7 +277,7 @@ private struct BotAskCard<Answers: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
       }
       if !reason.isEmpty {
-        Text((try? AttributedString(markdown: reason)) ?? AttributedString(reason))
+        Text(BotDisplay.inline(reason))
           .font(Typography.scaled(14.5, relativeTo: .subheadline))
           .foregroundStyle(Palette.ink2)
           .lineSpacing(3)
