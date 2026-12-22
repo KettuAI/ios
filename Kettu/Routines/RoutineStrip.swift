@@ -122,6 +122,7 @@ struct RoutineCard: View {
   let runs: [RoutineRun]
   /// What its waiting run asks for.
   let ask: OpenRequest?
+  @Environment(\.dynamicTypeSize) private var type
 
   private var off: Bool { !routine.enabled || routine.state == .off || routine.state == .done }
 
@@ -130,10 +131,14 @@ struct RoutineCard: View {
       VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 8) {
           RoutineMark(host: host, routine: routine, size: 20)
-          Group {
+          // Large text has no room for both on a line.
+          let head =
+            type.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+          head {
             Text(verbatim: routine.name).font(Typography.scaled(16, .medium, relativeTo: .callout))
               .foregroundStyle(Palette.ink)
-              .lineLimit(1)
+              .lineLimit(type.isAccessibilitySize ? 2 : 1)
               .frame(maxWidth: .infinity, alignment: .leading)
             when(context.date)
               .font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
@@ -174,7 +179,7 @@ struct RoutineCard: View {
       .foregroundStyle(line.tint == Palette.ink2 && line.icon == .checkCircle ? Palette.success : line.tint)
       .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
       line.text.font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(line.tint)
-        .lineSpacing(2).lineLimit(2)
+        .lineSpacing(2).lineLimit(type.isAccessibilitySize ? nil : 2)
         .fixedSize(horizontal: false, vertical: true)
     }
   }

@@ -123,6 +123,18 @@
         }
         return .array(rows)
       }
+      // What is installed is a part of the settings, which the Marketplace's own channel keeps.
+      if let market = owners["market."] {
+        if method == "settings.update", params["patch"]?["marketplace"] != nil {
+          return try await market.request(method, params)
+        }
+        if method == "settings.get", let own = owners["settings."],
+          case .object(let settings) = try await own.request(method, params),
+          case .object(let kept) = try await market.request(method, params)
+        {
+          return .object(kept.merging(settings) { $1 }.merging(kept.filter { $0.key == "marketplace" }) { $1 })
+        }
+      }
       let call = "\(method)#\(params["sessionId"]?.stringValue ?? "")"
       let owner = owners.filter { call.hasPrefix($0.key) }.max { $0.key.count < $1.key.count }?.value
       var refusal: (any Error)?
