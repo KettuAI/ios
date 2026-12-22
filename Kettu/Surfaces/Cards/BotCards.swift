@@ -69,7 +69,7 @@ private struct OnBotGround: ViewModifier {
   }
 }
 
-private struct BotStateLine: View {
+private struct BotCardLine: View {
   let bot: BotCard
   var size: CGFloat = 14
   /// Follows the state, such as how long it waits.
@@ -119,7 +119,7 @@ struct BotSmallCard: View {
         if bot.state == .done { ReadMark() }
       }
       .frame(height: 21)
-      BotStateLine(bot: bot)
+      BotCardLine(bot: bot)
       bot.detail(now: now)?.cardText(.small).lineLimit(1).padding(.top, 1)
       Spacer(minLength: 0)
     }
@@ -143,7 +143,7 @@ struct BotSmallCard: View {
         if bot.state == .done { ReadMark() }
       }
       .frame(height: 21)
-      BotStateLine(bot: bot)
+      BotCardLine(bot: bot)
     }
     .padding(.horizontal, 15)
     .padding(.bottom, 13)
@@ -188,7 +188,7 @@ struct BotMediumCard: View {
             if bot.state == .done { ReadMark() }
           }
           .frame(height: 21)
-          BotStateLine(bot: bot)
+          BotCardLine(bot: bot)
         }
         .frame(width: 112, alignment: .leading)
         .padding(.leading, 15)
@@ -241,7 +241,7 @@ struct BotLargeCard: View {
           FaceView(key: bot.id, mood: bot.mood, size: 104)
           VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: bot.name).cardText(.name, size: 21).lineLimit(1)
-            BotStateLine(bot: bot, size: 15, more: more)
+            BotCardLine(bot: bot, size: 15, more: more)
           }
         }
         .frame(height: 92)
@@ -485,7 +485,7 @@ struct BotsLargeCard: View {
       VStack(spacing: 0) {
         ForEach(bots.prefix(4)) { bot in
           if bot.id != bots.first?.id { Hairline() }
-          Link(destination: bot.url) { BotListRow(bot: bot) }
+          Link(destination: bot.url) { BotCardRow(bot: bot) }
         }
         Spacer(minLength: 0)
       }
@@ -494,7 +494,7 @@ struct BotsLargeCard: View {
   }
 }
 
-private struct BotListRow: View {
+private struct BotCardRow: View {
   let bot: BotCard
   @Environment(\.inks) private var inks
   @Environment(\.cardDate) private var now
