@@ -67,6 +67,7 @@ struct HomeTaskRow<Label: View>: View {
     Section {
       pinButton
       unreadButton
+      if !ended { FollowMenuItem(subject: .task(hostId: host.id, taskId: task.id)) }
     }
     if ended {
       Section {

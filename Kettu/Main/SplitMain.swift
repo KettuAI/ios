@@ -237,6 +237,7 @@ struct SplitMain: View {
           RootTabs().environment(\.horizontalSizeClass, .compact)
         }
       }
+      .environment(\.isSplitRoot, true)
       .toolbar {
         if !isArtifactFullScreen && !(hasSideBar && plan.showsDockedSidebar)
           && !(nothingOpen && !plan.canDockTwoColumns)
@@ -451,13 +452,15 @@ extension EnvironmentValues {
   /// split detail panes on iPhone Duo's inner screen).
   @Entry var inSplitLayout = false
 
+  /// True in the page opened from the list, which stands beside it with nothing to go back to. What
+  /// it opens is pushed over it and goes back as usual.
+  @Entry var isSplitRoot = false
+
   /// True when `SplitMain` is wide enough to dock two columns side by side and
   /// select sessions into `app.selection` rather than pushing them onto `app.paths[.home]`.
   @Entry var splitCanDockColumns = false
 
   /// True while `SplitMain`'s sidebar column is visible alongside or over the detail column.
-  /// Detail-column root views hide their `AccountToolbarItem` when this is true so two settings
-  /// avatars never appear side by side, and restore it when the sidebar collapses.
   @Entry var splitSidebarVisible = false
 
   /// True while `SplitMain`'s sidebar column is persistently docked beside the detail pane (as
@@ -503,12 +506,5 @@ struct TabletSessionWorkbenchGrid: View {
       guard let folder = session.folder, let projectPath else { return }
       await summary.follow(session.host, folder: folder, projectPath: projectPath, sessionId: session.id)
     }
-  }
-}
-
-/// Nothing: the list beside the page carries the account, and the split layout its own button.
-struct AccountToolbarItem: ToolbarContent {
-  var body: some ToolbarContent {
-    ToolbarItem(placement: .topBarLeading) {}
   }
 }

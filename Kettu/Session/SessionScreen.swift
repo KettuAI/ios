@@ -24,6 +24,7 @@ struct SessionScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.inSplitLayout) private var inSplitLayout
+  @Environment(\.isSplitRoot) private var isSplitRoot
   @Environment(\.tabletWorkbench) private var tabletWorkbench
   @Namespace private var mediaZoom
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -169,16 +170,12 @@ struct SessionScreen: View {
 
   private var ref: SessionRef { SessionRef(hostId: model.host.id, sessionId: model.id) }
 
-  /// In split layout the selected session sits beside the sidebar, with nothing to go back to.
-  private var hasBackButton: Bool { !inSplitLayout || app.selection != ref }
+  /// The page beside the list has nothing to go back to.
+  private var hasBackButton: Bool { !isSplitRoot }
 
   private func goBack() {
-    if inSplitLayout, app.selection == ref {
-      app.selection = nil
-    } else {
-      if app.selection == ref { app.selection = nil }
-      dismiss()
-    }
+    if app.selection == ref { app.selection = nil }
+    if isSplitRoot { app.goBack() } else { dismiss() }
   }
 
   /// How many other sessions wait for a permission, from the host's cached count, so the screen does
@@ -387,10 +384,7 @@ struct SessionScreen: View {
           SessionBackButton(count: waitingElsewhere, action: goBack)
         }
         .kettuSharedBackgroundHidden()
-      } else if !hasBackButton {
-        // Show the native sidebar toggle (or standalone settings avatar) in split detail root.
-        AccountToolbarItem()
-      }
+      } 
       if !showsVerticalRail {
         ToolbarItem(placement: .principal) {
           if let botHeader {

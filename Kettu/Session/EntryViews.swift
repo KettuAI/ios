@@ -934,7 +934,7 @@ struct NoticeCard: View {
     if agentStopped ? resumable : endsLastTurn {
       HStack(spacing: 8) {
         if entry.cause == "out_of_credit" {
-          Button("View usage") { app.open(.usage(hostId: model.host.id)) }
+          Button("View usage") { app.open(.usage(hostId: model.host.id, agent: model.summary?.agentId)) }
             .buttonStyle(.secondary(.small))
         }
         if agentStopped {

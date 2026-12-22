@@ -184,16 +184,10 @@ private struct SubSessionNeed: View {
           )
           .id(ask.id)
         } else {
-          VStack(alignment: .leading, spacing: 0) {
-            RequestLead(
-              icon: .clock, text: host.state.isConnected ? Text("Reading the request…") : Text("Waiting for you"))
-            CardAnswers {
-              Button(action: open) {
-                Label("Open session", image: .external)
-              }
-              .buttonStyle(.card(.primary))
-            }
-            .padding(.top, 4)
+          VStack(spacing: 14) {
+            AskCard(
+              icon: .clock, title: host.state.isConnected ? Text("Reading the request…") : Text("Waiting for you"))
+            OpenCapsule(title: Text("Open session"), action: open)
           }
         }
       }

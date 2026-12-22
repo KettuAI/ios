@@ -31,8 +31,6 @@ final class HostMemory {
   /// What the agents' own memories hold not imported yet, read while the overview says there is some.
   private(set) var scan: MemoryImportScan?
   private(set) var scanError: String?
-  /// The project the list shows, as the user chose it; nil takes the default.
-  var chosenProject: String?
 
   @ObservationIgnored private var followers = 0
   @ObservationIgnored private var following: Task<Void, Never>?
@@ -72,7 +70,7 @@ final class HostMemory {
 
   func backendDisplayName(_ backendId: String) -> String {
     if backendId == MemoryProvidersConfig.builtinBackendId {
-      return String(localized: "Kettu built-in (Markdown)")
+      return String(localized: "Built-in")
     }
     if let info = backendInfo(backendId) { return info.name }
     if let parsed = MemoryProvidersConfig.parsePluginBackendId(backendId) { return parsed.backendId }
@@ -113,12 +111,6 @@ final class HostMemory {
   }
 
   // MARK: Layer accessors
-
-  /// The project the list shows: the one chosen, else the first that holds entries, else the first.
-  var project: MemoryProject? {
-    guard let projects = overview?.projects else { return nil }
-    return projects.first { $0.path == chosenProject } ?? projects.first { $0.count > 0 } ?? projects.first
-  }
 
   /// A layer's entries, newest updated first; nil until read.
   func entries(_ scope: MemoryScope) -> [MemoryEntry]? {
@@ -165,7 +157,7 @@ final class HostMemory {
       switch update {
       case .connected, .foreground: await load()
       case .event(let json)
-        where json["type"]?.stringValue == "memory.changed" || json["type"]?.stringValue == "plugins.changed":
+      where json["type"]?.stringValue == "memory.changed" || json["type"]?.stringValue == "plugins.changed":
         await load()
       default: break
       }
@@ -314,6 +306,11 @@ final class HostMemory {
   func setEnabled(_ enabled: Bool) async throws {
     try await host.client.setMemoryEnabled(enabled)
     overview?.enabled = enabled
+  }
+
+  func setBotEnabled(_ enabled: Bool) async throws {
+    try await host.client.setBotMemoryEnabled(enabled)
+    overview?.botEnabled = enabled
   }
 
   /// Updates per-layer memory provider routing and refreshes the overview and active layers.

@@ -12,7 +12,7 @@ import SwiftUI
 // - BotWorkRequestCard（工作会话上报到主对话的权限卡）
 // - BotWorkReadOnlyBar（只读工作会话底栏：Stop / Tell <Bot> / Copy as mine）
 
-// MARK: - 1. 轻回执卡（bot_receipt）
+// MARK: - Several jobs handed out
 
 struct BotReceiptCard: View {
   let entry: BotReceiptEntry
@@ -22,93 +22,38 @@ struct BotReceiptCard: View {
   @Environment(\.splitCanDockColumns) private var splitCanDockColumns
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 8) {
-      HStack(spacing: 6) {
-        Image(icon: .taskDaily)
-          .font(Typography.icon(14, .medium))
-          .foregroundStyle(Palette.primaryInk)
-        Text(
-          entry.jobs.count == 1
-            ? String(localized: "Dispatched 1 task")
-            : String(localized: "Dispatched \(entry.jobs.count) tasks")
-        )
-        .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
-        .foregroundStyle(Palette.ink2)
-        Spacer()
-      }
-
-      VStack(spacing: 6) {
-        ForEach(entry.jobs) { job in
-          let live = model.host.botRequests.first { $0.id == job.requestId }
-          let status = live?.status ?? job.status
-          let badge = BotV2Labels.requestStatusLabel(status)
-          let targetHostId = live?.targetHostId ?? job.targetHostId
-          let sessionId = live?.sessionId ?? job.sessionId
-
-          Button {
-            if let sid = sessionId {
-              let targetHost = targetHostId.flatMap { app.host($0) } ?? (targetHostId == nil ? model.host : nil)
-              if let targetHost {
-                app.open(SessionRef(hostId: targetHost.id, sessionId: sid), regular: splitCanDockColumns)
-              }
-            } else {
-              app.open(.botPanel(BotPanelRoute(hostId: model.host.id, botId: entry.botId, tab: .tasks)))
-            }
-          } label: {
-            HStack(spacing: 9) {
-              if status == .running {
-                DotMatrix(phase: .chase, size: 12, tint: Palette.online)
-              } else if status == .waitingUser || status == .approvalTimeout {
-                Circle().fill(Palette.attDot).frame(width: 7, height: 7)
-              } else {
-                AgentMark(job.agentId, size: 14)
-              }
-
-              VStack(alignment: .leading, spacing: 2) {
-                Text(verbatim: job.title.isEmpty ? job.projectName : job.title)
-                  .font(Typography.scaled(14, .medium, relativeTo: .callout))
-                  .foregroundStyle(Palette.ink)
-                  .lineLimit(1)
-                HStack(spacing: 5) {
-                  Text(verbatim: job.workspace == true ? String(localized: "Bot workspace") : job.projectName)
-                  if !job.targetHostName.isEmpty {
-                    Text(verbatim: "· \(job.targetHostName)")
-                  }
-                  if let branch = job.branch, !branch.isEmpty {
-                    Text(verbatim: "· \(branch)")
-                  }
-                }
-                .font(Typography.scaled(11.5, relativeTo: .caption2))
-                .foregroundStyle(Palette.ink3)
-                .lineLimit(1)
-              }
-
-              Spacer(minLength: 4)
-
-              Text(verbatim: badge.text)
-                .font(Typography.scaled(10.5, .semibold, relativeTo: .caption2))
-                .foregroundStyle(badge.ink)
-                .padding(.horizontal, 6.5)
-                .padding(.vertical, 2)
-                .background(badge.tint, in: Capsule())
-
-              if sessionId != nil {
-                Image(icon: .chevronRight).font(Typography.icon(11)).foregroundStyle(.tertiary)
-              }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-          }
-          .buttonStyle(.plain)
+    BotJobsCard(title: Text("Handed out \(entry.jobs.count)")) {
+      ForEach(Array(entry.jobs.enumerated()), id: \.element.requestId) { index, job in
+        if index > 0 { Rectangle().fill(Palette.lineSubtle).frame(height: 1) }
+        Button {
+          open(job)
+        } label: {
+          BotJobRow(
+            host: model.host, requestId: job.requestId, title: job.title.isEmpty ? job.projectName : job.title,
+            agentId: job.agentId, place: place(job), written: job.status)
         }
+        .buttonStyle(.plain)
       }
     }
-    .padding(12)
-    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay {
-      RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5)
+  }
+
+  private func place(_ job: BotReceiptJob) -> String {
+    let folder =
+      job.workspace == true
+      ? String(localized: "\(model.host.bot(entry.botId)?.name ?? String(localized: "Bot"))’s workspace")
+      : job.projectName
+    return [folder, job.targetHostName].filter { !$0.isEmpty }.joined(separator: " · ")
+  }
+
+  private func open(_ job: BotReceiptJob) {
+    let live = model.host.botRequests.first { $0.id == job.requestId }
+    let hostId = live?.targetHostId ?? job.targetHostId
+    if let session = live?.sessionId ?? job.sessionId,
+      let host = hostId.flatMap({ app.host($0) }) ?? (hostId == nil ? model.host : nil)
+    {
+      app.open(SessionRef(hostId: host.id, sessionId: session), regular: splitCanDockColumns)
+    } else {
+      app.open(.botPanel(BotPanelRoute(hostId: model.host.id, botId: entry.botId, tab: .tasks)))
     }
   }
 }
@@ -298,29 +243,11 @@ struct BotEventLine: View {
   let entry: BotEventEntry
 
   var body: some View {
-    HStack(spacing: 8) {
-      Rectangle().fill(Palette.lineSubtle).frame(height: 0.5)
-      HStack(spacing: 5) {
-        Image(icon: entry.event == .paused ? .pause : .play)
-          .font(Typography.icon(11.5))
-          .foregroundStyle(Palette.ink3)
-        Text(
-          entry.event == .paused
-            ? String(localized: "\(entry.botName) paused")
-            : String(localized: "\(entry.botName) resumed")
-        )
-        .font(Typography.scaled(12, .medium, relativeTo: .caption))
-        .foregroundStyle(Palette.ink3)
-        if entry.at > 0 {
-          Text(verbatim: "· \(BotV2Labels.relativeTime(entry.at))")
-            .font(Typography.scaled(11.5, relativeTo: .caption2))
-            .foregroundStyle(Palette.faint)
-        }
-      }
-      .fixedSize()
-      Rectangle().fill(Palette.lineSubtle).frame(height: 0.5)
-    }
-    .padding(.vertical, 4)
+    AnsweredRequestLine(
+      .quiet(entry.event == .paused ? .pause : .play),
+      entry.event == .paused
+        ? String(localized: "\(entry.botName) was paused") : String(localized: "\(entry.botName) was resumed"),
+      subject: entry.at > 0 ? BotV2Labels.relativeTime(entry.at) : nil)
   }
 }
 
@@ -404,16 +331,10 @@ struct BotTargetAccessCard: View {
           // Allow downgrading the granted permission level inline (never above the requested level).
           let allowedLevels = BotGrantLevel.upTo(entry.requestedLevel)
           if allowedLevels.count > 1 {
-            Menu {
-              ForEach(allowedLevels, id: \.self) { lvl in
-                Button {
-                  chosenLevel = lvl
-                } label: {
-                  if chosenLevel == lvl {
-                    Label(BotV2Labels.grantLevelTitle(lvl), image: .check)
-                  } else {
-                    Text(verbatim: BotV2Labels.grantLevelTitle(lvl))
-                  }
+            PopButton {
+              allowedLevels.map { level in
+                .row(BotV2Labels.grantLevelTitle(level), on: chosenLevel == level) {
+                  chosenLevel = level
                 }
               }
             } label: {
@@ -430,7 +351,6 @@ struct BotTargetAccessCard: View {
               .padding(.vertical, 6)
               .background(Palette.subtle, in: Capsule())
             }
-            .menuOrder(.fixed)
           }
 
           VStack(spacing: 8) {
@@ -501,31 +421,27 @@ struct BotTargetAccessLine: View {
   let entry: BotTargetAccessEntry
 
   var body: some View {
-    let target = entry.requestedProjectName ?? entry.hostName
-    let text: String =
-      switch entry.outcome {
-      case .allowed(let permanent, _, _, let lvl, let promotedProject):
-        if promotedProject {
-          String(
-            localized:
-              "Added \(target) as project & authorized (\(BotV2Labels.grantLevelShort(lvl ?? entry.requestedLevel)))")
-        } else if permanent {
-          String(localized: "Added \(target) to grants (\(BotV2Labels.grantLevelShort(lvl ?? entry.requestedLevel)))")
-        } else {
-          String(localized: "Allowed \(target) once (\(BotV2Labels.grantLevelShort(lvl ?? entry.requestedLevel)))")
-        }
-      case .declined: String(localized: "Denied access to \(target)")
-      case .expired: String(localized: "Access request for \(target) expired")
-      case .ended, nil: String(localized: "Access request for \(target) ended")
-      }
-    HStack(spacing: 6) {
-      Image(icon: .shield).font(Typography.icon(13)).foregroundStyle(Palette.ink3)
-      Text(verbatim: text)
-        .font(Typography.scaled(12.5, relativeTo: .caption))
-        .foregroundStyle(Palette.ink3)
-      Spacer()
+    let place =
+      entry.requestedProjectName ?? entry.requestedProjectPath.map(SessionLocationInfo.lastPathComponent)
+      ?? entry.hostName
+    let name = entry.botName.isEmpty ? String(localized: "the Bot") : entry.botName
+    switch entry.outcome {
+    case .allowed(let permanent, _, _, let level, _):
+      let reads = (level ?? entry.requestedLevel) == .read
+      AnsweredRequestLine(
+        .ok,
+        permanent
+          ? (reads
+            ? String(localized: "You always let \(name) read \(place)")
+            : String(localized: "You always let \(name) change \(place)"))
+          : (reads
+            ? String(localized: "You let \(name) read \(place)")
+            : String(localized: "You let \(name) change \(place)")))
+    case .declined: AnsweredRequestLine(.no, String(localized: "You kept \(name) out of \(place)"))
+    case .expired:
+      AnsweredRequestLine(.quiet(.clock), String(localized: "Nobody answered in time"), subject: place)
+    case .ended, nil: AnsweredRequestLine(.quiet(.shield), String(localized: "No longer asked"), subject: place)
     }
-    .padding(.vertical, 3)
   }
 }
 
@@ -631,25 +547,20 @@ struct BotSshAccessLine: View {
   let entry: BotSshAccessEntry
 
   var body: some View {
-    let name = entry.alias.isEmpty ? entry.endpoint : entry.alias
-    let text: String =
-      switch entry.outcome {
-      case .allowed(let permanent, let lvl):
+    let server = entry.alias.isEmpty ? entry.endpoint : entry.alias
+    switch entry.outcome {
+    case .allowed(let permanent, let level):
+      AnsweredRequestLine(
+        .ok,
         permanent
-          ? String(localized: "Added SSH \(name) to grants (\(BotV2Labels.sshLevelTitle(lvl)))")
-          : String(localized: "Allowed SSH \(name) once (\(BotV2Labels.sshLevelTitle(lvl)))")
-      case .declined: String(localized: "Denied SSH access to \(name)")
-      case .expired: String(localized: "SSH request for \(name) expired")
-      case .ended, nil: String(localized: "SSH request for \(name) ended")
-      }
-    HStack(spacing: 6) {
-      Image(icon: .server).font(Typography.icon(13)).foregroundStyle(Palette.ink3)
-      Text(verbatim: text)
-        .font(Typography.scaled(12.5, relativeTo: .caption))
-        .foregroundStyle(Palette.ink3)
-      Spacer()
+          ? String(localized: "SSH to \(server) is allowed from now on")
+          : String(localized: "You let it use SSH on \(server) once"),
+        subject: BotV2Labels.sshLevelTitle(level))
+    case .declined: AnsweredRequestLine(.no, String(localized: "You did not allow SSH to \(server)"))
+    case .expired:
+      AnsweredRequestLine(.quiet(.clock), String(localized: "Nobody answered in time"), subject: server)
+    case .ended, nil: AnsweredRequestLine(.quiet(.server), String(localized: "No longer asked"), subject: server)
     }
-    .padding(.vertical, 3)
   }
 }
 
@@ -660,7 +571,6 @@ struct BotChannelReplyCard: View {
   let model: SessionModel
 
   @State private var editing = false
-  @State private var editedBody = ""
   @State private var busy = false
   @State private var failure: String?
 
@@ -710,7 +620,6 @@ struct BotChannelReplyCard: View {
         .disabled(busy || !model.host.state.isConnected)
 
         Button("Edit") {
-          editedBody = entry.body
           editing = true
         }
         .buttonStyle(.secondary(.regular, fill: true))
@@ -728,30 +637,8 @@ struct BotChannelReplyCard: View {
     .overlay {
       RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.attRing, lineWidth: 0.8)
     }
-    .sheet(isPresented: $editing) {
-      NavigationStack {
-        Form {
-          Section("Reply copy") {
-            TextEditor(text: $editedBody)
-              .frame(minHeight: 160)
-          }
-        }
-        .navigationTitle("Edit before sending")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .cancellationAction) {
-            Button("Cancel") { editing = false }
-          }
-          ToolbarItem(placement: .confirmationAction) {
-            Button("Send") {
-              editing = false
-              submit(send: true, customText: editedBody)
-            }
-            .disabled(editedBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-          }
-        }
-      }
-      .presentationDetents([.medium, .large])
+    .drawer(isPresented: $editing) {
+      BotReplyEditor(text: entry.body) { submit(send: true, customText: $0) }
     }
     .failureAlert($failure)
   }
@@ -767,6 +654,34 @@ struct BotChannelReplyCard: View {
         failure = model.host.words(for: error)
       }
     }
+  }
+}
+
+/// A reply changed before it goes to the group.
+private struct BotReplyEditor: View {
+  @State var text: String
+  let send: (String) -> Void
+  @Environment(\.putAway) private var putAway
+
+  var body: some View {
+    VStack(spacing: 0) {
+      DrawerBar(title: Text("Edit reply")) {
+        Button("Send") {
+          send(text)
+          putAway()
+        }
+        .fontWeight(.semibold)
+        .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+      }
+      TextEditor(text: $text)
+        .font(Typography.scaled(16, relativeTo: .body))
+        .scrollContentBackground(.hidden)
+        .padding(10)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 12)
+    }
+    .drawerHeight(.half(380, tall: 620))
   }
 }
 

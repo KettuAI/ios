@@ -1,39 +1,10 @@
 import KettuKit
 import SwiftUI
 
-/// Top-level tab of the unified Inbox screen (`Open` | `Done`).
-enum InboxTab: String, CaseIterable, Hashable {
-  case open
-  case done
-
-  var title: LocalizedStringResource {
-    switch self {
-    case .open: LocalizedStringResource("Inbox tab: Open", defaultValue: "Open")
-    case .done: LocalizedStringResource("Inbox tab: Done", defaultValue: "Done")
-    }
-  }
-}
-
-/// Which section an Inbox reading detail page is paging through.
-enum InboxDetailScope: Hashable {
-  case needsYou
-  case messages
-  case done
-}
-
 /// Navigation payload pushed when tapping any row in the Inbox list (or selected in iPad Column 3).
 enum InboxDetailRoute: Hashable {
-  case blocking(id: String)
   case message(hostId: String, itemId: String)
   case doneBlocking(id: String)
-
-  var scope: InboxDetailScope {
-    switch self {
-    case .blocking: .needsYou
-    case .message: .messages
-    case .doneBlocking: .done
-    }
-  }
 }
 
 /// A row's state on Home / Overview summaries (retained for Home greeting ready count & totals).

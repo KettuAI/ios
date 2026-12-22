@@ -436,7 +436,7 @@ struct MarketRow<Facts: View, Trailing: View>: View {
         if let description, !description.isEmpty {
           Text(verbatim: description)
             .font(Typography.scaled(13.5, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink2)
+            .foregroundStyle(Palette.ink3)
             .lineSpacing(1.5)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
@@ -595,7 +595,7 @@ struct MarketCheck: View {
   }
 }
 
-/// Subtle gray pill button with blue text for Discover rows (`Install`, `Update`).
+/// The button at a Discover row's end, such as Install or Update.
 struct MarketPillButton: View {
   let title: LocalizedStringKey
   var busy = false
@@ -603,41 +603,22 @@ struct MarketPillButton: View {
 
   var body: some View {
     Button(action: action) {
-      Group {
-        if busy {
-          DotMatrix(phase: .chase, size: 14, tint: Palette.control)
-        } else {
-          Text(title)
-            .font(Typography.scaled(13.5, .semibold, relativeTo: .footnote))
-            .foregroundStyle(Palette.control)
-        }
-      }
-      .padding(.horizontal, 14)
-      .frame(minWidth: 68, minHeight: 30)
-      .background(Palette.subtle, in: Capsule())
-      .contentShape(Capsule())
+      if busy { DotMatrix(phase: .chase, size: 14, tint: Palette.primaryInk).frame(minWidth: 34) } else { Text(title) }
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.primary(.small))
+    .fixedSize()
     .disabled(busy)
   }
 }
 
-/// Quiet `✓ Installed` status text at the trailing end of a Discover row.
+/// What ends the row of something that is installed.
 struct MarketInstalledLabel: View {
   var body: some View {
-    HStack(spacing: 3) {
-      Image(icon: .check)
-        .font(Typography.icon(13, .semibold))
-      Text("Installed")
-        .font(Typography.scaled(13, .medium, relativeTo: .footnote))
-    }
-    .foregroundStyle(Palette.ink3)
-    .fixedSize()
-    .accessibilityLabel(Text("Installed"))
+    Text("Installed").font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink3).fixedSize()
   }
 }
 
-/// Full-width solid Kettu-blue capsule CTA used on item pages and install sheets.
+/// A sheet's main button, the whole width.
 struct MarketBlueCapsuleButton: View {
   let title: Text
   var icon: ImageResource?
@@ -647,29 +628,21 @@ struct MarketBlueCapsuleButton: View {
 
   var body: some View {
     Button(action: action) {
-      ZStack {
-        if busy {
-          DotMatrix(phase: .chase, size: 16, tint: .white)
-        } else {
-          HStack(spacing: 6) {
-            if let icon { Image(icon: icon).font(Typography.icon(17, .semibold)) }
-            title
-          }
-          .font(Typography.scaled(16, .semibold, relativeTo: .body))
-          .foregroundStyle(.white)
+      if busy {
+        DotMatrix(phase: .chase, size: 16, tint: Palette.primaryInk)
+      } else {
+        HStack(spacing: 7) {
+          if let icon { Image(icon: icon).font(Typography.icon(17)) }
+          title
         }
       }
-      .frame(maxWidth: .infinity, minHeight: 50)
-      .background(Palette.control, in: Capsule())
-      .contentShape(Capsule())
-      .opacity(disabled ? 0.45 : 1)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.primary(.large, fill: true))
     .disabled(busy || disabled)
   }
 }
 
-/// Full-width secondary capsule button for secondary actions (`Done`, `Cancel install`, `✓ Installed`).
+/// A sheet's other button, such as Done or Cancel install.
 struct MarketGrayCapsuleButton: View {
   let title: Text
   var icon: ImageResource?
@@ -679,29 +652,22 @@ struct MarketGrayCapsuleButton: View {
 
   var body: some View {
     Button(action: action) {
-      HStack(spacing: 6) {
-        if let icon { Image(icon: icon).font(Typography.icon(16, .semibold)) }
+      HStack(spacing: 7) {
+        if let icon { Image(icon: icon).font(Typography.icon(16)) }
         title
       }
-      .font(Typography.scaled(16, .medium, relativeTo: .body))
       .foregroundStyle(tint)
-      .frame(maxWidth: .infinity, minHeight: 48)
-      .background(Palette.subtle, in: Capsule())
-      .contentShape(Capsule())
-      .opacity(disabled ? 0.55 : 1)
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.secondary(.large, fill: true))
     .disabled(disabled)
   }
 }
 
-/// Discover single-column row: 44pt tile, name with at most one trust signal, two-line summary,
-/// `publisher · kind` meta line (kind omitted inside type filters), and one trailing button.
+/// A Discover row: its tile, its name, two lines about it, its kind and publisher, and what ends it.
 struct MarketDiscoverRow<Trailing: View>: View {
   let art: MarketTileArt
   let title: String
-  var verified = false
-  /// Shown only for non-official community items with installs > 0; mutually exclusive with `verified`.
+  /// How often a community item was installed, once it was.
   var installsText: String?
   var description: String?
   let publisher: String
@@ -713,19 +679,14 @@ struct MarketDiscoverRow<Trailing: View>: View {
     HStack(alignment: .center, spacing: 12) {
       MarketTile(art: art, size: .discover)
       VStack(alignment: .leading, spacing: 2) {
-        HStack(spacing: 5) {
-          Text(verbatim: title)
-            .font(Typography.scaled(15.5, .semibold, relativeTo: .callout))
-            .foregroundStyle(Palette.ink)
-            .lineLimit(1)
-          if verified {
-            MarketVerified(size: 14)
-          }
-        }
+        Text(verbatim: title)
+          .font(Typography.scaled(15.5, .semibold, relativeTo: .callout))
+          .foregroundStyle(Palette.ink)
+          .lineLimit(1)
         if let description, !description.isEmpty {
           Text(verbatim: description)
             .font(Typography.scaled(13.5, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink2)
+            .foregroundStyle(Palette.ink3)
             .lineSpacing(1.5)
             .lineLimit(2)
             .fixedSize(horizontal: false, vertical: true)
@@ -746,45 +707,28 @@ struct MarketDiscoverRow<Trailing: View>: View {
 
   private var metaLine: Text {
     var parts: [String] = []
-    if !publisher.isEmpty { parts.append(publisher) }
     if let kindLabel, !kindLabel.isEmpty { parts.append(kindLabel) }
-    if !verified, let installsText, !installsText.isEmpty { parts.append(installsText) }
+    if !publisher.isEmpty { parts.append(publisher) }
+    if let installsText, !installsText.isEmpty { parts.append(installsText) }
     return Text(verbatim: parts.joined(separator: " · "))
   }
 }
 
-/// Discover group section header: bold title, quiet count, optional subtitle and trailing `See all >` link.
+/// A section's title with its count and what ends the line, such as a link.
 struct MarketGroupHeader<Trailing: View>: View {
   let title: Text
   var count: Int?
-  var subtitle: Text?
   @ViewBuilder var trailing: Trailing
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 2) {
-      HStack(alignment: .firstTextBaseline, spacing: 6) {
-        title
-          .font(Typography.scaled(17, .semibold, relativeTo: .headline))
-          .foregroundStyle(Palette.ink)
-          .textCase(nil)
-        if let count {
-          Text(verbatim: "\(count)")
-            .font(Typography.scaled(14, .regular, relativeTo: .subheadline))
-            .foregroundStyle(Palette.ink3)
-            .monospacedDigit()
-        }
-        Spacer(minLength: 8)
-        trailing
+    HStack(spacing: 6) {
+      title
+      if let count {
+        Text(count, format: .number).monospacedDigit().fontWeight(.regular).foregroundStyle(Palette.faint)
       }
-      if let subtitle {
-        subtitle
-          .font(Typography.scaled(12.5, relativeTo: .caption))
-          .foregroundStyle(Palette.ink3)
-          .textCase(nil)
-          .fixedSize(horizontal: false, vertical: true)
-      }
+      Spacer(minLength: 8)
+      trailing
     }
-    .padding(.bottom, 2)
   }
 }
 
@@ -864,19 +808,18 @@ struct MarketToastView: View {
   }
 }
 
-/// A sheet's head: what the sheet does, its close button, and a note under them.
+/// A drawer's head: what it does, its close button, and a note under them.
 struct MarketSheetHead: View {
   let title: String
   var note: String?
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      SheetHeader(title: Text(title)) { SheetCloseButton() }
-        .padding(.leading, -20)
-        .padding(.trailing, -16)
+      DrawerBar(title: Text(title)).padding(.horizontal, -20)
       if let note {
-        Text(note).font(.footnote).foregroundStyle(.secondary)
+        Text(note).font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3).lineSpacing(3)
           .fixedSize(horizontal: false, vertical: true)
+          .padding(.horizontal, 4)
           .padding(.bottom, 14)
       }
     }
@@ -901,24 +844,9 @@ struct MarketSheetCard<Content: View>: View {
 }
 
 extension View {
-  /// A bottom sheet as tall as what it holds.
-  func marketSheet(height: Binding<CGFloat>) -> some View {
-    self
-      .padding(.horizontal, 24)
-      .padding(.bottom, 12)
-      // Measured at its own height, so a detent once too short cannot hold it short.
-      .fixedSize(horizontal: false, vertical: true)
-      .onGeometryChange(for: CGFloat.self) {
-        GeometrySafety.nonNegativeFinite($0.size.height)
-      } action: { measured in
-        guard measured > 0, GeometrySafety.valueChangedMeaningfully(from: height.wrappedValue, to: measured) else {
-          return
-        }
-        height.wrappedValue = measured
-      }
-      .presentationDetents([.height(GeometrySafety.detentHeight(height.wrappedValue, minimum: 200, fallback: 200))])
-      .presentationDragIndicator(.visible)
-      .presentationBackground(ViewerSheets.ground)
+  /// A drawer as tall as what it holds, up to the screen.
+  func marketDrawer() -> some View {
+    padding(.horizontal, 20).padding(.bottom, 12).drawerHeight(.fit)
   }
 }
 
@@ -937,20 +865,17 @@ struct MarketBar<Content: View>: View {
 }
 
 /// The bar's round ••• (`.gb-more`), for a menu of what else can be done.
-struct MarketBarMore<Items: View>: View {
-  @ViewBuilder var items: Items
+struct MarketBarMore: View {
+  let items: () -> [PopItem]
 
   var body: some View {
-    Menu {
-      items
-    } label: {
+    PopButton(items: items) {
       Image(icon: .more).font(Typography.icon(20)).foregroundStyle(Palette.ink)
         .frame(width: 40, height: 40)
         .background { Color.clear.raised(.control, in: Circle()) }
         .contentShape(Circle())
     }
-    .menuOrder(.fixed)
-    .tint(Palette.ink)
+    .buttonStyle(.plain)
     .accessibilityLabel(Text("More"))
   }
 }

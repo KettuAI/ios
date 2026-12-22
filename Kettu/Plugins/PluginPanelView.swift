@@ -121,7 +121,7 @@ struct PluginPanelView: View {
     }
     .navigationDestination(isPresented: $openingPluginSettings) {
       if let plugin {
-        PluginDestination(model: MarketplaceModel(host: host), plugin: plugin)
+        PluginDestination(model: MarketplaceModel.of(host), plugin: plugin)
       }
     }
     .alert(
