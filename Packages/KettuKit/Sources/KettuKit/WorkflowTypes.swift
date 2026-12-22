@@ -554,6 +554,10 @@ public struct RoundView: Decodable, Hashable, Sendable, Identifiable {
   /// The session asks the person something: a permission, a question or a plan.
   public var asking: Bool
   public var merge: Merge?
+
+  /// Waiting for the person's review with no document handed in, as a `hand_in: note` step does:
+  /// the note is all there is to read, and Approve and Send back still answer it.
+  public var isNoteOnlyReview: Bool { state == .reviewing && document == nil }
 }
 
 /// Why a step that should start cannot.
