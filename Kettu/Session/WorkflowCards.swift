@@ -211,7 +211,7 @@ private struct SuggestionPending: View {
       if model.status?.isRunning != true { WaitingLine() }
     }
     .task { await library.follow() }
-    .sheet(item: $picking) { choice in
+    .drawer(item: $picking) { choice in
       if let workflow { pickSheet(choice, workflow: workflow) }
     }
     .accessibilityElement(children: .contain)
