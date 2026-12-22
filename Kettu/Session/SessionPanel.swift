@@ -533,10 +533,11 @@ private struct SessionToolsGrid: View {
       || swarm.hasSwarm
   }
 
-  /// Three to a row, two once the text is too large for three.
+  /// Three to a row, two in a narrow column or once the text is too large for three.
   private var columns: [GridItem] {
-    Array(
-      repeating: GridItem(.flexible(), spacing: 9, alignment: .top), count: typeSize.isAccessibilitySize ? 2 : 3)
+    typeSize.isAccessibilitySize
+      ? Array(repeating: GridItem(.flexible(), spacing: 9, alignment: .top), count: 2)
+      : [GridItem(.adaptive(minimum: 96), spacing: 9, alignment: .top)]
   }
 
   var body: some View {
