@@ -131,7 +131,12 @@ struct PluginSettingsSection: View {
             PluginSettingRow(
               model: model, plugin: plugin, setting: setting,
               onOpenSecret: { secret = setting },
-              onFailure: { failure = $0 })
+              onFailure: { failure = $0 }
+            )
+            // On the row: on the section, a drawer would turn all of it into one row.
+            .drawer(isPresented: Binding(get: { secret?.id == setting.id }, set: { if !$0 { secret = nil } })) {
+              PluginSecretSheet(model: model, pluginId: plugin.id, setting: setting)
+            }
           }
         } header: {
           Text("Settings")
@@ -141,9 +146,6 @@ struct PluginSettingsSection: View {
           }
         }
       }
-    }
-    .drawer(item: $secret) { setting in
-      PluginSecretSheet(model: model, pluginId: plugin.id, setting: setting)
     }
     .failureAlert($failure)
   }
@@ -587,6 +589,9 @@ struct PluginWhereSection: View {
               .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .drawer(isPresented: $choosingAgents) {
+              PluginToolAgentsSheet(model: model, plugin: plugin)
+            }
           }
           ForEach(contents.views) { view in
             TwoLineLabel(
@@ -636,9 +641,6 @@ struct PluginWhereSection: View {
           Text("Where it shows up")
         }
       }
-    }
-    .drawer(isPresented: $choosingAgents) {
-      PluginToolAgentsSheet(model: model, plugin: plugin)
     }
   }
 }

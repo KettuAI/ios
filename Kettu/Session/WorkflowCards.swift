@@ -509,12 +509,12 @@ struct WorkflowCreatedCard: View {
             approve(entry)
           } label: {
             if approving {
-              ProgressView().tint(Palette.onFill)
+              ProgressView().tint(Palette.allowInk)
             } else {
               AnswerLabel(title: Text("Approve"), icon: .check)
             }
           }
-          .buttonStyle(RequestButtonStyle(primary: true, fill: true))
+          .buttonStyle(RequestButtonStyle(kind: .allow, fill: true))
           .disabled(approving || !host.state.isConnected)
         }
         .padding(10)

@@ -54,8 +54,10 @@ struct RemoteDesktopView: View {
         }
         bannersStack
         Spacer(minLength: 0)
-        RemoteDesktopToolbar(
-          stream: stream, touchMode: $touchMode, bare: bare, imeBarVisible: $imeBarVisible)
+        if !stream.phase.isEnded {
+          RemoteDesktopToolbar(
+            stream: stream, touchMode: $touchMode, bare: bare, imeBarVisible: $imeBarVisible)
+        }
       }
       .padding(.top, 4)
       .animation(.snappy(duration: 0.22), value: showingDiagnostics)
@@ -96,11 +98,13 @@ struct RemoteDesktopView: View {
             .lineLimit(1)
           HStack(spacing: 5) {
             Circle().fill(connectionDotColor).frame(width: 6, height: 6)
-            Text(verbatim: metricsLine ?? host.statusLabel)
-              .font(Typography.scaled(12.5, relativeTo: .caption))
-              .monospacedDigit()
-              .foregroundStyle(.white.opacity(0.62))
-              .lineLimit(1)
+            Text(
+              verbatim: metricsLine ?? (stream.phase.isEnded ? String(localized: "Not connected") : host.statusLabel)
+            )
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .monospacedDigit()
+            .foregroundStyle(.white.opacity(0.62))
+            .lineLimit(1)
           }
         }
         .padding(.horizontal, 64)

@@ -16,6 +16,7 @@ struct RequestBarLabel: View {
   /// Squeezed into the tab bar's row once the tab bar is minimized.
   var inline = false
   @Environment(AppModel.self) private var app
+  @Environment(\.dynamicTypeSize) private var type
 
   var body: some View {
     HStack(spacing: 10) {
@@ -40,7 +41,8 @@ struct RequestBarLabel: View {
           }
         }
         .font(Typography.scaled(15, .semibold, relativeTo: .subheadline))
-        if !inline {
+        // The bar's height is the system's, so the largest text sizes keep the count alone.
+        if !inline, !type.isAccessibilitySize {
           second.font(Typography.scaled(12, relativeTo: .caption)).foregroundStyle(Palette.ink3)
         }
       }

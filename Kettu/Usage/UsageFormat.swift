@@ -203,11 +203,6 @@ nonisolated enum UsageFormat {
   static func figure(_ value: Double) -> String {
     GeometrySafety.finite(value).formatted(.number.notation(.compactName).precision(.significantDigits(1...3)))
   }
-
-  /// An hour of the day as a span: "9:00–10:00".
-  static func hourSpan(_ hour: Int, length: Int = 1) -> String {
-    String(localized: "\(axisHour(hour))–\(axisHour(hour + length))")
-  }
 }
 
 // The usage charts' colors, from the desktop's tokens.

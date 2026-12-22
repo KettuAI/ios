@@ -1082,14 +1082,6 @@ final class HostModel: Identifiable {
 
   // MARK: Bots
 
-  /// Active Bot work sessions on this computer currently waiting for user approval.
-  var waitingBotWorkSessions: [SessionSummary] {
-    summaries.values.filter {
-      $0.archivedAt == nil && $0.origin == .botWork && $0.waits
-    }
-    .sorted { $0.updatedAt > $1.updatedAt }
-  }
-
   /// 当前宿主机上处于等待用户审批的 Bot 对话会话（`bot_main`，含已上报的 `bot_work_request` 与授权请求）。
   var waitingBotMainSessions: [SessionSummary] {
     summaries.values.filter {

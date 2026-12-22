@@ -551,22 +551,6 @@ extension View {
   }
 }
 
-/// A tab root's opening sentence (`.hello`) and the line under it (`.hello-sub`).
-struct TabHello<Sub: View>: View {
-  let title: Text
-  @ViewBuilder var sub: Sub
-
-  var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      title.font(Typography.hello).foregroundStyle(Palette.ink).lineLimit(2)
-      sub.font(Typography.scaled(15.5, relativeTo: .callout)).foregroundStyle(Palette.ink2).lineLimit(1)
-    }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.horizontal, 20)
-    .padding(.top, 8)
-  }
-}
-
 /// A search field on the sunk gray (`.search`).
 struct SearchField: View {
   let prompt: Text

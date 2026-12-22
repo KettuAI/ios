@@ -125,7 +125,7 @@ enum DiscoverEntry: Identifiable, Hashable {
 struct DiscoverGroup: Identifiable {
   let id: String
   let title: String
-  let entries: [DiscoverEntry]
+  var entries: [DiscoverEntry]
 }
 
 /// Builds Discover use-case groups, type-filtered groups and search counts from real host data.
@@ -506,13 +506,17 @@ enum DiscoverCatalog {
         case "development": String(localized: "Development")
         case "design": String(localized: "Design")
         case "data", "productivity": String(localized: "Documents and data")
+        case "cloud": String(localized: "Cloud and monitoring")
+        case "search": String(localized: "Search and web")
         default: String(localized: "More servers")
         }
-      groups.append(
-        DiscoverGroup(
-          id: "mcp-\(section.id)",
-          title: title,
-          entries: section.items.map(DiscoverEntry.server)))
+      let entries = section.items.map(DiscoverEntry.server)
+      // Sections that go by one title here, such as those this version has no name for, are one group.
+      if let same = groups.firstIndex(where: { $0.title == title }) {
+        groups[same].entries += entries
+      } else {
+        groups.append(DiscoverGroup(id: "mcp-\(section.id)", title: title, entries: entries))
+      }
     }
     let communityServers = combinedCommunityItems(model: model)
       .filter { $0.kind == "mcp-server" }

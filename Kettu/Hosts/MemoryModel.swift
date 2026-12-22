@@ -100,16 +100,6 @@ final class HostMemory {
     canDelete(sourceLayer, entry: entry) && canWrite(.global)
   }
 
-  func hasSemanticSearch(for layer: MemoryLayer) -> Bool {
-    let status = layerStatus(layer)
-    return status.isReady && status.resolvedCapabilities.semanticSearch
-  }
-
-  /// True when any ready layer visible in Settings › Memory (Global or Project) supports semantic search.
-  var hasActiveSemanticSearch: Bool {
-    hasSemanticSearch(for: .global) || hasSemanticSearch(for: .project)
-  }
-
   // MARK: Layer accessors
 
   /// A layer's entries, newest updated first; nil until read.
@@ -486,27 +476,6 @@ enum MemoryText {
         localized:
           "Check the plugin\u{2019}s status and settings, or switch this layer back to Kettu built-in. Your local Markdown files are untouched."
       )
-    }
-  }
-}
-
-/// The writer's mark in one color: the agent's, or a person for the user.
-struct MemoryWriterMark: View {
-  let agentId: String?
-  var size: CGFloat = 12
-
-  var body: some View {
-    // A harness without a mark shows its letter on a tile, already gray.
-    if let agentId, AgentMark.hasMark(agentId) {
-      AgentMark(agentId, size: size, mono: true).foregroundStyle(.secondary)
-    } else if let agentId {
-      AgentMark(agentId, size: size)
-    } else {
-      Image(icon: .user)
-        .font(.system(size: size * 0.8))
-        .foregroundStyle(.secondary)
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
     }
   }
 }

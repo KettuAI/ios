@@ -101,6 +101,7 @@ struct DeskRow<Lead: View, Trail: View>: View {
   var noteLines = 1
   @ViewBuilder var lead: Lead
   @ViewBuilder var trail: Trail
+  @Environment(\.dynamicTypeSize) private var type
 
   init(
     _ title: Text, note: Text? = nil, noteTint: Color = Palette.ink3, noteLines: Int = 1,
@@ -119,10 +120,10 @@ struct DeskRow<Lead: View, Trail: View>: View {
       lead.foregroundStyle(Palette.iconInk).frame(width: 20)
       VStack(alignment: .leading, spacing: 2) {
         title.font(Typography.scaled(16, relativeTo: .callout)).foregroundStyle(Palette.ink)
-          .lineLimit(1)
+          .lineLimit(type.isAccessibilitySize ? 3 : 1)
         if let note {
           note.font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(noteTint)
-            .lineLimit(noteLines)
+            .lineLimit(type.isAccessibilitySize ? nil : noteLines)
             .fixedSize(horizontal: false, vertical: true)
         }
       }

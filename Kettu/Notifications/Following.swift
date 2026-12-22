@@ -312,15 +312,3 @@ struct FollowMenuItem: View {
     }
   }
 }
-
-extension Following {
-  /// The same item for a menu built with UIKit.
-  func menuAction(for subject: Follow.Subject) -> UIAction? {
-    guard isAvailable else { return nil }
-    let isOn = follows.contains(subject)
-    return UIAction(
-      title: isOn ? String(localized: "Stop following") : String(localized: "Follow"),
-      image: UIImage(resource: isOn ? .eyeOff : .eye)
-    ) { [weak self] _ in self?.toggle(subject) }
-  }
-}

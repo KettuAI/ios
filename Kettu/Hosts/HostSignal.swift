@@ -38,7 +38,8 @@ enum HostSignal: Hashable {
 
 extension HostModel {
   var signal: HostSignal {
-    // 主机正在为安装更新重启时，预期断连期间柔和展示为重连中，不误报红色连接失败或离线。
+    // A computer restarting to install an update is expected to drop out, so it reads as
+    // reconnecting rather than failed or offline.
     if state != .connected && isRestartingForUpdate { return .reconnecting }
     if closing != nil && state != .connected && !isConnecting { return .failed }
     switch state {

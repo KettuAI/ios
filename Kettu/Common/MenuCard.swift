@@ -405,20 +405,3 @@ struct MenuRule: View {
     Rectangle().fill(Palette.line).frame(height: 0.5).padding(.vertical, 6).padding(.horizontal, 12)
   }
 }
-
-/// A group's gray title in a `MenuCard` (`.mhead`).
-struct MenuHead: View {
-  let text: Text
-
-  var body: some View {
-    text
-      .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
-      .foregroundStyle(Palette.ink3)
-      .lineLimit(1)
-      .frame(maxWidth: .infinity, alignment: .leading)
-      .padding(.horizontal, 12)
-      .padding(.top, 8)
-      .padding(.bottom, 4)
-      .accessibilityAddTraits(.isHeader)
-  }
-}

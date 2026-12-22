@@ -316,7 +316,8 @@ extension View {
   }
 }
 
-/// This device's name on the hosts it pairs with from now on, suggested from the account's name.
+/// This device's name on its computers, suggested from the account's name. The connected ones that
+/// call it by the name before follow the change; a name given on one computer's page stays.
 struct DeviceNameSettingView: View {
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
@@ -336,7 +337,14 @@ struct DeviceNameSettingView: View {
           .onSubmit(save)
       } footer: {
         FormFootnoteMark {
-          Text("Computers you pair from now on show this name. Change it for one you have on that computer's page.")
+          let away = app.hosts.filter { !$0.state.isConnected }.map(\.displayName)
+          if away.isEmpty {
+            Text("Your computers show this name. One you named this device on by itself keeps that name.")
+          } else {
+            Text(
+              "Your connected computers show this name. \(away.formatted(.list(type: .and))) keeps the old one: change it on that computer's page once it is back."
+            )
+          }
         }
       }
     }
@@ -354,7 +362,11 @@ struct DeviceNameSettingView: View {
 
   private func save() {
     guard let cleaned else { return }
+    let before = app.deviceName
     app.chosenDeviceName = cleaned == app.suggestedDeviceName ? nil : cleaned
+    for host in app.hosts where host.state.isConnected && host.deviceName == before {
+      Task { try? await host.rename(cleaned) }
+    }
     dismiss()
   }
 }
