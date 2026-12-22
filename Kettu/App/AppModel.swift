@@ -1283,7 +1283,9 @@ final class AppModel {
     let resolvedBotHomeId = botHomeHostId ?? host.id
     let resolvedBot = botId.flatMap { self.host(resolvedBotHomeId)?.bot($0) }
     let botKnown = resolvedBot != nil
-    let botChatId = origin == .botMain ? resolvedBot?.chat(forSessionId: sessionId)?.id : nil
+    // The Bot's own page is its main chat, so only another chat goes on top of it.
+    let botChat = origin == .botMain ? resolvedBot?.chat(forSessionId: sessionId) : nil
+    let botChatId = botChat?.id == resolvedBot?.defaultChat?.id ? nil : botChat?.id
     let routineId = sessionView?.routine?.routineId ?? routineMatch(hostId: host.id, sessionId: sessionId)?.routine.id
     return ExternalSessionContext(
       hostId: host.id,

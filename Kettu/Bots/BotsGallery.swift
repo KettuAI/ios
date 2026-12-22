@@ -326,7 +326,7 @@
         bot("b-atlas", "Atlas", .penguin, .cyan, chat: "s-atlas"),
         bot("b-nova", "Nova", .rabbit, .amber, chat: nil),
       ]
-      requests = Self.requests(now)
+      requests = Self.requests(now, asks: asks)
       proposals["b-dev"] = [
         BotMemoryProposal(
           sessionId: "s-tg", entryId: "p-1", title: "Keep group replies under 5 lines",
@@ -614,7 +614,7 @@
       ]
     }
 
-    private static func requests(_ now: Double) -> [BotRequest] {
+    private static func requests(_ now: Double, asks: Bool) -> [BotRequest] {
       func job(
         _ id: String, _ title: String, _ status: BotRequestStatus, project: String = "habit-tracker", ago: Double = 1
       ) -> BotRequest {
@@ -627,11 +627,14 @@
         if status.isTerminal { request.endedAt = now - ago * minute }
         return request
       }
-      var streak = job("q-streak", "Fix the flaky streak test", .waitingUser, project: "habits-web", ago: 6)
+      var streak = job(
+        "q-streak", "Fix the flaky streak test", asks ? .waitingUser : .running, project: "habits-web", ago: 0)
       streak.targetHostId = "gallery-box"
       streak.targetHostName = "build-box"
-      streak.waitingTitle = "Wants to run npm test -- streak on build-box."
-      streak.askedAt = now - 6 * minute
+      if asks {
+        streak.waitingTitle = "Wants to run npm test -- streak on build-box."
+        streak.askedAt = now - 6 * minute
+      }
       var csv = job("q-csv", "CSV output for the report", .running, ago: 2)
       csv.sessionId = "s-csv"
       csv.branch = "feat/report-csv"

@@ -127,8 +127,8 @@ struct NewBotPage: View {
         return true
       }
     }
-    .sheet(isPresented: $picking) {
-      BotAvatarPickerSheet(initialAvatar: avatar, botName: name) { avatar = $0 }
+    .drawer(isPresented: $picking) {
+      BotAvatarPicker(initialAvatar: avatar, botName: name) { avatar = $0 }
     }
     .drawer(isPresented: $adding) {
       if let host {
