@@ -769,6 +769,7 @@ struct SessionScreen: View {
         following: $following,
         keptTop: $keptTop,
         scrollToEnd: scrollToEnd,
+        landAtEnd: landAtEnd,
         scrollToEntry: scrollToEntry,
         reveal: reveal,
         onMarkChange: { old, new in
@@ -1079,6 +1080,18 @@ struct SessionScreen: View {
       onlyIf: {
         following && !scrollState.dragging && (!requireIdle || scrollState.phase == .idle)
       },
+      resolveTarget: { bottomScrollTarget() }
+    )
+  }
+
+  /// Lands a thread that just opened on its end, and checks again while its rows are measured: the
+  /// first height is an estimate, and one far too tall would leave the thread at its top.
+  private func landAtEnd() {
+    listScroller.scrollToBottom(
+      animated: false,
+      stopIfUserDragging: true,
+      settle: true,
+      onlyIf: { following && !scrollState.dragging },
       resolveTarget: { bottomScrollTarget() }
     )
   }
@@ -2638,6 +2651,7 @@ private struct SessionListSyncModifier: ViewModifier {
   @Binding var following: Bool
   @Binding var keptTop: String?
   let scrollToEnd: (Bool, Bool) -> Void
+  let landAtEnd: () -> Void
   let scrollToEntry: (String, Bool) -> Void
   let reveal: (String, Int?) -> Void
   let onMarkChange: (EntriesMark, EntriesMark) -> Void
@@ -2658,7 +2672,7 @@ private struct SessionListSyncModifier: ViewModifier {
         }
       }
       .onAppear {
-        if following { scrollToEnd(false, false) }
+        if following { landAtEnd() }
       }
       .onChange(of: finder.current) { _, target in
         guard model.finding, let target else { return }
