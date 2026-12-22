@@ -480,7 +480,7 @@ struct SessionWorkbenchView: View {
         session: session, summary: summary, onSelectPanel: onSelectPanel, onSideChat: onSideChat,
         onOutline: onOutline, onInfo: onInfo, onOpenMarketplace: onOpenMarketplace
       )
-      .padding(.top, 2)
+      .padding(.top, 12)
       .padding(.bottom, 20)
     }
     .background(Palette.desk)
