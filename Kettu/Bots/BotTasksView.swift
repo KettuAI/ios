@@ -575,9 +575,11 @@ struct BotAnswerStyle: ButtonStyle {
     let shape = RoundedRectangle(cornerRadius: large ? 22 : 9, style: .continuous)
     configuration.label
       .labelStyle(.titleAndIcon)
+      .multilineTextAlignment(large ? .center : .leading)
       .font(Typography.scaled(large ? 16 : 14, large ? .semibold : .medium, relativeTo: large ? .callout : .footnote))
       .foregroundStyle(role == .main ? Palette.success : role == .decline ? Palette.danger : Palette.ink2)
-      .padding(.horizontal, 12)
+      // The quiet ones have no ground, so their words start where the text above does.
+      .padding(.horizontal, role == .main || role == .decline ? 12 : 4)
       .frame(maxWidth: large ? .infinity : nil, minHeight: large ? 44 : 32)
       .background {
         if role == .main { shape.fill(Palette.ok.opacity(0.2)) }

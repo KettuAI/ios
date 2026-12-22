@@ -37,8 +37,17 @@ extension BotDisplay {
 
   /// Access a Bot asks for that no waiting job shows already.
   @MainActor static func looseAsks(_ bot: BotView, waiting: [BotRequest]) -> [BotGrantAsk] {
-    let shown = Set(waiting.compactMap { BotWorkApprovalTarget.resolve(bot: bot, request: $0).entryId })
-    return (bot.grantAsks ?? []).filter { !shown.contains($0.entryId) }
+    var asks = bot.grantAsks ?? []
+    for request in waiting where request.status == .waitingUser {
+      let target = BotWorkApprovalTarget.resolve(bot: bot, request: request)
+      // A job that does not name its request shows the first one of its chat.
+      if let shown = asks.firstIndex(where: {
+        target.entryId == nil ? $0.sessionId == target.chatSessionId : $0.entryId == target.entryId
+      }) {
+        asks.remove(at: shown)
+      }
+    }
+    return asks
   }
 
   /// "2 working · MacBook Pro", "Needs you · MacBook Pro", or only the computer when nothing goes
@@ -336,6 +345,15 @@ extension View {
 struct BotChipFlow: Layout {
   var spacing: CGFloat = 6
 
+  /// One that is wider than the row wraps its own words instead of running out of it.
+  private func size(of view: LayoutSubview, within width: CGFloat) -> CGSize {
+    var size = view.sizeThatFits(.unspecified)
+    if width.isFinite, size.width > width { size = view.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+    return CGSize(
+      width: min(GeometrySafety.nonNegativeFinite(size.width), width),
+      height: GeometrySafety.nonNegativeFinite(size.height))
+  }
+
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     let proposedWidth = GeometrySafety.proposalWidth(proposal.width)
     let maxWidth = proposedWidth ?? .infinity
@@ -345,9 +363,8 @@ struct BotChipFlow: Layout {
     var rowHeight: CGFloat = 0
     var widest: CGFloat = 0
     for view in subviews {
-      let raw = view.sizeThatFits(.unspecified)
-      let width = GeometrySafety.nonNegativeFinite(raw.width)
-      let height = GeometrySafety.nonNegativeFinite(raw.height)
+      let size = size(of: view, within: maxWidth)
+      let (width, height) = (size.width, size.height)
       if x > 0 && x + width > maxWidth {
         x = 0
         y += rowHeight + gap
@@ -366,11 +383,7 @@ struct BotChipFlow: Layout {
     var y = bounds.minY
     var rowHeight: CGFloat = 0
     for view in subviews {
-      let raw = view.sizeThatFits(.unspecified)
-      let size = CGSize(
-        width: GeometrySafety.nonNegativeFinite(raw.width),
-        height: GeometrySafety.nonNegativeFinite(raw.height)
-      )
+      let size = size(of: view, within: bounds.width)
       if x > bounds.minX && x + size.width > bounds.maxX {
         x = bounds.minX
         y += rowHeight + gap
