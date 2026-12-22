@@ -264,6 +264,7 @@ struct HomeBotMenu: View {
       } label: {
         Label("Move to top", image: .pin)
       }
+      FollowMenuItem(subject: .bot(hostId: host.id, botId: bot.id))
       if bot.unread {
         Button {
           host.markBotSeen(bot.id)
