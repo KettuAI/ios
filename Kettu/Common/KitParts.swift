@@ -251,6 +251,10 @@ struct Segmented<Value: Hashable>: View {
   var small = false
   var glass = false
   var large = false
+  /// The ground under the options; a card's own fill needs a darker one than the page.
+  var track = Palette.subtle
+  /// The options' height, where a page sets its own.
+  var height: CGFloat?
   let label: (Value) -> Text
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -268,13 +272,15 @@ struct Segmented<Value: Hashable>: View {
 
   init(
     selection: Binding<Value>, options: [Value], small: Bool = false, glass: Bool = false, large: Bool = false,
-    label: @escaping (Value) -> Text
+    track: Color = Palette.subtle, height: CGFloat? = nil, label: @escaping (Value) -> Text
   ) {
     _selection = selection
     self.options = options
     self.small = small
     self.glass = glass
     self.large = large
+    self.track = track
+    self.height = height
     self.label = label
   }
 
@@ -329,7 +335,7 @@ struct Segmented<Value: Hashable>: View {
             .allowsTightening(true)
             .minimumScaleFactor(compact ? 0.72 : 0.8)
             .padding(.horizontal, glass ? 14 : compact ? 4 : 6)
-            .frame(maxWidth: glass ? nil : .infinity, minHeight: small ? 28 : large ? 36 : 32)
+            .frame(maxWidth: glass ? nil : .infinity, minHeight: height ?? (small ? 28 : large ? 36 : 32))
             .background {
               if !pillReady, on {
                 RoundedRectangle(cornerRadius: inner, style: .continuous)
@@ -408,7 +414,7 @@ struct Segmented<Value: Hashable>: View {
       if glass {
         Color.clear.kettuGlass(in: RoundedRectangle(cornerRadius: 19, style: .continuous))
       } else {
-        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(Palette.subtle)
+        RoundedRectangle(cornerRadius: 11, style: .continuous).fill(track)
       }
     }
     .sensoryFeedback(.selection, trigger: selection)

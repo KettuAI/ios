@@ -28,7 +28,7 @@ struct UsageActivityCard: View {
         .accessibilityHidden(true)
       }
     } content: {
-      Text(verbatim: note).font(Typography.facts).foregroundStyle(Palette.ink3).padding(.top, 3)
+      Text(verbatim: note).font(Typography.facts).foregroundStyle(Palette.ink3).padding(.top, 4)
         .fixedSize(horizontal: false, vertical: true)
       grid.padding(.top, 12)
       facts.padding(.top, 14).padding(.bottom, 2)
@@ -157,31 +157,29 @@ struct UsageActivityCard: View {
     let columns = Array(
       repeating: GridItem(.flexible(), spacing: 8, alignment: .topLeading), count: typeSize.isAccessibilitySize ? 1 : 3)
     let streaks = activity.streaks
-    return VStack(alignment: .leading, spacing: 12) {
-      LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
+    return LazyVGrid(columns: columns, alignment: .leading, spacing: 14) {
+      fact(
+        Text("Active days"), "\(activity.active)",
+        Text("of \(UsageBoard.activityDays)"))
+      fact(Text("Daily average"), UsageFormat.figure(activity.average), nil)
+      if let weekday = activity.weekday {
         fact(
-          Text("Active days"), "\(activity.active)",
-          Text("of \(UsageBoard.activityDays)"))
-        fact(Text("Daily average"), UsageFormat.figure(activity.average), nil)
-        if let weekday = activity.weekday {
-          fact(
-            Text("Busiest weekday"), board.calendar.calendar.shortStandaloneWeekdaySymbols[weekday.index],
-            Text(verbatim: UsageFormat.share(weekday.share)))
-        }
-        fact(Text("Current streak"), String(localized: "\(streaks.current) days"), nil)
-        if let longest = streaks.longest {
-          fact(
-            Text("Longest streak"), String(localized: "\(longest.days) days"),
-            Text("since \(UsageFormat.day(longest.from))")
-          )
-          .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
-        }
+          Text("Busiest weekday"), board.calendar.calendar.shortStandaloneWeekdaySymbols[weekday.index],
+          Text(verbatim: UsageFormat.share(weekday.share)))
+      }
+      fact(Text("Current streak"), String(localized: "\(streaks.current) days"), nil)
+      if let longest = streaks.longest {
+        fact(
+          Text("Longest streak"), String(localized: "\(longest.days) days"),
+          Text("since \(UsageFormat.day(longest.from))")
+        )
+        .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
       }
     }
   }
 
   private func fact(_ name: Text, _ value: String, _ more: Text?) -> some View {
-    VStack(alignment: .leading, spacing: 1) {
+    VStack(alignment: .leading, spacing: 2) {
       name.font(Typography.scaled(12.5, relativeTo: .caption)).foregroundStyle(Palette.ink3)
       HStack(alignment: .firstTextBaseline, spacing: 5) {
         Text(verbatim: value).font(Typography.scaled(16, .semibold, relativeTo: .callout)).tracking(-0.32)
@@ -262,8 +260,7 @@ struct UsageHoursCard: View {
 
   /// Midnight at the end of the day: 24:00 where the clock counts to 24.
   private static var endOfDay: String {
-    let format = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? ""
-    return format.contains("a") ? UsageFormat.axisHour(0) : "24:00"
+    UsageFormat.halfDays ? UsageFormat.axisHour(0) : "24:00"
   }
 
   private func span(_ hour: Int, _ length: Int) -> String {

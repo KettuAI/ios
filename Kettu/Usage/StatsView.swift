@@ -31,7 +31,7 @@ struct StatsView: View {
           .animation(.easeOut(duration: 0.15), value: model.behind)
           UsageEndNote(text: Text(verbatim: note(board)))
         }
-      } else if model.error == nil, hosts.contains(where: { $0.state.isConnected }) {
+      } else if model.error == nil, hosts.contains(where: \.mayAnswer) {
         UsageWaiting()
       } else {
         UsageNothing(
@@ -180,19 +180,19 @@ struct UsageRangeBar: View {
       Segmented(
         selection: Binding(
           get: { model.window == nil ? model.range : .custom(from: 0, to: 0) }, set: { model.choose(range: $0) }),
-        options: UsageRange.segments
+        options: UsageRange.segments, height: 34
       ) { Text(verbatim: UsageWords.segment($0)) }
       Button(action: dates) {
         Image(icon: .calendar).font(Typography.icon(19))
           .foregroundStyle(custom ? Palette.primaryInk : Palette.ink2)
-          .frame(width: 38, height: 36)
+          .frame(width: 38, height: 38)
           .background(custom ? Palette.primaryBg : .clear, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
           .overlay {
             if !custom {
               RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Palette.line, lineWidth: 1)
             }
           }
-          .padding(.vertical, 4)
+          .padding(.vertical, 3)
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
@@ -474,7 +474,7 @@ struct UsageFigureGrid: View {
     let share = parts.total > 0 ? Double(parts.cacheRead) / Double(parts.total) : 0
     let kinds = [parts.cacheRead, parts.cacheWrite, parts.input, parts.output, parts.reasoning]
     return UsageFigureBox(icon: .database, name: Text("From cache"), on: false, change: nil) {
-      HStack(alignment: .firstTextBaseline, spacing: 6) {
+      HStack(alignment: .lastTextBaseline, spacing: 6) {
         value(UsageFormat.percent(share))
         Spacer(minLength: 0)
         if parts.cacheSaved >= 0.01 {
@@ -599,7 +599,7 @@ struct UsageImporting: View {
     VStack(alignment: .leading, spacing: 0) {
       Text("Reading the agents’ logs: \(progress.doneFiles) of \(progress.files)")
         .font(Typography.scaled(15, .semibold, relativeTo: .subheadline)).tracking(-0.22).monospacedDigit()
-        .foregroundStyle(Palette.ink)
+        .foregroundStyle(Palette.ink).frame(minHeight: 22)
       let share = Double(min(max(0, progress.doneBytes), max(progress.bytes, 1))) / Double(max(progress.bytes, 1))
       GeometryReader { proxy in
         Capsule().fill(Palette.control.opacity(0.18))
@@ -609,7 +609,7 @@ struct UsageImporting: View {
       .padding(.vertical, 10)
       .animation(.easeOut(duration: 0.3), value: share)
       .accessibilityHidden(true)
-      Text(verbatim: since).font(Typography.scaled(13.5, relativeTo: .footnote)).lineSpacing(2)
+      Text(verbatim: since).font(Typography.scaled(13.5, relativeTo: .footnote)).lineSpacing(3)
         .foregroundStyle(Palette.ink2).fixedSize(horizontal: false, vertical: true)
     }
     .padding(.horizontal, 16).padding(.vertical, 14)

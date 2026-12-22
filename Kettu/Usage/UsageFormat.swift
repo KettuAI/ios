@@ -37,7 +37,7 @@ nonisolated enum UsageFormat {
   /// A balance in its own currency, with cents.
   static func money(_ amount: Double, _ currency: String) -> String {
     GeometrySafety.finite(amount).formatted(
-      .currency(code: currency.isEmpty ? "USD" : currency).precision(.fractionLength(2)))
+      .currency(code: currency.isEmpty ? "USD" : currency).presentation(.narrow).precision(.fractionLength(2)))
   }
 
   /// A share with at most one decimal: "84.4%".
@@ -107,14 +107,6 @@ nonisolated enum UsageFormat {
 
   static func clock(_ at: Double) -> String {
     date(at).formatted(.dateTime.hour().minute())
-  }
-
-  /// An hour of the day alone: "9 AM", "21时".
-  static func hour(_ hour: Int) -> String {
-    let day = Calendar.current.startOfDay(for: .now)
-    let normalized = ((hour % 24) + 24) % 24
-    return (Calendar.current.date(bySettingHour: normalized, minute: 0, second: 0, of: day) ?? day)
-      .formatted(.dateTime.hour())
   }
 
   /// When a window resets: the time today, the weekday and time within the week, else the date.
@@ -191,12 +183,19 @@ nonisolated enum UsageFormat {
     return days <= 6 ? date.formatted(.dateTime.weekday(.abbreviated).hour().minute()) : day(at)
   }
 
-  /// An hour of the day on a chart's axis: "6:00", or "6:00 AM" where the clock has twelve hours.
+  /// An hour of the day: "14:00", or "2 PM" where the clock counts to 12.
   static func axisHour(_ hour: Int) -> String {
     let day = Calendar.current.startOfDay(for: .now)
     let normalized = ((hour % 24) + 24) % 24
-    return (Calendar.current.date(bySettingHour: normalized, minute: 0, second: 0, of: day) ?? day)
-      .formatted(.dateTime.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits))
+    let date = Calendar.current.date(bySettingHour: normalized, minute: 0, second: 0, of: day) ?? day
+    return halfDays
+      ? date.formatted(.dateTime.hour(.defaultDigits(amPM: .abbreviated)))
+      : date.formatted(.dateTime.hour(.defaultDigits(amPM: .abbreviated)).minute(.twoDigits))
+  }
+
+  /// Whether the clock counts to 12 twice a day.
+  static var halfDays: Bool {
+    DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current)?.contains("a") == true
   }
 
   /// A figure to three digits at most, as the overview's large numbers read: "1.95M", "840K".
