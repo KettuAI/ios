@@ -140,7 +140,7 @@ struct BotWorkRecordView: View {
       .row(String(localized: "By day"), icon: .calendar, on: !byChat) { byChat = false },
       .row(String(localized: "By chat"), icon: .chat, on: byChat) { byChat = true },
       .line,
-      .row(String(localized: "Not done"), icon: .warning, on: notDoneOnly) { notDoneOnly.toggle() },
+      .row(String(localized: "Not done"), icon: .alert, on: notDoneOnly) { notDoneOnly.toggle() },
       .line,
     ]
     for kind in Source.allCases {
