@@ -281,9 +281,9 @@ struct RoutinePage: View {
     let first = RoutineFormat.sentence(why)
     let rest = why.dropFirst(first.count).trimmingCharacters(in: .whitespacesAndNewlines)
     Text(verbatim: first).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
-    if !rest.isEmpty { Text(verbatim: rest).fixedSize(horizontal: false, vertical: true) }
+    if !rest.isEmpty { Text(verbatim: rest).fixedSize(horizontal: false, vertical: true).padding(.top, 4) }
     if let detail = run.error?.detail ?? run.output, !detail.isEmpty {
-      Text(TaskText.inline(detail)).lineLimit(8).fixedSize(horizontal: false, vertical: true)
+      Text(TaskText.inline(detail)).lineLimit(8).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
     }
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 8) { failedActions(routine, run) }
