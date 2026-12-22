@@ -65,6 +65,7 @@ struct BoardList: View {
   @State private var failure: String?
 
   @Environment(\.putAway) private var putAway
+  @Environment(\.drawerPulledUp) private var pulledUp
 
   private var host: HostModel { session.host }
   private var tasks: [KettuKit.BackgroundTask] { session.session?.background ?? [] }
@@ -116,6 +117,7 @@ struct BoardList: View {
       }
       .padding(.bottom, 24)
     }
+    .scrollDisabled(!pulledUp)
     .task(id: SubSessionDetails.key(host, running)) { await details.refresh(host, running) }
     .task(id: asks.key(waiting.map { AskSource(host: host, sessionId: $0.id, changedAt: $0.updatedAt) })) {
       await asks.refresh(waiting.map { AskSource(host: host, sessionId: $0.id, changedAt: $0.updatedAt) })
@@ -393,6 +395,7 @@ private struct StopTask: View {
 struct BackgroundTaskPage: View {
   let session: SessionModel
   let taskId: String
+  @Environment(\.drawerPulledUp) private var pulledUp
   @State private var output: String?
   @State private var truncated = false
   @State private var error: String?
@@ -487,6 +490,7 @@ struct BackgroundTaskPage: View {
       }
       .padding(.bottom, 96)
     }
+    .scrollDisabled(!pulledUp)
     .defaultScrollAnchor(.top, for: .alignment)
     .defaultScrollAnchor(live ? .bottom : .top, for: .initialOffset)
     .defaultScrollAnchor(live ? .bottom : nil, for: .sizeChanges)

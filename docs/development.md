@@ -27,6 +27,8 @@ Every screen draws with the same parts, which take the desktop's values; a scree
 
 A Debug build launched with `-KettuGallery YES` (`xcrun simctl launch <simulator> sh.kettu.ios -KettuGallery YES`) opens a page of every part instead of the app, to compare with the design; it is not in a Release build.
 
+`-KettuGallery panel` opens one computer whose main session has every tool in use; `-KettuPanelThread done`, `running`, `queue`, `stopped`, `failed` or `mentions` gives it that thread (`Kettu/Session/SessionGallery.swift`).
+
 `-KettuGallery refs` opens a thread on made-up computers that names sessions and Bot requests, with every status mark; `-KettuRefPage edges`, `sent`, `long`, `live` or `bot` opens the other cases (`Kettu/Session/ReferenceGallery.swift`). On a new simulator add `-localNetworkNoteShown YES`, or the computers wait for the first launch's note.
 
 ## Icons

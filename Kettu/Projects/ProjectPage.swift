@@ -12,7 +12,6 @@ struct ProjectPage: View {
   @Environment(AppModel.self) private var app
   @Environment(\.splitSidebarDocked) private var splitSidebarDocked
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.popState) private var popState
   /// 当前展示的项目路径，支持通过顶栏菜单原地切换同电脑的其他项目而不堆叠导航栈。
   @State private var activePath: String?
   @State private var runs = RunLines()
@@ -328,12 +327,11 @@ struct ProjectPage: View {
       .kettuSharedBackgroundHidden()
     }
     ToolbarItem(placement: .principal) {
-      titleControl.environment(\.popState, popState)
+      titleControl
     }
     if let project {
       ToolbarItem(placement: .topBarTrailing) {
         PopButton(items: { menu(project) }) { Image(icon: .more) }
-          .environment(\.popState, popState)
           .accessibilityLabel("Project options")
       }
     }
