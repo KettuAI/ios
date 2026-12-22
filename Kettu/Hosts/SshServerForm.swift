@@ -124,6 +124,11 @@ struct SshServerForm: View {
   }
 
   private func connect() {
+    // A port typed after the address, rather than pasted with it.
+    if let typed = SshAddress(pasted: address), let number = typed.port {
+      address = typed.host
+      port = String(number)
+    }
     guard let portNumber else { return }
     connecting = true
     refusal = nil
