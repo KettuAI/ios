@@ -384,9 +384,13 @@ private struct FleetHostRow: View {
     }
     if item.busySessions > 0 {
       return Text(
-        "From \(item.currentVersion) · \(Inflected.text("^[\(item.busySessions) session](inflect: true) running"))")
+        LocalizedStringResource(
+          "Updates from a version while sessions run",
+          defaultValue:
+            "From \(item.currentVersion) · \(Inflected.text("^[\(item.busySessions) session](inflect: true) running"))"
+        ))
     }
-    return Text("From \(item.currentVersion)")
+    return Text(LocalizedStringResource("Updates from a version", defaultValue: "From \(item.currentVersion)"))
   }
 
   @ViewBuilder private var end: some View {
