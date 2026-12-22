@@ -37,6 +37,8 @@ struct ComputersTab: View {
           .accessibilityLabel("Add a computer")
         }
         .padding(.horizontal, -16)
+        // The form starts its first section a little lower than the other tabs' pages.
+        .padding(.top, -10)
         .formBareRow()
         if hosts.count > 1 {
           ComputerChips(hosts: hosts, chosen: chosen?.id) { id in

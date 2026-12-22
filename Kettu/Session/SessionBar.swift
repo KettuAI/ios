@@ -339,6 +339,8 @@ struct SessionBackButton: View {
         Text(verbatim: badgeText)
           .font(Typography.scaled(11.5, .semibold, relativeTo: .caption2))
           .monospacedDigit()
+          .lineLimit(1).fixedSize()
+          .dynamicTypeSize(...DynamicTypeSize.xxLarge)
           .foregroundStyle(.white)
           .padding(.horizontal, 5.5)
           .frame(minWidth: 19, minHeight: 19)

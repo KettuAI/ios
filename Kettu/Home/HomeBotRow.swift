@@ -66,6 +66,8 @@ struct HomeBotRow: View {
   var place: String?
   var selected = false
   @Environment(AppModel.self) private var app
+  /// The room the chats' button takes at the end of the second line.
+  @ScaledMetric(relativeTo: .subheadline) private var chatsWidth: CGFloat = 84
 
   private var bot: BotView { item.bot }
   private var host: HostModel { item.host }
@@ -96,7 +98,7 @@ struct HomeBotRow: View {
                 word.fontWeight(.semibold).foregroundStyle(line.state == .waits ? Palette.att : Palette.ink).fixedSize()
               }
               Text(verbatim: line.text).foregroundStyle(Palette.ink2)
-              Spacer(minLength: chats > 1 ? 84 : 0)
+              Spacer(minLength: chats > 1 ? chatsWidth : 0)
             }
             .font(Typography.scaled(15, relativeTo: .subheadline))
           }
