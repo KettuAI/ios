@@ -416,7 +416,7 @@ struct SessionScreen: View {
     .modifier(RailTitle(title: showsVerticalRail ? AnyView(titleItem) : nil))
     .navigationTitle(showsVerticalRail ? "" : (botHeader?.bot.name ?? displayTitle))
     .navigationBarTitleDisplayMode(.inline)
-    .toolbarBackgroundVisibility(showsVerticalRail ? .hidden : .automatic, for: .navigationBar)
+    .toolbarBackgroundVisibility(showsVerticalRail || coversBotHeader ? .hidden : .automatic, for: .navigationBar)
     .provideMenuSafeTop()
     .modifier(FlashedPill(model: model, topInset: topBaseInset, reduceMotion: reduceMotion))
     .modifier(
@@ -1333,6 +1333,12 @@ struct SessionScreen: View {
   /// True when the compact outer-display side vertical bar is active on a regular session screen.
   private var showsVerticalRail: Bool {
     verticalBarEdge != nil && botHeader == nil
+  }
+
+  /// Before iOS 26 the bar's material would lie over a Bot's picture, which stands under the bar.
+  private var coversBotHeader: Bool {
+    if #available(iOS 26.0, *) { return false }
+    return botHeader != nil
   }
 
   /// Extra trailing clearance keeping the outline scrubber clear of a right-edge vertical bar.
