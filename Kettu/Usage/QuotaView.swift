@@ -664,16 +664,19 @@ private struct QuotaWindowRow: View {
   }
 
   private var details: some View {
-    HStack(alignment: .top, spacing: 8) {
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(alignment: .top, spacing: 0))
+    return layout {
       if let passed = window.passed {
         detail(
           left ? Text("Window left") : Text("Window elapsed"), "\(Int(((left ? 1 - passed : passed) * 100).rounded()))%"
         )
-        Spacer(minLength: 0)
+        Spacer(minLength: 7)
       }
       if let pace {
         detail(Text("At this pace"), pace, ink: window.runsOutAt == nil ? Palette.ink : statusInk)
-        Spacer(minLength: 0)
+        Spacer(minLength: 7)
       }
       if let resetsAt = window.resetsAt, resetsAt > now {
         detail(Text("Resets"), Self.moment(resetsAt, now: now))
@@ -690,13 +693,13 @@ private struct QuotaWindowRow: View {
       Text(verbatim: value).font(Typography.scaled(13, .medium, relativeTo: .footnote)).tracking(-0.2)
         .foregroundStyle(ink).monospacedDigit()
     }
-    .fixedSize(horizontal: false, vertical: true)
+    .lineLimit(1).minimumScaleFactor(0.75)
   }
 
   private var pace: String? {
     guard !window.reached, window.limit.amount == nil else { return nil }
     if let at = window.runsOutAt { return String(localized: "Runs out ~\(Self.short(at, now: now))") }
-    guard let projected = window.projected else { return nil }
+    guard let projected = window.projected, projected >= 0.5 else { return nil }
     return String(localized: "~\(Int(projected.rounded()))% used at reset")
   }
 

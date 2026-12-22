@@ -239,7 +239,7 @@ struct UsageNothing<Action: View>: View {
         .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
       title.font(Typography.scaled(17, .semibold, relativeTo: .headline)).tracking(-0.34)
         .foregroundStyle(Palette.ink).multilineTextAlignment(.center)
-        .padding(.top, 16).padding(.bottom, 6)
+        .padding(.top, 15).padding(.bottom, 9)
       note.font(Typography.scaled(14.5, relativeTo: .subheadline)).lineSpacing(3).foregroundStyle(Palette.ink3)
         .multilineTextAlignment(.center)
         .fixedSize(horizontal: false, vertical: true)
@@ -324,7 +324,7 @@ struct UsageDrawerHead<Trail: View>: View {
     }
     .padding(.horizontal, 22)
     .padding(.top, 16)
-    .padding(.bottom, 8)
+    .padding(.bottom, 14)
   }
 }
 
