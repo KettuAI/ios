@@ -1,6 +1,6 @@
 #if DEBUG
-  import Foundation
   import KettuKit
+  import UIKit
 
   /// What a made-up computer answers about itself: its load, how it is reached, its storage,
   /// terminals, files, phones and tablets, remote access and its settings, which keep what a page
@@ -20,9 +20,10 @@
     private let stream: AsyncStream<ChannelMessage>
     private let events: AsyncStream<ChannelMessage>.Continuation
 
-    @MainActor init(_ kind: Kind) {
+    /// `like` answers the settings this one starts from, as the Marketplace's gallery has them.
+    @MainActor init(_ kind: Kind, like: (any HostChannel)? = nil) {
       self.kind = kind
-      state = State(kind, settings: ComputersGallery.answers()["settings.get"] ?? [:])
+      state = State(kind, settings: ComputersGallery.answers()["settings.get"] ?? [:], like: like)
       (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
       events.yield(.deviceName("Sam’s iPhone"))
       events.yield(.features([HostLoadProtocol.feature]))
@@ -38,7 +39,27 @@
     func messages() -> AsyncStream<ChannelMessage> { stream }
 
     func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
+      if method.hasPrefix("settings.") { await state.start() }
       switch method {
+      case "remoteDesktop.open":
+        Task { [events] in
+          try? await Task.sleep(for: .milliseconds(300))
+          let picture = await DesktopPicture.jpeg()
+          for seq in 1...600 {
+            events.yield(
+              .event([
+                "type": "remoteDesktop.frame", "viewerId": "g-viewer", "kind": "jpeg", "seq": .int(seq),
+                "width": 1512, "height": 982, "displayIndex": 0, "cursorIncluded": true, "data": .bytes(picture),
+              ]))
+            try? await Task.sleep(for: .milliseconds(seq < 4 ? 60 : 1000))
+          }
+        }
+        return [
+          "viewerId": "g-viewer", "mode": "control", "displays": await state.displays, "activeDisplayIndex": 0,
+          "codec": "jpeg", "hardwareEncoder": true, "width": 1512, "height": 982,
+        ]
+      case let method where method.hasPrefix("remoteDesktop.") && method != "remoteDesktop.status":
+        return .null
       case "host.load.watch":
         await state.watch { [events] load in events.yield(.event(["type": "host.load", "load": load])) }
         return ["load": await state.load()]
@@ -77,6 +98,7 @@
     private actor State {
       private let kind: Kind
       private var settings: JSONValue
+      private var like: (any HostChannel)?
       private var sync: JSONValue
       private var storage: [(id: String, bytes: Double, count: Int, cleanable: Bool)] = [
         ("threads", 5.6e9, 4_812, false), ("artifacts", 3.1e9, 388, false), ("backups", 1.2e9, 14, false),
@@ -89,8 +111,9 @@
       private var watching: Task<Void, Never>?
       private var tick = 0
 
-      init(_ kind: Kind, settings base: JSONValue) {
+      init(_ kind: Kind, settings base: JSONValue, like: (any HostChannel)?) {
         self.kind = kind
+        self.like = like
         settings = base.merged([
           "remote": [
             "terminal": true, "officialRelay": true, "communityRelay": true, "relayMode": "auto", "discoverable": true,
@@ -177,6 +200,13 @@
 
       // MARK: What a page changes
 
+      /// Takes over what the other gallery's settings say beyond these, once.
+      func start() async {
+        guard let like else { return }
+        self.like = nil
+        if let more = try? await like.request("settings.get", .null) { settings = more.merged(settings) }
+      }
+
       func change(_ patch: JSONValue) -> JSONValue {
         settings = settings.merged(patch)
         return settings
@@ -247,6 +277,11 @@
           made += 1
           return shell("g-made-\(made)", title: "zsh", busy: false, now)
         case "terminals.attach":
+          guard let id = params["id"]?.stringValue,
+            ["g-shell", "g-dev", "g-top"].contains(id) || id.hasPrefix("g-made")
+          else {
+            return nil
+          }
           let replay = params["id"]?.stringValue == "g-shell" ? Self.session : ComputerFixture.prompt
           return ["replay": .string(replay)]
         case "terminals.kill":
@@ -257,16 +292,7 @@
           return [
             "supported": true, "installed": .bool(mac), "enabled": true, "hardwareEncoder": true,
             "permissions": ["screenRecording": true, "accessibility": true], "permissionsReady": true, "viewerCount": 0,
-            "displays": [
-              [
-                "id": 1, "index": 0, "name": "Built-in Display", "width": 3024, "height": 1964, "scaleFactor": 2,
-                "primary": true,
-              ],
-              [
-                "id": 2, "index": 1, "name": "Studio Display", "width": 5120, "height": 2880, "scaleFactor": 2,
-                "primary": false,
-              ],
-            ],
+            "displays": displays,
           ]
         case "devices.environment":
           return [
@@ -319,6 +345,17 @@
         default: return nil
         }
       }
+
+      let displays: JSONValue = [
+        [
+          "id": 1, "index": 0, "name": "Built-in Display", "width": 3024, "height": 1964, "scaleFactor": 2,
+          "primary": true,
+        ],
+        [
+          "id": 2, "index": 1, "name": "Studio Display", "width": 5120, "height": 2880, "scaleFactor": 2,
+          "primary": false,
+        ],
+      ]
 
       private var home: String { kind == .macbook ? "/Users/me" : "/home/me" }
 
@@ -516,13 +553,6 @@
 
       private let phones: JSONValue = [
         [
-          "id": "ios-sim:GALLERY-IPHONE-17", "platform": "ios", "kind": "simulator", "name": "iPhone 17 Pro",
-          "osVersion": "26.1",
-          "model": "iPhone 17 Pro", "state": "booted", "connection": nil, "sessionId": "g-command",
-          "operator": ["sessionId": "g-command", "agentName": "Claude Code", "user": false], "problems": [],
-          "input": true, "bootedByHost": true,
-        ],
-        [
           "id": "android:GALLERY-PIXEL", "platform": "android", "kind": "physical", "name": "Pixel 10",
           "osVersion": "16", "model": "Pixel 10",
           "state": "connected", "connection": "usb", "sessionId": nil, "operator": nil, "problems": [], "input": true,
@@ -552,6 +582,50 @@
       guard case .object(var mine) = self, case .object(let theirs) = other else { return other }
       for (key, value) in theirs { mine[key] = mine[key]?.merged(value) ?? value }
       return .object(mine)
+    }
+  }
+
+  /// A made-up desktop: a menu bar, a window and a terminal over a wallpaper.
+  @MainActor private enum DesktopPicture {
+    static func jpeg() -> Data {
+      let size = CGSize(width: 1512, height: 982)
+      let format = UIGraphicsImageRendererFormat()
+      format.scale = 1
+      return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.8) { context in
+        let colors = [
+          UIColor(red: 0.2, green: 0.33, blue: 0.5, alpha: 1), UIColor(red: 0.83, green: 0.58, blue: 0.42, alpha: 1),
+        ]
+        if let gradient = CGGradient(colorsSpace: nil, colors: colors.map(\.cgColor) as CFArray, locations: nil) {
+          context.cgContext.drawLinearGradient(
+            gradient, start: .zero, end: CGPoint(x: size.width, y: size.height), options: [])
+        }
+        UIColor.white.withAlphaComponent(0.75).setFill()
+        context.fill(CGRect(x: 0, y: 0, width: size.width, height: 34))
+        text("Kettu   File   Edit   View", at: CGPoint(x: 24, y: 6), size: 18, color: .black)
+        window(CGRect(x: 100, y: 110, width: 880, height: 600), .white)
+        UIColor(white: 0.94, alpha: 1).setFill()
+        context.fill(CGRect(x: 100, y: 160, width: 230, height: 550))
+        window(CGRect(x: 760, y: 330, width: 640, height: 480), UIColor(white: 0.09, alpha: 1))
+        let lines = ["$ pnpm test", "ok streak.test.ts (9)", "ok report.test.ts (14)", "running dates.test.ts"]
+        for (index, line) in lines.enumerated() {
+          text(line, at: CGPoint(x: 790, y: 400 + CGFloat(index) * 38), size: 22, color: .systemGreen)
+        }
+      }
+    }
+
+    private static func window(_ rect: CGRect, _ color: UIColor) {
+      color.setFill()
+      UIBezierPath(roundedRect: rect, cornerRadius: 22).fill()
+      for (index, dot) in [UIColor.systemRed, .systemYellow, .systemGreen].enumerated() {
+        dot.setFill()
+        UIBezierPath(ovalIn: CGRect(x: rect.minX + 22 + CGFloat(index) * 26, y: rect.minY + 18, width: 15, height: 15))
+          .fill()
+      }
+    }
+
+    private static func text(_ words: String, at point: CGPoint, size: CGFloat, color: UIColor) {
+      let font = UIFont.monospacedSystemFont(ofSize: size, weight: .regular)
+      (words as NSString).draw(at: point, withAttributes: [.font: font, .foregroundColor: color])
     }
   }
 #endif

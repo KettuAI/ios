@@ -240,6 +240,11 @@ struct UpdatesPage: View {
         }
         .buttonStyle(.primary(.large, fill: true, pill: true))
       }
+    } else if fleet.batchActive && summary.activeCount + summary.waitingIdleCount > 0 {
+      GlassBar {
+        Button("Cancel remaining") { Task { await fleet.cancelRemaining(hosts: hosts) } }
+          .buttonStyle(.secondary(.large, fill: true, pill: true))
+      }
     } else if summary.overallPhase == .done {
       GlassBar {
         Button {

@@ -306,7 +306,7 @@ struct HostFileBrowserPage: View {
   /// "4 KB · yesterday"; a folder only says when it last changed.
   private func facts(_ entry: HostFsEntry) -> String {
     let changed = entry.mtimeMs > 0 ? ActivityTime.text(entry.mtimeMs) : nil
-    return [entry.isDirectory ? nil : FilePreview.bytes(entry.size), changed].compactMap(\.self).joined(
+    return [entry.isDirectory ? nil : LoadText.diskBytes(Double(entry.size)), changed].compactMap(\.self).joined(
       separator: " · ")
   }
 

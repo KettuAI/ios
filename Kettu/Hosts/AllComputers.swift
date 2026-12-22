@@ -77,17 +77,15 @@ private struct PairsComputers: ViewModifier {
         }
       #endif
     }
-      .sheet(item: $discovery.pairing, onDismiss: reread) { host in
+      .drawer(item: $discovery.pairing) { host in
         AccountPairSheet(host: host) { failure in
           if let failure {
             discovery.problem = AccountPairingAlert(
               name: host.name, failure: failure, ownRelayOrigin: host.ownRelayOrigin)
           }
         }
-        .presentationDetents([.height(420), .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Palette.card)
       }
+      .onChange(of: discovery.pairing == nil) { _, closed in if closed { reread() } }
       .sheet(item: $discovery.group, onDismiss: reread) { GroupPairSheet(model: $0) }
       .accountPairingAlert($discovery.problem) { alert in
         Task {
@@ -280,8 +278,8 @@ private struct ComputerOverviewRow: View {
           .padding(.top, 7)
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-      Spacer(minLength: 0)
       if !away { counts }
       Image(icon: .chevronRight).font(Typography.icon(14, .semibold)).foregroundStyle(Palette.faint)
     }

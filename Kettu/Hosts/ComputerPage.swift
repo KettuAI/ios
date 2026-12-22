@@ -385,6 +385,7 @@ struct ComputerSections: View {
     var hostId: String?
     var workflows: Int?
     var allowed: Int?
+    var roles: Int?
   }
 
   private var online: Bool { host.state.isConnected }
@@ -419,11 +420,13 @@ struct ComputerSections: View {
     if facts.hostId != host.id { facts = Facts(hostId: host.id) }
     let client = host.client
     async let workflows = try? client.workflows().count
+    async let roles = try? client.kettuRoles().count
     async let pages = try? client.artifactConsents().count
     async let devices = try? MobileDevicesModel.of(host).client.allowed().count
-    let read = await (workflows, pages, devices)
+    let read = await (workflows, pages, devices, roles)
     guard !Task.isCancelled else { return }
     facts.workflows = read.0
+    facts.roles = read.3
     facts.allowed = read.1 == nil && read.2 == nil ? nil : (read.1 ?? 0) + (read.2 ?? 0)
   }
 
@@ -463,7 +466,7 @@ struct ComputerSections: View {
       if host.isMine {
         row("All agents", .layers, to: .manage(host.id, .agents)) { count(list.count) }
         row("Model providers", .plug, to: .manage(host.id, .providers)) { count(admin.providers?.count) }
-        row("Roles", .users, to: .manage(host.id, .roles)) { count(HostPlugins.of(host).roles.count, zero: false) }
+        row("Roles", .users, to: .manage(host.id, .roles)) { count(facts.roles, zero: false) }
         row("Harnesses", .command, to: .manage(host.id, .harnesses)) {
           let installed = host.harnessStatuses.count { $0.uninstalled != true && $0.canStart }
           if installed > 0 { Text("\(installed) installed") }

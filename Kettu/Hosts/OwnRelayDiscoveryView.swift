@@ -136,16 +136,14 @@ struct OwnRelayDiscoveryView: View {
         }
       }
     }
-    .sheet(item: $pairing, onDismiss: { Task { await loadHosts() } }) { host in
+    .drawer(item: $pairing) { host in
       AccountPairSheet(host: host) { failure in
         if let failure {
           notAdded = AccountPairingAlert(name: host.name, failure: failure, ownRelayOrigin: host.ownRelayOrigin)
         }
       }
-      .presentationDetents([.height(420), .large])
-      .presentationDragIndicator(.visible)
-      .presentationBackground(Palette.card)
     }
+    .onChange(of: pairing == nil) { _, closed in if closed { Task { await loadHosts() } } }
     .sheet(item: $group, onDismiss: { Task { await loadHosts() } }) { model in
       GroupPairSheet(model: model)
     }
@@ -235,24 +233,20 @@ struct OwnRelayDiscoveryView: View {
         }
       }
       Spacer(minLength: 4)
-      Menu {
-        Button {
-          editor = .edit(summary)
-        } label: {
-          Label("Edit relay or key…", image: .key)
-        }
-        Divider()
-        Button(role: .destructive) {
-          removingSummary = summary
-        } label: {
-          Label("Remove saved relay", image: .trash)
-        }
-      } label: {
+      PopButton(items: {
+        [
+          .row(String(localized: "Edit relay or key…"), icon: .key) { editor = .edit(summary) },
+          .line,
+          .row(String(localized: "Remove saved relay"), icon: .trash, danger: true) { removingSummary = summary },
+        ]
+      }) {
         Image(icon: .more)
-          .font(Typography.icon(16))
+          .font(Typography.icon(18))
           .foregroundStyle(Palette.ink3)
-          .frame(width: 28, height: 28)
+          .frame(width: 44, height: 44)
+          .contentShape(Rectangle())
       }
+      .buttonStyle(.plain)
       .accessibilityLabel(Text("More options"))
     }
     .padding(.vertical, 2)
