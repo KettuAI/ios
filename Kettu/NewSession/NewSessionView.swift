@@ -26,7 +26,6 @@ struct NewSessionView: View {
   let target: NewSessionTarget
   @Environment(AppModel.self) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
-  @Environment(\.inSplitLayout) private var inSplitLayout
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.kettuProtectedSurface) private var protectedSurface
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
@@ -221,8 +220,6 @@ struct NewSessionView: View {
     follow(page)
       .navigationTitle(title)
       .navigationBarTitleDisplayMode(.inline)
-      // Beside the list there is nothing to go back to: the list opens the next page.
-      .navigationBarBackButtonHidden(inSplitLayout && app.paths[.home]?.count == 1)
       .alert(
         workflow == nil ? "Couldn't start the session" : "Couldn't start the task",
         isPresented: Binding(get: { failure != nil }, set: { _ in failure = nil })

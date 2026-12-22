@@ -8,7 +8,6 @@ import SwiftUI
 /// named at the end as not searched.
 struct SearchView: View {
   @Environment(AppModel.self) private var app
-  @Environment(\.dismiss) private var dismiss
   @Environment(\.splitCanDockColumns) private var splitCanDockColumns
   @State private var query = ""
   @State private var scope = SearchScope.all
@@ -70,7 +69,7 @@ struct SearchView: View {
         .onSubmit(remember)
       Button {
         focused = false
-        dismiss()
+        app.goBack()
       } label: {
         Text("Cancel").font(Typography.scaled(16, .medium, relativeTo: .callout)).foregroundStyle(Palette.ink)
           .padding(.horizontal, 15).frame(height: 42)

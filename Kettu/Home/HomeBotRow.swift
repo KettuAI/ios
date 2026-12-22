@@ -89,14 +89,17 @@ struct HomeBotRow: View {
             Spacer(minLength: 8)
             HomeRowEndView(end(line))
           }
-          HStack(spacing: 5) {
-            if let word = word(line.state) {
-              word.fontWeight(.semibold).foregroundStyle(line.state == .waits ? Palette.att : Palette.ink).fixedSize()
+          let word = word(line.state)
+          if word != nil || !line.text.isEmpty || chats > 1 {
+            HStack(spacing: 5) {
+              if let word {
+                word.fontWeight(.semibold).foregroundStyle(line.state == .waits ? Palette.att : Palette.ink).fixedSize()
+              }
+              Text(verbatim: line.text).foregroundStyle(Palette.ink2)
+              Spacer(minLength: chats > 1 ? 84 : 0)
             }
-            Text(verbatim: line.text).foregroundStyle(Palette.ink2)
-            Spacer(minLength: chats > 1 ? 84 : 0)
+            .font(Typography.scaled(15, relativeTo: .subheadline))
           }
-          .font(Typography.scaled(15, relativeTo: .subheadline))
         }
         .lineLimit(1)
       }

@@ -10,8 +10,7 @@ struct ProjectPage: View {
   /// 初始路由传入的项目路径；无项目页为 nil。
   let path: String?
   @Environment(AppModel.self) private var app
-  @Environment(\.splitSidebarDocked) private var splitSidebarDocked
-  @Environment(\.dismiss) private var dismiss
+  @Environment(\.isSplitRoot) private var isSplitRoot
   /// 当前展示的项目路径，支持通过顶栏菜单原地切换同电脑的其他项目而不堆叠导航栈。
   @State private var activePath: String?
   @State private var runs = RunLines()
@@ -55,7 +54,7 @@ struct ProjectPage: View {
 
   /// 外部仍有其他会话等待审批时，用带狐狸橙角标的液态玻璃返回按钮透传全局提醒；
   /// 侧边栏常驻展示时已自带全局总览角标与请求条，保持原生返回按钮避免重复提醒。
-  private var showsBadgedBackButton: Bool { !splitSidebarDocked && waitingElsewhere > 0 }
+  private var showsBadgedBackButton: Bool { !isSplitRoot && waitingElsewhere > 0 }
 
   /// Current project aggregate row matching Home and Sidebar.
   private var item: HomeProject {
@@ -130,7 +129,7 @@ struct ProjectPage: View {
       if let project { ImportSessionsSheet(host: host, project: project).popHost() }
     }
     .sheet(isPresented: $editingProject) {
-      if let project { EditProjectSheet(host: host, project: project) { dismiss() }.popHost() }
+      if let project { EditProjectSheet(host: host, project: project) { app.goBack() }.popHost() }
     }
     .removeProjectConfirmation($askingRemove, host: host, project: project, remove: remove)
     .alert(
@@ -322,7 +321,7 @@ struct ProjectPage: View {
   @ToolbarContentBuilder private var toolbar: some ToolbarContent {
     if showsBadgedBackButton {
       ToolbarItem(placement: .topBarLeading) {
-        SessionBackButton(count: waitingElsewhere) { dismiss() }
+        SessionBackButton(count: waitingElsewhere) { app.goBack() }
       }
       .kettuSharedBackgroundHidden()
     }
@@ -512,7 +511,7 @@ struct ProjectPage: View {
     Task {
       do {
         _ = try await host.client.archiveProject(project.path)
-        dismiss()
+        app.goBack()
       } catch {
         failure = error.localizedDescription
       }
@@ -526,7 +525,7 @@ struct ProjectPage: View {
       defer { removing = false }
       do {
         try await host.client.removeProject(project.path)
-        dismiss()
+        app.goBack()
       } catch {
         failure = error.localizedDescription
       }
