@@ -506,7 +506,7 @@ private struct TaskFlowNode: View {
       if let round = facts.round, round.isNoteOnlyReview {
         // A note-only round has no document to open, so its review is answered in the dock.
         Button {
-          actions.openReview()
+          actions.openReview(round.id)
         } label: {
           card(facts)
         }
