@@ -1009,7 +1009,7 @@ struct TurnEndLine: View {
     switch entry.stopReason {
     case .endTurn: nil
     case .cancelled:
-      (.stopCircle, time.map { String(localized: "Cancelled · \($0)") } ?? String(localized: "Cancelled"))
+      (.stopCircle, time.map { String(localized: "Stopped · \($0)") } ?? String(localized: "Stopped"))
     case .maxTokens:
       (
         .info,
@@ -1327,7 +1327,7 @@ private struct CompactionSummary: View {
   var body: some View {
     VStack(spacing: 0) {
       DrawerHead(title: Text("Summary"))
-      ScrollView {
+      DrawerScroll {
         MarkdownText(markdown: summary).padding(.horizontal, 20).padding(.bottom, 20)
       }
     }

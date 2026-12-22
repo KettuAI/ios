@@ -12,7 +12,6 @@ struct SessionOutlineSheet: View {
   let copiedPrompt: () -> Void
 
   @Environment(\.putAway) private var putAway
-  @Environment(\.drawerPulledUp) private var pulledUp
   @State private var query = ""
 
   private var indexedRows: [(number: Int, row: OutlineRow)] {
@@ -29,9 +28,12 @@ struct SessionOutlineSheet: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       DrawerHead(title: Text("Outline"), note: Text("\(rows.count) messages"))
-      searchField
-        .padding(.horizontal, 16)
-        .padding(.bottom, 10)
+      if rows.count > 6 {
+        SearchField(prompt: Text("Filter messages"), text: $query, desk: true)
+          .submitLabel(.search)
+          .padding(.horizontal, 16)
+          .padding(.bottom, 10)
+      }
 
       if rows.isEmpty {
         ContentUnavailableView {
@@ -48,7 +50,7 @@ struct SessionOutlineSheet: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
-        ScrollView {
+        DrawerScroll {
           DrawerCard {
             ForEach(Array(indexedRows.enumerated()), id: \.element.row.id) { offset, item in
               if offset > 0 { DrawerLine(inset: 42) }
@@ -57,38 +59,10 @@ struct SessionOutlineSheet: View {
           }
           .padding(.bottom, 20)
         }
-        .scrollDisabled(!pulledUp)
         .scrollDismissesKeyboard(.interactively)
       }
     }
     .drawerHeight(.half(460, tall: 900))
-  }
-
-  private var searchField: some View {
-    HStack(spacing: 8) {
-      Image(icon: .search)
-        .font(Typography.icon(15))
-        .foregroundStyle(Palette.ink3)
-      TextField("Filter messages", text: $query)
-        .font(Typography.scaled(15, relativeTo: .subheadline))
-        .foregroundStyle(Palette.ink)
-        .submitLabel(.search)
-      if !query.isEmpty {
-        Button {
-          query = ""
-        } label: {
-          Image(icon: .close)
-            .font(Typography.icon(13))
-            .foregroundStyle(Palette.ink3)
-            .frame(width: 24, height: 24)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Clear filter")
-      }
-    }
-    .padding(.horizontal, 12)
-    .frame(height: 38)
-    .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
   }
 
   private func outlineRow(number: Int, row: OutlineRow) -> some View {

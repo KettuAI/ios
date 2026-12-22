@@ -24,7 +24,6 @@ struct SessionScreen: View {
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.inSplitLayout) private var inSplitLayout
-  @Environment(\.popState) private var popState
   @Environment(\.tabletWorkbench) private var tabletWorkbench
   @Namespace private var mediaZoom
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -398,8 +397,7 @@ struct SessionScreen: View {
             BotNavTitleView(context: botHeader)
               .frame(maxWidth: titleWidth)
           } else {
-            // A bar's items do not see the page's own environment values.
-            titleItem.environment(\.popState, popState)
+            titleItem
           }
         }
       }

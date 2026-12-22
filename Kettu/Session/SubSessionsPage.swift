@@ -59,6 +59,7 @@ struct SubSessionsList: View {
   let session: SessionModel
   @Environment(AppModel.self) private var app
   @Environment(\.putAway) private var putAway
+  @Environment(\.drawerPulledUp) private var pulledUp
   @State private var details = SubSessionDetails()
   @State private var asks = PendingAsks()
 
@@ -106,6 +107,7 @@ struct SubSessionsList: View {
       }
       .padding(.bottom, 24)
     }
+    .scrollDisabled(!pulledUp)
     .task(id: SubSessionDetails.key(host, all)) { await details.refresh(host, all) }
     .task(id: asks.key(sources)) { await asks.refresh(sources) }
   }
