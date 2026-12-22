@@ -201,8 +201,7 @@ extension NotificationsModel {
   ) async {
     await removeDelivered(tag: notice.tag)
     await removeDelivered(host: notice.host, sessionId: sessionId, kind: .permission)
-    WidgetCenter.shared.reloadTimelines(ofKind: "sessions")
-    WidgetCenter.shared.reloadTimelines(ofKind: "overview")
+    for kind in AppModel.sessionWidgets { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     ControlCenter.shared.reloadControls(ofKind: "sh.kettu.ios.control.requests")
 
     let elapsed = ContinuousClock.now - feedbackShownAt

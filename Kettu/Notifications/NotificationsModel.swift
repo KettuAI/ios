@@ -41,12 +41,13 @@ final class NotificationsModel {
     }
   }
 
-  /// D4: whether Live Activity follows all states (running, finished, limits) or only states that
-  /// need user attention (waiting requests and errors). Synced to hosts' `liveActivityProgress`.
+  /// Whether running work shows by itself. Off unless the user asks for it: without it only a
+  /// request, an error, a finished turn or a reached limit starts a Live Activity, and running work
+  /// shows once it is followed. Synced to hosts' `liveActivityProgress`.
   var liveActivityProgress: Bool {
     get {
       access(keyPath: \.liveActivityProgress)
-      return UserDefaults.standard.object(forKey: Self.liveActivityProgressKey) as? Bool ?? true
+      return UserDefaults.standard.object(forKey: Self.liveActivityProgressKey) as? Bool ?? false
     }
     set {
       withMutation(keyPath: \.liveActivityProgress) {

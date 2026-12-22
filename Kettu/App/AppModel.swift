@@ -956,7 +956,8 @@ final class AppModel {
   }
 
   /// 处理来自小组件、灵动岛或推送通知的深链：`kettu://usage?host=<id>`、
-  /// `kettu://session?host=<id>&id=<id>`、`kettu://task?host=<id>&id=<id>`、`kettu://routines?host=<id>` 或配对链接。
+  /// `kettu://session?host=<id>&id=<id>`、`kettu://task?host=<id>&id=<id>`、`kettu://routines?host=<id>`、
+  /// `kettu://bot?host=<id>&id=<id>`、`kettu://project?host=<id>&path=<path>` 或配对链接。
   func handle(_ url: URL, regular: Bool) {
     if openPairing(url) { return }
     guard url.scheme == "kettu", let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return }
@@ -982,9 +983,18 @@ final class AppModel {
     case "task":
       guard let hostId = query["host"], let id = query["id"], host(hostId) != nil else { return }
       openExternalTask(hostId: hostId, taskId: id, regular: regular)
+    case "bot":
+      guard let hostId = query["host"], let id = query["id"], host(hostId) != nil else { return }
+      openExternalBot(BotRef(hostId: hostId, botId: id), writes: query["write"] != nil)
+    case "project":
+      guard let hostId = query["host"], let path = query["path"], host(hostId) != nil else { return }
+      section = .home
+      selection = nil
+      paths[.home] = [.project(hostId: hostId, path: path)]
     case "new-session":
       section = .home
-      startNewSession()
+      startNewSession(
+        NewSessionTarget(hostId: query["host"].flatMap { host($0)?.id }, projectPath: query["path"]))
     default: break
     }
   }
@@ -1031,6 +1041,25 @@ final class AppModel {
       hintRoutine: hintRoutine,
       projectStyle: homeProjectStyle)
     applyExternalNavigation(action, backfillSession: (hostId: hostId, sessionId: sessionId))
+  }
+
+  /// Opens a Bot's chat over Home from outside the app, its composer in focus when `writes`. `text`
+  /// goes into the first message of a Bot nobody wrote to yet.
+  func openExternalBot(_ ref: BotRef, text: String? = nil, writes: Bool = false) {
+    guard let host = host(ref.hostId) else { return }
+    section = .home
+    selection = nil
+    let chat = host.bot(ref.botId)?.defaultChat
+    if let text, !text.isEmpty {
+      paths[.home] = [
+        .botChat(BotChatRoute(hostId: ref.hostId, botId: ref.botId, chatId: chat?.id ?? "main", draftQuote: text))
+      ]
+    } else {
+      paths[.home] = [.bot(ref)]
+    }
+    if writes, let sessionId = host.bot(ref.botId)?.mainSessionId ?? chat?.sessionId {
+      host.session(sessionId).focusComposer = true
+    }
   }
 
   /// 外部入口打开 Workflow 任务页：已知所属项目时将项目页合成在返回栈下方。

@@ -229,6 +229,7 @@ extension MainView {
     switch app.shared {
     case .session(let ref): "session:\(ref.hostId)/\(ref.sessionId)"
     case .newSession(let share): "new:\(share.id)"
+    case .bot(let ref, _): "bot:\(ref.hostId)/\(ref.botId)"
     case nil: nil
     }
   }
@@ -248,6 +249,7 @@ extension MainView {
     switch shared {
     case .session(let ref):
       app.openExternalSession(hostId: ref.hostId, sessionId: ref.sessionId, regular: app.usesSplitSelection)
+    case .bot(let ref, let text): app.openExternalBot(ref, text: text)
     case .newSession(let share):
       app.startNewSession(
         NewSessionTarget(
