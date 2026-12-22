@@ -34,7 +34,7 @@ struct AppearanceView: View {
         }
       }
       Section {
-        SetMenu(Text("Text size"), value: sizeName) { sizes }
+        SetMenu(Text("Interface size"), value: sizeName) { sizes }
       } header: {
         Text("Text")
       }
@@ -42,12 +42,13 @@ struct AppearanceView: View {
         SetLink(.you(.appIcon)) {
           SetRow(
             Text(verbatim: icon.name), note: Text("\(AppIconChoice.allCases.count - 1) more to pick from"),
-            lead: .view(
-              icon.preview.resizable().frame(width: 40, height: 40)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(
-                  RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(Color(light: 0x000000, 0, dark: 0xFFFFFF, 0.16), lineWidth: 0.5)))
+            lead: .picture(
+              AnyView(
+                icon.preview.resizable().frame(width: 40, height: 40)
+                  .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                  .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                      .strokeBorder(Color(light: 0x000000, 0, dark: 0xFFFFFF, 0.16), lineWidth: 0.5))))
           ) {}
         }
       } header: {
@@ -182,7 +183,7 @@ struct AppearanceView: View {
 
   private var sizeName: Text {
     TextSizeChoice.sizes.indices.contains(textSize)
-      ? Text(TextSizeChoice.size(textSize).name) : Text("Follows iOS")
+      ? Text(TextSizeChoice.size(textSize).name) : Text("Follow iOS")
   }
 
   private var sizes: [PopItem] {

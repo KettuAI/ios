@@ -265,7 +265,7 @@ private struct RoleEditor: View {
             let used = (Double(bytes) / 1024).formatted(.number.precision(.fractionLength(1)))
             Text(verbatim: "\(used) / 32 KiB")
               .fontWeight(.regular).monospacedDigit()
-              .foregroundStyle(bytes > RoleDraft.maxBodyBytes ? Palette.dangerStrong : Palette.faint)
+              .foregroundStyle(bytes > RoleDraft.maxBodyBytes ? Palette.danger : Palette.faint)
           }
         }
         if let slug = edit.slug {
@@ -333,14 +333,14 @@ private struct RoleEditor: View {
             }
         }
       }
-      NavigationLink {
+      SetPush {
         RoleNeedsPage(
           title: Text("Skills it needs"), known: library?.skills.map(\.name) ?? [], prompt: "code-review",
           chosen: $draft.needs.skills)
       } label: {
         SetRow(Text("Skills it needs"), lead: .icon(.puzzle), value: Self.count(draft.needs.skills))
       }
-      NavigationLink {
+      SetPush {
         RoleNeedsPage(
           title: Text("MCP servers it needs"), known: library?.mcp.map(\.name) ?? [], prompt: "github",
           chosen: $draft.needs.mcp)

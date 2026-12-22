@@ -106,8 +106,8 @@ struct SshServersPage: View {
     switch (ready, waiting) {
     case (0, 0): return Text(verbatim: "")
     case (_, 0): return Text("\(ready) ready")
-    case (0, _): return Text("^[\(waiting) needs](inflect: true) you").foregroundStyle(Palette.warning)
-    default: return Text("\(ready) ready, \(waiting) need you")
+    case (0, _): return Text("\(waiting) need you")
+    default: return Text("\(Text("\(ready) ready")), \(Text("\(waiting) need you"))")
     }
   }
 
@@ -150,14 +150,14 @@ struct SshServersPage: View {
 
   private var records: some View {
     Section {
-      NavigationLink {
+      SetPush {
         SshAuditPage(model: model)
       } label: {
         let today = model.today()
         SetRow(
           Text("Audit log"), note: last, lead: .icon(.history), value: today > 0 ? Text("\(today) today") : nil)
       }
-      NavigationLink {
+      SetPush {
         SshCredentialsPage(model: model)
       } label: {
         let count = model.snapshot.activeCredentials.count
@@ -187,7 +187,7 @@ private struct SshServerRow: View {
   var body: some View {
     let health = model.health(server)
     VStack(spacing: 8) {
-      NavigationLink {
+      SetPush {
         SshServerPage(model: model, id: server.id)
       } label: {
         SetRow(
@@ -205,7 +205,7 @@ private struct SshServerRow: View {
         HStack(spacing: 10) {
           problem.text
             .font(Typography.scaled(13.5, relativeTo: .footnote))
-            .foregroundStyle(problem.serious ? Palette.dangerStrong : Palette.warning)
+            .foregroundStyle(problem.serious ? Palette.danger : Palette.warning)
             .frame(maxWidth: .infinity, alignment: .leading)
           Button {
             Task { await look() }

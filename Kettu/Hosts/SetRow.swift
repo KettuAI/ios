@@ -11,6 +11,8 @@ enum SetLead {
   case icon(ImageResource)
   case agent(String)
   case art(AnyView)
+  /// A picture wider than the icons' column, such as an app's icon.
+  case picture(AnyView)
 
   static func view(_ content: some View) -> SetLead { .art(AnyView(content)) }
 }
@@ -36,7 +38,7 @@ struct SetLabel: View {
       Label {
         words
       } icon: {
-        Image(icon: icon).foregroundStyle(danger ? Palette.dangerStrong : Palette.iconInk)
+        Image(icon: icon).foregroundStyle(Palette.iconInk)
       }
     case .agent(let id):
       Label {
@@ -50,14 +52,19 @@ struct SetLabel: View {
       } icon: {
         art
       }
+    case .picture(let picture):
+      HStack(spacing: 13) {
+        picture
+        words.alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
+      }
     }
   }
 
   private var words: some View {
-    VStack(alignment: .leading, spacing: 1) {
+    VStack(alignment: .leading, spacing: 2.5) {
       HStack(spacing: 7) {
         title.font(mono ? Typography.mono(13.5, relativeTo: .footnote) : Typography.body)
-          .foregroundStyle(danger ? Palette.dangerStrong : isEnabled ? Palette.ink : Palette.ink3)
+          .foregroundStyle(danger ? Palette.danger : isEnabled ? Palette.ink : Palette.ink3)
           .lineLimit(mono ? 1 : 2)
           .fixedSize(horizontal: false, vertical: true)
         if let tag { KindTag(tag) }
@@ -68,7 +75,54 @@ struct SetLabel: View {
           .fixedSize(horizontal: false, vertical: true)
       }
     }
+    .padding(.vertical, note == nil ? 0 : 1.5)
     .multilineTextAlignment(.leading)
+  }
+}
+
+/// The words of a row beside its end: the end takes what it needs while the title keeps its line, and
+/// half the row at the most once they cannot both have it.
+private struct SetRowLayout: Layout {
+  var spacing: CGFloat = 12
+
+  private func widths(_ subviews: Subviews, _ total: CGFloat) -> (CGFloat, CGFloat) {
+    let end = subviews[1].sizeThatFits(.unspecified).width
+    guard end > 0 else { return (total, 0) }
+    let words = subviews[0].sizeThatFits(.unspecified).width
+    let room = max(total / 2, total - words - spacing)
+    let taken = min(end, room)
+    return (max(0, total - taken - spacing), taken)
+  }
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    guard subviews.count == 2 else {
+      return subviews.first?.sizeThatFits(proposal) ?? .zero
+    }
+    let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(spacing, +)
+    let total = proposal.width.map { $0.isFinite ? $0 : ideal } ?? ideal
+    let (words, end) = widths(subviews, total)
+    let heights = [
+      subviews[0].sizeThatFits(ProposedViewSize(width: words, height: nil)).height,
+      end > 0 ? subviews[1].sizeThatFits(ProposedViewSize(width: end, height: nil)).height : 0,
+    ]
+    return CGSize(width: total, height: heights.max() ?? 0)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard subviews.count == 2 else {
+      subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
+      return
+    }
+    let (words, end) = widths(subviews, bounds.width)
+    subviews[0].place(
+      at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
+      proposal: ProposedViewSize(width: words, height: nil)
+    )
+    if end > 0 {
+      subviews[1].place(
+        at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
+        proposal: ProposedViewSize(width: end, height: nil))
+    }
   }
 }
 
@@ -90,14 +144,15 @@ struct SetRow<End: View>: View {
   var body: some View {
     let layout =
       typeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(spacing: 12))
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(SetRowLayout())
     layout {
-      label.frame(maxWidth: .infinity, alignment: .leading).layoutPriority(1)
-      end
+      label
+      HStack(spacing: 0) { end }
         .font(Typography.scaled(15, relativeTo: .subheadline))
         .foregroundStyle(Palette.ink2)
         .lineLimit(1)
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .contentShape(Rectangle())
   }
 }
@@ -128,18 +183,56 @@ struct SetValue: View {
   }
 }
 
-/// A row that opens another page of this app, drawn with the chevron at its end.
+/// The chevron of a row that leads on.
+struct SetChevron: View {
+  var body: some View {
+    Image(icon: .chevronRight).font(Typography.icon(14, .semibold)).foregroundStyle(Palette.faint)
+      .accessibilityHidden(true)
+  }
+}
+
+/// A row that opens another page of this app by its route.
 struct SetLink<End: View>: View {
   let route: AppRoute
+  /// Without its chevron, where a button stands at the row's end.
+  var chevron = true
   let row: SetRow<End>
 
-  init(_ route: AppRoute, @ViewBuilder row: () -> SetRow<End>) {
+  init(_ route: AppRoute, chevron: Bool = true, @ViewBuilder row: () -> SetRow<End>) {
     self.route = route
+    self.chevron = chevron
     self.row = row()
   }
 
   var body: some View {
-    NavigationLink(value: route) { row }
+    NavigationLink(value: route) {
+      HStack(spacing: 6) {
+        row
+        if chevron { SetChevron() }
+      }
+    }
+    .navigationLinkIndicatorVisibility(.hidden)
+  }
+}
+
+/// A row that opens a page made here.
+struct SetPush<Page: View, Row: View>: View {
+  let page: () -> Page
+  let row: Row
+
+  init(@ViewBuilder _ page: @escaping () -> Page, @ViewBuilder label row: () -> Row) {
+    self.page = page
+    self.row = row()
+  }
+
+  var body: some View {
+    NavigationLink(destination: page) {
+      HStack(spacing: 6) {
+        row.frame(maxWidth: .infinity, alignment: .leading)
+        SetChevron()
+      }
+    }
+    .navigationLinkIndicatorVisibility(.hidden)
   }
 }
 
@@ -159,9 +252,7 @@ struct SetAction<End: View>: View {
     Button(action: action) {
       HStack(spacing: 6) {
         row
-        if chevron {
-          Image(icon: .chevronRight).font(Typography.icon(14, .semibold)).foregroundStyle(Palette.faint)
-        }
+        if chevron { SetChevron() }
       }
       .contentShape(Rectangle())
     }
