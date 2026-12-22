@@ -18,11 +18,12 @@
       let market = MarketplaceGallery.hosts()
       let routines = RoutinesGallery.demo()
       let tasks = LibraryGallery.tasks()
+      let bots = BotsGallery.hosts()
       let mac = DemoChannel(
         first: home[0].client.channel,
         owners: [
           "usage.": channel(usage), "artifacts.": channel(ArtifactsGallery.hosts()),
-          "routines.": routines.mac, "sessions.requests#s-": routines.mac, "bots.": channel(BotsGallery.hosts()),
+          "routines.": routines.mac, "sessions.requests#s-": routines.mac, "bots.": channel(bots),
           "market.": channel(market), "plugins.": channel(market), "mcp.": channel(market),
           "skills.": channel(market), "settings.": channel(market), "workflows.": channel(market), "tasks.": tasks.mac,
         ].compactMapValues { $0 },
@@ -38,11 +39,11 @@
       let box = DemoChannel(
         first: home[1].client.channel,
         owners: [
-          "usage.": channel(usage, 1), "routines.": routines.box, "tasks.": tasks.box,
+          "usage.": channel(usage, 1), "routines.": routines.box, "tasks.": tasks.box, "bots.": channel(bots, 1),
           "market.": MarketplaceGallery.box, "mcp.": MarketplaceGallery.box, "skills.": MarketplaceGallery.box,
           "settings.": MarketplaceGallery.box, "plugins.": MarketplaceGallery.box,
         ].compactMapValues { $0 },
-        joined: ["sessions.list": ["tasks."], "tasks.list": ["tasks."]],
+        joined: ["sessions.list": ["bots.", "tasks."], "tasks.list": ["tasks."]],
         load: load(
           cpu: 91, cores: 16, used: 52.5, of: 64, tight: true, free: 1300, disk: 2000, down: 8_600_000, up: 2_100_000,
           watts: 142), reach: .relay(origin: CloudServices.current.relay, region: "Tokyo"))
@@ -54,7 +55,9 @@
           channel: box),
         HostModel(
           info: HostInfo(id: "gallery-studio", name: "Studio PC", kind: .desktop, system: "Windows", version: "0.2.3"),
-          channel: FixtureChannel(answers: studio.filter { !$0.key.hasPrefix("sessions.") }, offline: true)),
+          channel: FixtureChannel(
+            answers: studio.filter { !$0.key.hasPrefix("sessions.") }.merging(BotsGallery.studio) { $1 }, offline: true)
+        ),
       ]
     }
 
