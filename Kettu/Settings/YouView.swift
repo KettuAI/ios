@@ -84,6 +84,13 @@ struct YouView: View {
           .formBareRow()
         }
       }
+      if app.star.shown(app) {
+        Section {
+          StarCard().formBareRow().transition(.opacity)
+        } footer: {
+          FormFootnoteMark { app.star.cardViaText(app) }
+        }
+      }
       device
       Section {
         row(.you(.help), Text("Help and feedback"), .help)
@@ -95,6 +102,8 @@ struct YouView: View {
       }
     }
     .formPage(Text("You"))
+    .animation(.easeInOut(duration: 0.3), value: app.star.shown(app))
+    .task(id: app.hosts.filter(\.state.isConnected).map(\.id)) { await app.star.refresh(app) }
     .task { await app.account.refresh() }
     .task { await NotificationsModel.shared.refreshAuthorization() }
     .task { stored = await StoredPart.total(app) }
