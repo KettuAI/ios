@@ -88,21 +88,6 @@ struct YouView: View {
       }
 
       Section("On your computers") {
-        routeRow(.bots(hostId: nil)) {
-          LabeledContent {
-            let needs = botsNeedsAttention
-            if needs > 0 {
-              HStack(spacing: 6) {
-                Pill(Text("\(needs) needs you"), tone: .fox)
-                Text(app.totalBotCount, format: .number).monospacedDigit()
-              }
-            } else if app.totalBotCount > 0 {
-              CountBadge(count: app.totalBotCount, blue: true)
-            }
-          } label: {
-            Label("Bots", image: .bot)
-          }
-        }
         if let host = marketHost {
           routeRow(.marketplace(hostId: host.id, tab: .all)) {
             LabeledContent {
@@ -385,10 +370,6 @@ struct YouView: View {
     case .unreachable: return Text("Can't reach")
     case .standby: return Text("Not in use")
     }
-  }
-
-  private var botsNeedsAttention: Int {
-    app.hosts.reduce(0) { $0 + $1.bots.count { $0.unread } }
   }
 
   private func countRoutines() async {

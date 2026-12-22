@@ -1250,6 +1250,14 @@ final class HostModel: Identifiable {
     cache.clearBotUnread(botId)
   }
 
+  /// Takes a Bot's unread mark off without opening it: it shows for an instant, as its chat would.
+  func markBotSeen(_ botId: String) {
+    let screen = UUID()
+    clearBotUnreadOptimistically(botId)
+    botScreens.appear(screen, botId: botId)
+    botScreens.disappear(screen)
+  }
+
   /// 刷新单个 Bot 最新视图。
   func refreshBot(_ botId: String) async {
     let startedAtEpoch = cache.botMutationEpoch
