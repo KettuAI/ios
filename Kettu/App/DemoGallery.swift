@@ -15,11 +15,12 @@
       }
       let home = HomeGallery.hosts()
       let usage = UsageGallery.hosts()
+      let bots = BotsGallery.hosts()
       let mac = DemoChannel(
         first: home[0].client.channel,
         owners: [
           "usage.": channel(usage), "artifacts.": channel(ArtifactsGallery.hosts()),
-          "routines.": channel(RoutinesGallery.hosts()), "bots.": channel(BotsGallery.hosts()),
+          "routines.": channel(RoutinesGallery.hosts()), "bots.": channel(bots),
           "market.": channel(MarketplaceGallery.hosts()), "plugins.": channel(MarketplaceGallery.hosts()),
           "mcp.": channel(MarketplaceGallery.hosts()), "skills.": channel(MarketplaceGallery.hosts()),
         ].compactMapValues { $0 },
@@ -30,7 +31,9 @@
         channel: mac)
       guard !one, home.count > 1 else { return [macbook] }
       let box = DemoChannel(
-        first: home[1].client.channel, owners: ["usage.": channel(usage, 1)].compactMapValues { $0 }, joined: [:])
+        first: home[1].client.channel,
+        owners: ["usage.": channel(usage, 1), "bots.": channel(bots, 1)].compactMapValues { $0 },
+        joined: ["sessions.list": "bots."])
       let studio = ComputersGallery.answers()
       return [
         macbook,
@@ -39,7 +42,9 @@
           channel: box),
         HostModel(
           info: HostInfo(id: "gallery-studio", name: "Studio PC", kind: .desktop, system: "Windows", version: "0.2.3"),
-          channel: FixtureChannel(answers: studio.filter { !$0.key.hasPrefix("sessions.") }, offline: true)),
+          channel: FixtureChannel(
+            answers: studio.filter { !$0.key.hasPrefix("sessions.") }.merging(BotsGallery.studio) { $1 }, offline: true)
+        ),
       ]
     }
 
