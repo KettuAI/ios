@@ -389,7 +389,7 @@ struct ContextSheet: View {
       ) {
         Button {
           dismiss()
-          app.open(.usage(hostId: session.host.id))
+          app.open(.usage(hostId: session.host.id, agent: agent?.id))
         } label: {
           VStack(spacing: 0) {
             ForEach(Array(windows.enumerated()), id: \.element.limit.window) { index, window in

@@ -23,6 +23,17 @@ nonisolated enum UsageFormat {
     return safe.formatted(.currency(code: "USD").precision(.fractionLength(safe < 100 ? 2 : 0)))
   }
 
+  /// US dollars where there is little room: "$18.8K" from ten thousand on.
+  static func usdShort(_ amount: Double) -> String {
+    let safe = GeometrySafety.finite(amount)
+    guard abs(safe) >= 10_000 else {
+      return safe == safe.rounded() && safe < 100
+        ? safe.formatted(.currency(code: "USD").precision(.fractionLength(0))) : usd(safe)
+    }
+    let sign = 0.formatted(.currency(code: "USD").precision(.fractionLength(0))).replacing("0", with: "")
+    return sign.trimmingCharacters(in: .whitespaces) + figure(safe)
+  }
+
   /// A balance in its own currency, with cents.
   static func money(_ amount: Double, _ currency: String) -> String {
     GeometrySafety.finite(amount).formatted(
@@ -58,6 +69,15 @@ nonisolated enum UsageFormat {
     let date = date(at)
     if now.timeIntervalSince(date) < 60 { return String(localized: "just now") }
     return date.formatted(.relative(presentation: .named, unitsStyle: .wide))
+  }
+
+  /// "just now", "3 min ago", "5 h ago", "2 d ago": when something was read, beside other words.
+  static func agoShort(_ at: Double, now: Date) -> String {
+    let minutes = Int(now.timeIntervalSince(date(at)) / 60)
+    if minutes < 1 { return String(localized: "just now") }
+    if minutes < 60 { return String(localized: "\(minutes) min ago") }
+    if minutes < 1440 { return String(localized: "\(minutes / 60) h ago") }
+    return String(localized: "\(minutes / 1440) d ago")
   }
 
   /// Time left in its two largest units: "42 min", "2 hr, 40 min", "1 day, 5 hr".
