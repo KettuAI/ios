@@ -408,6 +408,8 @@ struct BotPickMark: View {
         }
       }
       .frame(width: 22, height: 22)
+      .animation(.snappy(duration: 0.18), value: on)
+      .sensoryFeedback(.selection, trigger: on)
       .accessibilityHidden(true)
   }
 }

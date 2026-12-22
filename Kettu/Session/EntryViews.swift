@@ -427,7 +427,7 @@ struct UserMessage: View {
       .padding(.horizontal, 14)
       .padding(.vertical, 9)
       .background(Palette.subtle, in: shape)
-      .contentShape(.contextMenuPreview, shape)
+      .contentShape(.contextMenuPreview, BubbleLift())
       .optionalContextMenu(optionalMenu)
     }
   }
@@ -498,7 +498,7 @@ struct UserMessage: View {
       .padding(.horizontal, 14)
       .padding(.vertical, 9)
       .background(Palette.subtle, in: shape)
-      .contentShape(.contextMenuPreview, shape)
+      .contentShape(.contextMenuPreview, BubbleLift())
       .optionalContextMenu(optionalMenu)
     }
   }
@@ -511,6 +511,15 @@ struct UserMessage: View {
     let quote = quoted.map { $0.dropFirst().trimmingCharacters(in: .whitespaces) }.joined(separator: " ")
     let rest = lines.dropFirst(quoted.count).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
     return rest.isEmpty ? (nil, text) : (quote, rest)
+  }
+}
+
+/// What of a bubble lifts when it is held: its top part, since the system shrinks the whole of a
+/// tall one to the screen's height until nobody can read it.
+private nonisolated struct BubbleLift: Shape {
+  func path(in rect: CGRect) -> Path {
+    let top = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: min(rect.height, 360))
+    return Path(roundedRect: top, cornerRadius: 20, style: .continuous)
   }
 }
 
