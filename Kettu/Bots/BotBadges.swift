@@ -366,26 +366,6 @@ enum BotDisplay {
     return result
   }
 
-  /// 保留旧调用兼容的顶栏状态文案。
-  static func headerStatus(for bot: BotView, channels: [BotChannelView]) -> String {
-    var parts: [String] = []
-    if bot.paused {
-      parts.append(String(localized: "Paused"))
-    } else if bot.needsYouCount > 0 {
-      parts.append(String(localized: "\(bot.needsYouCount) waiting"))
-    } else if bot.activeCount > 0 {
-      parts.append(String(localized: "\(bot.activeCount) running"))
-    } else {
-      parts.append(String(localized: "Idle"))
-    }
-    let locale = WorkflowLocale.code
-    let connected = channels.filter { $0.state == .connected }.map { $0.badgeLabel(locale: locale) }
-    if !connected.isEmpty {
-      parts.append(String(localized: "\(connected.joined(separator: " / ")) connected"))
-    }
-    return parts.joined(separator: " · ")
-  }
-
   /// Human-readable permission ceiling label used in compact rows and badges.
   static func permissionCeilingLabel(_ level: PermissionScope.Level) -> String {
     switch level {
