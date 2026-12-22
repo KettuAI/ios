@@ -203,7 +203,7 @@ private struct StorageCard: View {
       .clipped()
       .padding(.top, 12)
       .accessibilityHidden(true)
-      UsageFlow(spacing: 14, lineSpacing: 6) {
+      WrapLayout(spacing: 14, lineSpacing: 6) {
         ForEach(kinds) { kind in
           HStack(spacing: 6) {
             Circle().fill(Self.color(kind.kind)).frame(width: 8, height: 8)
