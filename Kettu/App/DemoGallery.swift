@@ -6,7 +6,7 @@
   /// answer into one MacBook Pro, with build-box and an offline Studio PC beside it, so a walk
   /// through the app meets no empty page. `-KettuDemoOne YES` leaves the MacBook Pro alone.
   enum DemoGallery {
-    static var isOn: Bool { UserDefaults.standard.string(forKey: "KettuGallery") == "demo" }
+    nonisolated static var isOn: Bool { UserDefaults.standard.string(forKey: "KettuGallery") == "demo" }
     private static var one: Bool { UserDefaults.standard.bool(forKey: "KettuDemoOne") }
 
     @MainActor static func hosts() -> [HostModel] {
@@ -15,22 +15,31 @@
       }
       let home = HomeGallery.hosts()
       let usage = UsageGallery.hosts()
+      let market = MarketplaceGallery.hosts()
+      let routines = RoutinesGallery.demo()
+      let tasks = LibraryGallery.tasks()
       let mac = DemoChannel(
         first: home[0].client.channel,
         owners: [
           "usage.": channel(usage), "artifacts.": channel(ArtifactsGallery.hosts()),
-          "routines.": channel(RoutinesGallery.hosts()), "bots.": channel(BotsGallery.hosts()),
-          "market.": channel(MarketplaceGallery.hosts()), "plugins.": channel(MarketplaceGallery.hosts()),
-          "mcp.": channel(MarketplaceGallery.hosts()), "skills.": channel(MarketplaceGallery.hosts()),
+          "routines.": routines.mac, "sessions.requests#s-": routines.mac, "bots.": channel(BotsGallery.hosts()),
+          "market.": channel(market), "plugins.": channel(market), "mcp.": channel(market),
+          "skills.": channel(market), "settings.": channel(market), "workflows.": channel(market), "tasks.": tasks.mac,
         ].compactMapValues { $0 },
-        // The Bots' own chats and work are sessions of theirs.
-        joined: ["sessions.list": "bots."])
+        // The Bots' own chats and work are sessions of theirs, and what made an artifact is one too.
+        joined: ["sessions.list": ["bots.", "artifacts.", "tasks."], "tasks.list": ["tasks."]])
       let macbook = HostModel(
         info: HostInfo(id: "gallery-macbook", name: "MacBook Pro", kind: .laptop, system: "macOS", version: "0.2.4"),
         channel: mac)
       guard !one, home.count > 1 else { return [macbook] }
       let box = DemoChannel(
-        first: home[1].client.channel, owners: ["usage.": channel(usage, 1)].compactMapValues { $0 }, joined: [:])
+        first: home[1].client.channel,
+        owners: [
+          "usage.": channel(usage, 1), "routines.": routines.box, "tasks.": tasks.box,
+          "market.": MarketplaceGallery.box, "mcp.": MarketplaceGallery.box, "skills.": MarketplaceGallery.box,
+          "settings.": MarketplaceGallery.box, "plugins.": MarketplaceGallery.box,
+        ].compactMapValues { $0 },
+        joined: ["sessions.list": ["tasks."], "tasks.list": ["tasks."]])
       let studio = ComputersGallery.answers()
       return [
         macbook,
@@ -48,17 +57,18 @@
     }
   }
 
-  /// One computer that answers from several: a method goes to the channel that owns its prefix,
-  /// else to the first, and to the others in turn when that one does not know it.
+  /// One computer that answers from several: a method goes to the channel that owns its prefix, or
+  /// that of the method and its session, "sessions.requests#s-", else to the first, and to the
+  /// others in turn when that one does not know it.
   private final class DemoChannel: HostChannel {
     private let first: any HostChannel
     private let owners: [String: any HostChannel]
-    /// Lists whose answers are joined from the first channel and the one of a prefix.
-    private let joined: [String: String]
+    /// Lists whose answers are joined from the first channel and those of some prefixes.
+    private let joined: [String: [String]]
     private let stream: AsyncStream<ChannelMessage>
     private let events: AsyncStream<ChannelMessage>.Continuation
 
-    init(first: any HostChannel, owners: [String: any HostChannel], joined: [String: String]) {
+    init(first: any HostChannel, owners: [String: any HostChannel], joined: [String: [String]]) {
       self.first = first
       self.owners = owners
       self.joined = joined
@@ -77,15 +87,19 @@
     func messages() -> AsyncStream<ChannelMessage> { stream }
 
     func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
-      if let prefix = joined[method], let other = owners[prefix] {
-        let own = try await first.request(method, params)
-        guard case .array(let rows) = own, case .array(let more)? = try? await other.request(method, params) else {
-          return own
+      if let prefixes = joined[method] {
+        guard case .array(var rows) = try await first.request(method, params) else {
+          return try await first.request(method, params)
         }
-        let known = Set(rows.compactMap { $0["id"]?.stringValue })
-        return .array(rows + more.filter { !known.contains($0["id"]?.stringValue ?? "") })
+        for other in prefixes.compactMap({ owners[$0] }) {
+          guard case .array(let more)? = try? await other.request(method, params) else { continue }
+          let known = Set(rows.compactMap { $0["id"]?.stringValue })
+          rows += more.filter { !known.contains($0["id"]?.stringValue ?? "") }
+        }
+        return .array(rows)
       }
-      let owner = owners.first { method.hasPrefix($0.key) }?.value
+      let call = "\(method)#\(params["sessionId"]?.stringValue ?? "")"
+      let owner = owners.first { call.hasPrefix($0.key) }?.value
       var refusal: (any Error)?
       for channel in [owner, first].compactMap({ $0 }) + owners.sorted(by: { $0.key < $1.key }).map(\.value) {
         do {
