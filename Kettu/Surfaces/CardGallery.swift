@@ -194,6 +194,16 @@
       case "live": live(["push", "bot", "question", "destructive"])
       case "live-more": live(["face", "error", "ended", "feedback", "limit"])
       case "live-rest": live(["bot-ended", "running", "hidden", "paused", "review"])
+      case "siri":
+        snippet {
+          BotSnippetView(
+            key: dev.id, name: "Dev", sent: "Where are we with 0.4?",
+            answer: "Four of six are in. Left: the CSV export and the week view. Both have a session on them.")
+        }
+        snippet { NeedsSnippetView(snapshot: snapshot) }
+      case "siri-more":
+        snippet { ProjectSnippetView(project: snapshot.projects![0]) }
+        snippet { PlanLimitsSnippetView(snapshot: .sample(now: now), now: now) }
       case "follow": follows
       case "island": islands
       case "island-open": openIslands
@@ -233,6 +243,11 @@
         }
         .clipShape(RoundedRectangle(cornerRadius: 27, style: .continuous))
         .colorMultiply(look == .tinted ? Color(hex: 0xCFE0FF) : .white)
+    }
+
+    private func snippet(@ViewBuilder _ content: () -> some View) -> some View {
+      content().frame(width: 370)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
     }
 
     private func round(@ViewBuilder _ content: () -> some View, plain: Bool = false) -> some View {
@@ -350,7 +365,7 @@
         compact {
           FollowWho(what: what, state: state)
         } _: {
-          FollowHow(state: state)
+          FollowHow(state: state, isSession: what.isSession)
         }
       }
     }
@@ -487,9 +502,10 @@
     static func live(_ state: String) -> LiveShown? {
       let now = Date.now.timeIntervalSince1970 * 1000
       var json: [String: JSONValue] = [
-        "v": 1, "host": "gallery", "hostName": "MacBook Pro", "at": .double(now), "tag": "gallery",
+        "v": 1, "host": .string(Relay.hostId(publicKey: Data("gallery".utf8))), "hostName": "MacBook Pro",
+        "at": .double(now), "tag": "gallery",
         "sessionId": "session",
-        "title": "Fix midnight streak reset", "agentId": "claude-code", "project": "habit-tracker",
+        "title": "Fix midnight streak reset", "agentId": "claude-code", "project": "habit-tracker", "repo": true,
       ]
       let answers: JSONValue = [
         "allow": ["optionId": "allow", "label": "Allow"], "deny": ["optionId": "deny", "label": "Deny"],
@@ -590,7 +606,8 @@
             ])
         ),
         (
-          FollowAttributes(subject: .project(hostId: "sample-mac", path: "~/habit-tracker"), name: "habit-tracker"),
+          FollowAttributes(
+            subject: .project(hostId: "sample-mac", path: "~/habit-tracker"), name: "habit-tracker", isRepo: true),
           FollowState(
             phase: .working, count: 3, since: since,
             lines: [
@@ -603,13 +620,14 @@
         (
           FollowAttributes(
             subject: .session(hostId: "sample-mac", sessionId: "s"), name: "JSON flag for habits report",
-            agentId: "claude-code", projectName: "habit-tracker", hostName: "MacBook Pro", platform: "macOS"),
+            agentId: "claude-code", projectName: "habit-tracker", isRepo: true, hostName: "MacBook Pro",
+            platform: "macOS"),
           FollowState(phase: .working, line: "Run the test suite", count: 1, since: since, done: 2, total: 5)
         ),
         (
           FollowAttributes(
             subject: .session(hostId: "sample-mac", sessionId: "d"), name: "Weekly habit grid view", agentId: "codex",
-            projectName: "habit-tracker"),
+            projectName: "habit-tracker", isRepo: true),
           FollowState(
             phase: .done, line: "Done. The report prints JSON now", files: 4, added: 86, removed: 19, pullRequest: 208)
         ),

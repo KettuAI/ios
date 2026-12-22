@@ -120,6 +120,12 @@ struct LiveShown {
     }
   }
 
+  /// The line under the heading is a command or a file, not the agent's words.
+  var isCode: Bool { ["execute", "edit"].contains(shown.facts.actionKind) }
+
+  /// A question whose answers take the room the folder and the computer have elsewhere.
+  var hasOptions: Bool { shown.facts.quickOptions?.target == .question && shown.answer != nil }
+
   /// The command or the file under the heading.
   var command: String? {
     guard let text = shown.text, text != heading else { return nil }
@@ -192,10 +198,7 @@ struct LiveCard: View {
       .padding(.top, 7)
       if let command = shown.command {
         HStack(spacing: 8) {
-          Text(verbatim: command).font(.system(size: 13, design: .monospaced)).tracking(-0.25).foregroundStyle(
-            inks.second
-          )
-          .lineLimit(1)
+          CodeLine(text: command, isCode: shown.isCode)
           CardLineCounts(added: facts.diffAdded, removed: facts.diffRemoved)
         }
         .padding(.top, 1)
@@ -204,7 +207,7 @@ struct LiveCard: View {
         Text(verbatim: caution).font(.system(size: 13, weight: .medium)).lineLimit(1)
           .foregroundStyle(shown.isDestructive ? inks.danger : inks.caution)
           .padding(.top, 1)
-      } else {
+      } else if !shown.hasOptions {
         place.padding(.top, 3)
       }
       LiveAnswers.Buttons(shown: shown).padding(.top, 10)
@@ -213,7 +216,9 @@ struct LiveCard: View {
 
   private var place: some View {
     HStack(spacing: 10) {
-      if let project = shown.shown.facts.projectName { FolderName(name: project) }
+      if let project = shown.shown.facts.projectName {
+        FolderName(name: project, repo: shown.shown.facts.projectIsRepo)
+      }
       if let computer = shown.shown.hostName { ComputerName(name: computer, platform: shown.platform) }
     }
   }
@@ -265,6 +270,7 @@ struct LiveCard: View {
       } end: {
         EmptyView()
       }
+      BotDoneLinks(shown: shown, bot: bot.key).padding(.top, 9)
     } else {
       HStack(spacing: 8) {
         Image(icon: .checkCircle).font(.system(size: 17, weight: .semibold)).foregroundStyle(inks.done)
@@ -278,7 +284,7 @@ struct LiveCard: View {
       .frame(height: 20)
       (shown.shown.text.map { Text(verbatim: $0) } ?? Text("Done")).liveTitle().lineLimit(2).padding(.top, 7)
       HStack(spacing: 8) {
-        if let project = facts.projectName { FolderName(name: project) }
+        if let project = facts.projectName { FolderName(name: project, repo: facts.projectIsRepo) }
         if let files = facts.changedFiles { Text("\(files) files") }
         if let number = facts.pullRequest { PullRequestMark(number: number) }
       }
@@ -366,6 +372,20 @@ private struct LiveNote: ViewModifier {
   func body(content: Content) -> some View { content.font(.system(size: 13)).foregroundStyle(inks.third) }
 }
 
+private struct CodeLine: View {
+  let text: String
+  let isCode: Bool
+  @Environment(\.inks) private var inks
+
+  var body: some View {
+    Text(verbatim: text)
+      .font(.system(size: 13, design: isCode ? .monospaced : .default))
+      .tracking(isCode ? -0.25 : 0)
+      .foregroundStyle(inks.second)
+      .lineLimit(1)
+  }
+}
+
 /// The first line: the agent's mark, the session, and a count or a time.
 private struct LiveHead<End: View>: View {
   let agentId: String?
@@ -397,11 +417,37 @@ private struct LiveWho<Lead: View, End: View>: View {
     HStack(spacing: 10) {
       lead
       VStack(alignment: .leading, spacing: 1) {
-        title.liveTitle().lineLimit(1)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          title.liveTitle().lineLimit(1)
+          Spacer(minLength: 0)
+          end
+        }
         line?.liveNote().lineLimit(lines)
       }
-      Spacer(minLength: 0)
-      end
+    }
+  }
+}
+
+/// What to do with what a Bot finished: read its pull request, or write back.
+private struct BotDoneLinks: View {
+  let shown: LiveShown
+  let bot: String
+  var height: CGFloat = 38
+
+  var body: some View {
+    HStack(spacing: 8) {
+      if let url = shown.url {
+        Link(destination: url) {
+          if let number = shown.shown.facts.pullRequest {
+            CardButtonLabel("Open #\(String(number))", icon: .pr, role: .plain, height: height)
+          } else {
+            CardButtonLabel("Open", role: .plain, height: height)
+          }
+        }
+      }
+      if let url = CardLink.write(toBot: bot) {
+        Link(destination: url) { CardButtonLabel("Reply", role: .plain, height: height) }
+      }
     }
   }
 }
@@ -526,12 +572,14 @@ extension LiveAnswers {
 struct IslandWho: View {
   let shown: LiveShown
   var size: CGFloat = 22
+  /// The opened island is about its first request; closed, several at once are the fox's.
+  var opened = false
   @Environment(\.faces) private var faces
 
   var body: some View {
     if shown.effectiveKind == .limit {
       ShareRing(share: 1, color: Palette.limitBad, size: size, width: 2.6)
-    } else if (shown.shown.count ?? 1) > 1 || shown.isHidden || shown.effectiveKind == .paused {
+    } else if !opened && (shown.shown.count ?? 1) > 1 || shown.isHidden || shown.effectiveKind == .paused {
       FoxMark(size: size)
     } else if let id = shown.shown.sessionId, let bot = faces.index.face(forSession: id) {
       FaceView(key: bot.key, mood: mood, size: size * 1.5, badge: false).padding(-size * 0.16)
@@ -582,7 +630,12 @@ struct IslandHow: View {
           .foregroundStyle(denied ? inks.danger : inks.done)
       case .limit:
         if let at = shown.shown.facts.resetsAt, at > .now {
-          Text(verbatim: LiveTime.brief(until: at)).monospacedDigit()
+          if at.timeIntervalSinceNow < 3600 {
+            Text(timerInterval: Date.now...at, countsDown: true, showsHours: false).monospacedDigit()
+              .multilineTextAlignment(.trailing).frame(maxWidth: 44, alignment: .trailing)
+          } else {
+            Text(verbatim: LiveTime.brief(until: at)).monospacedDigit()
+          }
         } else {
           Image(icon: .timer).font(.system(size: 16, weight: .semibold))
         }
@@ -596,33 +649,37 @@ struct IslandHow: View {
 }
 
 extension LiveTime {
-  /// Four characters at most: "24m", "3h", "2d".
+  /// An hour or more in a few characters: "3h", "2d". Less than that counts down by itself.
   static func brief(until date: Date) -> String {
-    let minutes = max(1, Int(date.timeIntervalSinceNow / 60))
-    return minutes < 100 ? "\(minutes)m" : minutes < 48 * 60 ? "\(minutes / 60)h" : "\(minutes / 1440)d"
+    let hours = max(1, Int((date.timeIntervalSinceNow / 3600).rounded()))
+    return hours < 48 ? "\(hours)h" : "\(hours / 24)d"
   }
 }
 
 /// A mark and a number where there is room for both, the number alone where there is not.
 struct IslandCount<Mark: View>: View {
   let text: String
+  private let markLast: Bool
   @ViewBuilder let mark: Mark
 
   init(count: Int, @ViewBuilder mark: () -> Mark) {
     text = "\(count)"
+    markLast = false
     self.mark = mark()
   }
 
   init(text: String, @ViewBuilder mark: () -> Mark) {
     self.text = text
+    markLast = true
     self.mark = mark()
   }
 
   var body: some View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 5) {
+        if markLast { number }
         mark
-        number
+        if !markLast { number }
       }
       number
     }
@@ -679,7 +736,7 @@ struct IslandCorner: View {
           .padding(EdgeInsets(top: -6, leading: -5, bottom: -6, trailing: -2))
         Text(verbatim: bot.face.name)
       } else {
-        IslandWho(shown: shown, size: 21)
+        IslandWho(shown: shown, size: 21, opened: true)
         Text(verbatim: shown.shown.facts.agentId.map(LiveNames.agent) ?? "Kettu")
       }
     }
@@ -707,6 +764,7 @@ enum LiveNames {
 /// What the opened island says under its corners.
 struct IslandBody: View {
   let shown: LiveShown
+  @Environment(\.faces) private var faces
   @Environment(\.inks) private var inks
 
   var body: some View {
@@ -720,26 +778,30 @@ struct IslandBody: View {
         } else {
           Text(verbatim: shown.heading).liveTitle().lineLimit(1)
           if let command = shown.command {
-            Text(verbatim: command).font(.system(size: 13, design: .monospaced)).tracking(-0.25)
-              .foregroundStyle(inks.second).lineLimit(1)
+            CodeLine(text: command, isCode: shown.isCode)
           }
-          HStack(spacing: 8) {
-            if let project = facts.projectName { FolderName(name: project) }
-            if let caution = shown.caution {
-              Text(verbatim: caution).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                .foregroundStyle(shown.isDestructive ? inks.danger : inks.caution)
-            } else if let computer = shown.shown.hostName {
-              ComputerName(name: computer, platform: shown.platform)
+          if !shown.hasOptions {
+            HStack(spacing: 8) {
+              if let project = facts.projectName { FolderName(name: project, repo: facts.projectIsRepo) }
+              if let caution = shown.caution {
+                Text(verbatim: caution).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                  .foregroundStyle(shown.isDestructive ? inks.danger : inks.caution)
+              } else if let computer = shown.shown.hostName {
+                ComputerName(name: computer, platform: shown.platform)
+              }
             }
+            .padding(.top, 2)
           }
-          .padding(.top, 2)
           LiveAnswers.Buttons(shown: shown, height: 36).padding(.top, 9)
         }
       case .running:
         Text(verbatim: shown.shown.title ?? "Kettu").liveTitle().lineLimit(1)
         PlanLine(line: facts.plan?.current ?? shown.shown.text, done: facts.plan?.done, total: facts.plan?.total)
       case .ended:
-        (shown.shown.text ?? shown.shown.title).map { Text(verbatim: $0) }?.font(.system(size: 15)).lineLimit(3)
+        let bot = shown.shown.sessionId.flatMap { faces.index.face(forSession: $0) }
+        (shown.shown.text ?? shown.shown.title).map { Text(verbatim: $0) }?.font(.system(size: 15))
+          .lineLimit(bot == nil ? 3 : 2)
+        if let bot { BotDoneLinks(shown: shown, bot: bot.key, height: 36).padding(.top, 9) }
       case .error:
         (shown.shown.text.map { Text("It stopped: \($0)") } ?? Text("It stopped")).liveTitle().lineLimit(2)
         if let url = shown.url {
@@ -799,7 +861,7 @@ struct FollowCard: View {
 
   @ViewBuilder private var project: some View {
     HStack(spacing: 9) {
-      CardFolder(size: 26)
+      CardFolder(size: 26, repo: what.isRepo == true)
       Text(verbatim: what.name).liveTitle().lineLimit(1)
       Spacer(minLength: 0)
       switch state.phase {
@@ -845,7 +907,7 @@ struct FollowCard: View {
       words?.liveTitle().lineLimit(2).padding(.top, 7)
     }
     HStack(spacing: 8) {
-      if let project = what.projectName { FolderName(name: project) }
+      if let project = what.projectName { FolderName(name: project, repo: what.isRepo == true) }
       if state.phase == .done {
         if let files = state.files, files > 0 { Text("\(files) files").liveNote() }
         CardLineCounts(added: state.added, removed: state.removed)
@@ -937,7 +999,7 @@ struct FollowWho: View {
     case .bot(let hostId, let botId):
       FaceView(key: BotCard.key(hostId: hostId, botId: botId), mood: state.mood, size: size * 1.5, badge: false)
         .padding(-size * 0.16)
-    case .project: CardFolder(size: size)
+    case .project: CardFolder(size: size, repo: what.isRepo == true)
     case .session, .task:
       if let steps = state.steps {
         StepsRing(states: steps, size: size * 0.9)
@@ -950,6 +1012,8 @@ struct FollowWho: View {
 
 struct FollowHow: View {
   let state: FollowState
+  /// One session without a plan counts its time.
+  var isSession = false
   @Environment(\.inks) private var inks
 
   var body: some View {
@@ -965,9 +1029,11 @@ struct FollowHow: View {
         if let steps = state.steps, !steps.isEmpty {
           Text(verbatim: "\(min(steps.count { $0 == .done } + 1, steps.count))/\(steps.count)")
         } else if let done = state.done, let total = state.total, total > 0 {
-          IslandCount(text: "\(done)/\(total)") { PlanRing(done: done, total: total) }
+          IslandCount(text: "\(min(done + 1, total))/\(total)") { PlanRing(done: done, total: total) }
         } else if state.count > 1 {
           IslandCount(count: state.count) { StillDots(size: 14) }
+        } else if isSession, let since = state.since {
+          LiveClock(since: since).foregroundStyle(inks.hot)
         } else {
           StillDots(size: 14)
         }
@@ -1017,6 +1083,8 @@ struct FollowIslandBody: View {
 }
 
 extension FollowAttributes {
+  var isSession: Bool { if case .session = subject { true } else { false } }
+
   var url: URL {
     switch subject {
     case .bot(let hostId, let botId): CardLink.bot(hostId: hostId, botId: botId)

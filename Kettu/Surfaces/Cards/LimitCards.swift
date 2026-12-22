@@ -114,7 +114,7 @@ struct LimitSmallCard: View {
           if figure.signedOut {
             Text("Sign in again").cardText(.name)
             Text(
-              "\(figure.account.account ?? figure.account.agentName), read \(CardTime.ago(window.limit.observedAt, now: now))"
+              "\(figure.account.account ?? figure.account.agentName), read \(CardTime.since(window.limit.observedAt, now: now))"
             )
             .cardText(.small).lineLimit(1)
           } else if window.reached {
@@ -305,7 +305,7 @@ struct LimitsLargeCard: View {
           }
           .frame(maxHeight: 74)
           .frame(maxHeight: .infinity)
-          .overlay(alignment: .top) { Rectangle().fill(inks.line).frame(height: 0.5) }
+          .overlay(alignment: .top) { Hairline() }
         }
         if shown.count < 4 { Spacer(minLength: 0) }
       }

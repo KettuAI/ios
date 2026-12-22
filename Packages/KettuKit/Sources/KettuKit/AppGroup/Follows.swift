@@ -140,17 +140,19 @@ public struct FollowState: Codable, Hashable, Sendable {
     public var name: String
     public var agentId: String?
     public var projectName: String?
+    public var isRepo: Bool?
     public var hostName: String?
     public var platform: String?
 
     public init(
-      subject: Follow.Subject, name: String, agentId: String? = nil, projectName: String? = nil,
+      subject: Follow.Subject, name: String, agentId: String? = nil, projectName: String? = nil, isRepo: Bool? = nil,
       hostName: String? = nil, platform: String? = nil
     ) {
       self.subject = subject
       self.name = name
       self.agentId = agentId
       self.projectName = projectName
+      self.isRepo = isRepo
       self.hostName = hostName
       self.platform = platform
     }

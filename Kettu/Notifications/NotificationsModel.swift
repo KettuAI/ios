@@ -657,6 +657,7 @@ final class NotificationsModel {
   /// - 单选提问（2–3 项）：选第 1/2/3 项（需解锁）/ 打字回答（免解锁）/ 打开
   /// - 自由输入单题提问：打字回答（免解锁）/ 打开
   /// - 会话事件（完成/报错/Routine）：打开 / 静音此会话（后台静默执行）
+  /// - Bot 的消息：回复（免解锁）/ 打开 / 静音一小时
   /// - 套餐限额：打开用量页
   static func categories() -> Set<UNNotificationCategory> {
     let allow = UNNotificationAction(
@@ -693,6 +694,15 @@ final class NotificationsModel {
       textInputButtonTitle: String(localized: "Send"),
       textInputPlaceholder: String(localized: "Type an answer…"))
 
+    // A message to a Bot allows nothing, so it is sent without unlocking too.
+    let replyToBot = UNTextInputNotificationAction(
+      identifier: PushNotice.botReplyAction, title: String(localized: "Reply"), options: [],
+      icon: UNNotificationActionIcon(templateImageName: "reply"), textInputButtonTitle: String(localized: "Send"),
+      textInputPlaceholder: String(localized: "Message"))
+    let quiet = UNNotificationAction(
+      identifier: PushNotice.quietAction, title: String(localized: "Mute for 1 hour"), options: [],
+      icon: UNNotificationActionIcon(templateImageName: "bell-off"))
+
     let allows = UserDefaults.standard.bool(forKey: AppLock.allowKey) ? [open] : [allow, open]
     return [
       UNNotificationCategory(
@@ -711,6 +721,8 @@ final class NotificationsModel {
         identifier: PushNotice.questionReplyCategory, actions: [replyText, open], intentIdentifiers: [], options: []),
       UNNotificationCategory(
         identifier: PushNotice.sessionCategory, actions: [open, mute], intentIdentifiers: [], options: []),
+      UNNotificationCategory(
+        identifier: PushNotice.botCategory, actions: [replyToBot, open, quiet], intentIdentifiers: [], options: []),
       UNNotificationCategory(
         identifier: PushNotice.planLimitCategory, actions: [openUsage], intentIdentifiers: [], options: []),
     ]

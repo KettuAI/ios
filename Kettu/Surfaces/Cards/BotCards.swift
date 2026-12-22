@@ -293,7 +293,10 @@ struct BotLargeCard: View {
     }
     if !bot.jobs.isEmpty {
       VStack(spacing: 0) {
-        ForEach(bot.jobs.prefix(2)) { job in JobRow(row: job, height: 50) }
+        ForEach(bot.jobs.prefix(2)) { job in
+          if job.id != bot.jobs.first?.id { Hairline() }
+          JobRow(row: job, height: 50)
+        }
       }
       .padding(.horizontal, 12)
       .padding(.vertical, 6)
@@ -339,7 +342,7 @@ struct RequestWords: View {
         Text(verbatim: caution).cardText(.caution).lineLimit(1).padding(.top, 3)
       }
       HStack(spacing: 8) {
-        if let project = row.projectName { FolderName(name: project) }
+        if let project = row.projectName { FolderName(name: project, repo: row.projectIsRepo == true) }
         if let computer = row.hostName { ComputerName(name: computer, platform: row.platform) }
       }
       .padding(.top, 5)
@@ -361,7 +364,7 @@ struct JobRow: View {
           Text(verbatim: row.title).font(.system(size: 14, weight: .medium)).tracking(-0.2).foregroundStyle(inks.ink)
             .lineLimit(1)
           if let project = row.projectName {
-            FolderName(name: project, mark: 13, font: 12)
+            FolderName(name: project, repo: row.projectIsRepo == true, mark: 13, font: 12)
           } else if let computer = row.hostName {
             ComputerName(name: computer, platform: row.platform, font: 12)
           }
@@ -480,6 +483,7 @@ struct BotsLargeCard: View {
     CardCanvas(size: .large) {
       VStack(spacing: 0) {
         ForEach(bots.prefix(4)) { bot in
+          if bot.id != bots.first?.id { Hairline() }
           Link(destination: bot.url) { BotListRow(bot: bot) }
         }
         Spacer(minLength: 0)
@@ -499,11 +503,8 @@ private struct BotListRow: View {
       FaceView(key: bot.id, mood: bot.mood, size: 78).padding(.leading, -6)
       VStack(alignment: .leading, spacing: 0) {
         Text(verbatim: bot.name).cardText(.name).frame(height: 21)
-        HStack(spacing: 5) {
-          bot.stateText.cardText(
-            .state, ink: bot.state == .needsYou ? inks.hot : bot.state == .stopped ? inks.danger : inks.second)
-
-        }
+        bot.stateText.cardText(
+          .state, ink: bot.state == .needsYou ? inks.hot : bot.state == .stopped ? inks.danger : inks.second)
         bot.detail(now: now)?.cardText(.small)
       }
       .lineLimit(1)
@@ -516,7 +517,7 @@ private struct BotListRow: View {
       case .paused, .offline: Image(icon: .pause).font(.system(size: 14)).foregroundStyle(inks.third)
       }
     }
-    .frame(height: 87.5)
+    .frame(height: 86.5)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
   }

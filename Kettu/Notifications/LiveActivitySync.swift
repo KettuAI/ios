@@ -134,7 +134,10 @@ enum LiveActivityPicker {
           let since = asks.askedAt(host, latest.id) ?? latest.updatedAt
           fields["since"] = .double(since)
           let project = latest.origin == .botMain || latest.scratch ? "" : host.projectName(latest.projectPath)
-          if !project.isEmpty { fields["project"] = .string(project) }
+          if !project.isEmpty {
+            fields["project"] = .string(project)
+            fields["repo"] = .bool(host.isRepository(latest.projectPath) == true)
+          }
 
           if let ask = asks.ask(host, latest.id) {
             if let line = requestLine(ask, folder: latest.folder) {
@@ -254,7 +257,10 @@ enum LiveActivityPicker {
             fields["exitCode"] = .int(code)
           }
           let project = host.projectName(latest.projectPath)
-          if !project.isEmpty { fields["project"] = .string(project) }
+          if !project.isEmpty {
+            fields["project"] = .string(project)
+            fields["repo"] = .bool(host.isRepository(latest.projectPath) == true)
+          }
         } else {
           fields["redacted"] = .bool(true)
         }
@@ -298,7 +304,10 @@ enum LiveActivityPicker {
         fields["agentId"] = .string(active.agentId)
         fields["title"] = .string(active.shownTitle)
         let project = host.projectName(active.projectPath)
-        if !project.isEmpty { fields["project"] = .string(project) }
+        if !project.isEmpty {
+          fields["project"] = .string(project)
+          fields["repo"] = .bool(host.isRepository(active.projectPath) == true)
+        }
         if let phase = active.phase, !phase.isEmpty {
           fields["phase"] = .string(phase)
         }
@@ -376,7 +385,10 @@ enum LiveActivityPicker {
               changed == 1 ? String(localized: "1 file changed") : String(localized: "\(changed) files changed"))
           }
           let project = host.projectName(latest.projectPath)
-          if !project.isEmpty { fields["project"] = .string(project) }
+          if !project.isEmpty {
+            fields["project"] = .string(project)
+            fields["repo"] = .bool(host.isRepository(latest.projectPath) == true)
+          }
         } else {
           fields["redacted"] = .bool(true)
         }

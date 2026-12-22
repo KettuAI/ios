@@ -93,6 +93,7 @@
 			membershipExceptions = (
 				Common/DotMatrix.swift,
 				Common/StatusMarks.swift,
+				Intents/IntentChoices.swift,
 				Surfaces/Cards/BotCards.swift,
 				Surfaces/Cards/CardSamples.swift,
 				Surfaces/Cards/LimitCards.swift,
