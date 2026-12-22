@@ -501,13 +501,13 @@ struct AddDevicePage: View {
           Button("Decline") {
             Task { await answer(add: false) }
           }
-          .buttonStyle(.secondary(fill: true))
+          .buttonStyle(KettuButtonStyle(kind: .deny, fill: true))
           .disabled(answering)
 
           Button("Allow") {
             Task { await answer(add: true) }
           }
-          .buttonStyle(.primary(fill: true))
+          .buttonStyle(KettuButtonStyle(kind: .allow, fill: true))
           .disabled(answering || deviceName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
       }

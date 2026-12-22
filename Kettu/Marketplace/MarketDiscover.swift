@@ -506,6 +506,8 @@ enum DiscoverCatalog {
         case "development": String(localized: "Development")
         case "design": String(localized: "Design")
         case "data", "productivity": String(localized: "Documents and data")
+        case "cloud": String(localized: "Cloud and monitoring")
+        case "search": String(localized: "Search and web")
         default: String(localized: "More servers")
         }
       groups.append(
