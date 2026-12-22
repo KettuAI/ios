@@ -388,9 +388,7 @@ struct SessionScreen: View {
           SessionBackButton(count: waitingElsewhere, action: goBack)
         }
         .kettuSharedBackgroundHidden()
-      } else if !hasBackButton {
-        // Show the native sidebar toggle (or standalone settings avatar) in split detail root.
-      }
+      } 
       if !showsVerticalRail {
         ToolbarItem(placement: .principal) {
           if let botHeader {
