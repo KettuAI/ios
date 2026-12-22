@@ -844,6 +844,13 @@ final class AppModel {
     paths[stack, default: []].append(route)
   }
 
+  /// Puts a page in the place of the one in front, such as what a form just made.
+  func replaceTop(_ route: AppRoute) {
+    var path = paths[stack] ?? []
+    if !path.isEmpty { path.removeLast() }
+    paths[stack] = path + [route]
+  }
+
   /// Pops the stack in front to its root.
   func popToRoot() {
     pendingExternalBackfill = nil

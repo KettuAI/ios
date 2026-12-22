@@ -100,11 +100,13 @@ enum AppRoute: Hashable {
   case routineRun(RoutineRunRef)
   /// A single routine's page pushed directly from a session entry.
   case routine(hostId: String, routineId: String)
+  /// New routine, on a computer or with an example filled in.
+  case newRoutine(hostId: String?, example: RoutineExample?)
   case usage(hostId: String?)
   /// One account's plan limits: an agent, or an OpenCode provider as `agentId:providerId`.
   case planLimits(hostId: String, card: String)
-  /// A host's Marketplace, open on a tab.
-  case marketplace(hostId: String, tab: MarketTab)
+  /// One computer's Marketplace, or every computer's without one.
+  case marketplace(hostId: String?, tab: MarketTab)
   /// A plugin's single home page in a host's Marketplace.
   case plugin(hostId: String, pluginId: String)
   /// A library MCP server's page in a host's Marketplace.
@@ -607,12 +609,13 @@ struct RouteView: View {
     case .noProject(let hostId):
       if let host = app.host(hostId) { NoProjectPage(host: host) }
     case .artifacts: ArtifactsView()
-    case .workflowTasks: EmptyView()
+    case .workflowTasks: WorkflowTasksPage()
     case .routines(let hostId): RoutinesView(hostId: hostId)
+    case .newRoutine(let hostId, let example): NewRoutinePage(hostId: hostId, example: example)
     case .routineRun(let ref):
       if let host = app.host(ref.hostId) { RoutineRunScreen(ref: ref, host: host) }
     case .routine(let hostId, let routineId):
-      if let host = app.host(hostId) { RoutineRouteView(host: host, routineId: routineId) }
+      if let host = app.host(hostId) { RoutinePage(host: host, routineId: routineId) }
     case .usage(let hostId): UsageView(hostId: hostId, pushed: true)
     case .planLimits(let hostId, let card):
       if let host = app.host(hostId) { UsageAccountPage(host: host, cardId: card) }
