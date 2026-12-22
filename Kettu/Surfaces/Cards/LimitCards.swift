@@ -500,7 +500,7 @@ struct LimitMini: View {
 
   var body: some View {
     let used = figure.tightest.map { $0.reached ? 100 : $0.percent } ?? 0
-    let layout = below ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 7))
+    let layout = below ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 5))
     Link(destination: CardLink.usage(hostId: figure.account.hostId)) {
       layout {
         LimitRings(figure: figure, size: size, width: size * 0.092)
@@ -544,7 +544,7 @@ struct OverviewLargeCard: View {
         }
         Spacer(minLength: 6)
         HStack(spacing: 0) {
-          ForEach(figures.prefix(4)) { LimitMini(figure: $0, size: 34).frame(maxWidth: .infinity) }
+          ForEach(figures.prefix(4)) { LimitMini(figure: $0, size: 32).frame(maxWidth: .infinity) }
         }
         .frame(height: 34)
       }

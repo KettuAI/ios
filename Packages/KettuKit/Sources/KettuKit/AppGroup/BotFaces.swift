@@ -49,9 +49,6 @@ public struct CardColor: Codable, Hashable, Sendable {
       blue: gamma(-0.0041960863 * p - 0.7034186147 * q + 1.7076147010 * r))
   }
 
-  /// Whether white words read better on it than dark ones.
-  public var isDeep: Bool { oklch.l < 0.62 }
-
   /// Darker than any color made for a light page.
   public var isNight: Bool { oklch.l < 0.5 }
 
