@@ -392,18 +392,6 @@ final class HostModel: Identifiable {
     if cachedReadyCount != homeTotals.ready { cachedReadyCount = homeTotals.ready }
   }
 
-  /// Returns the latest non-empty agent message from an already-loaded session thread, if any.
-  func lastAgentMessage(in sessionId: String) -> String? {
-    guard let entries = sessionModels[sessionId]?.thread?.entries else { return nil }
-    for entry in entries.reversed() {
-      if case .agent(let message) = entry {
-        let trimmed = message.markdown.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { return trimmed }
-      }
-    }
-    return nil
-  }
-
   /// The prepared session as the host answered with it, should its event not have come yet, for
   /// the start `key` names: the computer, agent and folder.
   func hold(prepared summary: SessionSummary, for key: String) {
@@ -1094,14 +1082,6 @@ final class HostModel: Identifiable {
 
   // MARK: Bots
 
-  /// Active Bot work sessions on this computer currently waiting for user approval.
-  var waitingBotWorkSessions: [SessionSummary] {
-    summaries.values.filter {
-      $0.archivedAt == nil && $0.origin == .botWork && $0.waits
-    }
-    .sorted { $0.updatedAt > $1.updatedAt }
-  }
-
   /// 当前宿主机上处于等待用户审批的 Bot 对话会话（`bot_main`，含已上报的 `bot_work_request` 与授权请求）。
   var waitingBotMainSessions: [SessionSummary] {
     summaries.values.filter {
@@ -1272,6 +1252,14 @@ final class HostModel: Identifiable {
   private func clearBotUnreadOptimistically(_ botId: String) {
     guard cache.bots[botId]?.unread == true else { return }
     cache.clearBotUnread(botId)
+  }
+
+  /// Takes a Bot's unread mark off without opening it: it shows for an instant, as its chat would.
+  func markBotSeen(_ botId: String) {
+    let screen = UUID()
+    clearBotUnreadOptimistically(botId)
+    botScreens.appear(screen, botId: botId)
+    botScreens.disappear(screen)
   }
 
   /// 刷新单个 Bot 最新视图。

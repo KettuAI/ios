@@ -246,7 +246,7 @@ private struct TaskNeedDock: View {
         Text(
           error
             ?? String(
-              localized:
+              counted:
                 "^[\(conflicts.count) file](inflect: true) conflict. Resolve them in the task's worktree, then retry.")
         ))
       code(conflicts)
@@ -408,7 +408,7 @@ private struct TaskNeedDock: View {
               }
             }
           }
-          .buttonStyle(.dock(.primary))
+          .buttonStyle(ApproveButtonStyle(dock: true))
         } others: {
           Button {
             Task { if await model.review(round.id, approve: false, note: note.noteValue) { note = "" } }

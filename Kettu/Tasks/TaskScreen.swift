@@ -23,6 +23,7 @@ struct TaskScreen: View {
   @State private var chart = true
   /// The dock is open over the Flowchart, rather than folded into its pill.
   @State private var docked = false
+  @State private var met = false
   /// What the dock shows when several wait, by its key; nil for the first.
   @State private var dockNeed: String?
   @State private var menu: TaskBarMenu?
@@ -121,7 +122,7 @@ struct TaskScreen: View {
     .onChange(of: panel) { _, next in if next != nil { menu = nil } }
     .onChange(of: stepOpened) { _, next in if next != nil { menu = nil } }
     .onDisappear { menu = nil }
-    .sheet(item: $picking) { target in pickSheet(target) }
+    .drawer(item: $picking) { target in pickSheet(target) }
     .task { await model.start() }
     .task(id: worktree) {
       guard let worktree, let sessionId = stepSession?.id else { return }
@@ -249,6 +250,10 @@ struct TaskScreen: View {
         .padding(.top, 6)
         .padding(.bottom, 8)
     }
+    // What waits is in front from the start; once put away it stays a pill until tapped.
+    .onAppear {
+      if !met { (met, docked) = (true, !needs.isEmpty) }
+    }
     .onChange(of: needs.isEmpty) { _, empty in
       if empty { docked = false }
     }
@@ -295,57 +300,22 @@ struct TaskScreen: View {
   /// The task's menu under its title: pin, mark unread and rename, then archive, Cancel task while
   /// it runs and Delete once it ended.
   private func titleButton(_ summary: TaskSummary) -> some View {
-    Menu {
-      Section {
-        Button {
-          Task { await model.update(pinned: summary.pinnedAt == nil) }
-        } label: {
-          if summary.pinnedAt == nil {
-            Label("Pin", image: .pin)
-          } else {
-            Label("Unpin", image: .unpin)
-          }
-        }
-        Button {
-          Task { await model.update(unread: !summary.unread) }
-        } label: {
-          if summary.unread {
-            Label("Mark as read", image: .circle)
-          } else {
-            Label("Mark as unread", image: .mailOpen)
-          }
-        }
-        Button {
-          renaming = true
-        } label: {
-          Label("Rename…", image: .edit)
-        }
-      }
-      // A system menu draws its icons in the tint; these stay ink.
-      .tint(Palette.ink)
-      Section {
-        Button {
-          archive(summary)
-        } label: {
-          Label("Archive", image: .archive)
-        }
-        .tint(Palette.ink)
-        if summary.status == .running {
-          Button(role: .destructive) {
-            cancelling = true
-          } label: {
-            Label("Cancel task…", image: .stopCircle)
-          }
-          .destructiveMenuIcon()
-        } else {
-          Button(role: .destructive) {
-            deleting = true
-          } label: {
-            Label("Delete…", image: .trash)
-          }
-          .destructiveMenuIcon()
-        }
-      }
+    PopButton {
+      [
+        summary.pinnedAt == nil
+          ? .row(String(localized: "Pin"), icon: .pin) { Task { await model.update(pinned: true) } }
+          : .row(String(localized: "Unpin"), icon: .unpin) { Task { await model.update(pinned: false) } },
+        .row(
+          summary.unread ? String(localized: "Mark as read") : String(localized: "Mark as unread"),
+          icon: summary.unread ? .circle : .mailOpen
+        ) { Task { await model.update(unread: !summary.unread) } },
+        .row(String(localized: "Rename…"), icon: .edit) { renaming = true },
+        .line,
+        .row(String(localized: "Archive"), icon: .archive) { archive(summary) },
+        summary.status == .running
+          ? .row(String(localized: "Cancel task…"), icon: .stopCircle, danger: true) { cancelling = true }
+          : .row(String(localized: "Delete…"), icon: .trash, danger: true) { deleting = true },
+      ]
     } label: {
       VStack(spacing: 1) {
         HStack(spacing: 7) {
