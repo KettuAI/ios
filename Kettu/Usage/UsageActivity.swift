@@ -161,7 +161,7 @@ struct UsageActivityCard: View {
       LazyVGrid(columns: columns, alignment: .leading, spacing: 12) {
         fact(
           Text("Active days"), "\(activity.active)",
-          Text(LocalizedStringResource("Active days of the year", defaultValue: "of \(UsageBoard.activityDays)")))
+          Text("of \(UsageBoard.activityDays)"))
         fact(Text("Daily average"), UsageFormat.figure(activity.average), nil)
         if let weekday = activity.weekday {
           fact(

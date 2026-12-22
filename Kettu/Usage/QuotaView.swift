@@ -229,9 +229,10 @@ private struct QuotaReorder: ViewModifier {
 
   @State private var frame = CGRect.zero
   @State private var held = false
-  /// The finger's way since the card was lifted, less what the card moved by itself.
+  /// How far the lifted card is drawn from its own place.
   @State private var offset = CGSize.zero
   @State private var start: CGRect?
+  @State private var way = CGSize.zero
   @Environment(\.quotaFrames) private var frames
 
   func body(content: Content) -> some View {
@@ -245,8 +246,9 @@ private struct QuotaReorder: ViewModifier {
       } action: { next in
         frame = next
         frames.all[id] = next
+        keep()
       }
-      .gesture(drag, isEnabled: on)
+      .gesture(QuotaHold(on: on, follow: follow))
       .sensoryFeedback(.impact(weight: .light), trigger: held) { _, now in now }
       .accessibilityActions {
         if on, let index = ids.firstIndex(of: id) {
@@ -256,36 +258,42 @@ private struct QuotaReorder: ViewModifier {
       }
   }
 
-  private var drag: some Gesture {
-    LongPressGesture(minimumDuration: 0.25)
-      .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
-      .onChanged { value in
-        guard case .second(true, let drag) = value else { return }
-        if !held {
-          start = frame
-          withAnimation(.snappy(duration: 0.2)) { held = true }
-        }
-        guard let drag, let start else { return }
-        let at = CGPoint(x: start.midX + drag.translation.width, y: start.midY + drag.translation.height)
-        offset = CGSize(width: at.x - frame.midX, height: at.y - frame.midY)
-        guard let index = ids.firstIndex(of: id) else { return }
-        for (other, key) in ids.enumerated() where key != id {
-          guard let theirs = frames.all[key], theirs.minX < at.x, theirs.maxX > at.x else { continue }
-          let passed =
-            other > index ? at.y > theirs.midY && at.y < theirs.maxY : at.y < theirs.midY && at.y > theirs.minY
-          if passed {
-            step(from: index, to: other)
-            break
-          }
+  /// Moves the card with the finger and swaps it with the one it passes.
+  private func follow(_ hold: QuotaHold.Phase) {
+    switch hold {
+    case .lifted:
+      start = frame
+      withAnimation(.snappy(duration: 0.2)) { held = true }
+    case .moved(let way):
+      guard let start else { return }
+      self.way = way
+      keep()
+      let at = CGPoint(x: start.midX + way.width, y: start.midY + way.height)
+      guard let index = ids.firstIndex(of: id) else { return }
+      for (other, key) in ids.enumerated() where key != id {
+        guard let theirs = frames.all[key], theirs.minX < at.x, theirs.maxX > at.x else { continue }
+        let passed =
+          other > index ? at.y > theirs.midY && at.y < theirs.maxY : at.y < theirs.midY && at.y > theirs.minY
+        if passed {
+          step(from: index, to: other)
+          break
         }
       }
-      .onEnded { _ in
-        withAnimation(.snappy(duration: 0.25)) {
-          held = false
-          offset = .zero
-        }
-        start = nil
+    case .dropped:
+      withAnimation(.snappy(duration: 0.25)) {
+        held = false
+        offset = .zero
       }
+      start = nil
+      way = .zero
+    }
+  }
+
+  /// Keeps the held card under the finger, also after it took another card's place.
+  private func keep() {
+    guard let start else { return }
+    offset = CGSize(
+      width: start.midX + way.width - frame.midX, height: start.midY + way.height - frame.midY)
   }
 
   private func step(from index: Int, to other: Int) {
@@ -293,6 +301,50 @@ private struct QuotaReorder: ViewModifier {
     next.remove(at: index)
     next.insert(id, at: other)
     withAnimation(.snappy(duration: 0.25)) { move(next) }
+  }
+}
+
+/// A card held for a moment and then dragged. A finger that moves at once scrolls the page.
+private struct QuotaHold: UIGestureRecognizerRepresentable {
+  enum Phase {
+    case lifted
+    case moved(CGSize)
+    case dropped
+  }
+
+  let on: Bool
+  let follow: (Phase) -> Void
+
+  final class Coordinator {
+    var start = CGPoint.zero
+  }
+
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+  func makeUIGestureRecognizer(context: Context) -> UILongPressGestureRecognizer {
+    let press = UILongPressGestureRecognizer()
+    press.minimumPressDuration = 0.3
+    press.isEnabled = on
+    return press
+  }
+
+  func updateUIGestureRecognizer(_ press: UILongPressGestureRecognizer, context: Context) {
+    if press.isEnabled != on { press.isEnabled = on }
+  }
+
+  func handleUIGestureRecognizerAction(_ press: UILongPressGestureRecognizer, context: Context) {
+    // The window stays put while the card and the page move.
+    let at = press.location(in: nil)
+    switch press.state {
+    case .began:
+      context.coordinator.start = at
+      follow(.lifted)
+    case .changed:
+      let start = context.coordinator.start
+      follow(.moved(CGSize(width: at.x - start.x, height: at.y - start.y)))
+    case .ended, .cancelled, .failed: follow(.dropped)
+    default: break
+    }
   }
 }
 
@@ -445,7 +497,7 @@ private struct QuotaCardView: View {
     if resets.count > 0 {
       let until = resets.each?.compactMap(\.until).min()
       QuotaLine(
-        title: Text("^[\(resets.count) reset](inflect: true)"),
+        title: Text("\(resets.count) resets"),
         note: until.map { at in
           resets.count > 1
             ? Text("Earliest expires \(UsageFormat.monthDayTime(at))") : Text("Expires \(UsageFormat.monthDayTime(at))")
