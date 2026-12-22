@@ -357,7 +357,7 @@
             }
             onDark { IslandMinimal(shown: shown) }.foregroundStyle(.white).frame(width: 37, height: 37).background(
               .black, in: Circle())
-            onDark { IslandHow(shown: shown) }.foregroundStyle(.white).frame(width: 40, height: 37).background(.black)
+            onDark { IslandHow(shown: shown) }.foregroundStyle(.white).frame(width: 64, height: 37).background(.black)
           }
         }
       }

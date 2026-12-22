@@ -59,6 +59,8 @@ struct BotRound: View {
               .frame(width: 17, height: 17)
               .background(.white, in: Circle())
               .compositingGroup()
+              // Inside the circle the system cuts the widget to.
+              .padding(side * 0.1)
           }
         }
     }
