@@ -682,8 +682,6 @@ extension AgentStatus {
     providers?.lazy.compactMap { $0.usage?.balances.first }.first
   }
 
-  /// The harness's own program and its version: the user's CLI, else the program it runs.
-  var programPath: String? { cli?.installed?.path ?? binaryOverride ?? binaryCommand }
   var programVersion: String? { cli.map { $0.installed?.version } ?? version }
 
   /// The newer version an update brings, and the command it runs when the host says it.

@@ -975,11 +975,6 @@ final class AppModel {
     open(.bot(bot))
   }
 
-  /// Total number of Bots across all visible paired computers.
-  var totalBotCount: Int {
-    hosts.reduce(0) { $0 + $1.bots.count }
-  }
-
   /// Opens the document a round of a task handed in, for review, over the page in front.
   func openDocument(of task: TaskRef, roundId: String) {
     open(.taskDocument(task, roundId: roundId))

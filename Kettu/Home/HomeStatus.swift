@@ -2,31 +2,6 @@ import KettuKit
 import SwiftUI
 
 extension HostModel {
-  /// How the computer is connected, as Home's menus say it: "Local network", "Official relay · Tokyo",
-  /// "Own relay · relay.example", or "Offline since yesterday, 18:02".
-  var homeConnection: String {
-    switch signal {
-    case .online:
-      switch reach {
-      case .direct?: return String(localized: "Local network")
-      case .relay(let origin, _, _, true)?:
-        return String(localized: "Own relay · \(OwnRelay.name(origin))")
-      case .relay(let origin, let region, let regionNames, false)?:
-        if let label = officialRelayRegionLabel(for: origin, region: region, regionNames: regionNames) {
-          return String(localized: "Official relay · \(label)")
-        }
-        return String(localized: "Official relay")
-      default: return String(localized: "Official relay")
-      }
-    case .connecting: return String(localized: "Connecting…")
-    case .reconnecting: return String(localized: "Reconnecting")
-    case .failed: return String(localized: "Can't connect")
-    case .offline:
-      let since: Date? = if case .hostOffline(let date?) = state { date } else { cachedAt }
-      guard let since else { return String(localized: "Offline") }
-      return String(localized: "Offline since \(Self.seen(since))")
-    }
-  }
 
   /// What runs and how many requests wait on this computer, as Home counts them: running is what
   /// Running lists, so a session that waits for the user counts only under need you.
