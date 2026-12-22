@@ -10,7 +10,6 @@ struct HarnessLogPage: View {
   @Environment(\.dismiss) private var dismiss
   @State private var confirm: Confirmation?
   @State private var failure: String?
-  @State private var otherWays = false
   /// The task's kind as last seen, which tells what finished once the host clears it.
   @State private var kind: String?
   /// The page followed Kettu's package install, which ends without a task to tell how.
@@ -53,7 +52,7 @@ struct HarnessLogPage: View {
     Form {
       if let harness { content(harness) }
     }
-    .formPage(title)
+    .formPage(title, computer: host)
     .confirmation($confirm)
     .failureAlert($failure)
     .onChange(of: harness?.task?.kind, initial: true) { _, now in if let now { kind = now } }
@@ -66,17 +65,17 @@ struct HarnessLogPage: View {
     .onChange(of: harness?.progress, initial: true) { _, now in
       if harness?.installsPackage == true, let now { packageLines = now }
     }
-    .confirmationDialog("Install a different way", isPresented: $otherWays, titleVisibility: .visible) {
-      if let harness {
-        ForEach(otherMethods(harness), id: \.id) { method in
-          Button(HarnessText.method(method.id)) {
-            confirm = Confirmation(
-              title: String(localized: "Install \(harness.harnessName ?? harness.name)?"),
-              message: String(localized: "\(host.displayName) runs:\n\(method.command)"),
-              action: String(localized: "Install"), destructive: false
-            ) { start { try await HarnessRow.install(harness, method: method.id, on: host) } }
-          }
-        }
+  }
+
+  /// The other ways to install it, each asking first with its command.
+  private func otherItems(_ harness: AgentStatus) -> [PopItem] {
+    otherMethods(harness).map { method in
+      .row(HarnessText.method(method.id), icon: .command) {
+        confirm = Confirmation(
+          title: String(localized: "Install \(harness.harnessName ?? harness.name)?"),
+          message: String(localized: "\(host.displayName) runs:\n\(method.command)"),
+          action: String(localized: "Install"), destructive: false
+        ) { start { try await HarnessRow.install(harness, method: method.id, on: host) } }
       }
     }
   }
@@ -89,8 +88,6 @@ struct HarnessLogPage: View {
   @ViewBuilder private func content(_ harness: AgentStatus) -> some View {
     Section {
       head(harness).padding(.vertical, 2)
-    } header: {
-      ComputerHeader(info: host.info, name: host.displayName)
     }
     if let task = work(harness) {
       Section {
@@ -100,39 +97,32 @@ struct HarnessLogPage: View {
       }
       if task.running {
         Section {
-          Button(role: .destructive) {
+          SetDanger(title: updating ? Text("Cancel update") : Text("Cancel install"), icon: .stopCircle) {
             start {
               try await host.client.cancelAgentTask(harness.id)
               dismiss()
             }
-          } label: {
-            (updating ? Text("Cancel update") : Text("Cancel install")).fontWeight(.medium).frame(maxWidth: .infinity)
           }
-          .formRowFill(Palette.dangerStrong.opacity(0.12))
         }
       } else {
         Section {
-          Button {
+          SetAction(chevron: false) {
             retry(harness, task)
-          } label: {
-            Label("Retry", image: .refresh)
+          } row: {
+            SetRow(Text("Try again"), lead: .icon(.refresh)) {}
           }
-          Button {
+          SetAction(chevron: false) {
             UIPasteboard.general.string = Self.text(task)
             copied = true
             Task {
               try? await Task.sleep(for: .seconds(2))
               copied = false
             }
-          } label: {
-            Label(copied ? "Log copied" : "Copy log", image: copied ? .check : .copy)
+          } row: {
+            SetRow(copied ? Text("Copied") : Text("Copy log"), lead: .icon(copied ? .check : .copy)) {}
           }
           if !otherMethods(harness).isEmpty {
-            Button {
-              otherWays = true
-            } label: {
-              Label("Install a different way…", image: .swap)
-            }
+            SetMenu(Text("Install another way"), lead: .icon(.swap), value: Text(verbatim: "")) { otherItems(harness) }
           }
           if harness.binaryCommand != nil {
             NavigationLink {
@@ -145,14 +135,11 @@ struct HarnessLogPage: View {
                 try? await host.client.cancelAgentTask(harness.id)
               }
             } label: {
-              Label("Installed somewhere else? Choose the program…", image: .folderOpen)
-                .foregroundStyle(.tint)
+              SetRow(Text("It is installed somewhere else"), lead: .icon(.folderOpen)) {}
             }
           }
         } footer: {
-          FormFootnoteMark {
-            Text("Check Advanced › Proxy on \(host.displayName) if the network is the problem.")
-          }
+          FormFootnoteMark { Text("If the network is the problem, check the proxy of \(host.displayName).") }
         }
       }
     }

@@ -45,8 +45,13 @@ enum HostPage: Hashable {
   case memory
   case cloudSync
   case notifications
+  /// Kettu's own commands, the owner's and the plugins'.
+  case commands
+  /// Instructions a session can start with.
   case roles
+  /// What agents may do without asking, and what the system lets Kettu do.
   case permissions
+  /// Git, GitHub, worktrees and the terminal.
   case developerTools
   case storage
   /// Sessions the agents kept outside Kettu, to bring in.
@@ -87,8 +92,9 @@ struct HostManagePage: View {
     case .memory: HostMemoryPage(host: host)
     case .cloudSync: HostSyncPage(host: host)
     case .notifications: HostNotificationsSettingsPage(host: host)
-    case .roles: HostRolesPage(host: host)
-    case .permissions: HostPermissionsPage(host: host)
+    case .commands: HostCommandsPage(host: host)
+    case .roles: RolesPage(host: host)
+    case .permissions: PermissionsPage(host: host)
     case .developerTools: DeveloperToolsPage(host: host)
     case .storage: StoragePage(host: host)
     case .importSessions: ImportSessionsPage(host: host)

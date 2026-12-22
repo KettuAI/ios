@@ -455,6 +455,9 @@ struct ComputerSections: View {
           let installed = host.harnessStatuses.count { $0.uninstalled != true && $0.canStart }
           if installed > 0 { Text("\(installed) installed") }
         }
+        row("New sessions", .newSession, to: .hostSettings(host.id)) {
+          if let agent = admin.settings?.general.defaultAgent { Text(verbatim: host.agentName(agent)) }
+        }
       }
     } header: {
       Text("Agents and models")
@@ -478,6 +481,7 @@ struct ComputerSections: View {
           }
         }
       }
+      row("Commands", .command, to: .manage(host.id, .commands)) {}
       row("Workflows", .workflow, to: .marketplace(hostId: host.id, tab: .workflows)) { count(facts.workflows) }
       row("Permissions", .shield, to: .manage(host.id, .permissions)) {
         if let allowed = facts.allowed, allowed > 0 { Text("\(allowed) always allowed") }

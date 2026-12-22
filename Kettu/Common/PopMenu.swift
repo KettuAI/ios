@@ -176,7 +176,8 @@ private struct PopHost: ViewModifier {
   private func card(in window: CGRect) -> some View {
     let button = pop.frame.offsetBy(dx: -window.minX, dy: -window.minY)
     let up = button.midY > window.height / 2
-    let trailing = button.midX > window.width / 2
+    // A whole row's menu opens under its value, at the row's end.
+    let trailing = button.midX > window.width / 2 || button.width > 280
     let room = (up ? button.minY : window.height - button.maxY) - 6 - 56
     return ZStack(alignment: Alignment(horizontal: trailing ? .trailing : .leading, vertical: up ? .bottom : .top)) {
       Color.clear.contentShape(Rectangle()).onTapGesture { pop.close() }

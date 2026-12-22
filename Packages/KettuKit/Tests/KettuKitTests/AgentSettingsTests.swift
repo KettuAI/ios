@@ -121,4 +121,10 @@ private func json(_ text: String) throws -> JSONValue {
     let page = try await HostClient(channel: channel).startAntigravitySignIn("antigravity")
     #expect(page == URL(string: "https://example.com/sign-in"))
   }
+
+  @Test func readsWhetherBotsKeepTheirOwnMemory() throws {
+    let overview = try json(#"{"enabled":true,"botEnabled":false}"#).decode(as: MemoryOverview.self)
+    #expect(overview.botEnabled == false)
+    #expect(try json(#"{"enabled":true}"#).decode(as: MemoryOverview.self).botEnabled == nil)
+  }
 }
