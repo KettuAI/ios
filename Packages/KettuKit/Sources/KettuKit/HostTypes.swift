@@ -80,6 +80,10 @@ public struct SessionSummary: Codable, Hashable, Sendable, Identifiable {
   public var cache: PromptCache? = nil
   /// Lightweight Swarm summary for Coordinator sessions; nil on non-Swarm sessions and older hosts.
   public var swarm: SwarmBadgeSummary? = nil
+  /// The work it left running in the background; nil from older hosts, and all zero for none.
+  public var stillRunning: StillRunning? = nil
+  /// Set when a restart, an update or a crash cut its running turn off; nil once cleared.
+  public var interrupted: SessionInterruption? = nil
 
   /// The folder it works in: its worktree's when it has one, else its project's, which it stays
   /// grouped and named by.
