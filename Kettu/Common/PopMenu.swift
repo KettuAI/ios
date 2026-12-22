@@ -22,6 +22,8 @@ struct PopItem {
   var value: String?
   /// The value in the attention orange.
   var warm = false
+  /// Drawn at the row's end, before the check, such as moving dots or an unread dot.
+  var tail: AnyView?
   var on = false
   var danger = false
   var disabled = false
@@ -52,6 +54,13 @@ struct PopItem {
     action: @escaping @MainActor () -> Void
   ) -> PopItem {
     PopItem(art: AnyView(art), name: name, value: value, warm: warm, on: on, disabled: disabled, action: action)
+  }
+
+  /// The row with a mark of its own at its end.
+  func tail<Mark: View>(_ mark: Mark) -> PopItem {
+    var item = self
+    item.tail = AnyView(mark)
+    return item
   }
 
   /// A row that opens another level in the card.
@@ -301,6 +310,7 @@ private struct PopCard: View {
           Text(verbatim: value).font(Typography.scaled(15, relativeTo: .subheadline))
             .foregroundStyle(item.warm ? Palette.att : Palette.ink3)
         }
+        if let tail = item.tail { tail }
         if item.on { Image(icon: .check).font(Typography.icon(15, .semibold)).foregroundStyle(ink) }
         if item.more != nil {
           Image(icon: .chevronRight).font(Typography.icon(12)).foregroundStyle(Palette.faint).padding(.leading, -4)

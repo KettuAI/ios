@@ -3,8 +3,7 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-// MARK: - Bot Panel · Files Detail View (Desktop 12-08 hi-fi)
-
+/// A Bot's own files: the notes it writes, what the user sent it and what it needs for a while.
 struct BotSpaceView: View {
   enum SpaceGroup: String, CaseIterable, Identifiable {
     case all, notes, inbox, temp
@@ -24,7 +23,7 @@ struct BotSpaceView: View {
   let host: HostModel
   let bot: BotView
   @Binding var importingFile: Bool
-  var onOpenFile: ((BotWorkspaceEntry) -> Void)? = nil
+  let onOpenFile: (BotWorkspaceEntry) -> Void
 
   @State private var space: BotSpaceList?
   @State private var query = ""
@@ -32,7 +31,6 @@ struct BotSpaceView: View {
   @State private var loading = false
   @State private var uploading = false
   @State private var cleaningTemp = false
-  @State private var previewEntry: BotWorkspaceEntry?
   @State private var failure: String?
 
   private var online: Bool { host.state.isConnected }
@@ -50,209 +48,39 @@ struct BotSpaceView: View {
   }
 
   var body: some View {
-    Form {
+    List {
       if let space {
-        let isAllEmpty = space.notes.isEmpty && space.inbox.isEmpty && space.temp.isEmpty
-        let notes = (group == .all || group == .notes) ? filtered(space.notes) : []
-        let inbox = (group == .all || group == .inbox) ? filtered(space.inbox) : []
-        let temp = (group == .all || group == .temp) ? filtered(space.temp) : []
-        let hasMatches = !notes.isEmpty || !inbox.isEmpty || !temp.isEmpty
-
-        if isAllEmpty {
-          Section {
-            BotDetailEmptyStage(
-              icon: .folder,
-              title: Text("No files yet"),
-              description: Text("Notes \(bot.name) writes and files you send appear here.")
-            ) {
-              Button {
-                importingFile = true
-              } label: {
-                Label("Add file", image: .plus)
-              }
-              .buttonStyle(.primary(.regular, pill: true))
-              .disabled(!online || uploading)
-            }
-            .formBareRow()
-          }
-        } else {
-          // Search bar + All / Notes / From you / Temp pill filters
-          Section {
-            SearchField(prompt: Text("Search \(bot.name)’s files"), text: $query, raised: true)
-              .formBareRow()
-
-            ScrollView(.horizontal, showsIndicators: false) {
-              HStack(spacing: 6) {
-                ForEach(SpaceGroup.allCases) { item in
-                  let active = group == item
-                  let count = countForGroup(item, in: space)
-                  Button {
-                    withAnimation(.snappy(duration: 0.18)) {
-                      group = item
-                    }
-                  } label: {
-                    HStack(spacing: 4) {
-                      Text(item.title)
-                      if count > 0 && item != .all {
-                        Text(count, format: .number)
-                          .font(Typography.scaled(11, .semibold, relativeTo: .caption2))
-                          .foregroundStyle(active ? Palette.primaryInk.opacity(0.85) : Palette.ink3)
-                          .monospacedDigit()
-                      }
-                    }
-                    .font(Typography.scaled(12.5, active ? .semibold : .medium, relativeTo: .caption))
-                    .foregroundStyle(active ? Palette.primaryInk : Palette.ink2)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 6)
-                    .background(active ? Palette.primaryBg : Palette.card, in: Capsule())
-                    .overlay {
-                      Capsule().strokeBorder(active ? Palette.control.opacity(0.35) : Palette.line, lineWidth: 0.5)
-                    }
-                  }
-                  .buttonStyle(.plain)
-                }
-                if uploading {
-                  DotMatrix(phase: .chase, size: 12, tint: Palette.primaryInk)
-                    .padding(.leading, 4)
-                }
-              }
-            }
-            .padding(.top, 8)
-            .formBareRow()
-          }
-
-          if !hasMatches {
-            Section {
-              VStack(spacing: 8) {
-                Text(trimmedQuery.isEmpty ? "No files in this group" : "No matching files")
-                  .font(Typography.scaled(14.5, .medium, relativeTo: .callout))
-                  .foregroundStyle(Palette.ink2)
-                if !trimmedQuery.isEmpty {
-                  Button("Clear search") {
-                    query = ""
-                  }
-                  .buttonStyle(.quiet(.small))
-                } else if group != .all {
-                  Button("Show all") {
-                    group = .all
-                  }
-                  .buttonStyle(.quiet(.small))
-                }
-              }
-              .frame(maxWidth: .infinity)
-              .padding(.vertical, 14)
-            }
-          }
-
-          if !notes.isEmpty {
-            Section {
-              ForEach(notes) { entry in
-                fileRow(entry, defaultIcon: .doc, defaultTint: Palette.iconInk)
-              }
-            } header: {
-              HStack(spacing: 5) {
-                CountedHeader(title: Text("Notes"), count: notes.count)
-                Text(verbatim: "·")
-                  .foregroundStyle(Palette.ink3)
-                Text("\(bot.name) wrote these")
-                  .font(Typography.scaled(12, relativeTo: .caption))
-                  .foregroundStyle(Palette.ink3)
-                  .textCase(nil)
-              }
-            }
-          }
-
-          if !inbox.isEmpty {
-            Section {
-              ForEach(inbox) { entry in
-                fileRow(entry, defaultIcon: .file, defaultTint: Palette.folder)
-              }
-            } header: {
-              HStack(spacing: 5) {
-                CountedHeader(title: Text("From you"), count: inbox.count)
-                Text(verbatim: "·")
-                  .foregroundStyle(Palette.ink3)
-                Text("chats and channels")
-                  .font(Typography.scaled(12, relativeTo: .caption))
-                  .foregroundStyle(Palette.ink3)
-                  .textCase(nil)
-              }
-            }
-          }
-
-          if !temp.isEmpty {
-            Section {
-              ForEach(temp) { entry in
-                fileRow(entry, defaultIcon: .file, defaultTint: Palette.iconInk)
-              }
-            } header: {
-              HStack(spacing: 5) {
-                CountedHeader(title: Text("Temporary"), count: temp.count)
-                Text(verbatim: "·")
-                  .foregroundStyle(Palette.ink3)
-                Text("cleared after 7 days")
-                  .font(Typography.scaled(12, relativeTo: .caption))
-                  .foregroundStyle(Palette.ink3)
-                  .textCase(nil)
-                Spacer()
-                Button(cleaningTemp ? "Cleaning…" : "Clean temp files") {
-                  cleanTemp()
-                }
-                .font(Typography.scaled(12, .medium, relativeTo: .caption))
-                .foregroundStyle(Palette.danger)
-                .textCase(nil)
-                .buttonStyle(.plain)
-                .disabled(!online || cleaningTemp)
-              }
-            }
-          }
-
-          // Footer summary matching desktop (`N files · <size> · On <Host>`)
-          Section {
-            HStack {
-              Text("\(space.totalFileCount) files · \(BotV2Labels.byteSizeText(space.totalBytes))")
-                .monospacedDigit()
-              Spacer()
-              Text("On \(host.displayName)")
-            }
-            .font(Typography.scaled(12, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-            .formBareRow()
-          }
-        }
-      } else if loading {
-        Section {
-          HStack {
-            Spacer()
-            DotMatrix(phase: .chase, size: 18, tint: Palette.ink3)
-            Spacer()
-          }
-          .padding(.vertical, 56)
-          .formBareRow()
-        }
-      } else {
-        Section {
+        if space.notes.isEmpty && space.inbox.isEmpty && space.temp.isEmpty {
           BotDetailEmptyStage(
             icon: .folder,
-            title: Text("Files unavailable"),
-            description: Text(online ? "Pull down to reload." : "\(host.displayName) is offline.")
-          )
-          .formBareRow()
+            title: Text("No files yet"),
+            description: Text("Notes \(bot.name) writes and files you send are kept here.")
+          ) {
+            Button("Add file", image: .plus) { importingFile = true }
+              .buttonStyle(.primary(.regular, pill: true))
+              .disabled(!online || uploading)
+          }
+          .botRow()
+        } else {
+          files(space)
         }
+      } else if loading || (online && failure == nil) {
+        DotMatrix(phase: .chase, size: 18, tint: Palette.ink3)
+          .frame(maxWidth: .infinity)
+          .botRow(top: 72, bottom: 72)
+      } else {
+        BotDetailEmptyStage(
+          icon: .folder,
+          title: Text("Files can’t be read"),
+          description: online ? Text("Pull down to try again.") : Text("\(host.displayName) is offline.")
+        )
+        .botRow()
       }
     }
-    .deskForm()
+    .botList()
     .fileImporter(isPresented: $importingFile, allowedContentTypes: [.item]) { result in
       handleFileImport(result)
     }
-    .modifier(
-      OptionalSpaceFileDestination(
-        enabled: onOpenFile == nil,
-        entry: $previewEntry,
-        host: host,
-        bot: bot
-      )
-    )
     .task(id: "\(host.id)/\(bot.id)/\(online)") {
       await loadSpace()
     }
@@ -262,64 +90,91 @@ struct BotSpaceView: View {
     .failureAlert($failure)
   }
 
-  private func countForGroup(_ group: SpaceGroup, in space: BotSpaceList) -> Int {
-    switch group {
-    case .all: space.totalFileCount
-    case .notes: space.notes.count
-    case .inbox: space.inbox.count
-    case .temp: space.temp.count
+  @ViewBuilder private func files(_ space: BotSpaceList) -> some View {
+    let notes = group == .all || group == .notes ? filtered(space.notes) : []
+    let inbox = group == .all || group == .inbox ? filtered(space.inbox) : []
+    let temp = group == .all || group == .temp ? filtered(space.temp) : []
+    SearchField(prompt: Text("Search \(bot.name)’s files"), text: $query).botRow(top: 6, bottom: 4)
+    Segmented(selection: $group, options: SpaceGroup.allCases, small: true) { Text($0.title) }
+      .botRow(top: 6, bottom: 2)
+    if uploading {
+      HStack(spacing: 8) {
+        DotMatrix(phase: .chase, size: 12, tint: Palette.fox)
+        Text("Adding the file").font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
+      }
+      .botRow()
+    }
+    if notes.isEmpty && inbox.isEmpty && temp.isEmpty {
+      (trimmedQuery.isEmpty ? Text("Nothing here") : Text("Nothing matches"))
+        .font(Typography.scaled(14.5, relativeTo: .subheadline))
+        .foregroundStyle(Palette.ink3)
+        .frame(maxWidth: .infinity)
+        .botRow(top: 28, bottom: 28)
+    }
+    if !notes.isEmpty {
+      BotListHeader(title: Text("Notes"), count: notes.count) { Text("\(bot.name) wrote these") }
+      ForEach(notes) { fileRow($0, icon: .note) }
+    }
+    if !inbox.isEmpty {
+      BotListHeader(title: Text("From you"), count: inbox.count) { Text("chats and channels") }
+      ForEach(inbox) { fileRow($0, icon: .file) }
+    }
+    if !temp.isEmpty {
+      BotListHeader(title: Text("Temporary"), count: temp.count) { Text("cleared after 7 days") }
+      ForEach(temp) { entry in
+        HStack(spacing: 8) {
+          fileRow(entry, icon: .file)
+          if entry.id == temp.first?.id {
+            Button(cleaningTemp ? "Cleaning…" : "Clean") { cleanTemp() }
+              .buttonStyle(.plain)
+              .font(Typography.scaled(14.5, relativeTo: .subheadline))
+              .foregroundStyle(Palette.primaryInk)
+              .frame(minHeight: 44)
+              .disabled(!online || cleaningTemp)
+              .accessibilityHint("Clears the temporary files")
+          }
+        }
+        .botRow()
+      }
+    }
+    BotListFooter(text: Text("\(space.totalFileCount) files · \(BotV2Labels.byteSizeText(space.totalBytes))")) {
+      Text("On \(host.displayName)")
     }
   }
 
-  private func fileRow(_ entry: BotWorkspaceEntry, defaultIcon: ImageResource, defaultTint: Color) -> some View {
-    let isNew = BotAVDateHelpers.isToday(ms: entry.updatedAt)
-    return Button {
-      if let onOpenFile {
-        onOpenFile(entry)
-      } else {
-        previewEntry = entry
-      }
+  private func fileRow(_ entry: BotWorkspaceEntry, icon: ImageResource) -> some View {
+    Button {
+      onOpenFile(entry)
     } label: {
-      HStack(spacing: 11) {
-        Image(icon: entry.kind == .folder ? .folder : defaultIcon)
-          .font(Typography.icon(17))
-          .foregroundStyle(entry.kind == .folder ? Palette.folder : defaultTint)
-          .frame(width: 22, height: 22)
-        VStack(alignment: .leading, spacing: 2) {
-          HStack(spacing: 6) {
-            Text(verbatim: entry.name)
-              .font(Typography.scaled(15, .medium, relativeTo: .body))
-              .foregroundStyle(Palette.ink)
-              .lineLimit(1)
-            if isNew {
-              Text("NEW")
-                .font(.system(size: 9.5, weight: .bold))
-                .foregroundStyle(Palette.primaryInk)
-                .padding(.horizontal, 5)
-                .padding(.vertical, 1.5)
-                .background(Palette.primaryBg, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-            }
+      BotListRow(title: entry.name) {
+        BotRowTile(raised: true) {
+          if entry.kind == .folder {
+            Image(icon: .folder).font(Typography.icon(17)).foregroundStyle(Palette.folder)
+          } else {
+            Image(icon: icon == .note ? .note : TreeMark.icon(entry.name)).font(Typography.icon(17))
           }
-          HStack(spacing: 6) {
-            if entry.kind == .folder, let count = entry.itemCount {
-              Text("\(count) items")
-            } else {
-              Text(verbatim: BotV2Labels.byteSizeText(entry.size))
-            }
-            if entry.updatedAt > 0 {
-              Text(verbatim: "· \(BotV2Labels.relativeTime(entry.updatedAt))")
-            }
-          }
-          .font(Typography.scaled(12, relativeTo: .caption))
-          .foregroundStyle(Palette.ink3)
         }
-        Spacer()
-        Image(icon: .chevronRight).font(Typography.icon(12)).foregroundStyle(.tertiary)
+      } lines: {
+        HStack(spacing: 7) {
+          if Calendar.current.isDateInToday(Date(timeIntervalSince1970: entry.updatedAt / 1000)) {
+            Text("NEW").font(Typography.scaled(11.5, .semibold, relativeTo: .caption2)).kerning(0.4)
+              .foregroundStyle(Palette.primaryInk)
+          }
+          Text(verbatim: facts(entry)).lineLimit(1)
+        }
       }
-      .padding(.vertical, 2)
-      .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .botRow()
+  }
+
+  private func facts(_ entry: BotWorkspaceEntry) -> String {
+    let date = Date(timeIntervalSince1970: entry.updatedAt / 1000)
+    let day = Calendar.current.isDateInToday(date) ? String(localized: "Today") : BotMemoryView.day(entry.updatedAt)
+    let size =
+      entry.kind == .folder
+      ? entry.itemCount.map { String(localized: "\($0) items") } : BotV2Labels.byteSizeText(entry.size)
+    return [entry.updatedAt > 0 ? day : nil, size].compactMap(\.self).joined(separator: " · ")
   }
 
   private func loadSpace() async {
@@ -506,7 +361,6 @@ struct BotWorkRecordView: View {
 
   let host: HostModel
   let bot: BotView
-  var onSelectTask: ((String) -> Void)? = nil
 
   @State private var query = ""
   @State private var onlyNotDone = false
@@ -650,24 +504,13 @@ struct BotWorkRecordView: View {
     .deskForm()
     .kettuNavigationTitle(Text("Work record"), subtitle: bot.name)
     .navigationBarTitleDisplayMode(.inline)
-    .modifier(
-      OptionalTaskDetailDestination(
-        enabled: onSelectTask == nil,
-        requestId: $selectedRequestId,
-        host: host,
-        bot: bot
-      )
-    )
+    .navigationDestination(item: $selectedRequestId) { BotTaskDetailView(host: host, bot: bot, requestId: $0) }
   }
 
   private func recordRow(_ req: BotRequest, retries: [BotRequest]) -> some View {
     let badge = BotV2Labels.requestStatusLabel(req.status)
     return Button {
-      if let onSelectTask {
-        onSelectTask(req.id)
-      } else {
-        selectedRequestId = req.id
-      }
+      selectedRequestId = req.id
     } label: {
       VStack(alignment: .leading, spacing: 4) {
         HStack(spacing: 6) {

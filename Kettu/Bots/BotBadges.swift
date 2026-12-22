@@ -169,44 +169,26 @@ struct BotMiniTag: View {
   }
 }
 
-/// 渠道插件图标块（34pt 列表行 / 40pt 抽屉头部），优先解码插件自带位图，否则回退为语义色简标。
+/// A channel's picture: the plugin's own, else the mark of the place it reaches.
 struct BotPluginIconTile: View {
   let channel: BotChannelView
   var size: CGFloat = 34
   var cornerRadius: CGFloat = 9
 
   var body: some View {
-    let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-    let locale = WorkflowLocale.code
-    Group {
-      if let image = PluginIcon.image(from: channel.pluginIcon) {
-        Image(uiImage: image)
-          .resizable()
-          .interpolation(.high)
-          .scaledToFill()
-      } else {
-        let style = BotChannelTone.style(for: channel.channelKey)
-        let label = String(channel.badgeLabel(locale: locale).prefix(2)).uppercased()
-        ZStack {
-          style.tint
-          if label.isEmpty {
-            Image(icon: .plug)
-              .font(.system(size: size * 0.46, weight: .medium))
-              .foregroundStyle(style.ink)
-          } else {
-            Text(verbatim: label)
-              .font(.system(size: size * 0.36, weight: .bold, design: .rounded))
-              .foregroundStyle(style.ink)
-              .minimumScaleFactor(0.7)
-              .lineLimit(1)
-          }
-        }
-      }
+    if BotChannelBrand(key: channel.channelKey) == nil, let image = PluginIcon.image(from: channel.pluginIcon) {
+      let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+      Image(uiImage: image)
+        .resizable()
+        .interpolation(.high)
+        .scaledToFill()
+        .frame(width: size, height: size)
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
+        .accessibilityHidden(true)
+    } else {
+      BotChannelMark(key: channel.channelKey, size: size)
     }
-    .frame(width: size, height: size)
-    .clipShape(shape)
-    .overlay(shape.strokeBorder(Palette.line, lineWidth: 0.5))
-    .accessibilityHidden(true)
   }
 }
 
@@ -501,7 +483,13 @@ enum BotDisplay {
 
   /// Extracts the first readable sentence from `ROLE.md`, falling back to `bot.description`.
   static func roleFirstSentence(for bot: BotView) -> String {
-    let lines = bot.roleMarkdown.components(separatedBy: .newlines)
+    roleFirstSentence(bot.roleMarkdown, name: bot.name)
+      ?? bot.description.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  /// The first sentence of a role, past its headings; nil when it has none.
+  static func roleFirstSentence(_ role: String, name: String) -> String? {
+    let lines = role.components(separatedBy: .newlines)
     for raw in lines {
       let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
       if trimmed.isEmpty { continue }
@@ -510,7 +498,7 @@ enum BotDisplay {
         let headingBody = trimmed.replacingOccurrences(of: #"^#{1,6}\s+"#, with: "", options: .regularExpression)
           .trimmingCharacters(in: .whitespacesAndNewlines)
         let lower = headingBody.lowercased()
-        if lower == "role" || lower == "delivery" || lower == bot.name.lowercased() {
+        if lower == "role" || lower == "delivery" || lower == name.lowercased() {
           continue
         }
         if !headingBody.isEmpty { return firstSentence(of: headingBody) }
@@ -526,7 +514,7 @@ enum BotDisplay {
         return firstSentence(of: cleaned)
       }
     }
-    return bot.description.trimmingCharacters(in: .whitespacesAndNewlines)
+    return nil
   }
 
   private static func firstSentence(of text: String) -> String {

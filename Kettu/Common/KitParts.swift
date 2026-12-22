@@ -241,7 +241,7 @@ private struct SegmentedItemButtonStyle: ButtonStyle {
 /// - 独立滑动胶囊采用前缘领先拉伸曲线（前缘 155ms / 后缘 225ms），支持按下微缩与水平拖拽切换；
 /// - `glass` 为导航栏/工具条液态玻璃样式，`large` 为大号主选样式；
 /// - 完整尊重系统「减弱动态效果」辅助功能偏好。
-struct Segmented<Value: Hashable>: View {
+struct Segmented<Value: Hashable, Label: View>: View {
   private enum SlideDirection {
     case none, left, right
   }
@@ -251,7 +251,7 @@ struct Segmented<Value: Hashable>: View {
   var small = false
   var glass = false
   var large = false
-  let label: (Value) -> Text
+  let label: (Value) -> Label
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var slotFrames: [Int: CGRect] = [:]
@@ -268,7 +268,7 @@ struct Segmented<Value: Hashable>: View {
 
   init(
     selection: Binding<Value>, options: [Value], small: Bool = false, glass: Bool = false, large: Bool = false,
-    label: @escaping (Value) -> Text
+    @ViewBuilder label: @escaping (Value) -> Label
   ) {
     _selection = selection
     self.options = options

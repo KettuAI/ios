@@ -1,16 +1,14 @@
 import KettuKit
 import SwiftUI
 
-/// Delete Bot confirmation sheet (`g8-bots/delete.html`):
-/// - Clear `Deleted` (red X) and `Kept` (green check) sections;
-/// - `Keep project work sessions` toggle + `Export its chats, memory and files first (.zip)` toggle;
-/// - Bottom actions: `Cancel` + `Export and delete` (or `Delete <Bot>` when export toggle is off).
-struct BotDeleteSheet: View {
+/// Deleting a Bot: what goes and what stays, whether its work stays in the projects and whether a
+/// copy is saved first.
+struct BotDeleteDrawer: View {
   let host: HostModel
   let bot: BotView
   let onDeleted: () -> Void
 
-  @Environment(\.dismiss) private var dismiss
+  @Environment(\.putAway) private var putAway
   @State private var keepSessions = true
   @State private var exportFirst = true
   @State private var exportedFileURL: URL?
@@ -25,7 +23,8 @@ struct BotDeleteSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    VStack(spacing: 0) {
+      DrawerBar(title: Text("Delete Bot"))
       Form {
         Section {
           HStack(spacing: 12) {
@@ -86,7 +85,6 @@ struct BotDeleteSheet: View {
                 .foregroundStyle(Palette.ink3)
             }
           }
-          .tint(Palette.control)
 
           Toggle(isOn: $exportFirst) {
             VStack(alignment: .leading, spacing: 2) {
@@ -97,7 +95,6 @@ struct BotDeleteSheet: View {
                 .foregroundStyle(Palette.ink3)
             }
           }
-          .tint(Palette.control)
 
           if let exportedFileURL {
             ShareLink(item: exportedFileURL) {
@@ -110,11 +107,9 @@ struct BotDeleteSheet: View {
       .deskForm()
       .kettuAnchoredBottomBar {
         HStack(spacing: 10) {
-          Button("Cancel") {
-            dismiss()
-          }
-          .buttonStyle(.card(.secondary))
-          .disabled(busy)
+          Button("Cancel", action: putAway)
+            .buttonStyle(.card(.secondary))
+            .disabled(busy)
 
           Button(role: .destructive) {
             if exportFirst && exportedFileURL == nil {
@@ -145,19 +140,13 @@ struct BotDeleteSheet: View {
         .padding(.horizontal, 12)
         .padding(.bottom, 6)
       }
-      .navigationTitle("Delete Bot")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { dismiss() }
-        }
-      }
       .sheet(item: $shareItem) { item in
         ActivityShareSheet(url: item.url)
       }
       .failureAlert($failure)
     }
-    .presentationDetents([.large])
+    .toggleStyle(.soft)
+    .drawerHeight(.full)
   }
 
   private func bulletRow(icon: ImageResource, color: Color, text: String) -> some View {
@@ -191,7 +180,7 @@ struct BotDeleteSheet: View {
       defer { busy = false }
       do {
         try await host.deleteBot(bot.id, keepSessions: keepSessions)
-        dismiss()
+        putAway()
         onDeleted()
       } catch {
         failure = host.words(for: error)
