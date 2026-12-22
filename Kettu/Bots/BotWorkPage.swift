@@ -90,15 +90,19 @@ struct BotWorkPage: View {
     ToolbarItem(placement: .topBarTrailing) {
       switch tab {
       case .tasks:
-        Button("Work record", image: .history) { opened = .workRecord }.labelStyle(.iconOnly)
+        bar("Work record", .history) { opened = .workRecord }
       case .memory:
         if HostMemory.of(host).canWrite(.bot) {
-          Button("Add memory", image: .plus) { addingMemory = true }.labelStyle(.iconOnly).disabled(!online)
+          bar("Add memory", .plus) { addingMemory = true }.disabled(!online)
         }
       case .space:
-        Button("Add file", image: .plus) { importingFile = true }.labelStyle(.iconOnly).disabled(!online)
+        bar("Add file", .plus) { importingFile = true }.disabled(!online)
       }
     }
+  }
+
+  private func bar(_ name: LocalizedStringKey, _ icon: ImageResource, action: @escaping () -> Void) -> some View {
+    Button(action: action) { Image(icon: icon) }.accessibilityLabel(name)
   }
 }
 
