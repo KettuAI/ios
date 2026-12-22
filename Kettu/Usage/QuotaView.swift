@@ -41,7 +41,7 @@ struct QuotaView: View {
 
   private var tools: some View {
     HStack(spacing: 8) {
-      Segmented(selection: $displayMode, options: PlanLimitDisplayMode.allCases) { Text($0.shortLabel) }
+      Segmented(selection: $displayMode, options: PlanLimitDisplayMode.allCases, height: 34) { Text($0.shortLabel) }
         .frame(width: 148)
         .accessibilityLabel(Text("Plan limit display"))
       Spacer(minLength: 0)
@@ -144,6 +144,10 @@ struct QuotaView: View {
     let live = hosts.filter { $0.state.isConnected }
     if board.summary == .reading {
       QuotaWaiting()
+    } else if !hosts.contains(where: \.loaded) {
+      UsageNothing(
+        icon: .speed, title: Text("No computer is online"),
+        note: Text("Plan quota shows here once one of them is back."))
     } else {
       UsageNothing(
         icon: .speed, title: Text("No subscription agents signed in yet"),
@@ -430,10 +434,10 @@ private struct QuotaCardView: View {
       case .reading where card.windows.isEmpty: QuotaPulses()
       case .notYet:
         Text("No plan usage reported yet. It will appear after this agent sends its next request.")
-          .font(Typography.scaled(14, relativeTo: .subheadline)).lineSpacing(2).foregroundStyle(Palette.ink3)
+          .font(Typography.scaled(14, relativeTo: .subheadline)).lineSpacing(3.3).foregroundStyle(Palette.ink3)
           .fixedSize(horizontal: false, vertical: true)
-          .padding(.bottom, 10)
-      default: windows.opacity(failed ? 0.42 : 1)
+          .padding(.bottom, 12)
+      default: windows
       }
       if let failure = card.card.failure, failed { failureRow(failure) }
       if let resets = card.card.resets { resetsRow(resets) }
@@ -456,7 +460,9 @@ private struct QuotaCardView: View {
         ForEach(group.windows) { window in
           QuotaWindowRow(
             window: window, scope: headed ? Self.name(group.kind) : nil, now: now, displayMode: displayMode,
-            open: binding(window))
+            open: binding(window)
+          )
+          .opacity(failed ? 0.42 : 1)
         }
       }
     }
@@ -732,7 +738,8 @@ private struct QuotaWindowRow: View {
     let code = unit.uppercased()
     if code.count == 3, Locale.commonISOCurrencyCodes.contains(code) {
       func money(_ value: Double) -> String {
-        value.formatted(.currency(code: code).precision(.fractionLength(value == value.rounded() ? 0 : 2)))
+        value.formatted(
+          .currency(code: code).presentation(.narrow).precision(.fractionLength(value == value.rounded() ? 0 : 2)))
       }
       return "\(money(amount.used)) / \(money(amount.total))"
     }
@@ -777,6 +784,8 @@ private struct QuotaBar: View {
         }
         Capsule().fill(Palette.quota(window.tone)).frame(width: width * share)
           .animation(.easeOut(duration: 0.3), value: share)
+      }
+      .overlay(alignment: .leading) {
         if window.showsTime, let time {
           RoundedRectangle(cornerRadius: 1).fill(Palette.ink.mix(with: Palette.app, by: 0.38))
             .frame(width: 2, height: 12)

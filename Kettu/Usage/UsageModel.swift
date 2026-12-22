@@ -222,10 +222,7 @@ final class UsagePageModel {
     }
     show()
     guard !live.isEmpty else { return }
-    // The page opens again each time a connection comes or goes; the limits are not asked each time.
-    let due = live.filter { host in Self.limitsAsked[host.id].map { Date.now.timeIntervalSince($0) > 60 } ?? true }
     await withTaskGroup(of: Void.self) { group in
-      group.addTask { await self.readLimits(opening: due) }
       group.addTask { await QuotaSources.shared.read(live) }
       for host in live {
         group.addTask { await self.start(host) }
@@ -280,10 +277,16 @@ final class UsagePageModel {
     show()
   }
 
-  private func readLimits(opening hosts: [HostModel]) async {
-    await readLimits(hosts)
+  /// Asks for the plan limits once the computers said which agents they have. The page opens again
+  /// each time a connection comes or goes; the limits are not asked each time.
+  func openLimits(_ hosts: [HostModel]) async {
+    let due = hosts.filter { host in
+      host.state.isConnected && host.loaded
+        && Self.limitsAsked[host.id].map { Date.now.timeIntervalSince($0) > 60 } ?? true
+    }
+    await readLimits(due)
     guard !Task.isCancelled else { return }
-    for host in hosts { Self.limitsAsked[host.id] = .now }
+    for host in due { Self.limitsAsked[host.id] = .now }
   }
 
   /// Asks one account's agents for its limits again.
