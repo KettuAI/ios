@@ -9,7 +9,13 @@ import Observation
 @MainActor
 @Observable
 final class FleetUpdateModel {
-  var strategy: FleetUpdateStrategy = .whenIdle
+  /// What a computer with running sessions does, kept across launches.
+  var strategy: FleetUpdateStrategy =
+    UserDefaults.standard.string(forKey: "updates.whileRunning")
+    .flatMap(FleetUpdateStrategy.init(rawValue:)) ?? .whenIdle
+  {
+    didSet { UserDefaults.standard.set(strategy.rawValue, forKey: "updates.whileRunning") }
+  }
   private(set) var checkingAll = false
   private(set) var batchActive = false
   private(set) var batchHostIds: Set<String> = []

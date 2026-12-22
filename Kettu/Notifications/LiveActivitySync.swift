@@ -133,6 +133,11 @@ enum LiveActivityPicker {
           fields["agentId"] = .string(latest.agentId)
           let since = asks.askedAt(host, latest.id) ?? latest.updatedAt
           fields["since"] = .double(since)
+          let project = latest.origin == .botMain || latest.scratch ? "" : host.projectName(latest.projectPath)
+          if !project.isEmpty {
+            fields["project"] = .string(project)
+            fields["repo"] = .bool(host.isRepository(latest.projectPath) == true)
+          }
 
           if let ask = asks.ask(host, latest.id) {
             if let line = requestLine(ask, folder: latest.folder) {
@@ -140,6 +145,9 @@ enum LiveActivityPicker {
             }
             switch ask {
             case .permission(let tool):
+              let words = RequestSummary(tool, folder: latest.folder)
+              if let text = words.ask { fields["ask"] = .string(text) }
+              if let caution = words.caution { fields["caution"] = .string(caution) }
               fields["actionKind"] = .string(actionKind(for: tool.toolKind))
               let diff = diffCounts(in: tool.content)
               if let added = diff.added { fields["diffAdded"] = .int(added) }
@@ -249,7 +257,10 @@ enum LiveActivityPicker {
             fields["exitCode"] = .int(code)
           }
           let project = host.projectName(latest.projectPath)
-          if !project.isEmpty { fields["project"] = .string(project) }
+          if !project.isEmpty {
+            fields["project"] = .string(project)
+            fields["repo"] = .bool(host.isRepository(latest.projectPath) == true)
+          }
         } else {
           fields["redacted"] = .bool(true)
         }
@@ -274,11 +285,9 @@ enum LiveActivityPicker {
       }
     }
 
-    // D4: when the user selected "Needs you only", stop after waiting + error.
-    guard includeProgress else { return nil }
-
-    // P3: running session (prefer focused session or its running child, then top-level session)
-    let running = visible.filter { $0.status.isRunning }
+    // P3: running session (prefer focused session or its running child, then top-level session).
+    // Without `includeProgress` running work shows only once it is followed.
+    let running = includeProgress ? visible.filter { $0.status.isRunning } : []
     if let picked = LiveActivitySessionPicker.pickRunning(
       running, focusedSessionId: focusedSessionId, id: \.id, parentId: \.parentId,
       timestamp: { $0.turnStartedAt ?? $0.updatedAt })
@@ -295,7 +304,10 @@ enum LiveActivityPicker {
         fields["agentId"] = .string(active.agentId)
         fields["title"] = .string(active.shownTitle)
         let project = host.projectName(active.projectPath)
-        if !project.isEmpty { fields["project"] = .string(project) }
+        if !project.isEmpty {
+          fields["project"] = .string(project)
+          fields["repo"] = .bool(host.isRepository(active.projectPath) == true)
+        }
         if let phase = active.phase, !phase.isEmpty {
           fields["phase"] = .string(phase)
         }
@@ -365,6 +377,7 @@ enum LiveActivityPicker {
           if let changed = last.changedFiles, changed > 0 {
             fields["changedFiles"] = .int(changed)
           }
+          if let number = latest.openPullRequest { fields["pullRequest"] = .int(number) }
           if let summary = last.summary, !summary.isEmpty {
             fields["body"] = .string(summary)
           } else if let changed = last.changedFiles, changed > 0 {
@@ -372,7 +385,10 @@ enum LiveActivityPicker {
               changed == 1 ? String(localized: "1 file changed") : String(localized: "\(changed) files changed"))
           }
           let project = host.projectName(latest.projectPath)
-          if !project.isEmpty { fields["project"] = .string(project) }
+          if !project.isEmpty {
+            fields["project"] = .string(project)
+            fields["repo"] = .bool(host.isRepository(latest.projectPath) == true)
+          }
         } else {
           fields["redacted"] = .bool(true)
         }

@@ -141,6 +141,7 @@ private struct RequestBarInset: ViewModifier {
 
 /// The request bar in the tab bar's accessory, on every tab root while something waits.
 private struct RequestBarAccessory: ViewModifier {
+  let on: Bool
   @Environment(AppModel.self) private var app
 
   func body(content: Content) -> some View {
@@ -148,7 +149,7 @@ private struct RequestBarAccessory: ViewModifier {
       // Because `NavigationStack` wraps `TabView`, pushed screens already cover the tab bar and
       // its accessory. Keeping the accessory enabled while requests wait lets it slide back with
       // the Tab Dock from frame 0 during interactive swipe-back instead of snapping in on release.
-      let shown = app.barShows(app.requests.items(in: app))
+      let shown = on && app.barShows(app.requests.items(in: app))
       content.tabViewBottomAccessory(isEnabled: shown) { AccessoryRequestBar() }
     } else {
       content
@@ -201,8 +202,8 @@ extension View {
   }
 
   /// The request bar in this tab view's bottom accessory, where the system has one that turns off.
-  func requestBarAccessory() -> some View {
-    modifier(RequestBarAccessory())
+  func requestBarAccessory(_ on: Bool = true) -> some View {
+    modifier(RequestBarAccessory(on: on))
   }
 
   /// Keeps this, at the bottom of the window, above the request bar while the bar shows.

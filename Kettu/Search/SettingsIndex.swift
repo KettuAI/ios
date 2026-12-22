@@ -10,19 +10,9 @@ struct SettingsEntry: Identifiable {
   /// What it is about, or the computer it belongs to.
   let detail: String
   let icon: ImageResource
-  let target: Target
-
-  enum Target {
-    case route(AppRoute)
-    case view(() -> AnyView)
-  }
-
-  @ViewBuilder func page() -> some View {
-    switch target {
-    case .route(let route): RouteView(route: route)
-    case .view(let make): make()
-    }
-  }
+  let route: AppRoute
+  /// The computer it belongs to; none for this device's own.
+  var host: HostModel?
 
   @MainActor static func index(_ app: AppModel) -> [SettingsEntry] {
     let device = UIDevice.current.model
@@ -30,72 +20,72 @@ struct SettingsEntry: Identifiable {
       .init(
         id: "settings", title: String(localized: "You"),
         detail: String(localized: "Account, computers, this \(device) and the connection"), icon: .user,
-        target: .route(.settings)),
+        route: .settings),
       .init(
         id: "name", title: String(localized: "Name"),
         detail: String(localized: "What your computers call this \(device)"), icon: .phone,
-        target: .route(.you(.name))),
+        route: .you(.name)),
       .init(
         id: "notifications", title: String(localized: "Notifications"),
         detail: String(localized: "What Kettu tells you about, and how"), icon: .bell,
-        target: .route(.you(.notifications))),
+        route: .you(.notifications)),
       .init(
         id: "notification-sounds", title: String(localized: "Notification sounds"),
         detail: String(localized: "Alert tones by status and Dynamic Island sound alerts"), icon: .volume,
-        target: .route(.you(.notificationSounds))),
+        route: .you(.notificationSounds)),
       .init(
         id: "lock", title: AppLock.biometryTitleString,
         detail: AppLock.settingsSearchDetail, icon: AppLock.biometryIcon,
-        target: .route(.you(.lock))),
+        route: .you(.lock)),
       .init(
         id: "input", title: String(localized: "Input"),
         detail: String(localized: "Return key and sending while a turn runs"), icon: .keyboard,
-        target: .route(.you(.input))),
+        route: .you(.input)),
       .init(
         id: "appearance", title: String(localized: "Appearance"),
         detail: String(localized: "Theme, color mode and text size"), icon: .appearance,
-        target: .route(.you(.appearance))),
+        route: .you(.appearance)),
       .init(
         id: "app-icon", title: String(localized: "App icon"),
-        detail: String(localized: "Kettu's icon on the Home Screen"), icon: .apps, target: .route(.you(.appIcon))),
+        detail: String(localized: "Kettu's icon on the Home Screen"), icon: .apps, route: .you(.appIcon)),
       .init(
         id: "language", title: String(localized: "Language"),
-        detail: String(localized: "The language Kettu speaks"), icon: .language, target: .route(.language)),
+        detail: String(localized: "The language Kettu speaks"), icon: .language, route: .language),
       .init(
         id: "storage", title: String(localized: "Storage"),
         detail: String(localized: "What this \(device) keeps, and clearing it"), icon: .database,
-        target: .route(.you(.storage))),
+        route: .you(.storage)),
       .init(
         id: "computers", title: String(localized: "Computers"),
-        detail: String(localized: "Add, manage and remove your computers"), icon: .computer, target: .route(.hosts)),
+        detail: String(localized: "Add, manage and remove your computers"), icon: .computer, route: .hosts),
       .init(
         id: "routines", title: String(localized: "Routines"),
         detail: String(localized: "Prompts your computers run on a schedule"), icon: .routines,
-        target: .route(.routines(hostId: nil))),
+        route: .routines(hostId: nil)),
       .init(
         id: "relay", title: String(localized: "Relay"),
         detail: String(localized: "Reach your computers from any network, or keep to your own"), icon: .relay,
-        target: .route(.you(.connection))),
+        route: .you(.connection)),
       .init(
         id: "help", title: String(localized: "Help"), detail: String(localized: "Docs, reporting a problem and GitHub"),
-        icon: .help, target: .route(.you(.help))),
+        icon: .help, route: .you(.help)),
       .init(
         id: "whats-new", title: String(localized: "What's new"),
         detail: String(localized: "What each version of the app brought"), icon: .sparkles,
-        target: .route(.you(.whatsNew))),
+        route: .you(.whatsNew)),
       .init(
         id: "about", title: String(localized: "About Kettu"),
-        detail: String(localized: "The version, the source and privacy"), icon: .info, target: .route(.you(.about))),
+        detail: String(localized: "The version, the source and privacy"), icon: .info, route: .you(.about)),
       .init(
         id: "acknowledgements", title: String(localized: "Acknowledgements"),
-        detail: String(localized: "The open source Kettu uses"), icon: .doc, target: .route(.you(.acknowledgements))),
+        detail: String(localized: "The open source Kettu uses"), icon: .doc, route: .you(.acknowledgements)),
     ]
     if app.account.account != nil {
       out.insert(
         .init(
           id: "account", title: String(localized: "Account"),
           detail: String(localized: "Your Kettu account, its plan and where it is signed in"), icon: .user,
-          target: .route(.you(.account))), at: 1)
+          route: .you(.account)), at: 1)
     }
     for host in app.hosts {
       let name = host.displayName
@@ -119,7 +109,7 @@ struct SettingsEntry: Identifiable {
         ("advanced", String(localized: "Advanced"), .wrench, settings),
       ]
       for (key, title, icon, route) in entries {
-        out.append(.init(id: "\(host.id)/\(key)", title: title, detail: name, icon: icon, target: .route(route)))
+        out.append(.init(id: "\(host.id)/\(key)", title: title, detail: name, icon: icon, route: route, host: host))
       }
     }
     return out

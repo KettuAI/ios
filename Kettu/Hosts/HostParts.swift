@@ -45,6 +45,22 @@ enum HostPage: Hashable {
   case memory
   case cloudSync
   case notifications
+  /// Kettu's own commands, the owner's and the plugins'.
+  case commands
+  /// Instructions a session can start with.
+  case roles
+  /// What agents may do without asking, and what the system lets Kettu do.
+  case permissions
+  /// Git, GitHub, worktrees and the terminal.
+  case developerTools
+  case storage
+  /// Sessions the agents kept outside Kettu, to bring in.
+  case importSessions
+  /// The relays the computer is reached through.
+  case relay
+  case portTunnels
+  /// How this device reaches the computer, and what it is called there.
+  case connection
 }
 
 /// A page under Manage, which reads what the owner manages on the host first.
@@ -63,11 +79,11 @@ struct HostManagePage: View {
     case .harness(let id): HarnessPage(host: host, harnessId: id)
     case .agent(let id): AgentPage(host: host, agentId: id)
     case .addAgent: AddAgentPage(host: host)
-    case .remote: RemoteAccessPage(host: host)
+    case .remote: RemoteControlPage(host: host)
     case .device(let id): DevicePage(host: host, deviceId: id)
     case .activity(let id): DeviceActivityPage(host: host, deviceId: id)
     case .addDevice: AddDevicePage(host: host)
-    case .updates: UpdatesPage(host: host)
+    case .updates: HostUpdatesPage(host: host)
     case .report: ReportPage(host: host)
     case .reportRecording(let span): ReportPage(host: host, recordedSpan: span)
     case .advanced: AdvancedPage(host: host)
@@ -76,6 +92,15 @@ struct HostManagePage: View {
     case .memory: HostMemoryPage(host: host)
     case .cloudSync: HostSyncPage(host: host)
     case .notifications: HostNotificationsSettingsPage(host: host)
+    case .commands: HostCommandsPage(host: host)
+    case .roles: RolesPage(host: host)
+    case .permissions: PermissionsPage(host: host)
+    case .developerTools: DeveloperToolsPage(host: host)
+    case .storage: StoragePage(host: host)
+    case .importSessions: ImportSessionsPage(host: host)
+    case .relay: RelaySettingsPage(host: host)
+    case .portTunnels: PortTunnelsPage(host: host)
+    case .connection: ConnectionPage(host: host)
     }
   }
 }

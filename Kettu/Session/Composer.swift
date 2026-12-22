@@ -69,16 +69,6 @@ struct ComposerArea: View {
     return model.host.bot(botId)
   }
 
-  /// Active background `bot_work` request rendered as a single-line live strip above the composer tray.
-  private var activeBotWorkRequest: BotRequest? {
-    if let req = botContext?.activeWorkRequest { return req }
-    guard let bot = currentBot else { return nil }
-    return model.host.requests(forBot: bot.id)
-      .filter { $0.archivedAt == nil && ($0.status == .running || $0.status == .queued || $0.status == .received) }
-      .sorted { $0.updatedAt > $1.updatedAt }
-      .first
-  }
-
   /// The agent the next message goes to: the one picked to take over, or the session's own.
   private var agentId: String { model.switchingTo ?? session.agentId }
   private var agentName: String { model.host.agentName(agentId) }
@@ -136,6 +126,9 @@ struct ComposerArea: View {
     for (link, reference) in draftReferences {
       if let title = model.host.references.found[reference.url]?.title { titles[link] = title }
     }
+    for token in SessionMentionDraft.tokens(in: model.draft) {
+      titles[token] = model.host.summary(String(token.dropFirst("@session:".count)))?.shownTitle
+    }
     return titles
   }
 
@@ -170,7 +163,7 @@ struct ComposerArea: View {
   /// Whether the `@` mention picker can offer files, session browser tabs, terminals, devices, or plugins.
   private var canOpenMention: Bool {
     guard model.host.state.isConnected else { return false }
-    return canMentionFiles
+    return canMentionFiles || session.origin == .user
       || !model.host.browserTabs.tabs(for: model.id).isEmpty
       || !SessionResource.of(model, matching: "").isEmpty
       || !HostPlugins.of(model.host).mentionSources.isEmpty
@@ -266,6 +259,7 @@ struct ComposerArea: View {
         let folder = canMentionFiles ? model.folder : nil
         let fileRows = folder.map { files.rows(mention.query, used: MentionFiles.used(in: model.entries, folder: $0)) }
         MentionList(
+          model: model, query: mention.query,
           rows: fileRows ?? [],
           loading: folder != nil && files.paths == nil,
           browserTabs: model.host.browserTabs.matching(mention.query, for: model.id),
@@ -273,6 +267,10 @@ struct ComposerArea: View {
           plugins: pluginMentions.groups
         ) {
           if let folder { pickMention($0, at: mention, in: folder) }
+        } write: { word in
+          let (text, at) = mention.replaced(in: model.draft, with: word)
+          model.draft = text
+          moveCaret = at
         } pickBrowserTab: { tab in
           let (text, at) = mention.replaced(in: model.draft, with: tab.mention)
           model.attachments.attachSurface(tab.ref, token: tab.mentionToken)
@@ -333,7 +331,7 @@ struct ComposerArea: View {
           .transition(.move(edge: .bottom).combined(with: .opacity))
       } else if !displayedQueue.isEmpty {
         let canTuckUnderTray =
-          model.held.isEmpty && !(isBotMainComposer && activeBotWorkRequest != nil)
+          model.held.isEmpty
         ComposerQueue(
           model: model,
           queue: displayedQueue,
@@ -348,14 +346,6 @@ struct ComposerArea: View {
       }
       if !model.held.isEmpty {
         HeldMessages(model: model).transition(.move(edge: .bottom).combined(with: .opacity))
-      }
-      if isBotMainComposer, let activeReq = activeBotWorkRequest {
-        BotLiveWorkStrip(request: activeReq) {
-          botContext?.onOpenActiveWork()
-        }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 7)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
       }
       ComposerTray(dimmed: !connected && !reconnecting, folded: isKeyboardDocked) {
         if historyOpen {
@@ -398,7 +388,6 @@ struct ComposerArea: View {
     .animation(.easeOut(duration: 0.22), value: historyOpen)
     .animation(.easeOut(duration: 0.22), value: session.computer)
     .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: session.rewound)
-    .animation(.easeOut(duration: 0.22), value: activeBotWorkRequest?.id)
     .task(id: mentionFolder) {
       guard let folder = mentionFolder else {
         files.forget()
@@ -510,7 +499,7 @@ struct ComposerArea: View {
             },
             style: .callout,
             references: SlashQuery.committedTokens(in: model.draft, commands: commands, active: slash),
-            chips: model.attachments.mentionTokens,
+            chips: model.attachments.mentionTokens + SessionMentionDraft.tokens(in: model.draft),
             chipTitles: chipTitles,
             tinted: matches.isEmpty
               ? mention.map { NSRange(location: $0.start, length: 1 + ($0.query as NSString).length) }
@@ -701,85 +690,43 @@ struct ComposerArea: View {
     switch state.primary {
     case .denyAndSend:
       if let waiting {
-        Menu {
-          Button {
-            model.send(runningMode: .queue)
-          } label: {
-            Label("Queue it", image: .queue)
-          }
-        } label: {
+        PopButton(
+          items: { [.row(String(localized: "Queue it"), icon: .queue) { model.send(runningMode: .queue) }] },
+          primary: { model.deny(waiting) }
+        ) {
           SendFace(face: .send, compactHitArea: compactHitArea)
-        } primaryAction: {
-          model.deny(waiting)
         }
-        .menuIndicator(.hidden)
         .buttonStyle(.plain)
         .accessibilityLabel("Deny and send")
         .accessibilityHint("Hold to queue instead")
       }
     case .queueDraft:
-      Menu {
-        Button {
-          model.send(runningMode: .queue)
-        } label: {
-          Label {
-            Text("Queue it")
-          } icon: {
-            Image(icon: .queue)
-          }
-          Text("Sends when this turn ends")
-        }
-        Button {
-          model.sendIntoTurn()
-        } label: {
-          Label {
-            Text("Send now")
-          } icon: {
-            Image(icon: .bolt)
-          }
-          Text("Sends it into this turn straight away")
-        }
-      } label: {
+      PopButton(
+        items: {
+          [
+            .row(String(localized: "Queue it"), icon: .queue, on: true) { model.send(runningMode: .queue) },
+            .row(String(localized: "Send now"), icon: .bolt) { model.sendIntoTurn() },
+          ]
+        },
+        primary: { model.send(runningMode: .queue) }
+      ) {
         SendFace(face: .send, compactHitArea: compactHitArea)
-      } primaryAction: {
-        model.send(runningMode: .queue)
       }
-      .menuOrder(.fixed)
-      .tint(Palette.ink)
-      .menuIndicator(.hidden)
       .buttonStyle(.plain)
       .accessibilityLabel("Queue it")
       .accessibilityHint("Hold for Send now")
     case .steerDraft:
-      Menu {
-        Button {
-          model.send(runningMode: .steer)
-        } label: {
-          Label {
-            Text("Send now")
-          } icon: {
-            Image(icon: .bolt)
-          }
-          Text("Sends it into this turn straight away")
-        }
-        Button {
-          model.send(runningMode: .queue)
-        } label: {
-          Label {
-            Text("Queue it")
-          } icon: {
-            Image(icon: .queue)
-          }
-          Text("Sends when this turn ends")
-        }
-      } label: {
+      PopButton(
+        items: {
+          [
+            .row(String(localized: "Send now"), icon: .bolt, on: true) { model.send(runningMode: .steer) },
+            .row(String(localized: "Queue it"), icon: .queue) { model.send(runningMode: .queue) },
+          ]
+        },
+        primary: { model.send(runningMode: .steer) }
+      ) {
         SendFace(face: .send, compactHitArea: compactHitArea)
-      } primaryAction: {
-        model.send(runningMode: .steer)
       }
-      .menuOrder(.fixed)
-      .tint(Palette.ink)
-      .menuIndicator(.hidden)
       .buttonStyle(.plain)
       .accessibilityLabel("Send now")
       .accessibilityHint("Hold to queue instead")
@@ -1195,7 +1142,7 @@ struct ComposerArea: View {
     }
     if running { return steersByDefault ? "Send into this turn" : "Queue a message" }
     if session.origin == .botMain, let bot = currentBot {
-      return bot.handle.isEmpty ? "Message \(bot.name)…" : "Message \(bot.name) (@\(bot.handle))…"
+      return "Message \(bot.name)…"
     }
     if session.origin == .task { return "Reply… the flow moves on when it reports" }
     // A task this session's workflow card started runs on its own.
@@ -1451,120 +1398,36 @@ struct AttachMenu: View {
   var quickDispatch: (() -> Void)?
 
   var body: some View {
-    Menu {
-      if let quickDispatch {
-        Section {
-          Button(action: quickDispatch) {
-            Label {
-              Text("Quick dispatch")
-            } icon: {
-              Image(icon: .bolt)
-            }
-          }
-        }
-      }
-      Section {
-        Button(action: choosePhotos) {
-          Label {
-            Text("Photos")
-          } icon: {
-            Image(icon: .image)
-          }
-        }.disabled(!canAttach)
-        Button(action: takePhoto) {
-          Label {
-            Text("Take photo")
-          } icon: {
-            Image(icon: .camera)
-          }
-        }.disabled(!canAttach || !CameraPicker.isAvailable)
-        Button(action: chooseFiles) {
-          Label {
-            Text("Choose files")
-          } icon: {
-            Image(icon: .folder)
-          }
-        }.disabled(!canAttach)
-      }
-      Section {
-        Button {
-          mention?()
-        } label: {
-          Label {
-            Text("Mention")
-          } icon: {
-            Image(icon: .at)
-          }
-        }.disabled(mention == nil)
-        if let command {
-          Button(action: command) {
-            Label {
-              Text("Commands")
-            } icon: {
-              Image(icon: .slash)
-            }
-          }
-        } else {
-          Menu {
-            ForEach(commands, id: \.name) { command in
-              Button {
-                addCommand(command)
-              } label: {
-                Text("/\(command.name)")
-                Text(command.description)
-              }
-            }
-          } label: {
-            Label {
-              Text("Slash commands")
-            } icon: {
-              Image(icon: .slash)
-            }
-          }
-          .disabled(commands.isEmpty)
-        }
-        if history != nil {
-          Button {
-            history?()
-          } label: {
-            Label {
-              Text("History")
-            } icon: {
-              Image(icon: .history)
-            }
-          }
-        }
-      }
-      if let sideChat {
-        Section {
-          Button(action: sideChat) {
-            Label {
-              Text("Side chat")
-            } icon: {
-              Image(icon: .sideChat)
-            }
-          }
-        }
-      }
-      if let workflow {
-        Section {
-          Button(action: workflow) {
-            Label {
-              Text("Workflow")
-            } icon: {
-              Image(icon: .flowchart)
-            }
-          }
-        }
-      }
-    } label: {
-      PlusLabel()
+    PopButton(items: items) { PlusLabel() }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Add")
+  }
+
+  private func items() -> [PopItem] {
+    var out: [PopItem] = [
+      .tiles([
+        .row(String(localized: "Photos"), icon: .image, disabled: !canAttach) { choosePhotos() },
+        .row(
+          String(localized: "Camera"), icon: .camera, disabled: !canAttach || !CameraPicker.isAvailable
+        ) { takePhoto() },
+        .row(String(localized: "Files"), icon: .folder, disabled: !canAttach) { chooseFiles() },
+      ]),
+      .line,
+      .row(String(localized: "Mention"), icon: .at, disabled: mention == nil) { mention?() },
+    ]
+    if let command {
+      out.append(.row(String(localized: "Slash commands"), icon: .slash) { command() })
+    } else if !commands.isEmpty {
+      out.append(
+        .more(
+          String(localized: "Slash commands"), icon: .slash,
+          commands.map { command in .row("/\(command.name)") { addCommand(command) } }))
     }
-    .menuOrder(.fixed)
-    // The rows' icons in ink, as the composer's other menus draw them.
-    .tint(Palette.ink)
-    .buttonStyle(.plain)
-    .accessibilityLabel("Add")
+    if let history { out.append(.row(String(localized: "History"), icon: .history) { history() }) }
+    if let sideChat { out.append(.row(String(localized: "Side chat"), icon: .sideChat) { sideChat() }) }
+    if let workflow { out.append(.row(String(localized: "Run a workflow"), icon: .flowchart) { workflow() }) }
+    if let quickDispatch { out.append(.row(String(localized: "Quick dispatch"), icon: .bolt) { quickDispatch() }) }
+    return out
   }
 
   private var canAttach: Bool { attachments?.canAttach ?? false }

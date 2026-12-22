@@ -49,6 +49,10 @@ final class HostModel: Identifiable {
   /// Last published Bot snapshot by id, used to diff changed Bots into `botById`.
   @ObservationIgnored private var publishedBotsById: [String: BotView] = [:]
   private(set) var botRequests: [BotRequest] = []
+  /// Each request by its id, and by the session that works on it, observed on its own for the
+  /// references in a thread.
+  @ObservationIgnored private let botRequestById = ObservedByKey<String, BotRequest>()
+  @ObservationIgnored private let botRequestBySession = ObservedByKey<String, BotRequest>()
   private(set) var botChannels: [BotChannelView] = []
   /// 按 Bot ID 索引的外部会话待确认记忆提议缓存。
   private(set) var botMemoryProposals: [String: [BotMemoryProposal]] = [:]
@@ -138,6 +142,8 @@ final class HostModel: Identifiable {
   }
   /// The pull requests and issues its replies name.
   @ObservationIgnored private(set) lazy var references = GitHubReferences(host: self)
+  /// The sessions and Bot requests its threads can name.
+  @ObservationIgnored private(set) lazy var threadRefs = ThreadRefDirectory(host: self)
   /// Its load, while something on screen follows it.
   @ObservationIgnored private(set) lazy var load = HostLoadModel(host: self)
 
@@ -232,6 +238,12 @@ final class HostModel: Identifiable {
     }
   }
 
+  private static func publish(
+    _ next: [String: BotRequest], before: [String: BotRequest], into slots: ObservedByKey<String, BotRequest>
+  ) {
+    for id in Set(before.keys).union(next.keys) where before[id] != next[id] { slots[id] = next[id] }
+  }
+
   /// Copies each list that changed out of the cache, and hands each open session its own summary.
   private func publish() {
     var moved = false
@@ -267,7 +279,14 @@ final class HostModel: Identifiable {
       if bots != nextBots { bots = nextBots }
     }
     let nextBotRequests = cache.botRequests.values.sorted { $0.updatedAt > $1.updatedAt }
-    if botRequests != nextBotRequests { botRequests = nextBotRequests }
+    if botRequests != nextBotRequests {
+      let before = botRequests
+      botRequests = nextBotRequests
+      let index = { (requests: [BotRequest]) in Dictionary(requests.map { ($0.id, $0) }) { first, _ in first } }
+      Self.publish(index(nextBotRequests), before: index(before), into: botRequestById)
+      Self.publish(
+        ThreadRefs.workBySession(nextBotRequests), before: ThreadRefs.workBySession(before), into: botRequestBySession)
+    }
     if botChannels != cache.botChannels { botChannels = cache.botChannels }
     if botMemoryProposals != cache.botMemoryProposals { botMemoryProposals = cache.botMemoryProposals }
     if projects != cache.projects {
@@ -1083,6 +1102,11 @@ final class HostModel: Identifiable {
     botById[id]
   }
 
+  func botRequest(_ id: String) -> BotRequest? { botRequestById[id] }
+
+  /// The request the session works on.
+  func botRequest(ofSession sessionId: String) -> BotRequest? { botRequestBySession[sessionId] }
+
   func requests(forBot botId: String) -> [BotRequest] {
     botRequests.filter { $0.botId == botId }
   }
@@ -1236,6 +1260,14 @@ final class HostModel: Identifiable {
   private func clearBotUnreadOptimistically(_ botId: String) {
     guard cache.bots[botId]?.unread == true else { return }
     cache.clearBotUnread(botId)
+  }
+
+  /// Takes a Bot's unread mark off without opening it: it shows for an instant, as its chat would.
+  func markBotSeen(_ botId: String) {
+    let screen = UUID()
+    clearBotUnreadOptimistically(botId)
+    botScreens.appear(screen, botId: botId)
+    botScreens.disappear(screen)
   }
 
   /// 刷新单个 Bot 最新视图。
