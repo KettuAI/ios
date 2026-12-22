@@ -199,7 +199,7 @@ final class SessionOutline {
         guard case .user(let user) = entry, user.from == nil, user.approval != true, user.kettu != true else {
           return nil
         }
-        let plain = user.content.plainText
+        let plain = SessionMentions.visibleText(user.content.plainText)
         let text = Self.firstLine(plain)
         return text.isEmpty ? nil : OutlineRow(entryId: user.id, text: text, body: plain, at: user.at)
       }

@@ -255,7 +255,9 @@ struct UserMessage: View {
       if entry.steered == true { note(icon: .subsession, Text("Steered")) }
     }
     .frame(maxWidth: .infinity, alignment: .trailing)
-    .sheet(isPresented: $full) { FullMessage(text: text, projectPath: model.folder) }
+    .sheet(isPresented: $full) {
+      FullMessage(text: text, projectPath: model.folder, sessionProject: model.summary?.projectPath)
+    }
   }
 
   /// The message carries content other than its text and attachments.
@@ -319,7 +321,7 @@ struct UserMessage: View {
   private var copiedText: String {
     entry.content.displayContent.compactMap { content -> String? in
       switch content {
-      case .text(let text), .command(let text, _): text
+      case .text(let text), .command(let text, _): SessionMentions.visibleText(text)
       case .ref(.link(let uri, _)): uri
       default: nil
       }
@@ -386,8 +388,10 @@ struct UserMessage: View {
           case .text(let raw):
             let text = index == firstTextIndex ? BotContextPreamble.strip(from: raw) : raw
             if !text.isEmpty {
+              let (shown, sent) = SentSessions.read(text, in: model.summary?.projectPath)
               MarkdownText(
-                markdown: text, font: .system(size: size), projectPath: model.folder, selectsText: false, chips: true
+                markdown: shown, font: .system(size: size), projectPath: model.folder, selectsText: false, chips: true,
+                sent: sent
               )
               .fixedSize(horizontal: false, vertical: true)
             }
@@ -417,14 +421,15 @@ struct UserMessage: View {
   }
 
   private func bubble(_ text: String) -> some View {
-    let (quote, body) = Self.split(text)
+    let (shown, sent) = SentSessions.read(text, in: model.summary?.projectPath)
+    let (quote, body) = Self.split(shown)
     let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
     let folded = !expanded && whole > foldHeight + 2
     return HStack(spacing: 0) {
       Spacer(minLength: 0)
       VStack(alignment: .leading, spacing: 6) {
         if let quote {
-          Text(quote)
+          Text(sent?.mentions.restored(quote) ?? quote)
             .threadFont(14, relativeTo: .subheadline)
             .foregroundStyle(Palette.ink2)
             .lineLimit(3)
@@ -436,7 +441,7 @@ struct UserMessage: View {
         } else {
           MarkdownText(
             markdown: body, font: .system(size: size),
-            projectPath: model.folder, selectsText: false, chips: true
+            projectPath: model.folder, selectsText: false, chips: true, sent: sent
           )
           // Only the agent's replies get the command bar.
           .environment(\.replyRuns, nil)
@@ -510,12 +515,15 @@ struct SubagentInstructions: View {
 private struct FullMessage: View {
   let text: String
   var projectPath: String?
+  /// The project its sessions' own are told apart from.
+  var sessionProject: String?
   @Environment(\.dismiss) private var dismiss
 
   var body: some View {
     NavigationStack {
       ScrollView {
-        MarkdownText(markdown: text, projectPath: projectPath)
+        let (shown, sent) = SentSessions.read(text, in: sessionProject)
+        MarkdownText(markdown: shown, projectPath: projectPath, sent: sent)
           .frame(maxWidth: .infinity, alignment: .leading)
           .padding(16)
       }

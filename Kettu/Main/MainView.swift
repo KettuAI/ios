@@ -43,6 +43,8 @@ enum AppRoute: Hashable {
   case botChat(BotChatRoute)
   /// A Bot's three-tab work panel (Tasks / Memory / Space).
   case botPanel(BotPanelRoute)
+  /// One job of a Bot's tasks, pushed from a reference to it.
+  case botTask(hostId: String, botId: String, requestId: String)
   /// A Bot's five-tab settings page.
   case botSettings(BotSettingsRoute)
   /// Push-style full-page New Bot flow (with optional proposal prefill).
@@ -328,6 +330,10 @@ struct RouteView: View {
     case .botPanel(let route):
       if let host = app.host(route.hostId) {
         BotPanelView(host: host, botId: route.botId, initialTab: route.tab)
+      }
+    case .botTask(let hostId, let botId, let requestId):
+      if let host = app.host(hostId), let bot = host.bot(botId) {
+        BotTaskDetailView(host: host, bot: bot, requestId: requestId)
       }
     case .botSettings(let route):
       if let host = app.host(route.hostId) {
