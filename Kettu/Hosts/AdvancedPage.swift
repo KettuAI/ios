@@ -37,6 +37,15 @@ struct AdvancedPage: View {
         )
         Section {
           NavigationLink {
+            GeneralSettingsPage(host: host)
+          } label: {
+            LabeledContent {
+              if let agent = settings.general.defaultAgent { Text(verbatim: host.agentName(agent)).lineLimit(1) }
+            } label: {
+              Label("New sessions", image: .newSession)
+            }
+          }
+          NavigationLink {
             SharingSettingsPage(host: host)
           } label: {
             LabeledContent {
@@ -47,7 +56,7 @@ struct AdvancedPage: View {
           }
           kettuTools(settings)
         } header: {
-          Text("Kettu there")
+          Text("Kettu on this computer")
         }
         Section {
           Button {
