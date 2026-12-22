@@ -675,14 +675,13 @@ struct IslandCount<Mark: View>: View {
   }
 
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: 5) {
-        if markLast { number }
-        mark
-        if !markLast { number }
-      }
-      number
+    // The island asks for the least width first, so nothing here may give way to fit it.
+    HStack(spacing: 5) {
+      if markLast { number }
+      mark
+      if !markLast { number }
     }
+    .fixedSize()
   }
 
   private var number: some View {
