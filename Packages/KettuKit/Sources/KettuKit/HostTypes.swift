@@ -738,6 +738,21 @@ public struct AgentStatus: Codable, Hashable, Sendable, Identifiable {
   /// How Kettu's own install follows the versions it is given; nil for the other harnesses and
   /// from hosts before 0.1.9.
   public var automatic: Automatic?
+  /// The ways the agent offers to sign in.
+  public var authMethods: [AuthMethod]?
+  /// The account's sign-in was refused and has to be made again.
+  public var credentialExpired: Bool?
+
+  public struct AuthMethod: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var name: String
+    public var description: String?
+    /// `agent` signs in by itself, `terminal` by a command, `env` by variables.
+    public var type: String?
+    public var command: String?
+    /// The sign-in page may open on another device than the host.
+    public var delegated: Bool?
+  }
 
   public struct Program: Codable, Hashable, Sendable {
     public var command: String
