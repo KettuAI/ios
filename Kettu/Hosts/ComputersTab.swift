@@ -46,7 +46,8 @@ struct ComputersTab: View {
           }
           .padding(.horizontal, -16)
           .padding(.top, 4)
-          .padding(.bottom, 12)
+          // The list of computers starts a card of its own, with a gap over it already.
+          .padding(.bottom, chosen == nil ? -10 : 12)
           .formBareRow()
         }
         if !app.pairingRequests.dismissedCards.isEmpty {

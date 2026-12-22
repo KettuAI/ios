@@ -317,7 +317,7 @@ struct BoardList: View {
       }
     } else {
       NavigationLink {
-        BackgroundTaskPage(session: session, taskId: id)
+        BackgroundTaskPage(session: session, taskId: id).background(Palette.app)
       } label: {
         label()
       }
@@ -539,7 +539,6 @@ struct BackgroundTaskPage: View {
         }
       }
     }
-    .background(Palette.app)
     .stopFailedAlert($failure)
   }
 

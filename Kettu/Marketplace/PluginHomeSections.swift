@@ -539,17 +539,34 @@ private struct PluginBotChannelRow: View {
 struct PluginWhereSection: View {
   let model: MarketplaceModel
   let plugin: InstalledKettuPlugin
+  @Environment(AppModel.self) private var app
   @State private var choosingAgents = false
+
+  /// Remote Desktop shows the computer's screen on this phone, from the computer's page.
+  private var showsScreen: Bool {
+    plugin.id == RemoteDesktopBinaryConstants.pluginId && !model.host.remoteDesktopUnsupported
+  }
 
   var body: some View {
     let contents = plugin.contents
     let locale = WorkflowLocale.code
     let hasWhere =
-      !contents.tools.isEmpty || !contents.views.isEmpty || !contents.mentions.isEmpty || !contents.links.isEmpty
+      showsScreen || !contents.tools.isEmpty || !contents.views.isEmpty || !contents.mentions.isEmpty
+      || !contents.links.isEmpty
       || !contents.actions.isEmpty || contents.memoryBackend != nil
     Group {
       if hasWhere {
         Section {
+          if showsScreen {
+            Button {
+              app.open(.host(model.host.id))
+            } label: {
+              ChevronRow {
+                TwoLineLabel(
+                  title: Text("Screen"), note: Text("Computers, on \(model.host.displayName)"), icon: .cursor)
+              }
+            }
+          }
           if !contents.tools.isEmpty {
             Button {
               choosingAgents = true

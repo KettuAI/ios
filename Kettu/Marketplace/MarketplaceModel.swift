@@ -121,18 +121,6 @@ enum MarketTab: Hashable, CaseIterable {
     default: .all
     }
   }
-
-  /// The kind of Kettu Marketplace listings the tab lists; nil for every kind.
-  var communityKind: String? {
-    switch self {
-    case .plugins: "agent-plugin"
-    case .skills: "skill"
-    case .mcp: "mcp-server"
-    case .workflows: "workflow"
-    case .themes, .installedThemes: "theme"
-    default: nil
-    }
-  }
 }
 
 /// 在宿主机重新打开浏览器 OAuth 授权页的尝试结果。
@@ -608,7 +596,7 @@ final class MarketplaceModel {
     await checkSkillUpdates()
     await loadCommunityInstalled(refresh: true)
     if updatedCount > 0 {
-      show(String(localized: "Updated ^[\(updatedCount) item](inflect: true)."))
+      show(String(counted: "Updated ^[\(updatedCount) item](inflect: true)."))
     }
   }
 

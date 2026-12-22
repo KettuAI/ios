@@ -78,7 +78,7 @@ struct ProjectSnippetView: View {
       if project.rows.isEmpty {
         Text("No sessions yet").font(.system(size: 15)).foregroundStyle(Palette.ink3)
       }
-      ForEach(project.rows.prefix(4)) { SnippetRow(row: $0) }
+      ForEach(project.rows.prefix(4)) { SnippetRow(row: $0, namesProject: false) }
       OpenButton(
         intent: OpenKettuFromSnippetIntent(destination: "project", hostId: project.hostId, itemId: project.path))
     }
@@ -119,6 +119,8 @@ struct NeedsSnippetView: View {
 
 private struct SnippetRow: View {
   let row: SessionsSnapshot.Row
+  /// Leaves the project out where the snippet's title already says it.
+  var namesProject = true
 
   var body: some View {
     Button(intent: row.openIntent) {
@@ -128,7 +130,9 @@ private struct SnippetRow: View {
           Text(verbatim: row.waits ? row.heading : row.title)
             .font(.system(size: 15, weight: .medium))
             .foregroundStyle(Palette.ink)
-          if let detail = row.waits && row.heading != row.title ? row.title : row.projectName {
+          if let detail = row.waits && row.heading != row.title
+            ? row.title : namesProject ? row.projectName : row.hostName
+          {
             Text(verbatim: detail).font(.system(size: 13)).foregroundStyle(Palette.ink3)
           }
         }
@@ -307,7 +311,7 @@ enum SiriSnippetFormat {
     if apart <= 0 { return String(localized: "Reset") }
     let when: String
     if apart < 86_400 {
-      when = date.formatted(.dateTime.hour(.twoDigits(amPM: .omitted)).minute())
+      when = date.formatted(date: .omitted, time: .shortened)
     } else if apart < 7 * 86_400 {
       when = date.formatted(.dateTime.weekday(.abbreviated))
     } else {

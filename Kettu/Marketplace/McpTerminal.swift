@@ -462,7 +462,7 @@ struct McpTerminalOnSheet: View {
 
   private func tileArt(_ name: String) -> MarketTileArt {
     if let server = kept(name) { return model.art(.kept(server)) }
-    return .tinted(MarketTileArt.server, MarketHue.of(name))
+    return .glyph(MarketTileArt.server)
   }
 
   private func read() async {

@@ -20,17 +20,27 @@
       let tasks = LibraryGallery.tasks()
       let bots = BotsGallery.hosts()
       let panel = PanelGallery.hosts()
+      let agents = AgentsGallery.hosts()
+      // What each computer says of itself, by the methods it answers.
+      func itself(_ kind: ComputerFixture.Kind, like settings: (any HostChannel)?) -> [String: any HostChannel] {
+        let fixture = ComputerFixture(kind, like: settings)
+        return Dictionary(uniqueKeysWithValues: ComputerFixture.prefixes.map { ($0, fixture) })
+      }
       let mac = DemoChannel(
         first: home[0].client.channel,
         owners: [
           "usage.": channel(usage), "artifacts.": channel(ArtifactsGallery.hosts()),
           "routines.": routines.mac, "sessions.requests#s-": routines.mac, "bots.": channel(bots),
           "market.": channel(market), "plugins.": channel(market), "mcp.": channel(market),
-          "skills.": channel(market), "settings.": channel(market), "workflows.": channel(market), "tasks.": tasks.mac,
-          "git.": channel(panel),
-        ].compactMapValues { $0 }.merging(itself(.macbook)) { $1 },
+          "skills.": channel(market), "workflows.": channel(market), "tasks.": tasks.mac, "git.": channel(panel),
+          "git.tools": channel(agents), "providers.": channel(agents), "agentProviders.": channel(agents),
+          "sshVault.": channel(agents), "ssh.": channel(agents), "roles.listEditable": channel(agents),
+        ].compactMapValues { $0 }.merging(itself(.macbook, like: channel(market))) { $1 },
         // The Bots' own chats and work are sessions of theirs, and what made an artifact is one too.
-        joined: ["sessions.list": ["bots.", "artifacts.", "tasks."], "tasks.list": ["tasks."]])
+        joined: [
+          "sessions.list": ["bots.", "artifacts.", "tasks."], "tasks.list": ["tasks."],
+          "terminals.list": ["terminals.", "git."], "devices.list": ["git.", "devices."],
+        ], reach: .direct(DirectAddress(host: "192.168.1.20", port: 4400)))
       let macbook = HostModel(
         info: HostInfo(id: "gallery-macbook", name: "MacBook Pro", kind: .laptop, system: "macOS", version: "0.2.4"),
         channel: mac)
@@ -40,9 +50,10 @@
         owners: [
           "usage.": channel(usage, 1), "routines.": routines.box, "tasks.": tasks.box, "bots.": channel(bots, 1),
           "market.": MarketplaceGallery.box, "mcp.": MarketplaceGallery.box, "skills.": MarketplaceGallery.box,
-          "settings.": MarketplaceGallery.box, "plugins.": MarketplaceGallery.box,
-        ].compactMapValues { $0 }.merging(itself(.box)) { $1 },
-        joined: ["sessions.list": ["bots.", "tasks."], "tasks.list": ["tasks."]])
+          "plugins.": MarketplaceGallery.box,
+        ].compactMapValues { $0 }.merging(itself(.box, like: MarketplaceGallery.box)) { $1 },
+        joined: ["sessions.list": ["bots.", "tasks."], "tasks.list": ["tasks."]],
+        reach: .relay(origin: CloudServices.current.relay, region: "Tokyo"))
       let studio = ComputersGallery.answers()
       return [
         macbook,
@@ -55,12 +66,6 @@
             answers: studio.filter { !$0.key.hasPrefix("sessions.") }.merging(BotsGallery.studio) { $1 }, offline: true)
         ),
       ]
-    }
-
-    /// What the computer says of itself, by the methods it answers.
-    private static func itself(_ kind: ComputerFixture.Kind) -> [String: any HostChannel] {
-      let fixture = ComputerFixture(kind)
-      return Dictionary(uniqueKeysWithValues: ComputerFixture.prefixes.map { ($0, fixture) })
     }
 
     @MainActor static func stage(_ app: AppModel) {
@@ -79,12 +84,15 @@
     private let stream: AsyncStream<ChannelMessage>
     private let events: AsyncStream<ChannelMessage>.Continuation
 
-    init(first: any HostChannel, owners: [String: any HostChannel], joined: [String: [String]]) {
+    init(
+      first: any HostChannel, owners: [String: any HostChannel], joined: [String: [String]], reach: HostReach
+    ) {
       self.first = first
       self.owners = owners
       self.joined = joined
       (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
       events.yield(.features([HostLoadProtocol.feature]))
+      events.yield(.reach(reach))
       events.yield(.state(.connected))
       // A channel that owns several prefixes is heard once.
       var heard: Set<ObjectIdentifier> = []
@@ -93,7 +101,7 @@
         Task { [events] in
           for await message in channel.messages() {
             switch message {
-            case .state: continue
+            case .state, .reach: continue
             case .features(let features): events.yield(.features(features.union([HostLoadProtocol.feature])))
             default: events.yield(message)
             }
@@ -106,9 +114,8 @@
 
     func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
       if let prefixes = joined[method] {
-        guard case .array(var rows) = try await first.request(method, params) else {
-          return try await first.request(method, params)
-        }
+        var rows: [JSONValue] = []
+        if case .array(let own)? = try? await first.request(method, params) { rows = own }
         for other in prefixes.compactMap({ owners[$0] }) {
           guard case .array(let more)? = try? await other.request(method, params) else { continue }
           let known = Set(rows.compactMap { $0["id"]?.stringValue })
@@ -117,7 +124,7 @@
         return .array(rows)
       }
       let call = "\(method)#\(params["sessionId"]?.stringValue ?? "")"
-      let owner = owners.first { call.hasPrefix($0.key) }?.value
+      let owner = owners.filter { call.hasPrefix($0.key) }.max { $0.key.count < $1.key.count }?.value
       var refusal: (any Error)?
       for channel in [owner, first].compactMap({ $0 }) + owners.sorted(by: { $0.key < $1.key }).map(\.value) {
         do {

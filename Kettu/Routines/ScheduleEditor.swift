@@ -287,7 +287,7 @@ struct NextRunsRow: View {
         .font(Typography.scaled(16, relativeTo: .callout))
         .foregroundStyle(Palette.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
-      VStack(alignment: .trailing, spacing: 4) {
+      VStack(alignment: .trailing, spacing: 6) {
         ForEach(runs, id: \.self) { at in
           Text(verbatim: RoutineFormat.preview(at, now: now))
         }

@@ -82,7 +82,7 @@ enum HarnessText {
   /// An install route as the desktop names it.
   static func method(_ id: String) -> String {
     switch id {
-    case "script": String(localized: "Official install script")
+    case "script", "native": String(localized: "Official install script")
     case "archive": String(localized: "Download")
     case "brew": "Homebrew"
     case "npm": "npm"
@@ -164,7 +164,7 @@ struct HarnessesPage: View {
       if !missing.isEmpty {
         Section {
           ForEach(shown) { harness in
-            SetLink(.manage(host.id, .harness(harness.id))) {
+            SetLink(.manage(host.id, .harness(harness.id)), chevron: !HarnessRow.offersInstall(harness)) {
               HarnessRow.row(host: host, agent: harness) { installing = harness }
             }
           }
@@ -207,7 +207,7 @@ struct HarnessesPage: View {
   private func row(_ harness: AgentStatus) -> some View {
     let update = harness.availableUpdate
     let state = state(harness)
-    return SetLink(.manage(host.id, .harness(harness.id))) {
+    return SetLink(.manage(host.id, .harness(harness.id)), chevron: harness.isInstalling || update == nil) {
       SetRow(
         Text(verbatim: harness.harnessName ?? harness.name), note: state?.text ?? facts(harness),
         lead: .agent(harness.id), noteTone: state?.failed == true ? Palette.danger : nil
@@ -324,12 +324,17 @@ enum HarnessRow {
         Group {
           if agent.isInstalling {
             RowSpinner()
-          } else if agent.task == nil && canInstall(agent) {
+          } else if offersInstall(agent) {
             Button("Install", action: install).buttonStyle(.secondary(.small)).disabled(!host.state.isConnected)
               .accessibilityLabel(Text("Install \(agent.harnessName ?? agent.name)"))
           }
         })
     }
+  }
+
+  /// Whether its row ends in Install, in place of the chevron.
+  static func offersInstall(_ agent: AgentStatus) -> Bool {
+    !agent.isInstalling && agent.task == nil && canInstall(agent)
   }
 
   /// How its install is going, or what it needs first when it can't be installed from here.

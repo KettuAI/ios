@@ -272,7 +272,7 @@ struct ShareSheet: View {
   @ViewBuilder private func publishedCodeSection(_ code: String, locked: Bool) -> some View {
     let normalized = ShareAccessCode.normalize(editCode)
     let parsed = ShareAccessCode.parse(editCode)
-    let dirty = normalized != code
+    let dirty = normalized != ShareAccessCode.normalize(code)
     let invalid = dirty && parsed == nil
 
     HStack {

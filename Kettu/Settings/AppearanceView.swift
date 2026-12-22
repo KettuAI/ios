@@ -177,7 +177,8 @@ struct AppearanceView: View {
 
   /// "Accent, Contrast, Background": what the theme lets you change.
   private func adjustable(_ installed: InstalledTheme) -> String {
-    installed.theme.mobileVisibleOptions.map { $0.label.resolved(locale: WorkflowLocale.code) }
+    let names = installed.theme.mobileVisibleOptions.map { $0.label.resolved(locale: WorkflowLocale.code) }
+    return ((names.first.map { [$0] } ?? []) + names.dropFirst().map { $0.lowercased() })
       .formatted(.list(type: .and, width: .narrow))
   }
 

@@ -14,7 +14,7 @@
     private static let modes: Set<String> = [
       "home", "home-one", "home-ready", "overview", "inbox", "inbox-sheet", "inbox-pick", "inbox-handoff",
     ]
-    static var isOn: Bool { page.map { modes.contains($0) } ?? false }
+    static var isOn: Bool { page.map { modes.contains($0) } ?? false || NewSessionGallery.isOn }
     private static var page: String? { UserDefaults.standard.string(forKey: "KettuGallery") }
     private static var overviewOnly: Bool { page == "overview" }
     /// Only the command waits, for the bar with one request.
@@ -29,6 +29,7 @@
     private static var detailOverride: String? { UserDefaults.standard.string(forKey: "KettuHomeDetail") }
 
     @MainActor static func stage(_ app: AppModel) {
+      if NewSessionGallery.isOn { return NewSessionGallery.stage(app) }
       if let filter = hostFilterOverride, app.hosts.contains(where: { $0.id == filter }) {
         app.hostFilter = filter
       }
@@ -71,6 +72,7 @@
     }
 
     static func hosts() -> [HostModel] {
+      if NewSessionGallery.isOn { return NewSessionGallery.hosts() }
       let now = Date.now.timeIntervalSince1970 * 1000
       let base = ComputersGallery.answers()
       var mac = base

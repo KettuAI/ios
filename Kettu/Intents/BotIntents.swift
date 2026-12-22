@@ -67,7 +67,9 @@ struct ProjectSessionsIntent: AppIntent {
       throw HostActions.Failure.gone(project.name)
     }
     let dialog: IntentDialog =
-      if card.needs > 0 {
+      if card.needs == 1 {
+        "1 needs you in \(card.name), and \(card.working) working."
+      } else if card.needs > 0 {
         "\(card.needs) need you in \(card.name), and \(card.working) working."
       } else if card.working > 0 {
         "\(card.working) working in \(card.name). Nothing needs you."

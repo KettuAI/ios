@@ -70,7 +70,7 @@ struct HostDevicesPage: View {
             ChevronRow {
               TwoLineLabel(
                 title: Text(verbatim: device.name).foregroundStyle(Palette.ink), note: Text(verbatim: used(device)),
-                icon: device.icon)
+                icon: mark(device))
             }
           }
           .buttonStyle(.plain)
@@ -79,7 +79,8 @@ struct HostDevicesPage: View {
         Text("Open now")
       }
     }
-    group(Text("iOS simulators"), free.filter { $0.platform == .ios })
+    let ios = free.filter { $0.platform == .ios }
+    group(ios.contains { $0.kind == .physical } ? Text(verbatim: "iOS") : Text("iOS simulators"), ios)
     group(Text("Android"), free.filter { $0.platform == .android })
     Section {
       if model.devices.isEmpty {
@@ -96,7 +97,7 @@ struct HostDevicesPage: View {
       Section {
         ForEach(devices) { device in
           HStack(spacing: 12) {
-            TwoLineLabel(title: Text(verbatim: device.name), note: Text(verbatim: device.detail), icon: device.icon)
+            TwoLineLabel(title: Text(verbatim: device.name), note: Text(verbatim: line(device)), icon: mark(device))
             Spacer(minLength: 8)
             if starting == device.id {
               DotMatrix(phase: .chase, size: 15, tint: Palette.ink3)
@@ -115,10 +116,37 @@ struct HostDevicesPage: View {
 
   /// "Simulator · iOS 27.2 · used by JSON flag for habits report".
   private func used(_ device: MobileDevice) -> String {
-    guard let id = device.sessionId else { return device.detail }
+    let facts = [device.kindName, system(device)].compactMap(\.self)
+    guard let id = device.sessionId else { return facts.joined(separator: " · ") }
     let title = host.summaries[id]?.title ?? String(localized: "New session")
-    return "\(device.detail) · \(String(localized: "used by \(title)"))"
+    return (facts + [String(localized: "used by \(title)")]).joined(separator: " · ")
   }
+
+  /// "iOS 27.2", "Emulator · Android 17", "Connected by USB".
+  private func line(_ device: MobileDevice) -> String {
+    let way: String? =
+      switch device.connection {
+      case .usb: String(localized: "Connected by USB")
+      case .network: String(localized: "On the same Wi-Fi")
+      case nil: device.kind == .physical ? String(localized: "Not connected") : nil
+      }
+    let kind = device.kind == .emulator ? device.kindName : nil
+    return [kind, system(device), way].compactMap(\.self).joined(separator: " · ")
+  }
+
+  private func system(_ device: MobileDevice) -> String? {
+    guard let version = device.osVersion else { return nil }
+    return switch device.platform {
+    case .ios: "\(isTablet(device) ? "iPadOS" : "iOS") \(version)"
+    case .android: "Android \(version)"
+    }
+  }
+
+  private func isTablet(_ device: MobileDevice) -> Bool {
+    device.platform == .ios && (device.model ?? device.name).localizedCaseInsensitiveContains("ipad")
+  }
+
+  private func mark(_ device: MobileDevice) -> ImageResource { isTablet(device) ? .tablet : .phone }
 
   private func open(_ device: MobileDevice, in sessionId: String) {
     starting = device.id
