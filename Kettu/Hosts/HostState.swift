@@ -4,6 +4,14 @@ import SwiftUI
 // A computer's connection, system and waiting update in words, as its pages and rows say them.
 
 extension HostModel {
+  /// Still trying to reach the host, which is not drawn as offline yet.
+  var isConnecting: Bool {
+    switch state {
+    case .connecting, .reconnecting: true
+    default: false
+    }
+  }
+
   /// Kettu's own update waits on the computer, as its owner's Updates page shows it.
   var updateReady: Bool {
     guard let updates = adminIfCreated?.updates else { return false }

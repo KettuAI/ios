@@ -224,3 +224,24 @@ enum TerminalTextSize {
     return CGFloat(all.contains(size) ? size : regular)
   }
 }
+
+extension HostPathPage {
+  /// Where the host puts sessions' worktrees, one setting for every project.
+  static func worktreeLocation(host: HostModel, root: String?) -> HostPathPage {
+    let reset: HostPathPage.ResetAction? =
+      root == nil
+      ? nil
+      : HostPathPage.ResetAction(
+        label: String(localized: "Next to each project"),
+        run: { try await host.admin.update(HostSettingsPatch().worktreeRoot(nil)) }
+      )
+    return HostPathPage(
+      host: host, title: String(localized: "Worktree location"), kind: .folder, initial: root ?? "",
+      note: String(
+        localized: "Where new worktrees of sessions go on \(host.displayName). Folders complete from it as you type."),
+      reset: reset
+    ) { path in
+      try await host.admin.update(HostSettingsPatch().worktreeRoot(path))
+    }
+  }
+}
