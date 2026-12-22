@@ -19,6 +19,7 @@
       let routines = RoutinesGallery.demo()
       let tasks = LibraryGallery.tasks()
       let bots = BotsGallery.hosts()
+      let panel = PanelGallery.hosts()
       let mac = DemoChannel(
         first: home[0].client.channel,
         owners: [
@@ -26,6 +27,7 @@
           "routines.": routines.mac, "sessions.requests#s-": routines.mac, "bots.": channel(bots),
           "market.": channel(market), "plugins.": channel(market), "mcp.": channel(market),
           "skills.": channel(market), "settings.": channel(market), "workflows.": channel(market), "tasks.": tasks.mac,
+          "git.": channel(panel), "terminals.": channel(panel), "devices.": channel(panel),
         ].compactMapValues { $0 },
         // The Bots' own chats and work are sessions of theirs, and what made an artifact is one too.
         joined: ["sessions.list": ["bots.", "artifacts.", "tasks."], "tasks.list": ["tasks."]],
@@ -155,7 +157,26 @@
           refusal = refusal ?? error
         }
       }
+      if let made = await made(method, params) { return made }
       throw refusal ?? HostRequestError(code: "unknown_method", message: method)
+    }
+
+    /// A thread for a session the galleries only list, and what a search finds in them.
+    private func made(_ method: String, _ params: JSONValue) async -> JSONValue? {
+      guard ["sessions.open", "sessions.snapshot", "sessions.watch", "sessions.search"].contains(method),
+        case .array(let rows)? = try? await request("sessions.list", .null)
+      else { return nil }
+      if method == "sessions.watch" { return .null }
+      if method == "sessions.search" {
+        return await SessionGallery.search(params["query"]?.stringValue ?? "", in: rows)
+      }
+      guard let id = params["sessionId"], let row = rows.first(where: { $0["id"] == id }),
+        let snapshot = await PanelGallery.snapshot()
+      else { return nil }
+      var waiting: [JSONValue] = []
+      if case .array(let entries)? = (try? await request("sessions.requests", params))?["entries"] { waiting = entries }
+      return await SessionGallery.open(
+        row, like: snapshot, waiting: waiting, now: Date.now.timeIntervalSince1970 * 1000)
     }
   }
 #endif

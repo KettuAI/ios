@@ -10,6 +10,7 @@ struct PluginPanelView: View {
   var params: [String: String] = [:]
   var parentTitle: String? = nil
 
+  @Environment(\.popState) private var popState
   @State private var plugins: HostPlugins
   @State private var loading = true
   @State private var content: PluginViewContent?
@@ -100,22 +101,15 @@ struct PluginPanelView: View {
     .panelPage(Text(verbatim: viewTitle), subtitle: subtitle, gradient: false)
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
-        Menu {
-          Button {
-            Task { await load() }
-          } label: {
-            Label("Refresh", image: .refresh)
-          }
-          if plugin != nil {
-            Button {
-              openingPluginSettings = true
-            } label: {
-              Label("Plugin settings", image: .settings)
-            }
-          }
-        } label: {
+        PopButton(items: {
+          [.row(String(localized: "Refresh"), icon: .refresh) { Task { await load() } }]
+            + (plugin == nil
+              ? []
+              : [.row(String(localized: "Plugin settings"), icon: .settings) { openingPluginSettings = true }])
+        }) {
           Label("More", image: .more)
         }
+        .environment(\.popState, popState)
       }
     }
     .navigationDestination(item: $pushedTarget) { next in
