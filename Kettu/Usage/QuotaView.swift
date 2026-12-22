@@ -385,8 +385,23 @@ private struct QuotaHead<Mark: View>: View {
   let trail: String
   var icon: ImageResource? = .chevronRight
   @ViewBuilder var mark: Mark
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
+    VStack(alignment: .leading, spacing: 2) {
+      row
+      if typeSize.isAccessibilitySize, !trail.isEmpty { place }
+    }
+    .frame(minHeight: 50)
+    .contentShape(Rectangle())
+  }
+
+  private var place: some View {
+    Text(verbatim: trail).font(Typography.scaled(13.5, relativeTo: .footnote)).tracking(-0.14)
+      .foregroundStyle(Palette.ink3).lineLimit(1)
+  }
+
+  private var row: some View {
     HStack(spacing: 9) {
       mark
       Text(verbatim: name).font(Typography.scaled(16, .semibold, relativeTo: .callout)).tracking(-0.32)
@@ -395,15 +410,12 @@ private struct QuotaHead<Mark: View>: View {
         KindTag(Text(verbatim: tier))
       }
       Spacer(minLength: 0)
-      Text(verbatim: trail).font(Typography.scaled(13.5, relativeTo: .footnote)).tracking(-0.14)
-        .foregroundStyle(Palette.ink3).lineLimit(1)
+      if !typeSize.isAccessibilitySize { place }
       if let icon {
         Image(icon: icon).font(Typography.icon(icon == .drag ? 18 : 15, .medium)).foregroundStyle(Palette.faint)
           .padding(.leading, -4)
       }
     }
-    .frame(minHeight: 50)
-    .contentShape(Rectangle())
   }
 }
 
@@ -705,16 +717,20 @@ private struct QuotaWindowRow: View {
 
   // MARK: Words
 
+  private static var month: String {
+    String(localized: LocalizedStringResource("Plan window: Month", defaultValue: "Month"))
+  }
+
   /// A window's length as its row is named: "7 days", "5 hours", "Month"; one of unknown length
   /// keeps its agent's own name.
   static func name(_ limit: PlanLimit) -> String {
-    if limit.isExtraUsage { return String(localized: "Month") }
+    if limit.isExtraUsage { return month }
     guard let length = limit.length, length >= 60_000 else {
       return limit.label.components(separatedBy: " · ").first { !$0.isEmpty } ?? limit.label
     }
     let minutes = Int(length / 60_000)
     switch minutes {
-    case 30 * 1440: return String(localized: "Month")
+    case 30 * 1440: return month
     case 365 * 1440: return String(localized: "Year")
     case let n where n % 1440 == 0: return String(localized: "\(n / 1440) days")
     case let n where n % 60 == 0: return String(localized: "\(n / 60) hours")

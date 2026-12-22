@@ -191,6 +191,8 @@ struct UsageRangeBar: View {
           get: { model.window == nil ? model.range : .custom(from: 0, to: 0) }, set: { model.choose(range: $0) }),
         options: UsageRange.segments, height: 34
       ) { Text(verbatim: UsageWords.segment($0)) }
+      // Six ranges share one line, so they stop growing before the words are cut.
+      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       Button(action: dates) {
         Image(icon: .calendar).font(Typography.icon(19))
           .foregroundStyle(custom ? Palette.primaryInk : Palette.ink2)
@@ -221,10 +223,14 @@ struct UsageTools: View {
   /// The chosen account's windows under way.
   let windows: [UsageWindow]
   let export: (UsageExport.Format) -> Void
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 12) {
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
+    return VStack(alignment: .leading, spacing: 0) {
+      layout {
         if let focus = model.focus {
           UsageChip {
             model.choose(focus: nil)

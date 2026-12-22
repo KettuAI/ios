@@ -357,6 +357,9 @@ enum UsageWords {
   static func segment(_ range: UsageRange) -> String {
     switch range {
     case .days(1): String(localized: "Today")
+    case .days(7): String(localized: "7d")
+    case .days(30): String(localized: "30d")
+    case .days(90): String(localized: "90d")
     case .days(365): String(localized: "1y")
     case .days(let n): String(localized: "\(n)d")
     case .all: String(localized: "All")
