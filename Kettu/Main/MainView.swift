@@ -81,6 +81,16 @@ enum AppRoute: Hashable {
   case hostNotifications(String)
   /// A host's load, live while the page shows.
   case hostLoad(String)
+  /// A host's terminals, outside any project.
+  case hostTerminal(String)
+  /// A host's files, from its home folder or the one named.
+  case hostFiles(String, path: String?)
+  /// The simulators, emulators and phones on a host.
+  case hostDevices(String)
+  /// How this device reaches every computer.
+  case network
+  /// Kettu's and the agents' updates on every computer.
+  case updates
   /// A project on a host, with what the desktop's project menu does.
   case project(hostId: String, path: String)
   /// A project's worktree settings pushed directly from Home's project menu.
@@ -350,7 +360,7 @@ struct RouteView: View {
     case .phoneReport(let crash): PhoneReportPage(crash: crash)
     case .newSubSession(let parent):
       if let host = app.host(parent.hostId) { NewSubSessionPage(host: host, parentId: parent.sessionId) }
-    case .hosts: HostsView()
+    case .hosts: ComputersTab()
     case .addComputer: AddComputerPage()
     case .ownRelayDiscovery: OwnRelayDiscoveryView()
     case .host(let id):
@@ -361,7 +371,7 @@ struct RouteView: View {
       if let host = app.host(id) { HostProjectsPage(host: host) }
     case .hostSessions(let id, let filter): SessionListView(hostId: id, filter: filter)
     case .hostSettings(let id):
-      if let host = app.host(id) { HostSettingsPage(host: host) }
+      if let host = app.host(id) { GeneralSettingsPage(host: host) }
     case .archivedSessions(let id):
       if let host = app.host(id) { ArchivedSessionsView(host: host) }
     case .manage(let id, let page):
@@ -370,6 +380,14 @@ struct RouteView: View {
       if let host = app.host(id) { HostNotificationsPage(host: host) }
     case .hostLoad(let id):
       if let host = app.host(id) { HostLoadPage(host: host) }
+    case .hostTerminal(let id):
+      if let host = app.host(id) { HostTerminalPage(host: host) }
+    case .hostFiles(let id, let path):
+      if let host = app.host(id) { HostFileBrowserPage(host: host, start: path) }
+    case .hostDevices(let id):
+      if let host = app.host(id) { HostDevicesPage(host: host) }
+    case .network: NetworkPage()
+    case .updates: UpdatesPage()
     case .project(let hostId, let path):
       if let host = app.host(hostId) { ProjectPage(host: host, path: path) }
     case .projectWorktreeSettings(let hostId, let path):

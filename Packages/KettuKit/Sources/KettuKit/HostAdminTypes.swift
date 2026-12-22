@@ -105,6 +105,8 @@ public struct HostSettings: Codable, Hashable, Sendable {
   public struct Updates: Codable, Hashable, Sendable {
     /// `download`, `restart`, `notify` or `off`.
     public var automatic: String
+    /// `stable` or `beta`; nil from hosts with one channel.
+    public var channel: String?
   }
 
   public struct Usage: Codable, Hashable, Sendable {
@@ -510,6 +512,7 @@ public struct HostSettingsPatch: Hashable, Sendable {
   }
   public func usageFromComputer(_ on: Bool) -> Self { setting("usage", ["fromComputer": .bool(on)]) }
   public func automaticUpdates(_ mode: String) -> Self { setting("updates", ["automatic": .string(mode)]) }
+  public func updateChannel(_ channel: String) -> Self { setting("updates", ["channel": .string(channel)]) }
   public func allowUserForwards(_ on: Bool) -> Self { setting("remote", ["allowUserForwards": .bool(on)]) }
   public func allowLanForwards(_ on: Bool) -> Self { setting("remote", ["allowLanForwards": .bool(on)]) }
   public func inboxRequireConfirm(_ on: Bool) -> Self { setting("remote", ["inbox": ["requireConfirm": .bool(on)]]) }
@@ -1249,13 +1252,18 @@ public struct HostDetails: Codable, Hashable, Sendable {
   public var configSync: Bool?
   /// Supports managed SSH Vault (`sshVault.*`, `ssh.*`); absent from older hosts.
   public var sshVault: Bool?
+  /// Measuring and clearing Kettu's own files (`storage.*`); absent from older hosts.
+  public var storage: Bool?
+  /// Finding and bringing in sessions across the whole host (`sessions.discoverImportable`,
+  /// `sessions.importBatch`); absent from older hosts.
+  public var sessionImportV2: Bool?
 
   public init(
     name: String, version: String, system: String, sharing: Bool, updates: Bool, remoteUpdateFlow: Bool? = nil,
     remoteSwitch: Bool, remoteReset: Bool, ownRelay: Bool? = nil, dualRelay: Bool? = nil,
     multiRelay: Bool? = nil, relayMeasure: Bool? = nil, drives: Bool? = nil, computerUse: Bool? = nil,
     logsPath: String? = nil, diagnostics: Bool? = nil, remoteDataControl: Bool? = nil,
-    configSync: Bool? = nil, sshVault: Bool? = nil
+    configSync: Bool? = nil, sshVault: Bool? = nil, storage: Bool? = nil, sessionImportV2: Bool? = nil
   ) {
     self.name = name
     self.version = version
@@ -1276,6 +1284,8 @@ public struct HostDetails: Codable, Hashable, Sendable {
     self.remoteDataControl = remoteDataControl
     self.configSync = configSync
     self.sshVault = sshVault
+    self.storage = storage
+    self.sessionImportV2 = sessionImportV2
   }
 }
 
