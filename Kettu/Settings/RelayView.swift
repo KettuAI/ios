@@ -402,7 +402,7 @@ struct ConnectionView: View {
     let summary = hostRouteSummary(host)
     return SetLink(.host(host.id)) {
       SetRow(
-        Text(verbatim: host.displayName), note: Text(verbatim: summary.detail),
+        Text(verbatim: host.displayName), note: summary.detail.map { Text(verbatim: $0) },
         lead: .view(HostIcon(host.info, size: 20, relativeTo: .callout).opacity(host.signal == .offline ? 0.5 : 1))
       ) {
         Pill(summary.pillText, tone: summary.pillTone)
@@ -411,7 +411,7 @@ struct ConnectionView: View {
     .accessibilityElement(children: .combine)
   }
 
-  private func hostRouteSummary(_ host: HostModel) -> (detail: String, pillText: Text, pillTone: Tone) {
+  private func hostRouteSummary(_ host: HostModel) -> (detail: String?, pillText: Text, pillTone: Tone) {
     let officialPaused =
       app.account.isSignedIn && !app.account.relayOn && host.usesKettuRelay && host.ownRelayEndpoints.isEmpty
     switch host.state {
@@ -419,7 +419,7 @@ struct ConnectionView: View {
       let active = host.activeRouteInfo
       switch active.kind {
       case .direct:
-        return (String(localized: "Local network"), Text("Local network"), .ok)
+        return (nil, Text("Local network"), .ok)
       case .ownRelay(let origin, let label, _):
         let detail =
           active.isFailover
@@ -455,7 +455,7 @@ struct ConnectionView: View {
         }
         return (detail, Text("Main"), active.isFailover ? .warn : .neutral)
       case .disconnected:
-        return (String(localized: "Online"), Text("Online"), .ok)
+        return (nil, Text("Online"), .ok)
       }
     case .connecting, .reconnecting:
       return (host.statusLabel, Text("Connecting"), .blue)
@@ -463,7 +463,7 @@ struct ConnectionView: View {
       if officialPaused {
         return (String(localized: "Official relay off (direct only)"), Text("Paused"), .neutral)
       }
-      return (host.notice ?? String(localized: "Offline"), Text("Offline"), .neutral)
+      return (host.notice, Text("Offline"), .neutral)
     }
   }
 

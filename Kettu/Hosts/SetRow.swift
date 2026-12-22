@@ -85,13 +85,18 @@ struct SetLabel: View {
 private struct SetRowLayout: Layout {
   var spacing: CGFloat = 12
 
-  private func widths(_ subviews: Subviews, _ total: CGFloat) -> (CGFloat, CGFloat) {
+  /// The width of the words, and of the end with what to offer it: a stack offered exactly what it
+  /// needs still shares it out evenly and cuts its widest part, so one that fits is offered no width.
+  private func widths(_ subviews: Subviews, _ total: CGFloat) -> (CGFloat, CGFloat, ProposedViewSize) {
     let end = subviews[1].sizeThatFits(.unspecified).width
-    guard end > 0 else { return (total, 0) }
+    guard end > 0 else { return (total, 0, .unspecified) }
     let words = subviews[0].sizeThatFits(.unspecified).width
     let room = max(total / 2, total - words - spacing)
     let taken = min(end, room)
-    return (max(0, total - taken - spacing), taken)
+    return (
+      max(0, total - taken - spacing), taken,
+      end <= room ? .unspecified : ProposedViewSize(width: taken, height: nil)
+    )
   }
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -100,10 +105,10 @@ private struct SetRowLayout: Layout {
     }
     let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(spacing, +)
     let total = proposal.width.map { $0.isFinite ? $0 : ideal } ?? ideal
-    let (words, end) = widths(subviews, total)
+    let (words, end, offer) = widths(subviews, total)
     let heights = [
       subviews[0].sizeThatFits(ProposedViewSize(width: words, height: nil)).height,
-      end > 0 ? subviews[1].sizeThatFits(ProposedViewSize(width: end, height: nil)).height : 0,
+      end > 0 ? subviews[1].sizeThatFits(offer).height : 0,
     ]
     return CGSize(width: total, height: heights.max() ?? 0)
   }
@@ -113,15 +118,14 @@ private struct SetRowLayout: Layout {
       subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
       return
     }
-    let (words, end) = widths(subviews, bounds.width)
+    let (words, end, offer) = widths(subviews, bounds.width)
     subviews[0].place(
       at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
       proposal: ProposedViewSize(width: words, height: nil)
     )
     if end > 0 {
       subviews[1].place(
-        at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
-        proposal: ProposedViewSize(width: end, height: nil))
+        at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: offer)
     }
   }
 }

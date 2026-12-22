@@ -177,9 +177,14 @@ struct SshAuditPage: View {
 enum SshAuditRow {
   static func row(_ record: SshAuditRecord, host: HostModel) -> SetRow<EmptyView> {
     SetRow(
-      Text(verbatim: what(record)), note: facts(record), lead: lead(record, host: host), mono: true,
-      noteTone: record.ok && record.action != .blocked ? nil : Palette.dangerStrong
+      Text(verbatim: what(record)), note: facts(record), lead: lead(record, host: host), mono: isCode(record),
+      noteTone: record.action == .blocked ? Palette.danger : nil
     ) {}
+  }
+
+  /// A command or a path, not a sentence about what was allowed.
+  static func isCode(_ record: SshAuditRecord) -> Bool {
+    [record.command, record.path].contains { $0?.isEmpty == false }
   }
 
   static func what(_ record: SshAuditRecord) -> String {
@@ -226,7 +231,10 @@ private struct SshAuditDrawer: View {
       }
       ScrollView {
         Text(verbatim: SshAuditRow.what(record))
-          .font(Typography.mono(13, relativeTo: .footnote))
+          .font(
+            SshAuditRow.isCode(record)
+              ? Typography.mono(13, relativeTo: .footnote) : Typography.scaled(15, relativeTo: .subheadline)
+          )
           .foregroundStyle(Palette.ink)
           .textSelection(.enabled)
           .frame(maxWidth: .infinity, alignment: .leading)

@@ -279,7 +279,7 @@ struct AllowedAppsPage: View {
               }))
           SetRow(
             Text("Stop from anywhere"), note: Text("Pressed on \(host.displayName)"),
-            value: Text(verbatim: ComputerUseShortcut.displayText(for: use.stopShortcut, os: system)), monoValue: true)
+            value: Text(verbatim: ComputerUseShortcut.displayText(for: use.stopShortcut, os: system)))
         } header: {
           Text("While an agent uses one")
         } footer: {

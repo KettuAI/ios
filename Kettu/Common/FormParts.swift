@@ -85,7 +85,7 @@ extension View {
 
   /// A page that opens on a `PageHero` under the bar, with no title of its own.
   func heroPage(density: FormDensity = .regular, wideIcons: Bool = false) -> some View {
-    formPage(Text(verbatim: ""), density: density, wideIcons: wideIcons)
+    formPage(Text(verbatim: ""), density: density, wideIcons: wideIcons).kettuScrollEdgeHardTop()
   }
 
   /// A `Form` drawn as the kit's groups on the gray ground.

@@ -107,7 +107,10 @@ struct YouNotificationsView: View {
   @ViewBuilder private var kinds: some View {
     let senders = senders
     if !senders.isEmpty {
-      let offered = NotificationKind.allCases.filter { kind in
+      let order: [NotificationKind] = [
+        .permission, .turnEnded, .errors, .routines, .tasks, .planLimits, .updates,
+      ]
+      let offered = (order + NotificationKind.allCases.filter { !order.contains($0) }).filter { kind in
         senders.contains { choices($0).map { NotificationKind.offered($0).contains(kind) } ?? false }
       }
       let editable = senders.contains { $0.state == .connected }
