@@ -545,19 +545,23 @@ struct RouteView: View {
       }
     case .task(let ref):
       if let host = app.host(ref.hostId) { TaskScreen(host: host, taskId: ref.taskId) }
-    case .bot(let ref), .botAbout(let ref):
-      if let host = app.host(ref.hostId) { BotPage(host: host, botId: ref.botId) }
+    case .bot(let ref):
+      if let host = app.host(ref.hostId) {
+        BotChatView(host: host, botId: ref.botId, chatId: host.bot(ref.botId)?.defaultChat?.id ?? "main")
+      }
+    case .botAbout(let ref):
+      if let host = app.host(ref.hostId) { BotAboutView(host: host, botId: ref.botId) }
     case .botChat(let route):
       if let host = app.host(route.hostId) {
         BotChatView(host: host, botId: route.botId, chatId: route.chatId, draftQuote: route.draftQuote)
       }
     case .botPanel(let route):
       if let host = app.host(route.hostId) {
-        BotPanelView(host: host, botId: route.botId, initialTab: route.tab)
+        BotWorkPage(host: host, botId: route.botId, tab: route.tab)
       }
     case .botSettings(let route):
       if let host = app.host(route.hostId) {
-        BotSettingsView(host: host, botId: route.botId, initialTab: route.tab)
+        BotSettingsPage(host: host, botId: route.botId, page: route.tab)
       }
     case .newBot(let route):
       NewBotPage(hostId: route.hostId, prefill: route.prefill)
