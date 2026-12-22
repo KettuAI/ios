@@ -181,7 +181,7 @@ struct AllComputersSections: View {
           TimelineView(.periodic(from: .now, by: 60)) { context in
             let limits = hosts.flatMap { host in host.setUpAgents.flatMap { host.planLimits(of: $0) } }
             if let window = limits.tightest(now: context.date.timeIntervalSince1970 * 1000) {
-              LimitFigure(window: window, mode: displayMode)
+              ComputerLimitFigure(window: window, mode: displayMode)
             }
           }
         } label: {

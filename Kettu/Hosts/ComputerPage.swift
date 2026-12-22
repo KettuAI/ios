@@ -645,7 +645,7 @@ private struct ComputerAgentRow: View {
   private var usage: some View {
     TimelineView(.periodic(from: .now, by: 60)) { context in
       if let window = host.planLimits(of: agent).tightest(now: context.date.timeIntervalSince1970 * 1000) {
-        LimitFigure(window: window, mode: displayMode)
+        ComputerLimitFigure(window: window, mode: displayMode)
       } else if let balance = agent.balances?.first ?? agent.balance {
         Text(balance.amount, format: .currency(code: balance.currency))
           .font(Typography.scaled(15, relativeTo: .subheadline)).foregroundStyle(Palette.ink2).monospacedDigit()
@@ -655,7 +655,7 @@ private struct ComputerAgentRow: View {
 }
 
 /// A limit at a row's end: its short bar and how much of it is used.
-struct LimitFigure: View {
+struct ComputerLimitFigure: View {
   let window: CardWindow
   let mode: PlanLimitDisplayMode
 
