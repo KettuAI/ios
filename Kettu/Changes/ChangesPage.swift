@@ -66,9 +66,9 @@ struct ChangesPage: View {
       }
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)
-    .sheet(item: $committing) { CommitSheet(model: model, andPush: $0.andPush) }
-    .sheet(isPresented: $creatingPullRequest) { CreatePullRequestSheet(model: model) }
-    .sheet(isPresented: $switchingBranch) {
+    .drawer(item: $committing) { CommitSheet(model: model, andPush: $0.andPush) }
+    .drawer(isPresented: $creatingPullRequest) { CreatePullRequestSheet(model: model) }
+    .drawer(isPresented: $switchingBranch) {
       BranchSheet(model: model, sessionBranch: host.summaries[session.id]?.worktree?.branch)
     }
     .panelPage(Text("Changes"), subtitle: host.projectName(model.projectPath))
@@ -86,7 +86,7 @@ struct ChangesPage: View {
         CommitDiffPage(host: host, projectPath: model.projectPath, commit: commit, path: path)
       }
     }
-    .sheet(item: $pullRequestSheet) { target in
+    .drawer(item: $pullRequestSheet) { target in
       PullRequestSheet(host: host, target: target, known: model.pullRequest)
     }
     .task { await model.load() }
