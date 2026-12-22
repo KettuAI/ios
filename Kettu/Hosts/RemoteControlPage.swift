@@ -217,7 +217,7 @@ struct RemoteControlPage: View {
         NavigationLink(value: AppRoute.manage(host.id, .portTunnels)) {
           LabeledContent {
             if let open = admin.forwards?.activeTunnels.count, open > 0 {
-              Text("\(open) open")
+              Text(LocalizedStringResource("Open port tunnels", defaultValue: "\(open) open"))
             } else if settings.remote.allowUserForwards == false {
               Text("Off")
             }
