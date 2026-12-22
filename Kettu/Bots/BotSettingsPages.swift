@@ -117,8 +117,8 @@ struct BotIdentityPage: View {
         Button("Save", action: save).disabled(!changed || trimmedName.isEmpty || saving || !online)
       }
     }
-    .sheet(isPresented: $picking) {
-      BotAvatarPickerSheet(initialAvatar: bot.avatar, botName: bot.name, host: host, botId: bot.id) { picked in
+    .drawer(isPresented: $picking) {
+      BotAvatarPicker(initialAvatar: bot.avatar, botName: bot.name, host: host, botId: bot.id) { picked in
         if picked != bot.avatar { host.saveBot(bot.id, BotChanges(avatar: picked)) }
       }
     }

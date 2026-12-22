@@ -54,6 +54,9 @@ final class Following {
 
   /// Brings each card up to date with what its Bot, project or session is doing.
   func refresh(_ rows: [SessionsSnapshot.Row]) {
+    #if DEBUG
+      if SystemGallery.isOn { return }
+    #endif
     waiting = rows
     restore()
     guard let app else { return }
@@ -189,15 +192,22 @@ final class Following {
       what.name = tells ? host.bot(id)?.name ?? "" : String(localized: "Bot")
     case .project(_, let path):
       what.name = tells ? host.projectName(path) : String(localized: "Project")
+      what.isRepo = host.isRepository(path)
     case .session(_, let id):
       guard let summary = host.summaries[id] else { return nil }
       what.name = tells ? summary.shownTitle : String(localized: "Session")
       what.agentId = summary.agentId
-      if tells, !summary.scratch { what.projectName = host.projectName(summary.projectPath) }
+      if tells, !summary.scratch {
+        what.projectName = host.projectName(summary.projectPath)
+        what.isRepo = host.isRepository(summary.projectPath)
+      }
     case .task(_, let id):
       guard let task = host.tasks[id] else { return nil }
       what.name = tells ? task.title : String(localized: "Workflow task")
-      if tells { what.projectName = host.projectName(task.projectPath) }
+      if tells {
+        what.projectName = host.projectName(task.projectPath)
+        what.isRepo = host.isRepository(task.projectPath)
+      }
     }
     return what
   }

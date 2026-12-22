@@ -139,11 +139,12 @@ struct UsageTrendCard: View {
         Text("Busiest \(Text.figure(when)) · \(UsageWords.value(plot.totals[best], trend.kind))")
       }
       let begun = trend.bars.count { !$0.later }
+      let days = Text.figure(String(localized: "\("\(plot.used)") of \("\(begun)")"))
       switch trend.unit {
-      case .hour: Text("Used in \(Text.figure("\(plot.used)")) of \(Text.figure("\(begun)")) hours")
-      case .day: Text("Used on \(Text.figure("\(plot.used)")) of \(Text.figure("\(begun)")) days")
-      case .week: Text("Used in \(Text.figure("\(plot.used)")) of \(Text.figure("\(begun)")) weeks")
-      case .month: Text("Used in \(Text.figure("\(plot.used)")) of \(Text.figure("\(begun)")) months")
+      case .hour: Text("Used in \(days) hours")
+      case .day: Text("Used on \(days) days")
+      case .week: Text("Used in \(days) weeks")
+      case .month: Text("Used in \(days) months")
       }
     }
   }

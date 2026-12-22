@@ -198,6 +198,11 @@ extension AppModel {
         snapshot.syncedAt = Date.now.timeIntervalSince1970 * 1000
         do {
           try await Self.writeFile(snapshot, to: file)
+          // Siri knows the Bots and the projects by name.
+          let names = { (snapshot: SessionsSnapshot?) in
+            (snapshot?.bots ?? []).map(\.name) + (snapshot?.projects ?? []).map(\.name).sorted()
+          }
+          if names(snapshot) != names(written) { KettuAppShortcuts.updateAppShortcutParameters() }
           written = snapshot
           for kind in Self.sessionWidgets { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
           ControlCenter.shared.reloadAllControls()
@@ -402,6 +407,7 @@ extension SessionsSnapshot.Row {
         hostName: hostName, platform: platform)
       projectPath = task.projectPath
       projectName = item.host.projectName(task.projectPath)
+      projectIsRepo = item.host.isRepository(task.projectPath)
     case .run(let need):
       self.init(
         hostId: item.host.id, itemId: need.sessionId, title: item.title, waits: true, since: item.askedAt,
@@ -420,6 +426,7 @@ extension SessionsSnapshot.Row {
     if !summary.scratch, summary.origin != .botMain, !summary.projectPath.isEmpty {
       projectPath = summary.projectPath
       projectName = host.projectName(summary.projectPath)
+      projectIsRepo = host.isRepository(summary.projectPath)
     }
     if let bot = summary.bot { faceKey = BotCard.key(hostId: bot.homeHostId ?? host.id, botId: bot.botId) }
   }
@@ -518,6 +525,7 @@ extension SessionsSnapshot.Row {
         hostName: node.host.displayName, platform: node.host.info.system)
       projectPath = task.projectPath
       projectName = node.host.projectName(task.projectPath)
+      projectIsRepo = node.host.isRepository(task.projectPath)
     }
   }
 }

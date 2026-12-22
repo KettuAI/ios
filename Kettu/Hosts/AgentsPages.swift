@@ -87,7 +87,7 @@ struct AgentsPage: View {
   private func row(_ group: AgentGroup) -> some View {
     let agent = group.current
     let needsSignIn = host.requiresOfficialSignIn(agent)
-    return NavigationLink(value: AppRoute.manage(host.id, .agent(agent.id))) {
+    return SetLink(.manage(host.id, .agent(agent.id)), chevron: !needsSignIn) {
       SetRow(
         Text(verbatim: agent.name), note: note(group, needsSignIn: needsSignIn),
         tag: host.isDefaultAgent(agent) ? Text("Default") : nil,
@@ -103,7 +103,6 @@ struct AgentsPage: View {
         }
       }
     }
-    .navigationLinkIndicatorVisibility(needsSignIn ? .hidden : .automatic)
   }
 
   private func note(_ group: AgentGroup, needsSignIn: Bool) -> Text? {
@@ -482,7 +481,7 @@ private struct WorkflowSettingsSection: View {
             }
           }
         }
-        NavigationLink {
+        SetPush {
           AutoPickPage(host: host, settings: $settings)
         } label: {
           SetRow(
@@ -781,7 +780,7 @@ struct AddAgentPage: View {
             ) { config = .new }
             pick(Text("A folder with another sign-in"), on: config == .folder) { config = .folder }
             if config == .folder {
-              NavigationLink {
+              SetPush {
                 HostPathPage(
                   host: host, title: String(localized: "Folder"), kind: .folder, initial: folder ?? "",
                   note: String(
@@ -805,7 +804,7 @@ struct AddAgentPage: View {
             SetField(Text("Name"), prompt: Text("Work"), text: $name)
           } footer: {
             FormFootnoteMark {
-              if trimmed.count > 40 { Text("At most 40 characters.").foregroundStyle(Palette.dangerStrong) }
+              if trimmed.count > 40 { Text("At most 40 characters.").foregroundStyle(Palette.danger) }
             }
           }
           Section {

@@ -50,7 +50,7 @@ struct UsageView: View {
         } else {
           UsageTiles(
             part: Binding(get: { part }, set: show), tile: model.tile,
-            reading: model.importing != nil || model.board == nil && hosts.contains { $0.state.isConnected },
+            reading: model.importing != nil || model.board == nil && hosts.contains(where: \.mayAnswer),
             quota: quota, displayMode: displayMode)
           switch part {
           case .stats: stats(hosts, quota)
@@ -72,6 +72,7 @@ struct UsageView: View {
     .modifier(UsageBar(model: model, hosts: hosts, hostId: $hostId, now: now))
     .overlay(alignment: .bottom) { toastView }
     .task(id: hosts.map { "\($0.id)/\($0.state.isConnected)" }) { await model.open(hosts) }
+    .task(id: hosts.filter { $0.state.isConnected && $0.loaded }.map(\.id)) { await model.openLimits(hosts) }
     .task { await tick() }
     #if DEBUG
       .task { await stage() }

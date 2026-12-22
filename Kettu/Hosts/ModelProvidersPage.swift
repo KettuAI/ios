@@ -35,7 +35,7 @@ struct ModelProvidersPage: View {
             }
           }
           ForEach(providers) { provider in
-            NavigationLink {
+            SetPush {
               ModelProviderDetailPage(
                 host: host, provider: provider, bindings: $bindings,
                 onChanged: { updated in

@@ -176,18 +176,10 @@ struct ComputerMeters: View {
   let load: HostLoad?
 
   var body: some View {
-    HStack(spacing: 14) {
-      meter(
-        Text("CPU"), value: load.map { LoadText.percent($0.cpu.percent) }, share: load.map { $0.cpu.percent / 100 },
-        level: .ok)
-      meter(
-        Text("Memory"), value: load.map { LoadText.percent($0.memory.percent) },
-        share: load.map { $0.memory.percent / 100 }, level: load?.memory.level ?? .ok)
-      if load == nil || load?.disk != nil {
-        meter(
-          Text("Disk free"), short: Text("Free"), value: load?.disk.map { LoadText.diskBytes($0.free) },
-          share: load?.disk.map(\.usedShare), level: load?.disk?.level ?? .ok)
-      }
+    // In a narrow list the names go over the figures, all three of them together.
+    ViewThatFits(in: .horizontal) {
+      meters(stacked: false)
+      meters(stacked: true)
     }
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
@@ -195,25 +187,46 @@ struct ComputerMeters: View {
     .accessibilityHint("Opens Load")
   }
 
-  private func meter(_ name: Text, short: Text? = nil, value: String?, share: Double?, level: LoadLevel) -> some View {
-    VStack(spacing: 5) {
-      ViewThatFits(in: .horizontal) {
-        figure(name, value: value, level: level)
-        figure(short ?? name, value: value, level: level)
+  private func meters(stacked: Bool) -> some View {
+    HStack(spacing: 14) {
+      meter(
+        Text("CPU"), value: load.map { LoadText.percent($0.cpu.percent) }, share: load.map { $0.cpu.percent / 100 },
+        level: .ok, stacked: stacked)
+      meter(
+        Text("Memory"), value: load.map { LoadText.percent($0.memory.percent) },
+        share: load.map { $0.memory.percent / 100 }, level: load?.memory.level ?? .ok, stacked: stacked)
+      if load == nil || load?.disk != nil {
+        meter(
+          Text("Free"), value: load?.disk.map { LoadText.diskBytes($0.free) },
+          share: load?.disk.map(\.usedShare), level: load?.disk?.level ?? .ok, stacked: stacked)
       }
+    }
+  }
+
+  private func meter(_ name: Text, value: String?, share: Double?, level: LoadLevel, stacked: Bool) -> some View {
+    VStack(spacing: 5) {
+      let figure = Text(verbatim: value ?? "–").fontWeight(.semibold).foregroundStyle(level.ink ?? Palette.ink)
+        .monospacedDigit()
+      Group {
+        if stacked {
+          VStack(alignment: .leading, spacing: 1) {
+            name.foregroundStyle(Palette.ink3)
+            figure
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+          HStack(spacing: 4) {
+            name.foregroundStyle(Palette.ink3).fixedSize()
+            Spacer(minLength: 0)
+            figure.fixedSize()
+          }
+        }
+      }
+      .font(Typography.scaled(12.5, relativeTo: .caption))
+      .lineLimit(1)
       LimitBar(share: share ?? 0, fill: level.fill(Palette.limitOk), height: 5)
     }
     .frame(maxWidth: .infinity)
-  }
-
-  private func figure(_ name: Text, value: String?, level: LoadLevel) -> some View {
-    HStack(spacing: 0) {
-      name.foregroundStyle(Palette.ink3)
-      Spacer(minLength: 3)
-      Text(verbatim: value ?? "–").fontWeight(.semibold).foregroundStyle(level.ink ?? Palette.ink).monospacedDigit()
-    }
-    .font(Typography.scaled(12.5, relativeTo: .caption))
-    .lineLimit(1)
   }
 }
 

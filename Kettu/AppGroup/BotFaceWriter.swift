@@ -76,7 +76,8 @@ enum BotFaceWriter {
       for mood in BotMood.allCases {
         images[mood] = render(
           BotOrigamiFigureView(
-            preset: preset, palette: palette, size: side, status: mood.status, unread: mood == .done, quiet: true))
+            preset: preset, palette: palette, size: side, status: mood.status, unread: mood == .done, quiet: true,
+            glows: false))
       }
     case .monogram(let text, let palette):
       shape = .tile

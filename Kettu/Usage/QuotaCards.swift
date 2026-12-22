@@ -405,7 +405,7 @@ struct QuotaBoard {
     let next = windows.compactMap(\.resetsAt).filter { $0 > now }.min()
     summary =
       if cards.isEmpty && counted.isEmpty {
-        hosts.contains { $0.state.isConnected && $0.agents.isEmpty } ? .reading : .none
+        hosts.contains { $0.mayAnswer && !$0.loaded } ? .reading : .none
       } else if out > 0 {
         .used(out, early: early, next: next)
       } else if early > 0 {
@@ -451,6 +451,14 @@ struct LimitBar: View {
 }
 
 extension HostModel {
+  /// Whether the computer is there or still being reached.
+  var mayAnswer: Bool {
+    switch state {
+    case .connected, .connecting, .reconnecting: true
+    case .hostOffline, .unreachable: false
+    }
+  }
+
   /// The agent's plan limits as last read of its account on any computer.
   func planLimits(of agent: AgentStatus) -> [PlanLimit] {
     app?.planReadings.limits(of: agent) ?? agent.limits

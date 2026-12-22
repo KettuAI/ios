@@ -64,7 +64,7 @@ struct YouView: View {
         Text("Help")
       }
     }
-    .formPage(Text("You"))
+    .heroPage()
     .animation(.easeInOut(duration: 0.3), value: app.star.shown(app))
     .task(id: app.hosts.filter(\.state.isConnected).map(\.id)) { await app.star.refresh(app) }
     .task { await app.account.refresh() }

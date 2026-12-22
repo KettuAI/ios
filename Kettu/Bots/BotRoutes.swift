@@ -128,15 +128,6 @@ enum BotV2Labels {
     }
   }
 
-  static func grantLevelDescription(_ level: BotGrantLevel) -> String {
-    switch level {
-    case .read: String(localized: "Inspect files and git history without modifying anything.")
-    case .write: String(localized: "Read and edit files without running shell commands.")
-    case .commands: String(localized: "Edit files and run commands inside granted folders.")
-    case .full: String(localized: "Run without routine permission prompts. Use with care.")
-    }
-  }
-
   static func sshLevelTitle(_ level: BotSshGrantLevel) -> String {
     switch level {
     case .read: String(localized: "Read-only")

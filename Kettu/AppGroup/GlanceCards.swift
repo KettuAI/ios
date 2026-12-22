@@ -136,7 +136,8 @@ extension AppModel {
       let unread = ended.filter { $0.attention == .unread || $0.attention == .error }
       let files = (running + unread).reduce(0) { $0 + ($1.lastTurn?.changedFiles ?? 0) }
       return ProjectCard(
-        hostId: host.id, path: project.path, name: host.projectName(project.path), needs: asks.count,
+        hostId: host.id, path: project.path, name: host.projectName(project.path),
+        isRepo: project.isRepository ? true : nil, needs: asks.count,
         working: running.count + workflows.count, unread: unread.count,
         rows: asks + running.map { SessionsSnapshot.Row(running: $0, on: host) }
           + workflows.map(SessionsSnapshot.Row.init)
@@ -288,6 +289,13 @@ extension AppModel {
     return UsageSnapshot.Spend(
       days: bars, agents: shown.map(LiveNames.agent) + (ranked.count > 5 ? [String(localized: "Other")] : []),
       today: now.tokens, todayCost: now.cost, month: month.tokens, monthCost: month.cost, day: today)
+  }
+}
+
+extension HostModel {
+  /// True for a Git repository, nil for any other folder, as the App Group's rows keep it.
+  func isRepository(_ path: String) -> Bool? {
+    projects.first { $0.path == path }?.isRepository == true ? true : nil
   }
 }
 

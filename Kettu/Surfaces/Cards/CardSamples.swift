@@ -17,6 +17,7 @@ extension SessionsSnapshot {
         hostName: host == mac ? "MacBook Pro" : "build-box", platform: host == mac ? "macOS" : "Linux")
       row.projectName = project
       row.projectPath = project.map { "~/\($0)" }
+      row.projectIsRepo = project == nil ? nil : true
       change(&row)
       return row
     }
@@ -101,18 +102,19 @@ extension SessionsSnapshot {
     ]
     snapshot.projects = [
       ProjectCard(
-        hostId: mac, path: "~/habit-tracker", name: "habit-tracker", needs: 1, working: 3, unread: 1,
+        hostId: mac, path: "~/habit-tracker", name: "habit-tracker", isRepo: true, needs: 1, working: 3, unread: 1,
         rows: [push, json, csv, export, grid], files: 4, added: 86, removed: 19, pullRequest: 208, updatedAt: ms,
         hostName: "MacBook Pro", platform: "macOS"),
       ProjectCard(
-        hostId: mac, path: "~/habit-ios", name: "habit-ios", needs: 1, unread: 1, rows: [reminder],
+        hostId: mac, path: "~/habit-ios", name: "habit-ios", isRepo: true, needs: 1, unread: 1, rows: [reminder],
         updatedAt: ms - minute,
         hostName: "MacBook Pro", platform: "macOS"),
       ProjectCard(
-        hostId: box, path: "~/notes-api", name: "notes-api", needs: 1, rows: [migration], updatedAt: ms - 6 * minute,
+        hostId: box, path: "~/notes-api", name: "notes-api", isRepo: true, needs: 1, rows: [migration],
+        updatedAt: ms - 6 * minute,
         hostName: "build-box", platform: "Linux"),
       ProjectCard(
-        hostId: box, path: "~/relay-node", name: "relay-node", working: 1, rows: [heartbeat],
+        hostId: box, path: "~/relay-node", name: "relay-node", isRepo: true, working: 1, rows: [heartbeat],
         updatedAt: ms - 22 * minute,
         hostName: "build-box", platform: "Linux"),
     ]

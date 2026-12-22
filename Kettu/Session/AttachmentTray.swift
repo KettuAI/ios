@@ -41,7 +41,7 @@ struct AttachmentTray: View {
         VStack(spacing: 0) {
           DrawerHead(
             title: Text(verbatim: attachment.name), note: Text("^[\(attachment.lines ?? 0) line](inflect: true)"))
-          ScrollView {
+          DrawerScroll {
             MonoLog(text: attachment.pasted ?? "", size: 12.5).padding(.horizontal, 20).padding(.bottom, 20)
           }
         }

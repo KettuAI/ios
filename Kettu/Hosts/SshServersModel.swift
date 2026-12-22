@@ -26,7 +26,9 @@ final class SshServersModel {
     }
   }
 
-  var servers: [SshVaultServer] { snapshot.activeServers }
+  var servers: [SshVaultServer] {
+    snapshot.activeServers.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+  }
 
   func server(_ id: String) -> SshVaultServer? { servers.first { $0.id == id } }
 

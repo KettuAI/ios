@@ -49,6 +49,18 @@ struct BotRound: View {
       let side = min(room.size.width, room.size.height)
       FaceView(key: bot.id, mood: bot.mood, size: side * 0.86)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay(alignment: .topTrailing) {
+          let asks = bot.jobs.count(where: \.waits)
+          if asks > 0 {
+            Text(asks, format: .number)
+              .font(.system(size: 11, weight: .bold))
+              .foregroundStyle(.black)
+              .blendMode(.destinationOut)
+              .frame(width: 17, height: 17)
+              .background(.white, in: Circle())
+              .compositingGroup()
+          }
+        }
     }
     .environment(\.inks, CardInks(kind: .white))
     .accessibilityElement(children: .ignore)
@@ -61,7 +73,7 @@ struct ProjectRound: View {
 
   var body: some View {
     VStack(spacing: 3) {
-      CardFolder(size: 25)
+      CardFolder(size: 28)
       HStack(spacing: 4) {
         if project.needs > 0 {
           WaitMark(size: 7).padding(-3)

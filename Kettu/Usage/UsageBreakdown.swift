@@ -27,7 +27,7 @@ struct UsageBreakdownCard: View {
     UsageCard(title: Text("Breakdown")) {
       EmptyView()
     } content: {
-      Segmented(selection: $group, options: UsageGroup.allCases) { name($0) }
+      Segmented(selection: $group, options: UsageGroup.allCases, track: Palette.selected, height: 34) { name($0) }
         .padding(.top, 12)
       if unsplit {
         Text("Requests don’t split by token type. Switch the metric to Tokens or Cost.")

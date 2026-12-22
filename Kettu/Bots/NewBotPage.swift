@@ -8,7 +8,6 @@ struct NewBotPage: View {
   let prefill: NewBotRoute.Prefill?
 
   @Environment(AppModel.self) private var app
-  @Environment(\.dismiss) private var dismiss
 
   /// The example it starts from; nil for a blank one or one that was suggested.
   @State private var example: BotExampleSpec?
@@ -114,7 +113,7 @@ struct NewBotPage: View {
     .navigationBarBackButtonHidden()
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {
-        Button("Close", image: .close) { dismiss() }.labelStyle(.iconOnly)
+        Button("Close", image: .close) { app.goBack() }.labelStyle(.iconOnly)
       }
       ToolbarItem(placement: .confirmationAction) {
         Button(creating ? "Creating…" : "Create", action: create)
@@ -127,8 +126,8 @@ struct NewBotPage: View {
         return true
       }
     }
-    .sheet(isPresented: $picking) {
-      BotAvatarPickerSheet(initialAvatar: avatar, botName: name) { avatar = $0 }
+    .drawer(isPresented: $picking) {
+      BotAvatarPicker(initialAvatar: avatar, botName: name) { avatar = $0 }
     }
     .drawer(isPresented: $adding) {
       if let host {
@@ -357,7 +356,7 @@ struct NewBotPage: View {
         if let session = prefill?.sourceSessionId, let entry = prefill?.sourceEntryId {
           try? await host.client.answerBotChange(session, entryId: entry, decision: .confirm, createdBotId: created.id)
         }
-        dismiss()
+        app.goBack()
         app.open(BotRef(hostId: host.id, botId: created.id))
       } catch {
         failure = host.words(for: error)

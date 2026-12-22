@@ -50,6 +50,8 @@ public struct SessionsSnapshot: Codable, Hashable, Sendable {
     /// The folder's project; nil for a session without one.
     public var projectName: String?
     public var projectPath: String?
+    /// The folder is a Git repository; nil when it is not.
+    public var projectIsRepo: Bool?
     /// What a request is about in the agent's words, above the command in `line`.
     public var ask: String?
     /// What allowing the request leads to, when it is more than a change in the folder.

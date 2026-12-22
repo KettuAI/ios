@@ -210,7 +210,7 @@ struct HarnessesPage: View {
     return SetLink(.manage(host.id, .harness(harness.id))) {
       SetRow(
         Text(verbatim: harness.harnessName ?? harness.name), note: state?.text ?? facts(harness),
-        lead: .agent(harness.id), noteTone: state?.failed == true ? Palette.dangerStrong : nil
+        lead: .agent(harness.id), noteTone: state?.failed == true ? Palette.danger : nil
       ) {
         if harness.isInstalling {
           RowSpinner()
@@ -318,7 +318,7 @@ enum HarnessRow {
     let failed = agent.task?.state == "failed"
     return SetRow(
       Text(verbatim: agent.harnessName ?? agent.name), note: line(agent, host: host).map { Text(verbatim: $0) },
-      lead: .agent(agent.id), noteTone: failed ? Palette.dangerStrong : nil
+      lead: .agent(agent.id), noteTone: failed ? Palette.danger : nil
     ) {
       AnyView(
         Group {
@@ -423,7 +423,7 @@ struct HarnessInstallSection: View {
     let methods = agent.installMethods ?? []
     Section {
       if agent.task != nil || agent.installsPackage {
-        NavigationLink {
+        SetPush {
           HarnessLogPage(host: host, harnessId: agent.id)
         } label: {
           if agent.task?.state == "failed" {
@@ -632,7 +632,7 @@ struct HarnessPage: View {
             ?? Text("No \(command) on PATH")
         ) {}
         if harness.binaryCommand != nil {
-          NavigationLink {
+          SetPush {
             HostPathPage(
               host: host, title: String(localized: "Program"), kind: .program, initial: path ?? "",
               note: String(localized: "Type a path on \(host.displayName); folders complete from it as you type."),
@@ -693,7 +693,7 @@ struct HarnessPage: View {
           }
         }
         if update {
-          NavigationLink {
+          SetPush {
             HarnessLogPage(host: host, harnessId: harness.id)
           } label: {
             if harness.task?.state == "failed" {

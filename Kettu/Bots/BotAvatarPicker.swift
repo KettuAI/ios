@@ -3,8 +3,8 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// Bot 头像选择器 Sheet：支持 12 只扁平折纸动物 + 8 套色板、1–2 字母 Monogram 与相册自定义照片上传。
-struct BotAvatarPickerSheet: View {
+/// A Bot's picture: a folded animal in one of the colours, one or two letters, or a photo.
+struct BotAvatarPicker: View {
   enum Mode: String, CaseIterable {
     case animal
     case monogram
@@ -21,12 +21,12 @@ struct BotAvatarPickerSheet: View {
 
   let initialAvatar: BotAvatar
   let botName: String
-  /// 已有 Bot 时传入以支持直接上传自定义照片；新建 Bot 尚无 ID 时为 nil。
+  /// Given for a Bot that exists already, which can also take a photo.
   var host: HostModel? = nil
   var botId: String? = nil
   let onPicked: (BotAvatar) -> Void
 
-  @Environment(\.dismiss) private var dismiss
+  @Environment(\.putAway) private var putAway
   @State private var mode: Mode
   @State private var preset: BotAvatarPreset
   @State private var palette: BotAvatarPalette
@@ -95,37 +95,34 @@ struct BotAvatarPickerSheet: View {
   }
 
   var body: some View {
-    NavigationStack {
+    VStack(spacing: 0) {
+      DrawerBar(title: Text("Picture")) {
+        Button("Done") {
+          onPicked(previewAvatar)
+          putAway()
+        }
+        .fontWeight(.semibold)
+        .disabled(uploading)
+      }
       ScrollView {
         VStack(spacing: 18) {
           BotAvatarView(
-            avatar: previewAvatar,
-            size: 84,
-            host: host,
-            botId: botId,
-            fallbackName: botName,
-            ground: Palette.app
+            avatar: previewAvatar, size: 84, host: host, botId: botId, fallbackName: botName, ground: Palette.app
           )
-          .padding(.top, 8)
+          .padding(.top, 4)
 
-          Picker("Style", selection: $mode) {
-            Text(Mode.animal.title).tag(Mode.animal)
-            Text(Mode.monogram.title).tag(Mode.monogram)
-            if host != nil && botId != nil {
-              Text(Mode.photo.title).tag(Mode.photo)
-            }
-          }
-          .pickerStyle(.segmented)
+          Segmented(
+            selection: $mode,
+            options: host != nil && botId != nil ? [.animal, .monogram, .photo] : [.animal, .monogram]
+          ) { Text($0.title) }
           .padding(.horizontal, 16)
-
-          if mode == .animal || mode == .monogram {
-            palettePicker
-          }
 
           switch mode {
           case .animal:
+            palettePicker
             animalGrid
           case .monogram:
+            palettePicker
             monogramEditor
           case .photo:
             photoUploader
@@ -133,36 +130,19 @@ struct BotAvatarPickerSheet: View {
         }
         .padding(.bottom, 24)
       }
-      .background(Palette.app)
-      .navigationTitle("Bot avatar")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { dismiss() }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button("Done") {
-            onPicked(previewAvatar)
-            dismiss()
-          }
-          .disabled(uploading)
-        }
-      }
-      .onChange(of: mode) { _, newMode in
-        if newMode == .monogram {
-          keepingInitialPack = false
-        }
-      }
-      .onChange(of: selectedPhotoItem) { _, item in
-        if let item { uploadPhoto(item) }
-      }
-      .failureAlert($failure)
     }
-    .presentationDetents([.large])
+    .drawerHeight(.half(560, tall: 700), fill: Palette.app)
+    .onChange(of: mode) { _, newMode in
+      if newMode == .monogram { keepingInitialPack = false }
+    }
+    .onChange(of: selectedPhotoItem) { _, item in
+      if let item { uploadPhoto(item) }
+    }
+    .failureAlert($failure)
   }
 
   private var palettePicker: some View {
-    HStack(spacing: 12) {
+    HStack(spacing: 0) {
       ForEach(BotAvatarPalette.allCases, id: \.self) { pal in
         Button {
           keepingInitialPack = false
@@ -181,8 +161,12 @@ struct BotAvatarPickerSheet: View {
                 Circle().strokeBorder(pal.swatchColor, lineWidth: 1.5).padding(-2)
               }
             }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(verbatim: pal.rawValue.capitalized))
+        .accessibilityAddTraits(pal == palette ? .isSelected : [])
       }
     }
     .padding(.horizontal, 16)

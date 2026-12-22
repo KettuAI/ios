@@ -229,7 +229,7 @@ struct SshServerPage: View {
         }
         .disabled(opening)
       }
-      NavigationLink {
+      SetPush {
         SshAuditPage(model: model, server: server.alias)
       } label: {
         let today = model.today(on: server.alias)

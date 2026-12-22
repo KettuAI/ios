@@ -53,7 +53,7 @@ struct BotWorkPage: View {
       .navigationDestination(item: $opened) { route in
         switch route {
         case .task(let id): BotTaskDetailView(host: host, bot: bot, requestId: id)
-        case .doneIssues: BotDoneIssuesView(host: host, bot: bot)
+        case .doneIssues: BotWorkRecordView(host: host, bot: bot, week: true)
         case .workRecord: BotWorkRecordView(host: host, bot: bot)
         case .memoryEntry(let id): BotMemoryEntryView(host: host, bot: bot, entryId: id)
         case .spaceFile(let entry): BotSpaceFilePreview(host: host, bot: bot, entry: entry)

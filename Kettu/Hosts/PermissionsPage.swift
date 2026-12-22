@@ -130,7 +130,7 @@ struct PermissionsPage: View {
   }
 
   private func link<Page: View>(_ kind: Kind, count: Int?, @ViewBuilder page: @escaping () -> Page) -> some View {
-    NavigationLink(destination: page) {
+    SetPush(page) {
       SetRow(
         kind.title, lead: .icon(kind.icon),
         value: count.map { $0 == 0 ? Text("None") : Text($0, format: .number) })

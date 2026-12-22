@@ -11,10 +11,10 @@ struct ProjectSmallCard: View {
     CardCanvas(size: .small) {
       VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 8) {
-          CardFolder(size: 38)
+          CardFolder(size: 38, repo: project.isRepo == true)
           Spacer(minLength: 0)
           let active = project.rows.filter { $0.endedAt == nil }
-          if !active.isEmpty { MarkStack(rows: active, count: active.count, size: 26) }
+          if !active.isEmpty { MarkStack(rows: active, count: min(active.count, 3), size: 26) }
         }
         .frame(height: 38)
         Text(verbatim: project.name).cardText(.name).lineLimit(1).padding(.top, 7)
@@ -74,7 +74,7 @@ private struct ProjectHead: View {
     HStack(spacing: 8) {
       Link(destination: project.url) {
         HStack(spacing: 8) {
-          CardFolder(size: folder)
+          CardFolder(size: folder, repo: project.isRepo == true)
           Text(verbatim: project.name).cardText(.title, size: font).lineLimit(1)
         }
       }
@@ -188,7 +188,7 @@ private struct ProjectCell: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 7) {
-        CardFolder(size: 19)
+        CardFolder(size: 19, repo: project.isRepo == true)
         Text(verbatim: project.name).font(.system(size: 14.5, weight: .semibold)).tracking(-0.25)
           .foregroundStyle(inks.ink).lineLimit(1)
       }

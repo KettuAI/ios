@@ -10,7 +10,6 @@ struct PluginPanelView: View {
   var params: [String: String] = [:]
   var parentTitle: String? = nil
 
-  @Environment(\.popState) private var popState
   @State private var plugins: HostPlugins
   @State private var loading = true
   @State private var content: PluginViewContent?
@@ -109,7 +108,6 @@ struct PluginPanelView: View {
         }) {
           Label("More", image: .more)
         }
-        .environment(\.popState, popState)
       }
     }
     .navigationDestination(item: $pushedTarget) { next in

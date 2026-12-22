@@ -237,6 +237,7 @@ struct SplitMain: View {
           RootTabs().environment(\.horizontalSizeClass, .compact)
         }
       }
+      .environment(\.isSplitRoot, true)
       .toolbar {
         if !isArtifactFullScreen && !(hasSideBar && plan.showsDockedSidebar)
           && !(nothingOpen && !plan.canDockTwoColumns)
@@ -450,6 +451,10 @@ extension EnvironmentValues {
   /// `horizontalSizeClass` is overridden to `.compact` (such as the sidebar column or narrow
   /// split detail panes on iPhone Duo's inner screen).
   @Entry var inSplitLayout = false
+
+  /// True in the page opened from the list, which stands beside it with nothing to go back to. What
+  /// it opens is pushed over it and goes back as usual.
+  @Entry var isSplitRoot = false
 
   /// True when `SplitMain` is wide enough to dock two columns side by side and
   /// select sessions into `app.selection` rather than pushing them onto `app.paths[.home]`.
