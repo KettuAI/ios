@@ -96,7 +96,80 @@ struct StarGlyph: View {
   }
 }
 
+/// The one-time card under the account in You (`.starcard`): GitHub's mark and the repository, the
+/// ask with its last half in a warm gradient, and a Star button over a soft fox glow at the card's
+/// bottom. The whole card is not a button.
+struct StarCard: View {
+  @Environment(AppModel.self) private var app
+
+  var body: some View {
+    let done = app.star.phase(app) == .starred
+    VStack(alignment: .leading, spacing: 0) {
+      HStack(spacing: 7) {
+        GitHubMark(size: 17)
+        Text(verbatim: "KettuAI/Kettu").font(Typography.scaled(14, .semibold, relativeTo: .subheadline))
+        Spacer(minLength: 0)
+        if !done {
+          Button {
+            app.star.dismiss(app)
+          } label: {
+            RoundIcon(icon: .close, size: 26).contentShape(Circle())
+          }
+          .buttonStyle(.plain)
+          .padding(.trailing, -4)
+          .accessibilityLabel("Close")
+        }
+      }
+      .frame(minHeight: 26)
+      Group {
+        if done {
+          Text("Thanks for the star!").fontWeight(.medium).foregroundStyle(StarInk.warm)
+        } else {
+          Text(
+            "\(Text("If you like Kettu, "))\(Text("give it a star.").fontWeight(.medium).foregroundStyle(StarInk.warm))"
+          )
+        }
+      }
+      .font(Typography.scaled(16, relativeTo: .callout))
+      .contentTransition(.opacity)
+      .padding(.top, 6)
+      .padding(.bottom, 12)
+      StarButton(wide: true)
+    }
+    .padding(.top, 11)
+    .padding(.horizontal, 14)
+    .padding(.bottom, 14)
+    .background {
+      GeometryReader { geo in
+        Ellipse()
+          .fill(
+            RadialGradient(
+              colors: [Palette.fox.opacity(done ? 0.5 : 0.38), Palette.fox.opacity(0)], center: .center,
+              startRadius: 0, endRadius: 52)
+          )
+          .scaleEffect(x: geo.size.width * 0.88 / 104, y: 1)
+          .frame(width: 104, height: 104)
+          .blur(radius: 8)
+          .position(x: geo.size.width / 2, y: geo.size.height)
+      }
+      .background(Palette.card)
+    }
+    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .raised(.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+    .animation(.easeInOut(duration: 0.3), value: done)
+  }
+}
+
 extension StarPrompt {
+  /// Where the card's Star goes, under it in You: which computer's GitHub CLI, or Safari.
+  func cardViaText(_ app: AppModel) -> Text {
+    if let host = via(app) {
+      Text("Stars with the GitHub CLI on \(host.displayName).")
+    } else {
+      Text("None of your computers online has GitHub CLI signed in, so Star opens the repository in Safari.")
+    }
+  }
+
   /// Where Star goes in About and Help.
   func viaText(_ app: AppModel) -> Text {
     if let host = via(app) {

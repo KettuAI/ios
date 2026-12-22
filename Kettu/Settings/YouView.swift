@@ -46,44 +46,7 @@ struct YouView: View {
   var body: some View {
     let account = app.account.account
     Form {
-      if let account {
-        Section {
-          Button {
-            open(.you(.account))
-          } label: {
-            YouHead(
-              name: Text(verbatim: account.profile.displayName),
-              line: account.profile.name == nil ? nil : Text(verbatim: account.profile.email)
-            ) { AccountAvatar(name: account.profile.displayName, url: account.profile.avatarURL, size: 76) }
-          }
-          .buttonStyle(.plain)
-          .formBareRow()
-        }
-        Section {
-          row(.you(.account), Text("Account"), .user, plan(account))
-        }
-      } else {
-        Section {
-          YouHead(name: Text("Kettu without an account"), line: Text("Works with the computers you pair")) {
-            Image(.appIconPreviewKettu).resizable().frame(width: 76, height: 76)
-              .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-          }
-          .formBareRow()
-        }
-        Section {
-          SetRow(Text("Find your computers by themselves"), lead: .icon(.link)) {}
-          SetRow(Text("Reach them from anywhere"), lead: .icon(.cloud)) {}
-          SetRow(Text("Notifications when the app is closed"), lead: .icon(.bell)) {}
-        }
-        Section {
-          Button(action: signIn) {
-            if app.account.isSigningIn { ProgressView().controlSize(.small) } else { Text("Sign in or create one") }
-          }
-          .buttonStyle(.primary(.large, fill: true))
-          .disabled(app.account.isSigningIn)
-          .formBareRow()
-        }
-      }
+      if let account { signedIn(account) } else { signedOut }
       if app.star.shown(app) {
         Section {
           StarCard().formBareRow().transition(.opacity)
@@ -115,6 +78,47 @@ struct YouView: View {
       Button("OK", role: .cancel) {}
     } message: { failure in
       Text(failure.notice)
+    }
+  }
+
+  @ViewBuilder private func signedIn(_ account: SignedInAccount) -> some View {
+    Section {
+      Button {
+        open(.you(.account))
+      } label: {
+        YouHead(
+          name: Text(verbatim: account.profile.displayName),
+          line: account.profile.name == nil ? nil : Text(verbatim: account.profile.email)
+        ) { AccountAvatar(name: account.profile.displayName, url: account.profile.avatarURL, size: 76) }
+      }
+      .buttonStyle(.plain)
+      .formBareRow()
+    }
+    Section {
+      row(.you(.account), Text("Account"), .user, plan(account))
+    }
+  }
+
+  @ViewBuilder private var signedOut: some View {
+    Section {
+      YouHead(name: Text("Kettu without an account"), line: Text("Works with the computers you pair")) {
+        Image(.appIconPreviewKettu).resizable().frame(width: 76, height: 76)
+          .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+      }
+      .formBareRow()
+    }
+    Section {
+      SetRow(Text("Find your computers by themselves"), lead: .icon(.link)) {}
+      SetRow(Text("Reach them from anywhere"), lead: .icon(.cloud)) {}
+      SetRow(Text("Notifications when the app is closed"), lead: .icon(.bell)) {}
+    }
+    Section {
+      Button(action: signIn) {
+        if app.account.isSigningIn { ProgressView().controlSize(.small) } else { Text("Sign in or create one") }
+      }
+      .buttonStyle(.primary(.large, fill: true))
+      .disabled(app.account.isSigningIn)
+      .formBareRow()
     }
   }
 

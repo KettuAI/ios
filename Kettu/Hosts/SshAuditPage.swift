@@ -1,6 +1,17 @@
 import KettuKit
 import SwiftUI
 
+/// The record of a computer's servers, opened from outside its SSH servers page.
+struct HostSshAuditPage: View {
+  @State private var model: SshServersModel
+
+  init(host: HostModel) {
+    _model = State(initialValue: SshServersModel(host: host))
+  }
+
+  var body: some View { SshAuditPage(model: model) }
+}
+
 /// What agents and Bots did on the servers, by day, kept for 30 days on the computer.
 struct SshAuditPage: View {
   let model: SshServersModel
