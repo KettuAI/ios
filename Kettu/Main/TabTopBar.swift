@@ -185,22 +185,23 @@ struct TitlePill: View {
 
 extension View {
   /// Puts `TabTopBar` over a tab's root page in place of the navigation bar. `home` adds the
-  /// computer switcher and the usage ring.
-  func tabTopBar(search: TabBarSearch = .app, home: Bool = false) -> some View {
-    modifier(TabTopBarModifier(search: search, home: home) { EmptyView() })
+  /// computer switcher and the usage ring; `ground` is the page's own, which its edges fade into.
+  func tabTopBar(search: TabBarSearch = .app, home: Bool = false, ground: Color = Palette.app) -> some View {
+    modifier(TabTopBarModifier(search: search, home: home, ground: ground) { EmptyView() })
   }
 
   /// Puts `TabTopBar` with the tab's own actions before search over a tab's root page.
   func tabTopBar<Actions: View>(search: TabBarSearch = .app, @ViewBuilder actions: @escaping () -> Actions)
     -> some View
   {
-    modifier(TabTopBarModifier(search: search, home: false, actions: actions))
+    modifier(TabTopBarModifier(search: search, home: false, ground: Palette.app, actions: actions))
   }
 }
 
 private struct TabTopBarModifier<Actions: View>: ViewModifier {
   let search: TabBarSearch
   let home: Bool
+  let ground: Color
   @ViewBuilder let actions: () -> Actions
   @State private var scrolled = false
 
@@ -218,9 +219,9 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
             .overlay(alignment: .bottom) {
               LinearGradient(
                 stops: [
-                  .init(color: Palette.app.opacity(0), location: 0),
-                  .init(color: Palette.app.opacity(0.28), location: 0.55),
-                  .init(color: Palette.app.opacity(0.65), location: 1),
+                  .init(color: ground.opacity(0), location: 0),
+                  .init(color: ground.opacity(0.28), location: 0.55),
+                  .init(color: ground.opacity(0.65), location: 1),
                 ],
                 startPoint: .top,
                 endPoint: .bottom
@@ -242,10 +243,10 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
         TabTopBar(search: search, home: home, actions: actions)
           .background(alignment: .top) {
             // Keep the scroll mask out of the tree at rest; when content scrolls underneath, fade
-            // `Palette.app` smoothly instead of `.bar` material so Liquid Glass pills stay untinted
+            // the page's ground smoothly instead of `.bar` material so Liquid Glass pills stay untinted
             // and iPhone Duo's outer-display vertical bar never shows a gray slab or vertical seam.
             if scrolled {
-              TabTopBarScrollMask()
+              TabTopBarScrollMask(ground: ground)
                 .transition(.opacity)
             }
           }
@@ -258,28 +259,29 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
   }
 }
 
-/// Progressive `Palette.app` scroll-edge mask behind `TabTopBar`: keeps the status-bar safe area
-/// and the button row (`0...42pt`) solidly on `Palette.app` so scrolled text never ghosts between
+/// Progressive scroll-edge mask in the page's ground behind `TabTopBar`: keeps the status-bar safe area
+/// and the button row (`0...42pt`) solidly on it so scrolled text never ghosts between
 /// the floating controls, then eases out smoothly across a 26pt feather (`42...68pt`), blending
 /// invisibly into the page ground and iPhone Duo's vertical-bar safe area without blur compositing.
 private struct TabTopBarScrollMask: View {
+  let ground: Color
   private static let barHeight: CGFloat = 52
   private static let bottomFeather: CGFloat = 16
 
   var body: some View {
     VStack(spacing: 0) {
-      Palette.app
+      ground
         .ignoresSafeArea(.container, edges: .top)
         .frame(height: 0)
       LinearGradient(
         stops: [
-          .init(color: Palette.app, location: 0),
-          .init(color: Palette.app, location: 0.62),
-          .init(color: Palette.app.opacity(0.92), location: 0.68),
-          .init(color: Palette.app.opacity(0.70), location: 0.75),
-          .init(color: Palette.app.opacity(0.40), location: 0.82),
-          .init(color: Palette.app.opacity(0.13), location: 0.91),
-          .init(color: Palette.app.opacity(0), location: 1),
+          .init(color: ground, location: 0),
+          .init(color: ground, location: 0.62),
+          .init(color: ground.opacity(0.92), location: 0.68),
+          .init(color: ground.opacity(0.70), location: 0.75),
+          .init(color: ground.opacity(0.40), location: 0.82),
+          .init(color: ground.opacity(0.13), location: 0.91),
+          .init(color: ground.opacity(0), location: 1),
         ],
         startPoint: .top,
         endPoint: .bottom

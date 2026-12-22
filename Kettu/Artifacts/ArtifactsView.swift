@@ -314,7 +314,7 @@ struct ArtifactsView: View {
 
   private func kindChip(_ kind: ArtifactKind?) -> some View {
     FilterChip(
-      title: Text(verbatim: kind?.pluralName ?? String(localized: "All")), on: kindFilter == kind, desk: true
+      title: Text(verbatim: kind?.pluralName ?? String(localized: "All")), on: kindFilter == kind
     ) {
       kindFilter = kind
     }
@@ -419,13 +419,11 @@ struct ArtifactsView: View {
   private func projectGroupHeader(_ group: ProjectGroup, naming: Bool) -> some View {
     HStack(spacing: 8) {
       HStack(spacing: 6) {
-        if let icon = group.icon {
+        if let first = group.items.first?.artifact, !first.scratch {
           ProjectIconMark(
-            icon: icon,
-            size: 14,
-            fallback: .line(Palette.ink3),
-            defaultIconTint: Palette.ink3,
-            relativeTo: .footnote
+            icon: group.icon, size: 15,
+            fallback: .folder(repo: group.host.project(first.project)?.isRepository == true),
+            defaultIconTint: Palette.ink3, relativeTo: .footnote
           )
           .fixedSize()
         }

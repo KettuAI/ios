@@ -103,7 +103,7 @@ struct RoutinesView: View {
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
           let all = having.reduce(0) { $0 + (store.lists[$1.id]?.routines?.count ?? 0) }
-          FilterChip(title: Text("All \(all)"), on: only == nil, desk: true) { only = nil }
+          FilterChip(title: Text("All \(all)"), on: only == nil) { only = nil }
           ForEach(having) { host in
             RoutineHostChip(host: host, on: only == host.id) { only = only == host.id ? nil : host.id }
           }
@@ -199,7 +199,7 @@ private struct RoutinesBar: ViewModifier {
 
   func body(content: Content) -> some View {
     if root {
-      content.tabTopBar()
+      content.tabTopBar(ground: Palette.desk)
     } else {
       content
         .kettuNavigationTitle(Text("Routines"), subtitle: host.map { Text(verbatim: $0.displayName) })
@@ -231,7 +231,7 @@ private struct RoutineHostChip: View {
       .foregroundStyle(on ? Palette.onFill : Palette.ink2)
       .padding(.horizontal, 12)
       .frame(minHeight: 32)
-      .background(on ? Palette.inkFill : Palette.selected, in: Capsule())
+      .background(on ? Palette.inkFill : Palette.subtle, in: Capsule())
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)

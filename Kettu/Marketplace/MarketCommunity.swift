@@ -12,23 +12,7 @@ extension CommunityItem {
   }
 }
 
-// MARK: The directory's sections
-
 // MARK: A listing's page
-
-/// A workflow's steps on one line.
-enum WorkflowLine {
-  static func steps(_ names: [String], waits: Set<String>) -> Text {
-    var line = Text(verbatim: "")
-    for (index, name) in names.enumerated() {
-      if index > 0 { line = Text("\(line)\(Text(verbatim: " · ").foregroundStyle(Palette.faint))") }
-      // A step's name never breaks in the middle.
-      let word = Text(verbatim: name.replacingOccurrences(of: " ", with: "\u{00A0}"))
-      line = Text("\(line)\(waits.contains(name) ? word.fontWeight(.medium).foregroundStyle(Palette.warning) : word)")
-    }
-    return line
-  }
-}
 
 /// A listing of the Kettu Marketplace: what it is, which computers have it, what it brings and
 /// asks for, and who publishes it.
