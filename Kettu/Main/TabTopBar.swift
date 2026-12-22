@@ -77,6 +77,7 @@ struct UsageAndSearch: View {
         app.open(.usage(hostId: nil))
       } label: {
         UsageRing()
+          .task(id: app.hosts.count { $0.state.isConnected }) { await QuotaSources.shared.readForRing(app.hosts) }
           .padding(.leading, 14).padding(.trailing, 6).frame(minWidth: 44, minHeight: 44)
           .contentShape(Rectangle())
       }
@@ -100,7 +101,8 @@ struct UsageRing: View {
 
   var body: some View {
     let hosts = app.hostFilter.flatMap(app.host).map { [$0] } ?? app.hosts
-    let used = hosts.flatMap(\.agents).flatMap(\.limits)
+    // With the API providers and plugins that Usage was told to count here.
+    let used = (hosts.flatMap(\.agents).flatMap(\.limits) + QuotaSources.shared.ringLimits(hosts))
       .tightest(now: Date.now.timeIntervalSince1970 * 1000)?.percent
     if let used {
       HStack(spacing: 5) {
@@ -293,91 +295,7 @@ private struct TabTopBarScrollMask: View {
   }
 }
 
-/// The Home Inbox glass button (`.overview` Kanban icon): solid `attDot` capsule badge counting
-/// ONLY blocking requests (`Needs you`) across all computers, matching the Home request bar.
-/// Hidden when zero blocking requests wait.
-struct OverviewButton: View {
-  @Environment(AppModel.self) private var app
-
-  var body: some View {
-    let badge = OverviewBadgeState.resolve(waitingCount: app.requests.items(in: app).count)
-    GlassButton(.overview, label: "Inbox") { app.open(.overview) }
-      .overlay(alignment: .topTrailing) {
-        if case .waiting(let count) = badge {
-          ToolbarCountBadge(count: count, style: .attention)
-        }
-      }
-      .accessibilityValue(badge.displayText.map { Text(verbatim: $0) } ?? Text(verbatim: ""))
-  }
-}
-
-/// The computer scope (`.scope`): a glass capsule that says All, or the chosen computer's mark,
-/// name and state. It filters every tab. A tap opens the sheet of
-/// computers; a long press opens the system menu, where a finger slides onto a computer.
-struct ComputerScope: View {
-  /// Compact sizing for narrow split sidebars (`304pt` / `280pt`) so a selected computer name
-  /// stays generously readable and truncates cleanly instead of overflowing the top bar.
-  var compact: Bool = false
-  @Environment(AppModel.self) private var app
-  @State private var picking = false
-
-  var body: some View {
-    Menu {
-      ComputerMenuItems()
-    } label: {
-      label
-    } primaryAction: {
-      picking = true
-    }
-    .menuOrder(.fixed)
-    .menuIndicator(.hidden)
-    .buttonStyle(.plain)
-    .tint(Palette.ink)
-    .sheet(isPresented: $picking) { ComputerPickerSheet() }
-    .accessibilityLabel(Text("Computers"))
-    .accessibilityValue(shown.map { Text(verbatim: $0.displayName) } ?? Text("All computers"))
-  }
-
-  /// The computer the capsule names: the chosen one, nil while All is.
-  private var shown: HostModel? { app.hostFilter.flatMap(app.host) }
-
-  private var label: some View {
-    let host = shown
-    return HStack(spacing: compact ? 5 : 7) {
-      if let host {
-        HostIcon(host.info, size: compact ? 13.5 : 15, relativeTo: .subheadline)
-          .opacity(host.signal == .offline ? 0.45 : 1)
-          .fixedSize()
-        Text(verbatim: host.displayName)
-          .lineLimit(1)
-          .truncationMode(.tail)
-          .layoutPriority(-1)
-        ComputerDot(host: host, size: compact ? 7 : 8)
-          .padding(.horizontal, compact ? 1 : 3)
-          .fixedSize()
-      } else {
-        Image(icon: .layers)
-          .font(Typography.icon(compact ? 15.5 : 17))
-          .fixedSize()
-        Text("All")
-          .lineLimit(1)
-          .fixedSize()
-      }
-      Image(icon: .chevronDown)
-        .font(Typography.icon(compact ? 12 : 14))
-        .foregroundStyle(Palette.ink3)
-        .fixedSize()
-    }
-    .font(Typography.scaled(compact ? 14 : 15, .medium, relativeTo: .subheadline))
-    .foregroundStyle(Palette.ink)
-    .padding(.leading, compact ? 8 : 10)
-    .padding(.trailing, compact ? 9 : 12)
-    .frame(height: compact ? 34 : 38)
-    .contentShape(Capsule())
-    .kettuGlass(in: Capsule(), interactive: true)
-  }
-}
-
+/// The computer filter as chips at the top of a list that shows several computers.
 struct HostFilterChips: View {
   @Environment(AppModel.self) private var app
   @Namespace private var chips

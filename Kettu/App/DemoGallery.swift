@@ -18,14 +18,17 @@
       let market = MarketplaceGallery.hosts()
       let routines = RoutinesGallery.demo()
       let tasks = LibraryGallery.tasks()
+      let bots = BotsGallery.hosts()
+      let panel = PanelGallery.hosts()
       let mac = DemoChannel(
         first: home[0].client.channel,
         owners: [
           "usage.": channel(usage), "artifacts.": channel(ArtifactsGallery.hosts()),
-          "routines.": routines.mac, "sessions.requests#s-": routines.mac, "bots.": channel(BotsGallery.hosts()),
+          "routines.": routines.mac, "sessions.requests#s-": routines.mac, "bots.": channel(bots),
           "market.": channel(market), "plugins.": channel(market), "mcp.": channel(market),
           "skills.": channel(market), "settings.": channel(market), "workflows.": channel(market), "tasks.": tasks.mac,
-        ].compactMapValues { $0 },
+          "git.": channel(panel),
+        ].compactMapValues { $0 }.merging(itself(.macbook)) { $1 },
         // The Bots' own chats and work are sessions of theirs, and what made an artifact is one too.
         joined: ["sessions.list": ["bots.", "artifacts.", "tasks."], "tasks.list": ["tasks."]])
       let macbook = HostModel(
@@ -35,11 +38,11 @@
       let box = DemoChannel(
         first: home[1].client.channel,
         owners: [
-          "usage.": channel(usage, 1), "routines.": routines.box, "tasks.": tasks.box,
+          "usage.": channel(usage, 1), "routines.": routines.box, "tasks.": tasks.box, "bots.": channel(bots, 1),
           "market.": MarketplaceGallery.box, "mcp.": MarketplaceGallery.box, "skills.": MarketplaceGallery.box,
           "settings.": MarketplaceGallery.box, "plugins.": MarketplaceGallery.box,
-        ].compactMapValues { $0 },
-        joined: ["sessions.list": ["tasks."], "tasks.list": ["tasks."]])
+        ].compactMapValues { $0 }.merging(itself(.box)) { $1 },
+        joined: ["sessions.list": ["bots.", "tasks."], "tasks.list": ["tasks."]])
       let studio = ComputersGallery.answers()
       return [
         macbook,
@@ -48,8 +51,16 @@
           channel: box),
         HostModel(
           info: HostInfo(id: "gallery-studio", name: "Studio PC", kind: .desktop, system: "Windows", version: "0.2.3"),
-          channel: FixtureChannel(answers: studio.filter { !$0.key.hasPrefix("sessions.") }, offline: true)),
+          channel: FixtureChannel(
+            answers: studio.filter { !$0.key.hasPrefix("sessions.") }.merging(BotsGallery.studio) { $1 }, offline: true)
+        ),
       ]
+    }
+
+    /// What the computer says of itself, by the methods it answers.
+    private static func itself(_ kind: ComputerFixture.Kind) -> [String: any HostChannel] {
+      let fixture = ComputerFixture(kind)
+      return Dictionary(uniqueKeysWithValues: ComputerFixture.prefixes.map { ($0, fixture) })
     }
 
     @MainActor static func stage(_ app: AppModel) {
@@ -73,12 +84,19 @@
       self.owners = owners
       self.joined = joined
       (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
+      events.yield(.features([HostLoadProtocol.feature]))
       events.yield(.state(.connected))
-      for channel in [first] + owners.sorted(by: { $0.key < $1.key }).map(\.value) {
+      // A channel that owns several prefixes is heard once.
+      var heard: Set<ObjectIdentifier> = []
+      for channel in [first] + owners.sorted(by: { $0.key < $1.key }).map(\.value)
+      where heard.insert(ObjectIdentifier(channel as AnyObject)).inserted {
         Task { [events] in
           for await message in channel.messages() {
-            if case .state = message { continue }
-            events.yield(message)
+            switch message {
+            case .state: continue
+            case .features(let features): events.yield(.features(features.union([HostLoadProtocol.feature])))
+            default: events.yield(message)
+            }
           }
         }
       }
@@ -108,7 +126,26 @@
           refusal = refusal ?? error
         }
       }
+      if let made = await made(method, params) { return made }
       throw refusal ?? HostRequestError(code: "unknown_method", message: method)
+    }
+
+    /// A thread for a session the galleries only list, and what a search finds in them.
+    private func made(_ method: String, _ params: JSONValue) async -> JSONValue? {
+      guard ["sessions.open", "sessions.snapshot", "sessions.watch", "sessions.search"].contains(method),
+        case .array(let rows)? = try? await request("sessions.list", .null)
+      else { return nil }
+      if method == "sessions.watch" { return .null }
+      if method == "sessions.search" {
+        return await SessionGallery.search(params["query"]?.stringValue ?? "", in: rows)
+      }
+      guard let id = params["sessionId"], let row = rows.first(where: { $0["id"] == id }),
+        let snapshot = await PanelGallery.snapshot()
+      else { return nil }
+      var waiting: [JSONValue] = []
+      if case .array(let entries)? = (try? await request("sessions.requests", params))?["entries"] { waiting = entries }
+      return await SessionGallery.open(
+        row, like: snapshot, waiting: waiting, now: Date.now.timeIntervalSince1970 * 1000)
     }
   }
 #endif

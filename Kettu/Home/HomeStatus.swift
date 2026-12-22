@@ -36,14 +36,6 @@ extension HostModel {
   }
 }
 
-/// "2 running · 1 needs you", or nil when nothing runs or waits.
-func homeCountsLine(running: Int, needs: Int) -> String? {
-  var parts: [String] = []
-  if running > 0 { parts.append(String(localized: "\(running) running")) }
-  if needs > 0 { parts.append(String(localized: "\(needs) need you")) }
-  return parts.isEmpty ? nil : parts.joined(separator: " · ")
-}
-
 /// How a session's last turn ended, when a Home row says so: one mark and one line per state.
 enum RowEnding {
   /// A used-up plan limit window refused it; nil on hosts that do not say which.

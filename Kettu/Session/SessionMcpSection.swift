@@ -29,7 +29,6 @@ struct SessionMcpSection: View {
     VStack(spacing: 0) {
       if !changed.isEmpty || !(servers ?? []).isEmpty {
         ContextSection(
-          icon: AnyView(Image(icon: .mcp)),
           title: Text(
             "\(Text("MCP servers")) \(Text(verbatim: servers.map { String($0.count) } ?? "").fontWeight(.regular).foregroundStyle(Palette.ink3))"
           ),
@@ -287,34 +286,23 @@ private struct SessionMcpRow: View {
     } else if server.state == .needsSignIn && signsInHere && !server.project {
       button(Text("Sign in")) { act(.signIn) }
     } else {
-      Menu {
-        Button {
-          act(.reconnect)
-        } label: {
-          Label("Reconnect", image: .refresh)
-        }
-        .disabled(!server.routed)
-        Button {
-          act(.turnOff)
-        } label: {
-          Label("Turn off for this session", image: .power)
-        }
-        .disabled(!server.routed)
-        if !server.project {
-          Button {
-            act(.open)
-          } label: {
-            Label("Open server page", image: .external)
-          }
-        }
-      } label: {
+      PopButton(items: {
+        [
+          .row(String(localized: "Reconnect"), icon: .refresh, disabled: !server.routed) { act(.reconnect) },
+          .row(String(localized: "Turn off for this session"), icon: .power, disabled: !server.routed) {
+            act(.turnOff)
+          },
+        ]
+          + (server.project
+            ? [] : [.row(String(localized: "Open server page"), icon: .external) { act(.open) }])
+      }) {
         Image(icon: .more)
           .font(Typography.icon(18))
           .foregroundStyle(Palette.ink3)
           .frame(width: 30, height: 30)
           .contentShape(Rectangle())
       }
-      .menuOrder(.fixed)
+      .buttonStyle(.plain)
       .accessibilityLabel(Text("More for \(server.name)"))
     }
   }

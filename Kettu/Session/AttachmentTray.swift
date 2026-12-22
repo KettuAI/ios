@@ -23,31 +23,9 @@ struct AttachmentTray: View {
         HStack(spacing: 10) {
           ForEach(attachments.items.filter { $0.mention == nil }) { attachment in
             if attachment.pasted != nil {
-              Menu {
-                Section {
-                  Button("Preview", image: .eye) { previewing = attachment }
-                } header: {
-                  Text("\(attachment.name) · ^[\(attachment.lines ?? 0) line](inflect: true)")
-                }
-                if let pasteAsText, let text = attachment.pasted {
-                  Section {
-                    Button {
-                      attachments.remove(attachment.id)
-                      pasteAsText(text)
-                    } label: {
-                      Label("Paste as text", image: .text)
-                      Text("Puts the ^[\(attachment.lines ?? 0) line](inflect: true) back in the box")
-                    }
-                  }
-                }
-                Section {
-                  Button("Remove", image: .trash, role: .destructive) { attachments.remove(attachment.id) }
-                    .destructiveMenuIcon()
-                }
-              } label: {
+              PopButton(items: { menu(attachment) }) {
                 AttachmentTile(attachment: attachment) { attachments.remove(attachment.id) }
               }
-              .menuOrder(.fixed)
               .buttonStyle(.plain)
             } else {
               AttachmentTile(attachment: attachment) { attachments.remove(attachment.id) }
@@ -59,19 +37,15 @@ struct AttachmentTray: View {
         .padding(.trailing, 8)
       }
       .scrollIndicators(.hidden)
-      .sheet(item: $previewing) { attachment in
-        NavigationStack {
-          ScrollView {
-            MonoLog(text: attachment.pasted ?? "", size: 12.5).padding(16)
-          }
-          .navigationTitle(attachment.name)
-          .navigationBarTitleDisplayMode(.inline)
-          .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-              Button("Done", image: .check) { previewing = nil }
-            }
+      .drawer(item: $previewing) { attachment in
+        VStack(spacing: 0) {
+          DrawerHead(
+            title: Text(verbatim: attachment.name), note: Text("^[\(attachment.lines ?? 0) line](inflect: true)"))
+          DrawerScroll {
+            MonoLog(text: attachment.pasted ?? "", size: 12.5).padding(.horizontal, 20).padding(.bottom, 20)
           }
         }
+        .drawerHeight(.half(440, tall: 760), fill: Palette.card)
       }
       ForEach(attachments.items.filter { $0.failure != nil }) { attachment in
         Text("“\(attachment.name)” wasn't added. \(attachment.failure ?? "")")
@@ -80,6 +54,22 @@ struct AttachmentTray: View {
           .fixedSize(horizontal: false, vertical: true)
       }
     }
+  }
+
+  /// What a long paste kept as a file can do.
+  private func menu(_ attachment: DraftAttachment) -> [PopItem] {
+    var out: [PopItem] = [.row(String(localized: "Preview"), icon: .eye) { previewing = attachment }]
+    if let pasteAsText, let text = attachment.pasted {
+      out.append(
+        .row(String(localized: "Paste as text"), icon: .text) {
+          attachments.remove(attachment.id)
+          pasteAsText(text)
+        })
+    }
+    return out + [
+      .line,
+      .row(String(localized: "Remove"), icon: .trash, danger: true) { attachments.remove(attachment.id) },
+    ]
   }
 }
 
