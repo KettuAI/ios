@@ -912,9 +912,10 @@ struct BotTaskDetailView: View {
             Button {
               copyAsMySession(targetHost: targetHost, sessionId: sid)
             } label: {
-              Label("Copy as mine", image: .copy)
+              Label("Copy as mine", image: .copy).labelStyle(.iconOnly)
             }
             .buttonStyle(.card(.secondary))
+            .frame(width: 56)
             .disabled(busyAction)
           }
         }

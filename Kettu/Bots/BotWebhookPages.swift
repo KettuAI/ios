@@ -219,12 +219,8 @@ struct BotWebhookDetailPage: View {
           }
 
           Section {
-            Picker("Authentication", selection: $authMode) {
-              ForEach(BotWebhookAuthMode.allCases, id: \.self) { mode in
-                Text(verbatim: BotV2Labels.webhookAuthModeTitle(mode)).tag(mode)
-              }
-            }
-            .disabled(!online)
+            webhookAuthRow($authMode)
+              .disabled(!online)
 
             Text(verbatim: BotV2Labels.webhookAuthModeDescription(authMode))
               .font(Typography.scaled(12, relativeTo: .caption))
@@ -275,18 +271,8 @@ struct BotWebhookDetailPage: View {
               TextField("What to do when called", text: $instruction, axis: .vertical)
                 .lineLimit(3...6)
             }
-            Picker("Max level", selection: $maxLevel) {
-              Text("Read-only").tag(BotGrantLevel.read)
-              Text("Read & write").tag(BotGrantLevel.write)
-              Text("Read, write & commands").tag(BotGrantLevel.commands)
-              if maxLevel == .full { Text("Full access").tag(BotGrantLevel.full) }
-            }
-            Picker("Run in", selection: $selectedProjectPath) {
-              Text("Bot workspace (default)").tag("")
-              ForEach(grantedProjects, id: \.path) { proj in
-                Text(verbatim: proj.name).tag(proj.path)
-              }
-            }
+            webhookLevelRow($maxLevel)
+            webhookPlaceRow($selectedProjectPath, projects: grantedProjects.map { ($0.path, $0.name) })
             TextField("Callback URL (optional)", text: $callbackUrl)
               .textInputAutocapitalization(.never)
               .autocorrectionDisabled()
@@ -494,11 +480,7 @@ struct BotNewWebhookDrawer: View {
             .lineLimit(3...6)
         }
         Section("Authentication") {
-          Picker("Authentication", selection: $authMode) {
-            ForEach(BotWebhookAuthMode.allCases, id: \.self) { mode in
-              Text(verbatim: BotV2Labels.webhookAuthModeTitle(mode)).tag(mode)
-            }
-          }
+          webhookAuthRow($authMode)
           Text(verbatim: BotV2Labels.webhookAuthModeDescription(authMode))
             .font(Typography.scaled(12, relativeTo: .caption))
             .foregroundStyle(Palette.ink3)
@@ -537,17 +519,8 @@ struct BotNewWebhookDrawer: View {
           }
         }
         Section("Scope & safety") {
-          Picker("Max level", selection: $maxLevel) {
-            Text("Read-only").tag(BotGrantLevel.read)
-            Text("Read & write").tag(BotGrantLevel.write)
-            Text("Read, write & commands").tag(BotGrantLevel.commands)
-          }
-          Picker("Run in", selection: $selectedProjectPath) {
-            Text("Bot workspace (default)").tag("")
-            ForEach(grantedProjects, id: \.path) { proj in
-              Text(verbatim: proj.name).tag(proj.path)
-            }
-          }
+          webhookLevelRow($maxLevel)
+          webhookPlaceRow($selectedProjectPath, projects: grantedProjects.map { ($0.path, $0.name) })
           TextField("Callback URL (optional)", text: $callbackUrl)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
@@ -715,5 +688,38 @@ struct BotWebhookSecretDrawer: View {
           "No-auth mode accepts requests to this URL without verification. Save the secret below only if you verify callback responses."
       )
     }
+  }
+}
+
+// MARK: - The choices of a webhook
+
+@MainActor private func webhookAuthRow(_ mode: Binding<BotWebhookAuthMode>) -> BotChoiceRow {
+  BotChoiceRow(title: Text("Authentication"), value: BotV2Labels.webhookAuthModeTitle(mode.wrappedValue)) {
+    BotWebhookAuthMode.allCases.map { one in
+      .row(BotV2Labels.webhookAuthModeTitle(one), on: mode.wrappedValue == one) { mode.wrappedValue = one }
+    }
+  }
+}
+
+/// Full access is only shown where it is set already; a call from outside is not given it here.
+@MainActor private func webhookLevelRow(_ level: Binding<BotGrantLevel>) -> BotChoiceRow {
+  BotChoiceRow(title: Text("Max level"), value: BotV2Labels.grantLevelTitle(level.wrappedValue)) {
+    BotGrantLevel.allCases.filter { $0 != .full || level.wrappedValue == .full }.map { one in
+      .row(BotV2Labels.grantLevelTitle(one), on: level.wrappedValue == one) { level.wrappedValue = one }
+    }
+  }
+}
+
+@MainActor private func webhookPlaceRow(
+  _ path: Binding<String>, projects: [(path: String, name: String)]
+) -> BotChoiceRow {
+  let own = String(localized: "Bot workspace (default)")
+  return BotChoiceRow(
+    title: Text("Run in"), value: projects.first { $0.path == path.wrappedValue }?.name ?? own
+  ) {
+    [.row(own, icon: .home, on: path.wrappedValue.isEmpty) { path.wrappedValue = "" }]
+      + projects.map { project in
+        .row(project.name, icon: .folder, on: path.wrappedValue == project.path) { path.wrappedValue = project.path }
+      }
   }
 }
