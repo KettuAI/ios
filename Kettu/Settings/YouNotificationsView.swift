@@ -94,7 +94,7 @@ struct YouNotificationsView: View {
               title: Text("Show on Dynamic Island"),
               note: notifications.liveActivityProgress
                 ? Text("Approvals, running progress, finished turns and limits")
-                : Text("Only waiting requests and errors"),
+                : Text("Requests, errors, finished turns and what you follow"),
               icon: .sliders)
           }
           .pickerStyle(.menu)
