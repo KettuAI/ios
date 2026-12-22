@@ -110,9 +110,8 @@ enum AppRoute: Hashable {
   case routineRun(RoutineRunRef)
   /// A single routine's page pushed directly from a session entry.
   case routine(hostId: String, routineId: String)
-  case usage(hostId: String?)
-  /// One account's plan limits: an agent, or an OpenCode provider as `agentId:providerId`.
-  case planLimits(hostId: String, card: String)
+  /// Usage of every computer, or of one and an agent's account on it.
+  case usage(hostId: String?, agent: String? = nil)
   /// A host's Marketplace, open on a tab.
   case marketplace(hostId: String, tab: MarketTab)
   /// A plugin's single home page in a host's Marketplace.
@@ -413,9 +412,7 @@ struct RouteView: View {
       if let host = app.host(ref.hostId) { RoutineRunScreen(ref: ref, host: host) }
     case .routine(let hostId, let routineId):
       if let host = app.host(hostId) { RoutineRouteView(host: host, routineId: routineId) }
-    case .usage(let hostId): UsageView(hostId: hostId, pushed: true)
-    case .planLimits(let hostId, let card):
-      if let host = app.host(hostId) { UsageAccountPage(host: host, cardId: card) }
+    case .usage(let hostId, let agent): UsageView(hostId: hostId, agent: agent)
     case .marketplace(let hostId, let tab): MarketplaceView(hostId: hostId, tab: tab)
     case .plugin(let hostId, let pluginId):
       if let host = app.host(hostId) { PluginRouteView(host: host, pluginId: pluginId) }

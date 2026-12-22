@@ -453,6 +453,23 @@ public struct PlanLimit: Codable, Hashable, Sendable {
   /// The models a group window counts, by the names the agent reports; nil for whole-plan windows
   /// or older hosts that do not send it.
   public var models: [String]?
+  /// What the window counts when it is money, credits or requests rather than a share of the plan.
+  public var amount: Amount?
+  /// The window is used up and extra usage or credits let requests through.
+  public var extraUsage: Bool?
+
+  public struct Amount: Codable, Hashable, Sendable {
+    public var used: Double
+    public var total: Double
+    /// A currency code, or what is counted, such as credits.
+    public var unit: String
+
+    public init(used: Double, total: Double, unit: String) {
+      self.used = used
+      self.total = total
+      self.unit = unit
+    }
+  }
 
   public init(
     window: String,
@@ -461,7 +478,9 @@ public struct PlanLimit: Codable, Hashable, Sendable {
     resetsAt: Double?,
     state: State,
     observedAt: Double,
-    models: [String]? = nil
+    models: [String]? = nil,
+    amount: Amount? = nil,
+    extraUsage: Bool? = nil
   ) {
     self.window = window
     self.label = label
@@ -470,6 +489,8 @@ public struct PlanLimit: Codable, Hashable, Sendable {
     self.state = state
     self.observedAt = observedAt
     self.models = models
+    self.amount = amount
+    self.extraUsage = extraUsage
   }
 }
 
@@ -703,6 +724,8 @@ public struct AgentStatus: Codable, Hashable, Sendable, Identifiable {
   public var resets: PlanResets?
   /// Why the last read of the reset credits fell short: `sign-in-expired`, `details` or `failed`.
   public var resetsError: String?
+  /// Why the last read of the plan limits failed; the limits stay as they were last read.
+  public var limitsError: String?
   /// The harness's program as its page names it, and whether Kettu looks for the user's own on
   /// PATH first; nil for a harness that runs none of its own, and from hosts before 0.1.16.
   public var program: Program?

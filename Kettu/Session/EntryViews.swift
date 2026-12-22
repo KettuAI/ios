@@ -923,7 +923,7 @@ struct NoticeCard: View {
       .sensoryFeedback(.selection, trigger: copied)
       if entry.cause == "out_of_credit" {
         Button {
-          app.open(.usage(hostId: model.host.id))
+          app.open(.usage(hostId: model.host.id, agent: model.summary?.agentId))
         } label: {
           Label("View usage", image: .usage)
         }

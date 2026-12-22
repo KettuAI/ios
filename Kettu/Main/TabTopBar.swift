@@ -77,6 +77,7 @@ struct UsageAndSearch: View {
         app.open(.usage(hostId: nil))
       } label: {
         UsageRing()
+          .task(id: app.hosts.count { $0.state.isConnected }) { await QuotaSources.shared.readForRing(app.hosts) }
           .padding(.leading, 14).padding(.trailing, 6).frame(minWidth: 44, minHeight: 44)
           .contentShape(Rectangle())
       }
@@ -100,7 +101,8 @@ struct UsageRing: View {
 
   var body: some View {
     let hosts = app.hostFilter.flatMap(app.host).map { [$0] } ?? app.hosts
-    let used = hosts.flatMap(\.agents).flatMap(\.limits)
+    // With the API providers and plugins that Usage was told to count here.
+    let used = (hosts.flatMap(\.agents).flatMap(\.limits) + QuotaSources.shared.ringLimits(hosts))
       .tightest(now: Date.now.timeIntervalSince1970 * 1000)?.percent
     if let used {
       HStack(spacing: 5) {
