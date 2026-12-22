@@ -188,3 +188,42 @@ struct HostPathPage: View {
       || text.hasPrefix("\\\\")
   }
 }
+
+extension HostPathPage {
+  /// Where the host puts sessions' worktrees, one setting for every project.
+  static func worktreeLocation(host: HostModel, root: String?) -> HostPathPage {
+    let reset: HostPathPage.ResetAction? =
+      root == nil
+      ? nil
+      : HostPathPage.ResetAction(
+        label: String(localized: "Next to each project"),
+        run: { try await host.admin.update(HostSettingsPatch().worktreeRoot(nil)) }
+      )
+    return HostPathPage(
+      host: host, title: String(localized: "Worktree location"), kind: .folder, initial: root ?? "",
+      note: String(
+        localized: "Where new worktrees of sessions go on \(host.displayName). Folders complete from it as you type."),
+      reset: reset
+    ) { path in
+      try await host.admin.update(HostSettingsPatch().worktreeRoot(path))
+    }
+  }
+
+  /// The program a computer's terminals run.
+  static func shell(host: HostModel, path: String?) -> HostPathPage {
+    let reset: HostPathPage.ResetAction? =
+      path == nil
+      ? nil
+      : HostPathPage.ResetAction(
+        label: String(localized: "Use the default shell"),
+        run: { try await host.admin.update(HostSettingsPatch().defaultShell()) }
+      )
+    return HostPathPage(
+      host: host, title: String(localized: "Shell"), kind: .program, initial: path ?? "",
+      note: String(localized: "Type a path on \(host.displayName); folders complete from it as you type."),
+      reset: reset
+    ) { path in
+      try await host.admin.setShellPath(path)
+    }
+  }
+}

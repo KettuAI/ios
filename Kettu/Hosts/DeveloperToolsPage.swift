@@ -1,8 +1,7 @@
 import KettuKit
 import SwiftUI
 
-/// The programs agents work with on a computer: Git and GitHub, where worktrees go, the shell,
-/// and what new sessions there start with.
+/// The programs agents work with on a computer: Git and GitHub, where worktrees go and the shell.
 struct DeveloperToolsPage: View {
   let host: HostModel
   @State private var tools: GitTools?
@@ -50,17 +49,6 @@ struct DeveloperToolsPage: View {
           }
         } header: {
           Text("Terminal")
-        }
-        Section {
-          NavigationLink {
-            GeneralSettingsPage(host: host)
-          } label: {
-            LabeledContent {
-              if let agent = settings.general.defaultAgent { Text(verbatim: host.agentName(agent)).lineLimit(1) }
-            } label: {
-              Text("New sessions")
-            }
-          }
         }
       } else {
         Section { LoadingRow(host: host) }
@@ -138,44 +126,5 @@ struct DeveloperToolsPage: View {
     if gh.state == .notInstalled { return String(localized: "Not installed") }
     let account = gh.account.map { String(localized: "Signed in as \($0)") }
     return [gh.version, gh.state == .ready ? account : nil].compactMap { $0 }.joined(separator: " · ")
-  }
-}
-
-extension HostPathPage {
-  /// Where the host puts sessions' worktrees, one setting for every project.
-  static func worktreeLocation(host: HostModel, root: String?) -> HostPathPage {
-    let reset: HostPathPage.ResetAction? =
-      root == nil
-      ? nil
-      : HostPathPage.ResetAction(
-        label: String(localized: "Next to each project"),
-        run: { try await host.admin.update(HostSettingsPatch().worktreeRoot(nil)) }
-      )
-    return HostPathPage(
-      host: host, title: String(localized: "Worktree location"), kind: .folder, initial: root ?? "",
-      note: String(
-        localized: "Where new worktrees of sessions go on \(host.displayName). Folders complete from it as you type."),
-      reset: reset
-    ) { path in
-      try await host.admin.update(HostSettingsPatch().worktreeRoot(path))
-    }
-  }
-
-  /// The program a computer's terminals run.
-  static func shell(host: HostModel, path: String?) -> HostPathPage {
-    let reset: HostPathPage.ResetAction? =
-      path == nil
-      ? nil
-      : HostPathPage.ResetAction(
-        label: String(localized: "Use the default shell"),
-        run: { try await host.admin.update(HostSettingsPatch().defaultShell()) }
-      )
-    return HostPathPage(
-      host: host, title: String(localized: "Shell"), kind: .program, initial: path ?? "",
-      note: String(localized: "Type a path on \(host.displayName); folders complete from it as you type."),
-      reset: reset
-    ) { path in
-      try await host.admin.setShellPath(path)
-    }
   }
 }
