@@ -77,17 +77,15 @@ private struct PairsComputers: ViewModifier {
         }
       #endif
     }
-      .sheet(item: $discovery.pairing, onDismiss: reread) { host in
+      .drawer(item: $discovery.pairing) { host in
         AccountPairSheet(host: host) { failure in
           if let failure {
             discovery.problem = AccountPairingAlert(
               name: host.name, failure: failure, ownRelayOrigin: host.ownRelayOrigin)
           }
         }
-        .presentationDetents([.height(420), .large])
-        .presentationDragIndicator(.visible)
-        .presentationBackground(Palette.card)
       }
+      .onChange(of: discovery.pairing == nil) { _, closed in if closed { reread() } }
       .sheet(item: $discovery.group, onDismiss: reread) { GroupPairSheet(model: $0) }
       .accountPairingAlert($discovery.problem) { alert in
         Task {
@@ -181,7 +179,7 @@ struct AllComputersSections: View {
           TimelineView(.periodic(from: .now, by: 60)) { context in
             let limits = hosts.flatMap { host in host.setUpAgents.flatMap { host.planLimits(of: $0) } }
             if let window = limits.tightest(now: context.date.timeIntervalSince1970 * 1000) {
-              LimitFigure(window: window, mode: displayMode)
+              ComputerLimitFigure(window: window, mode: displayMode)
             }
           }
         } label: {
@@ -280,8 +278,8 @@ private struct ComputerOverviewRow: View {
           .padding(.top, 7)
         }
       }
+      .frame(maxWidth: .infinity, alignment: .leading)
       .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-      Spacer(minLength: 0)
       if !away { counts }
       Image(icon: .chevronRight).font(Typography.icon(14, .semibold)).foregroundStyle(Palette.faint)
     }
@@ -292,7 +290,7 @@ private struct ComputerOverviewRow: View {
 
   private var route: String {
     if host.wasRemoved { return String(localized: "Removed this \(UIDevice.current.model)") }
-    if host.isAway { return host.offlineSince }
+    if host.isAway { return host.offlineWords }
     return host.signal == .online ? host.reachName(app) ?? String(localized: "Online") : host.reachSentence(app)
   }
 

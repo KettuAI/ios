@@ -19958,6 +19958,16 @@
         }
       }
     },
+    "Computer offline": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑离线"
+          }
+        }
+      }
+    },
     "Computer settings": {
       "localizations": {
         "zh-Hans": {
@@ -21506,6 +21516,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "复制报错"
+          }
+        }
+      }
+    },
+    "Copy ID": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制 ID"
           }
         }
       }
@@ -33986,6 +34006,16 @@
         }
       }
     },
+    "Interrupted by restart": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "因重启中断"
+          }
+        }
+      }
+    },
     "Invalid JSON": {
       "localizations": {
         "zh-Hans": {
@@ -43830,6 +43860,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "检查后才知道"
+          }
+        }
+      }
+    },
+    "not listed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不在列表中"
           }
         }
       }
@@ -62788,6 +62828,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "同时进行的步骤"
+          }
+        }
+      }
+    },
+    "Still running in background": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后台还在运行"
           }
         }
       }

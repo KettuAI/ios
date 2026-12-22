@@ -2,7 +2,7 @@ import KettuKit
 import SwiftUI
 
 /// One artifact as a library card (`.art`): the title, a line with its agent's mark, its kind and
-/// version and when, ending with a lock or a globe while it is shared, then a panel where its page
+/// when, ending with a lock or a globe while it is shared, then a panel where its page
 /// lies as a sheet over a glow in the kind's color. One an agent is writing now carries a Writing tag.
 struct ArtifactCard: View {
   let host: HostModel
@@ -11,8 +11,6 @@ struct ArtifactCard: View {
   var access: ShareAccess?
   /// When the line says, where it is not the latest version's: when it was opened here.
   var time: Double?
-  /// The computer it is on, named where several are shown together.
-  var hostName: String?
   /// A tag on its panel, such as This session in a session's panel; Writing wins over it.
   var tag: LocalizedStringResource?
   /// 是否处于批量多选模式。
@@ -34,13 +32,9 @@ struct ArtifactCard: View {
         .padding(.trailing, selecting && selectable ? 26 : 0)
       HStack(spacing: 5) {
         if let agentId { AgentMark(agentId, size: 13) }
-        Text(verbatim: "\(artifact.kind.shortName) · v\(artifact.version)")
+        Text(verbatim: artifact.kind.shortName)
         Text(verbatim: "·").foregroundStyle(Palette.faint)
         Text(verbatim: ArtifactTime.card(time ?? artifact.updatedAt))
-        if let hostName {
-          Text(verbatim: "·").foregroundStyle(Palette.faint)
-          Text(verbatim: hostName)
-        }
         Spacer(minLength: 0)
         switch access {
         case .code: Image(icon: .lock).font(Typography.icon(13))
@@ -84,7 +78,6 @@ struct ArtifactCard: View {
     } else if let tag {
       parts.insert(String(localized: tag), at: 0)
     }
-    if let hostName { parts.append(hostName) }
     if let access { parts.append(String(localized: "shared \(access.word)")) }
     return parts.joined(separator: ", ")
   }

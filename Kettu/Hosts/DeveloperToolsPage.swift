@@ -1,130 +1,247 @@
 import KettuKit
 import SwiftUI
 
-/// The programs agents work with on a computer: Git and GitHub, where worktrees go and the shell.
+/// The tools agents build with on a computer: Git and GitHub's CLI, where new sessions start, when
+/// AutoFix stops, and the terminal.
 struct DeveloperToolsPage: View {
   let host: HostModel
+  @AppStorage(TerminalTextSize.key) private var textSize = TerminalTextSize.regular
   @State private var tools: GitTools?
   @State private var toolsError: String?
+  @State private var failure: String?
 
   private var admin: HostAdminModel { host.admin }
 
   var body: some View {
     Form {
       if let settings = admin.settings {
-        Section {
-          gitRow
-          ghRow
-          HostSettingSwitch(
-            host: host, title: String(localized: "Fetch in the background"),
-            detail: String(localized: "Every 5 minutes, so ahead and behind stay current."),
-            value: settings.git.backgroundFetch
-          ) { HostSettingsPatch().backgroundFetch($0) }
-          NavigationLink {
-            HostPathPage.worktreeLocation(host: host, root: settings.git.worktreeRoot)
-          } label: {
-            LabeledContent {
-              Text(verbatim: settings.git.worktreeRoot ?? String(localized: "Next to each project")).lineLimit(1)
-                .truncationMode(.head)
-            } label: {
-              Text("Worktree location")
-            }
-          }
-        } header: {
-          Text("Git")
-        } footer: {
-          FormFootnoteMark {
-            Text("Pull requests and their checks come through gh. Sign in to gh on \(host.displayName).")
-          }
-        }
-        Section {
-          NavigationLink {
-            HostPathPage.shell(host: host, path: settings.terminal.shellPath)
-          } label: {
-            LabeledContent {
-              Text(verbatim: shellName(settings.terminal.shellPath)).lineLimit(1)
-            } label: {
-              Text("Shell")
-            }
-          }
-        } header: {
-          Text("Terminal")
-        }
+        git(settings)
+        sessions(settings)
+        if let failures = settings.git.autoFixMaxFailures { pullRequests(failures) }
+        terminal(settings)
       } else {
         Section { LoadingRow(host: host) }
       }
     }
+    .disabled(admin.settings != nil && !host.state.isConnected)
     .formPage(Text("Developer tools"), computer: host)
-    .task {
-      do { tools = try await host.client.gitTools() } catch { toolsError = error.localizedDescription }
+    .failureAlert($failure)
+    .refreshable { await read() }
+    .task(id: host.state.isConnected) {
+      admin.start()
+      await read()
     }
   }
 
-  /// The shell's program name, or Default for the system's own.
-  private func shellName(_ path: String?) -> String {
-    guard let path else { return String(localized: "Default") }
-    return path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? path
+  private func read() async {
+    guard host.state.isConnected else { return }
+    do {
+      tools = try await host.client.gitTools()
+      toolsError = nil
+    } catch is CancellationError {
+      return
+    } catch {
+      toolsError = error.localizedDescription
+    }
   }
 
-  private var gitRow: some View {
-    LabeledContent {
-      if let tools {
-        Text(tools.git.found ? "Found" : "Not found on PATH")
-          .foregroundStyle(tools.git.found ? Palette.ok : Palette.danger)
-      } else {
-        toolsState
+  private func update(_ patch: HostSettingsPatch) {
+    Task {
+      do { try await admin.update(patch) } catch { failure = error.localizedDescription }
+    }
+  }
+
+  // MARK: Git
+
+  private func git(_ settings: HostSettings) -> some View {
+    Section {
+      SetRow(Text("Git"), note: gitLine, lead: .icon(.branch)) {
+        state(tools.map { $0.git.found ? .ready : .missing })
       }
-    } label: {
-      Label {
-        VStack(alignment: .leading, spacing: 1) {
-          Text("Git")
-          Text(verbatim: tools?.git.version ?? String(localized: "Branch, changes and commits in the top bar."))
-            .font(Typography.facts).foregroundStyle(Palette.ink3)
+      SetRow(Text("GitHub CLI"), note: ghLine, lead: .icon(.github), noteLines: nil) {
+        state(
+          tools.map { tools in
+            switch tools.gh.state {
+            case .ready: .ready
+            case .signedOut: .signedOut
+            case .notInstalled: .missing
+            }
+          })
+      }
+      SetSwitch(
+        Text("Fetch in the background"), note: Text("Every 5 minutes"), lead: .icon(.refresh),
+        on: Binding(get: { settings.git.backgroundFetch }, set: { update(.init().backgroundFetch($0)) }))
+    } header: {
+      Text("Git")
+    }
+  }
+
+  private enum ToolState { case ready, signedOut, missing }
+
+  @ViewBuilder private func state(_ state: ToolState?) -> some View {
+    switch state {
+    case .ready: mark(Text("Ready"), tone: Palette.ok)
+    case .signedOut: mark(Text("Not signed in"), tone: Palette.warning)
+    case .missing: mark(Text("Not found"), tone: Palette.dangerStrong)
+    case nil:
+      if toolsError == nil, host.state.isConnected { ProgressView().controlSize(.small) }
+    }
+  }
+
+  private func mark(_ text: Text, tone: Color) -> some View {
+    HStack(spacing: 6) {
+      Circle().fill(tone).frame(width: 7, height: 7)
+      text
+    }
+  }
+
+  private var gitLine: Text? {
+    if let toolsError { return Text(verbatim: toolsError) }
+    guard let git = tools?.git else { return nil }
+    return git.found ? git.version.map { Text(verbatim: $0) } : Text("Install it on \(host.displayName)")
+  }
+
+  private var ghLine: Text? {
+    guard let gh = tools?.gh else { return nil }
+    switch gh.state {
+    case .ready: return gh.account.map { Text("Signed in as \($0)") } ?? gh.version.map { Text(verbatim: $0) }
+    case .signedOut:
+      return Text("Run \(Text(verbatim: "gh auth login").font(Typography.mono(12.5, relativeTo: .footnote))) there")
+    case .notInstalled: return Text("Pull requests and their checks come through it")
+    }
+  }
+
+  // MARK: New sessions
+
+  private func sessions(_ settings: HostSettings) -> some View {
+    Section {
+      if let start = settings.git.newSessionWorkspace {
+        SetMenu(Text("Start in"), lead: .icon(.folder), value: Self.name(start)) {
+          HostSettings.Git.workspaces.map { mode in
+            .row(Self.text(mode), icon: Self.icon(mode), on: mode == start) {
+              update(.init().newSessionWorkspace(mode))
+            }
+          }
         }
-      } icon: {
-        Image(icon: .branch)
       }
+      NavigationLink {
+        HostPathPage.worktreeLocation(host: host, root: settings.git.worktreeRoot)
+      } label: {
+        SetRow(
+          Text("Worktrees go in"), lead: .icon(.folderOpen),
+          value: settings.git.worktreeRoot.map { Text(verbatim: NewSessionView.shortPath($0)) }
+            ?? Text("Next to each project"),
+          monoValue: settings.git.worktreeRoot != nil)
+      }
+    } header: {
+      Text("New sessions")
     }
   }
 
-  private var ghRow: some View {
-    LabeledContent {
-      if let gh = tools?.gh {
-        switch gh.state {
-        case .ready: Text("Ready").foregroundStyle(Palette.ok)
-        case .signedOut: Text("Not signed in").foregroundStyle(.secondary)
-        case .notInstalled: EmptyView()
+  private static func text(_ mode: String) -> String {
+    switch mode {
+    case "worktree": String(localized: "New worktree")
+    case "remember": String(localized: "As last time")
+    default: String(localized: "The project's folder")
+    }
+  }
+
+  private static func name(_ mode: String) -> Text { Text(verbatim: text(mode)) }
+
+  private static func icon(_ mode: String) -> ImageResource {
+    switch mode {
+    case "worktree": .gitFork
+    case "remember": .history
+    default: .folder
+    }
+  }
+
+  // MARK: Pull requests
+
+  private func pullRequests(_ failures: Int) -> some View {
+    Section {
+      SetMenu(Text("Stop AutoFix after"), lead: .icon(.repeat), value: Text("^[\(failures) failure](inflect: true)")) {
+        [1, 2, 3, 5, 10, 20].map { count in
+          .row(String(localized: "^[\(count) failure](inflect: true)"), on: count == failures) {
+            update(.init().autoFixMaxFailures(count))
+          }
         }
-      } else {
-        toolsState
       }
-    } label: {
-      Label {
-        VStack(alignment: .leading, spacing: 1) {
-          Text("GitHub CLI")
-          Text(verbatim: ghLine).font(Typography.facts).foregroundStyle(Palette.ink3)
+    } header: {
+      Text("Pull requests")
+    }
+  }
+
+  // MARK: Terminal
+
+  private func terminal(_ settings: HostSettings) -> some View {
+    Section {
+      NavigationLink {
+        shellPage(settings.terminal.shellPath)
+      } label: {
+        SetRow(
+          Text("Shell"), lead: .icon(.terminal),
+          value: settings.terminal.shellPath.map { path in
+            Text(verbatim: path.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last.map(String.init) ?? path)
+          } ?? Text("Default"))
+      }
+      SetMenu(
+        Text("Text size on this \(UIDevice.current.model)"), lead: .icon(.font),
+        value: Text(textSize, format: .number)
+      ) {
+        TerminalTextSize.all.map { size in
+          .row(size.formatted(), on: size == textSize) { textSize = size }
         }
-      } icon: {
-        Image(icon: .code)
       }
+    } header: {
+      Text("Terminal")
     }
   }
 
-  @ViewBuilder private var toolsState: some View {
-    if toolsError != nil {
-      Image(icon: .alertCircle).foregroundStyle(Palette.dangerStrong)
-    } else {
-      DotMatrix(phase: .think, size: 14, tint: Palette.ink3)
+  private func shellPage(_ path: String?) -> some View {
+    HostPathPage(
+      host: host, title: String(localized: "Shell"), kind: .program, initial: path ?? "",
+      note: String(localized: "Type a path on \(host.displayName); folders complete from it as you type."),
+      reset: path == nil
+        ? nil
+        : HostPathPage.ResetAction(
+          label: String(localized: "Use the default shell"),
+          run: { try await admin.update(HostSettingsPatch().defaultShell()) })
+    ) { path in
+      try await admin.setShellPath(path)
     }
   }
+}
 
-  /// "2.83.0 · Signed in as octocat", or what gh is for while it is not read or not installed.
-  private var ghLine: String {
-    guard let gh = tools?.gh else {
-      return toolsError ?? String(localized: "Pull requests and their checks, through gh.")
+/// How big terminals write on this device, before its own text size scales it.
+enum TerminalTextSize {
+  static let key = "terminal.textSize"
+  static let regular = 12
+  static let all = [10, 11, 12, 13, 14, 16, 18]
+
+  static var current: CGFloat {
+    let size = UserDefaults.standard.integer(forKey: key)
+    return CGFloat(all.contains(size) ? size : regular)
+  }
+}
+
+extension HostPathPage {
+  /// Where the host puts sessions' worktrees, one setting for every project.
+  static func worktreeLocation(host: HostModel, root: String?) -> HostPathPage {
+    let reset: HostPathPage.ResetAction? =
+      root == nil
+      ? nil
+      : HostPathPage.ResetAction(
+        label: String(localized: "Next to each project"),
+        run: { try await host.admin.update(HostSettingsPatch().worktreeRoot(nil)) }
+      )
+    return HostPathPage(
+      host: host, title: String(localized: "Worktree location"), kind: .folder, initial: root ?? "",
+      note: String(
+        localized: "Where new worktrees of sessions go on \(host.displayName). Folders complete from it as you type."),
+      reset: reset
+    ) { path in
+      try await host.admin.update(HostSettingsPatch().worktreeRoot(path))
     }
-    if gh.state == .notInstalled { return String(localized: "Not installed") }
-    let account = gh.account.map { String(localized: "Signed in as \($0)") }
-    return [gh.version, gh.state == .ready ? account : nil].compactMap { $0 }.joined(separator: " · ")
   }
 }

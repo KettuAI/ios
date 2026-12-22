@@ -45,8 +45,13 @@ enum HostPage: Hashable {
   case memory
   case cloudSync
   case notifications
+  /// Kettu's own commands, the owner's and the plugins'.
+  case commands
+  /// Instructions a session can start with.
   case roles
+  /// What agents may do without asking, and what the system lets Kettu do.
   case permissions
+  /// Git, GitHub, worktrees and the terminal.
   case developerTools
   case storage
   /// Sessions the agents kept outside Kettu, to bring in.
@@ -87,6 +92,7 @@ struct HostManagePage: View {
     case .memory: HostMemoryPage(host: host)
     case .cloudSync: HostSyncPage(host: host)
     case .notifications: HostNotificationsSettingsPage(host: host)
+    case .commands: HostCommandsPage(host: host)
     case .roles: RolesPage(host: host)
     case .permissions: PermissionsPage(host: host)
     case .developerTools: DeveloperToolsPage(host: host)
@@ -116,13 +122,6 @@ extension HostModel {
 extension AgentStatus {
   /// Turned off in the host's settings: it never starts, and keeps everything.
   var isOff: Bool { disabled == true }
-}
-
-/// Token counts as the Hosts pages write them: 312M, 18.2M, 940K.
-enum UsageText {
-  static func tokens(_ count: Int) -> String {
-    count.formatted(.number.notation(.compactName).precision(.significantDigits(1...3)))
-  }
 }
 
 /// A short dialog that names what a change costs and asks first.
@@ -212,26 +211,6 @@ enum SystemText {
 enum Inflected {
   static func text(_ resource: LocalizedStringResource) -> String {
     String(AttributedString(localized: resource.shown).characters)
-  }
-}
-
-extension HostModel {
-  /// "Online · 2 running", "Offline · 10:42" or "Connecting…".
-  var cardStatus: String {
-    if let closing, state != .connected { return closing.notice }
-    switch state {
-    case .connected:
-      let running = visibleSessions.count { $0.status.isRunning }
-      return running == 0 ? String(localized: "Online") : String(localized: "Online · \(running) running")
-    case .hostOffline(let since?):
-      return String(localized: "Offline · \(since.formatted(date: .omitted, time: .shortened))")
-    case .unreachable:
-      // Too long for the card; the host's page says it can't be reached.
-      guard let cachedAt else { return String(localized: "Offline") }
-      return String(localized: "Offline · \(cachedAt.formatted(date: .omitted, time: .shortened))")
-    default:
-      return state.label
-    }
   }
 }
 

@@ -2,8 +2,8 @@ import KettuKit
 import SwiftUI
 import UIKit
 
-/// Searchable Outline sheet opened from the session title menu (`g3-session/outline.html`):
-/// numbered user messages with timestamps, live search filter, tap to jump, long-press to copy prompt.
+/// The session's own messages from top to bottom, each a tap away; typing narrows them and a long
+/// press copies one.
 struct SessionOutlineSheet: View {
   let rows: [OutlineRow]
   let currentEntryId: String?
@@ -11,7 +11,8 @@ struct SessionOutlineSheet: View {
   let jump: (OutlineRow) -> Void
   let copiedPrompt: () -> Void
 
-  @Environment(\.dismiss) private var dismiss
+  @Environment(\.putAway) private var putAway
+  @Environment(\.drawerPulledUp) private var pulledUp
   @State private var query = ""
 
   private var indexedRows: [(number: Int, row: OutlineRow)] {
@@ -27,7 +28,7 @@ struct SessionOutlineSheet: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      header
+      DrawerHead(title: Text("Outline"), note: Text("\(rows.count) messages"))
       searchField
         .padding(.horizontal, 16)
         .padding(.bottom, 10)
@@ -48,57 +49,19 @@ struct SessionOutlineSheet: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         ScrollView {
-          VStack(spacing: 0) {
-            VStack(spacing: 0) {
-              ForEach(Array(indexedRows.enumerated()), id: \.element.row.id) { offset, item in
-                if offset > 0 {
-                  Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 42)
-                }
-                outlineRow(number: item.number, row: item.row)
-              }
+          DrawerCard {
+            ForEach(Array(indexedRows.enumerated()), id: \.element.row.id) { offset, item in
+              if offset > 0 { DrawerLine(inset: 42) }
+              outlineRow(number: item.number, row: item.row)
             }
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
-            .padding(.horizontal, 16)
-
-            Text("Tap a message to jump to it. Hold one to copy the prompt.")
-              .font(Typography.scaled(12.5, relativeTo: .caption))
-              .foregroundStyle(Palette.ink3)
-              .padding(.horizontal, 22)
-              .padding(.top, 10)
-              .padding(.bottom, 20)
-              .frame(maxWidth: .infinity, alignment: .leading)
           }
+          .padding(.bottom, 20)
         }
+        .scrollDisabled(!pulledUp)
         .scrollDismissesKeyboard(.interactively)
       }
     }
-    .background(Palette.app)
-    .presentationDetents([.medium, .large])
-    .presentationDragIndicator(.visible)
-  }
-
-  private var header: some View {
-    HStack(spacing: 10) {
-      Image(icon: .outline)
-        .font(Typography.icon(20))
-        .foregroundStyle(Palette.ink2)
-      VStack(alignment: .leading, spacing: 1) {
-        Text("Outline")
-          .font(Typography.navTitle)
-          .foregroundStyle(Palette.ink)
-        Text("\(rows.count) messages · yours, top to bottom")
-          .font(Typography.facts)
-          .foregroundStyle(Palette.ink3)
-          .lineLimit(1)
-      }
-      Spacer(minLength: 0)
-      SheetCloseButton()
-    }
-    .padding(.leading, 20)
-    .padding(.trailing, 16)
-    .padding(.top, 18)
-    .padding(.bottom, 12)
+    .drawerHeight(.half(460, tall: 900))
   }
 
   private var searchField: some View {
@@ -132,7 +95,7 @@ struct SessionOutlineSheet: View {
     let active = row.entryId == currentEntryId
     let timestamp = row.at ?? messageTime(row.entryId)
     return Button {
-      dismiss()
+      putAway()
       jump(row)
     } label: {
       HStack(spacing: 10) {

@@ -487,14 +487,6 @@ final class HostAdminModel {
     updateTracker.dismissCompletedUpdate()
   }
 
-  /// 手动刷新一次主机更新状态。
-  func refreshUpdateStatus() async {
-    guard let client, host?.state.isConnected == true else { return }
-    if let latest = try? await client.updateStatus() {
-      updateTracker.apply(status: latest)
-    }
-  }
-
   private static func isExpectedRestartDisconnect(_ error: HostRequestError) -> Bool {
     ["offline", "host_restarted"].contains(error.code)
   }

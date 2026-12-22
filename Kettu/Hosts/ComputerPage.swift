@@ -207,9 +207,9 @@ struct ComputerMeters: View {
   }
 
   private func figure(_ name: Text, value: String?, level: LoadLevel) -> some View {
-    HStack(spacing: 4) {
+    HStack(spacing: 0) {
       name.foregroundStyle(Palette.ink3)
-      Spacer(minLength: 0)
+      Spacer(minLength: 3)
       Text(verbatim: value ?? "–").fontWeight(.semibold).foregroundStyle(level.ink ?? Palette.ink).monospacedDigit()
     }
     .font(Typography.scaled(12.5, relativeTo: .caption))
@@ -285,7 +285,7 @@ private struct ComputerAwayCard: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 7) {
         ConnectionMark(signal: host.signal, size: 7)
-        Text(verbatim: host.offlineSince)
+        Text(verbatim: host.offlineWords)
       }
       .font(Typography.scaled(14, relativeTo: .footnote))
       .foregroundStyle(Palette.ink2)
@@ -312,7 +312,7 @@ private struct ComputerAwayCard: View {
 
 extension HostModel {
   /// "Offline since yesterday, 6:12 PM", or only that it is offline.
-  var offlineSince: String {
+  var offlineWords: String {
     lastSeen.map { String(localized: "Offline since \($0)") } ?? String(localized: "Offline")
   }
 }
@@ -372,6 +372,7 @@ struct ComputerSections: View {
     var hostId: String?
     var workflows: Int?
     var allowed: Int?
+    var roles: Int?
   }
 
   private var online: Bool { host.state.isConnected }
@@ -406,11 +407,13 @@ struct ComputerSections: View {
     if facts.hostId != host.id { facts = Facts(hostId: host.id) }
     let client = host.client
     async let workflows = try? client.workflows().count
+    async let roles = try? client.kettuRoles().count
     async let pages = try? client.artifactConsents().count
     async let devices = try? MobileDevicesModel.of(host).client.allowed().count
-    let read = await (workflows, pages, devices)
+    let read = await (workflows, pages, devices, roles)
     guard !Task.isCancelled else { return }
     facts.workflows = read.0
+    facts.roles = read.3
     facts.allowed = read.1 == nil && read.2 == nil ? nil : (read.1 ?? 0) + (read.2 ?? 0)
   }
 
@@ -450,10 +453,13 @@ struct ComputerSections: View {
       if host.isMine {
         row("All agents", .layers, to: .manage(host.id, .agents)) { count(list.count) }
         row("Model providers", .plug, to: .manage(host.id, .providers)) { count(admin.providers?.count) }
-        row("Roles", .users, to: .manage(host.id, .roles)) { count(HostPlugins.of(host).roles.count, zero: false) }
+        row("Roles", .users, to: .manage(host.id, .roles)) { count(facts.roles, zero: false) }
         row("Harnesses", .command, to: .manage(host.id, .harnesses)) {
           let installed = host.harnessStatuses.count { $0.uninstalled != true && $0.canStart }
           if installed > 0 { Text("\(installed) installed") }
+        }
+        row("New sessions", .newSession, to: .hostSettings(host.id)) {
+          if let agent = admin.settings?.general.defaultAgent { Text(verbatim: host.agentName(agent)) }
         }
       }
     } header: {
@@ -478,6 +484,7 @@ struct ComputerSections: View {
           }
         }
       }
+      row("Commands", .command, to: .manage(host.id, .commands)) {}
       row("Workflows", .workflow, to: .marketplace(hostId: host.id, tab: .workflows)) { count(facts.workflows) }
       row("Permissions", .shield, to: .manage(host.id, .permissions)) {
         if let allowed = facts.allowed, allowed > 0 { Text("\(allowed) always allowed") }
@@ -641,7 +648,7 @@ private struct ComputerAgentRow: View {
   private var usage: some View {
     TimelineView(.periodic(from: .now, by: 60)) { context in
       if let window = host.planLimits(of: agent).tightest(now: context.date.timeIntervalSince1970 * 1000) {
-        LimitFigure(window: window, mode: displayMode)
+        ComputerLimitFigure(window: window, mode: displayMode)
       } else if let balance = agent.balances?.first ?? agent.balance {
         Text(balance.amount, format: .currency(code: balance.currency))
           .font(Typography.scaled(15, relativeTo: .subheadline)).foregroundStyle(Palette.ink2).monospacedDigit()
@@ -651,7 +658,7 @@ private struct ComputerAgentRow: View {
 }
 
 /// A limit at a row's end: its short bar and how much of it is used.
-struct LimitFigure: View {
+struct ComputerLimitFigure: View {
   let window: CardWindow
   let mode: PlanLimitDisplayMode
 

@@ -241,7 +241,7 @@ private struct SegmentedItemButtonStyle: ButtonStyle {
 /// - 独立滑动胶囊采用前缘领先拉伸曲线（前缘 155ms / 后缘 225ms），支持按下微缩与水平拖拽切换；
 /// - `glass` 为导航栏/工具条液态玻璃样式，`large` 为大号主选样式；
 /// - 完整尊重系统「减弱动态效果」辅助功能偏好。
-struct Segmented<Value: Hashable>: View {
+struct Segmented<Value: Hashable, Label: View>: View {
   private enum SlideDirection {
     case none, left, right
   }
@@ -251,7 +251,9 @@ struct Segmented<Value: Hashable>: View {
   var small = false
   var glass = false
   var large = false
-  let label: (Value) -> Text
+  /// How many things wait behind an option, on an orange dot after its name.
+  var badge: (Value) -> Int = { _ in 0 }
+  let label: (Value) -> Label
 
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var slotFrames: [Int: CGRect] = [:]
@@ -268,13 +270,14 @@ struct Segmented<Value: Hashable>: View {
 
   init(
     selection: Binding<Value>, options: [Value], small: Bool = false, glass: Bool = false, large: Bool = false,
-    label: @escaping (Value) -> Text
+    badge: @escaping (Value) -> Int = { _ in 0 }, @ViewBuilder label: @escaping (Value) -> Label
   ) {
     _selection = selection
     self.options = options
     self.small = small
     self.glass = glass
     self.large = large
+    self.badge = badge
     self.label = label
   }
 
@@ -322,22 +325,33 @@ struct Segmented<Value: Hashable>: View {
         Button {
           selection = option
         } label: {
-          label(option)
-            .font(Typography.scaled(small ? 13 : large ? 14.5 : 14, .medium, relativeTo: .subheadline))
-            .foregroundStyle(on ? Palette.ink : Palette.ink2)
-            .lineLimit(1)
-            .allowsTightening(true)
-            .minimumScaleFactor(compact ? 0.72 : 0.8)
-            .padding(.horizontal, glass ? 14 : compact ? 4 : 6)
-            .frame(maxWidth: glass ? nil : .infinity, minHeight: small ? 28 : large ? 36 : 32)
-            .background {
-              if !pillReady, on {
-                RoundedRectangle(cornerRadius: inner, style: .continuous)
-                  .fill(Palette.raised)
-                  .shadow(color: .black.opacity(0.1), radius: 1, y: 1)
-              }
+          let waiting = badge(option)
+          HStack(spacing: 6) {
+            label(option)
+              .font(Typography.scaled(small ? 13 : large ? 14.5 : 14, .medium, relativeTo: .subheadline))
+              .foregroundStyle(on ? Palette.ink : Palette.ink2)
+              .lineLimit(1)
+              .allowsTightening(true)
+              .minimumScaleFactor(compact ? 0.72 : 0.8)
+            if waiting > 0 {
+              Text(waiting, format: .number)
+                .font(Typography.scaled(11.5, .semibold, relativeTo: .caption2)).monospacedDigit()
+                .foregroundStyle(.white)
+                .padding(.horizontal, 5)
+                .frame(minWidth: 18, minHeight: 18)
+                .background(Palette.attDot, in: Capsule())
             }
-            .contentShape(Rectangle())
+          }
+          .padding(.horizontal, glass ? 14 : compact ? 4 : 6)
+          .frame(maxWidth: glass ? nil : .infinity, minHeight: small ? 28 : large ? 36 : 32)
+          .background {
+            if !pillReady, on {
+              RoundedRectangle(cornerRadius: inner, style: .continuous)
+                .fill(Palette.raised)
+                .shadow(color: .black.opacity(0.1), radius: 1, y: 1)
+            }
+          }
+          .contentShape(Rectangle())
         }
         .buttonStyle(
           SegmentedItemButtonStyle { pressed in
