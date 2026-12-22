@@ -105773,6 +105773,36 @@
           }
         }
       }
+    },
+    "Updates from a version": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 %@ 更新"
+          }
+        }
+      }
+    },
+    "Updates from a version while sessions run": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 %1$@ 更新 · %2$@"
+          }
+        }
+      }
+    },
+    "Open port tunnels": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 条已打开"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
