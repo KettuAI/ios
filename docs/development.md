@@ -27,6 +27,8 @@ Every screen draws with the same parts, which take the desktop's values; a scree
 
 A Debug build launched with `-KettuGallery YES` (`xcrun simctl launch <simulator> sh.kettu.ios -KettuGallery YES`) opens a page of every part instead of the app, to compare with the design; it is not in a Release build.
 
+`-KettuGallery refs` opens a thread on made-up computers that names sessions and Bot requests, with every status mark; `-KettuRefPage edges`, `sent`, `long`, `live` or `bot` opens the other cases (`Kettu/Session/ReferenceGallery.swift`). On a new simulator add `-localNetworkNoteShown YES`, or the computers wait for the first launch's note.
+
 ## Icons
 
 The icons are the desktop's set, Hugeicons, drawn at the desktop's 1.8 stroke and kept as custom SF Symbols in `Kettu/Theme/Icons.xcassets`, so they take a color, follow the text size and work in the extensions too. Draw one with `Image(icon: .name)` (`Kettu/Theme/IconImage.swift`), never `Image(.name)`: it is hidden from VoiceOver, which would otherwise read the asset's name, so a button whose label is only an icon needs `.accessibilityLabel`, and an icon that means something on its own takes `Image(icon: .name, label: Text("…"))`. In a `Label` with a title, `Label("…", image: .name)` is fine; in a system menu, which tints template images with the accent, `Image(icon: .name, tint:)` and `Image(host:tint:)` draw in one fixed color; only what belongs to the system, such as Face ID or the status bar, stays an SF Symbol. To add one, put `"name": "HugeiconsExportName"` in `tools/icons/icons.json` (or `{ "icon": "…", "fill": true }` for a filled one) and write the catalog again from a checkout of the public repository with its dependencies installed:
