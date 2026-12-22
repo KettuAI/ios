@@ -175,6 +175,7 @@ struct UsageBreakdownCard: View {
               : Typography.scaled(14, row.on ? .semibold : .regular, relativeTo: .subheadline)
           )
           .tracking(group == .model ? -0.4 : -0.21)
+          .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
           .truncationMode(group == .project ? .middle : .tail)
       }
       .opacity(chosen && !row.on ? 0.4 : 1)

@@ -166,7 +166,7 @@ struct UsageMeta: View {
   let text: Text
 
   var body: some View {
-    text.font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1).minimumScaleFactor(0.8)
+    text.font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1).minimumScaleFactor(0.65)
   }
 }
 
