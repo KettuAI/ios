@@ -384,7 +384,7 @@ struct SessionScreen: View {
           SessionBackButton(count: waitingElsewhere, action: goBack)
         }
         .kettuSharedBackgroundHidden()
-      } 
+      }
       if !showsVerticalRail {
         ToolbarItem(placement: .principal) {
           if let botHeader {

@@ -55,9 +55,11 @@ struct RoutinesView: View {
         if root {
           TabTitle(Text("Routines")) {
             if canAdd {
-              Button(action: { add(nil) }) { TitlePill(Text("New"), icon: .plus) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("New routine")
+              Button(action: { add(nil) }) {
+                TitlePill(Text(LocalizedStringResource("New routine button", defaultValue: "New")), icon: .plus)
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel("New routine")
             }
           }
           chips

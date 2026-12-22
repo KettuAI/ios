@@ -193,7 +193,8 @@ struct ComputerMeters: View {
         Text("CPU"), value: load.map { LoadText.percent($0.cpu.percent) }, share: load.map { $0.cpu.percent / 100 },
         level: .ok, stacked: stacked)
       meter(
-        Text("Memory"), value: load.map { LoadText.percent($0.memory.percent) },
+        Text(LocalizedStringResource("Computer memory", defaultValue: "Memory")),
+        value: load.map { LoadText.percent($0.memory.percent) },
         share: load.map { $0.memory.percent / 100 }, level: load?.memory.level ?? .ok, stacked: stacked)
       if load == nil || load?.disk != nil {
         meter(

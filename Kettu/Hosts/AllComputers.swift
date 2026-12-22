@@ -271,7 +271,9 @@ private struct ComputerOverviewRow: View {
           ViewThatFits(in: .horizontal) {
             HStack(spacing: 14) {
               meter(Text("CPU"), load.cpu.percent, .ok)
-              meter(Text("Memory"), load.memory.percent, load.memory.level)
+              meter(
+                Text(LocalizedStringResource("Computer memory", defaultValue: "Memory")), load.memory.percent,
+                load.memory.level)
             }
             meter(Text("CPU"), load.cpu.percent, .ok)
           }
