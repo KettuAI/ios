@@ -202,7 +202,8 @@ struct BotChatView: View {
 
   /// 需由底部 `BotWorkApprovalDock` 跨对话承接的待审批项：
   /// 若某项正上报在当前已打开的 Bot 对话中，则交由 `SessionScreen` 原生 `RequestDock` 处理，避免双 Dock 冲突与回闪。
-  /// 旁支对话是用户特意打开来写字的，待审批只在主对话里占用输入框；其他对话由对话按钮上的圆点提示。
+  /// Only the main chat gives its composer up for them: another chat was opened to write in, and the
+  /// dot on the chats button says that something waits.
   private var dockWaitingWorkItems: [WaitingBotWork] {
     guard isDefaultChat else { return [] }
     return waitingWorkItems.filter { item in
