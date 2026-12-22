@@ -19,11 +19,6 @@ struct BotChatView: View {
     var mode: String? = nil
   }
 
-  private enum FirstCard: Equatable {
-    case model
-    case mode
-  }
-
   let host: HostModel
   let botId: String
   var chatId: String = "main"
@@ -55,10 +50,7 @@ struct BotChatView: View {
   @State private var firstSlashPopover = SlashPopoverState()
   @State private var firstCompletedSlash: CompletedSlash?
   @State private var firstPreparedFor: String?
-  @State private var firstCard: FirstCard?
-  @State private var firstComposerArea: CGRect = .zero
-  @State private var firstControlTop: CGFloat = 0
-  @State private var firstSafeTop: CGFloat?
+  @State private var choosingFirstModel = false
   @State private var firstKeyboard = KeyboardInsetObserver()
   @State private var pendingModel: PendingBotModel?
   @State private var showPausedCalls = false
@@ -350,7 +342,6 @@ struct BotChatView: View {
     }
     .onChange(of: resolvedSessionId, initial: true) { _, sid in
       if let sid, !sid.isEmpty {
-        firstCard = nil
         if bot?.chat(id: currentChatId)?.sessionId?.isEmpty == false {
           seenPopulatedChatId = currentChatId
         }
@@ -363,10 +354,10 @@ struct BotChatView: View {
       }
     }
     .onChange(of: host.state.isConnected) { _, isConnected in
-      if !isConnected { firstCard = nil }
+      if !isConnected { choosingFirstModel = false }
     }
     .onChange(of: shouldShowApprovalDock) { _, shown in
-      if shown { firstCard = nil }
+      if shown { choosingFirstModel = false }
     }
     .onChange(of: botId) {
       switchToChat(chatId)
@@ -429,7 +420,6 @@ struct BotChatView: View {
     firstSlashPopover = SlashPopoverState()
     firstCompletedSlash = nil
     pendingModel = nil
-    firstCard = nil
     firstAttachments?.removeAll()
     firstAttachments = DraftAttachments(host: host, kept: false)
     firstKeyboard.reconcileNow()
@@ -739,7 +729,6 @@ struct BotChatView: View {
         BotNavTrailingActions(context: headerCtx)
       }
     }
-    .measureMenuSafeTop($firstSafeTop)
     .task(id: host.id) {
       await HostPlugins.of(host).follow()
     }
@@ -840,7 +829,7 @@ struct BotChatView: View {
   }
 
   private func firstActiveSlash(commands: [SlashCommand]) -> SlashQuery? {
-    guard host.state.isConnected, firstFocused, firstCard == nil, !commands.isEmpty else { return nil }
+    guard host.state.isConnected, firstFocused, !commands.isEmpty else { return nil }
     return SlashQuery.nextPopoverState(
       from: firstSlashPopover,
       text: firstDraft,
@@ -886,7 +875,6 @@ struct BotChatView: View {
   }
 
   private func startFirstCommand() {
-    firstCard = nil
     let (text, at) = SlashQuery.insert(in: firstDraft, at: firstCaret)
     firstCompletedSlash = nil
     firstSlashHighlighted = 0
@@ -935,16 +923,7 @@ struct BotChatView: View {
       )
       .zIndex(1)
     }
-    .coordinateSpace(.named(ComposerCard.space))
-    .onGeometryChange(for: CGRect.self) {
-      $0.frame(in: .global)
-    } action: { frame in
-      if GeometrySafety.rectChangedMeaningfully(from: firstComposerArea, to: frame) {
-        firstComposerArea = frame
-      }
-    }
-    .overlay(alignment: .bottom) { firstCardLayer(bot, header: header) }
-    .keyboardAway(while: firstCard == .model, focused: $firstFocused)
+    .keyboardAway(while: choosingFirstModel, focused: $firstFocused)
   }
 
   private func insertFirstPastedText(_ pasted: String) {
@@ -1057,25 +1036,16 @@ struct BotChatView: View {
           .opacity(connected ? 1 : 0.38)
 
           if let modeOption {
-            Button {
-              toggleFirstCard(.mode, for: bot)
-            } label: {
-              ViewThatFits(in: .horizontal) {
-                ModeChipLabel(mode: modeOption)
-                ModeChipLabel(mode: modeOption, compact: true)
-              }
-            }
-            .buttonStyle(ComposerChipStyle(filled: true, open: firstCard == .mode))
-            .layoutPriority(1)
-            .disabled(!connected)
-            .opacity(connected ? 1 : 0.38)
-            .accessibilityLabel(Text("Mode, \(modeOption.valueName)"))
+            ModeButton(mode: modeOption) { firstModeItems(for: bot, header: header) }
+              .layoutPriority(1)
+              .disabled(!connected)
+              .opacity(connected ? 1 : 0.38)
           }
 
           Spacer(minLength: 0)
 
           Button {
-            toggleFirstCard(.model, for: bot)
+            choosingFirstModel = true
           } label: {
             ModelChipLabel(
               agentId: agentId,
@@ -1084,7 +1054,16 @@ struct BotChatView: View {
               online: connected
             )
           }
-          .buttonStyle(ComposerChipStyle(open: firstCard == .model, inset: 10))
+          .buttonStyle(ComposerChipStyle(open: choosingFirstModel, inset: 10))
+          .drawer(isPresented: $choosingFirstModel) {
+            AgentPanel(
+              host: host, agentId: agentId, options: options,
+              set: { setFirstModelOption($0, value: $1, for: bot) },
+              choose: { picked, values, _ in
+                switchFirstAgent(picked, for: bot)
+                for (id, value) in values { setFirstModelOption(id, value: value, for: bot) }
+              })
+          }
           .layoutPriority(2)
           .disabled(!connected)
           .opacity(connected ? 1 : 0.38)
@@ -1105,146 +1084,25 @@ struct BotChatView: View {
           .opacity(connected ? 1 : 0.38)
           .accessibilityLabel("Send")
         }
-        .onGeometryChange(for: CGFloat?.self) {
-          let frame = $0.frame(in: .named(ComposerCard.space))
-          return GeometrySafety.isValidRect(frame) ? frame.minY : nil
-        } action: { top in
-          guard let top, GeometrySafety.valueChangedMeaningfully(from: firstControlTop, to: top) else { return }
-          firstControlTop = top
-        }
       }
     } row: {
       EmptyView()
     }
   }
 
-  private func firstCardLayer(_ bot: BotView, header: BotChatHeaderContext) -> some View {
-    let bounds = GeometrySafety.overlayVerticalBounds(area: firstComposerArea, controlTop: firstControlTop)
-    let above = bounds.above
-    let bottom = bounds.bottom
-    let room = FloatingMenuLayout.maxHeightAbove(anchorY: bounds.anchorY, containerTop: firstSafeTop)
-    let areaWidth = GeometrySafety.isValidRect(firstComposerArea) ? firstComposerArea.width : 0
-    let modelMenuMaxWidth = CGFloat(
-      SessionViewportLayout.floatingCardWidth(
-        preferred: Double(ModelMenuScrim.cardWidth),
-        containerWidth: Double(areaWidth),
-        horizontalMargin: 12
-      )
-    )
-    let modeMenuLeading = CGFloat(
-      SessionViewportLayout.modeMenuLeadingPadding(
-        containerWidth: Double(areaWidth)
-      )
-    )
+  private func firstModeItems(for bot: BotView, header: BotChatHeaderContext) -> [PopItem] {
+    guard let mode = firstOptions(for: bot).first(where: { $0.category == .mode }) else { return [] }
+    let ceiling = header.chatCeiling
     let agentId = firstAgentId(for: bot)
-    let options = firstOptions(for: bot)
-    return ZStack(alignment: firstCard == .mode ? .bottomLeading : .bottomTrailing) {
-      if firstCard == .model {
-        ModelMenuScrim()
-          .frame(height: above)
-          .frame(maxHeight: .infinity, alignment: .top)
-          .transition(.opacity)
-      }
-      if firstCard != nil {
-        Color.clear
-          .contentShape(Rectangle())
-          .onTapGesture(perform: closeFirstCard)
-          .accessibilityHidden(true)
-      }
-      if firstCard == .model {
-        ModelMenu(
-          agentId: agentId,
-          host: host,
-          options: options,
-          running: false,
-          set: { optionId, value in
-            setFirstModelOption(optionId, value: value, for: bot)
-          },
-          switchTo: { picked in
-            switchFirstAgent(picked, for: bot)
-          },
-          agentTitle: "Agent",
-          agentNote: nil,
-          close: closeFirstCard,
-          maxHeight: room
-        )
-        .frame(maxWidth: modelMenuMaxWidth)
-        .padding(.horizontal, 12)
-        .padding(.bottom, bottom)
-        .transition(firstCardTransition(anchor: .bottomTrailing, scale: 0.96))
-      } else if firstCard == .mode, let mode = options.first(where: { $0.category == .mode }) {
-        let ceiling = header.chatCeiling
-        let isOutsideCapped = header.isOutsideGroup && ceiling != .full
-        let modeDisabled: ((String) -> Bool)? =
-          ceiling != .full
-          ? { !BotPermissionMode.isAllowed(agentId: agentId, mode: $0, ceiling: ceiling) }
-          : nil
-        let footerNote =
-          isOutsideCapped
-          ? String(
-            localized:
-              "Outside group chats are capped at \(BotV2Labels.grantLevelTitle(ceiling)); higher modes are locked.")
-          : String(
-            localized:
-              "Applies to this Bot's chat in its workspace; work sessions dispatched to projects stay within Access."
-          )
-        let footerActionTitle =
-          isOutsideCapped ? String(localized: "Settings › Triggers") : String(localized: "Settings › Access")
-        ModeMenu(
-          option: mode,
-          running: false,
-          maxHeight: room,
-          isDisabled: modeDisabled,
-          footerNote: footerNote,
-          footerActionTitle: footerActionTitle,
-          onFooterAction: {
-            closeFirstCard()
-            if isOutsideCapped {
-              header.onOpenEntries()
-            } else {
-              header.onOpenProjects()
-            }
-          }
-        ) { value in
-          setFirstModelOption(mode.id, value: .string(value), for: bot)
-          closeFirstCard()
-        }
-        .padding(.leading, modeMenuLeading)
-        .padding(.trailing, 12)
-        .padding(.bottom, bottom)
-        .transition(firstCardTransition(anchor: .bottomLeading))
-      }
-    }
-    .frame(height: bounds.totalHeight, alignment: .bottom)
-    .frame(maxWidth: .infinity)
-  }
-
-  private func firstCardTransition(anchor: UnitPoint, scale: CGFloat = 0.9) -> AnyTransition {
-    reduceMotion ? .opacity : .scale(scale: scale, anchor: anchor).combined(with: .opacity)
-  }
-
-  private func firstCardAnimation(opening: Bool) -> Animation {
-    if reduceMotion { return .easeOut(duration: 0.15) }
-    return opening ? .spring(response: 0.3, dampingFraction: 0.82) : .easeOut(duration: 0.15)
-  }
-
-  private func toggleFirstCard(_ next: FirstCard, for bot: BotView) {
-    let opening = firstCard != next
-    if opening {
-      let agentId = firstAgentId(for: bot)
-      if host.agentOptions.first(where: { $0.agentId == agentId }) == nil {
-        Task { await host.refreshAgentOptions() }
-      }
-    }
-    withAnimation(firstCardAnimation(opening: opening)) {
-      firstCard = opening ? next : nil
-    }
-  }
-
-  private func closeFirstCard() {
-    withAnimation(firstCardAnimation(opening: false)) {
-      firstCard = nil
-    }
+    let capped = header.isOutsideGroup && ceiling != .full
+    return ModeMenu.items(
+      mode,
+      isDisabled: ceiling == .full
+        ? nil : { !BotPermissionMode.isAllowed(agentId: agentId, mode: $0, ceiling: ceiling) },
+      limits: capped
+        ? (String(localized: "Settings › Triggers"), header.onOpenEntries)
+        : (String(localized: "Settings › Access"), header.onOpenProjects)
+    ) { setFirstModelOption(mode.id, value: .string($0), for: bot) }
   }
 
   private func activeBotModel(for bot: BotView) -> PendingBotModel {

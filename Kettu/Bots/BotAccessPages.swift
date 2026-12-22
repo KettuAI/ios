@@ -444,7 +444,7 @@ struct BotServersPage: View {
       }
       Section {
         NavigationLink {
-          SshAuditPage(host: host)
+          HostSshAuditPage(host: host)
         } label: {
           TwoLineLabel(title: Text("Record"), note: Text("Every command that ran on them"), icon: .history)
         }

@@ -340,6 +340,7 @@ struct HomeProjectContextMenu: View {
           }
         }
         .disabled(!live)
+        FollowMenuItem(subject: .project(hostId: host.id, path: project.path))
       }
 
       Menu {

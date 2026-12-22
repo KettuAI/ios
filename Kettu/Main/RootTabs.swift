@@ -123,6 +123,8 @@ struct SideTabs: View {
       }
       .kettuGlass(in: Capsule(style: .continuous))
       Button {
+        // These buttons belong to the list, so the page it opens takes the place of the one there.
+        app.listActs = true
         app.startNewSession()
       } label: {
         TabIcon.view(.newSession, "New session", scheme: scheme)

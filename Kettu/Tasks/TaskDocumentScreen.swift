@@ -184,7 +184,7 @@ struct TaskDocumentScreen: View {
         TaskReviewBar(view: view, round: round, model: model, comments: threads.count) { dismiss() }
       }
     }
-    .sheet(isPresented: $showingComments) {
+    .drawer(isPresented: $showingComments) {
       if let artifact {
         TaskCommentsSheet(
           model: artifact,
@@ -465,7 +465,7 @@ private struct TaskReviewBar: View {
               Image(icon: .check)
             }
           }
-          .buttonStyle(KettuButtonStyle(kind: .primary, size: .large, fill: true))
+          .buttonStyle(ApproveButtonStyle())
         }
         .disabled(model.busy)
       }
@@ -605,7 +605,7 @@ private struct TaskCommentsSheet: View {
   @State private var showResolved = false
   @State private var target: String?
   @State private var sending = false
-  @State private var detent: PresentationDetent = .height(520)
+  @State private var pulledUp = false
   @FocusState private var field: Field?
 
   private enum Field: Hashable { case reply, new }
@@ -652,46 +652,17 @@ private struct TaskCommentsSheet: View {
         footer(session)
       }
     }
-    .presentationDetents([.height(520), .large], selection: $detent)
-    .presentationBackgroundInteraction(.enabled(upThrough: .height(520)))
+    .drawerHeight(.half(520, tall: 900), pulledUp: $pulledUp, fill: Palette.card)
     .onChange(of: field) { _, active in
-      if active != nil { detent = .large }
+      if active != nil { withAnimation(.spring(duration: 0.36, bounce: 0.1)) { pulledUp = true } }
     }
-    .kettuSheet()
   }
 
-  private var header: some View {
-    HStack(spacing: 10) {
-      VStack(alignment: .leading, spacing: 1) {
-        Text("Comments").font(Typography.navTitle).foregroundStyle(Palette.ink)
-        if model.threads != nil, !threads.isEmpty {
-          HStack(spacing: 0) {
-            Text("\(open.count) open")
-            if !resolved.isEmpty {
-              Text(verbatim: " · ")
-              Button {
-                withAnimation(.snappy(duration: 0.25)) { showResolved.toggle() }
-              } label: {
-                showResolved ? Text("Hide resolved") : Text("Show \(resolved.count) resolved")
-              }
-              .buttonStyle(.plain)
-              .fontWeight(.medium)
-              .foregroundStyle(Palette.primaryInk)
-            }
-          }
-          .font(Typography.facts)
-          .foregroundStyle(Palette.ink3)
-          .lineLimit(1)
-        }
-      }
-      Spacer(minLength: 0)
-      SheetCloseButton()
+  @ViewBuilder private var header: some View {
+    DrawerBar(title: Text("Comments"))
+    if model.threads != nil, !threads.isEmpty {
+      CommentCounts(open: open.count, resolved: resolved.count, showsResolved: $showResolved)
     }
-    .padding(.leading, 20)
-    .padding(.trailing, 16)
-    .padding(.top, 16)
-    .padding(.bottom, 10)
-    .frame(minHeight: 52)
   }
 
   private func row(_ thread: CommentThread, number: Int, first: Bool) -> some View {
@@ -853,11 +824,12 @@ private struct TaskCommentsSheet: View {
       .padding(.horizontal, 4)
       .padding(.bottom, 7)
       HStack(spacing: 8) {
-        Menu {
-          Picker("Session", selection: Binding(get: { session.id }, set: { target = $0 })) {
-            ForEach(targets) { candidate in
-              Text(candidate.title ?? String(localized: "New session")).tag(candidate.id)
-            }
+        PopButton {
+          targets.map { candidate in
+            .row(
+              candidate.title ?? String(localized: "New session"), art: AgentMark(candidate.agentId, size: 18),
+              on: candidate.id == session.id
+            ) { target = candidate.id }
           }
         } label: {
           HStack(spacing: 8) {

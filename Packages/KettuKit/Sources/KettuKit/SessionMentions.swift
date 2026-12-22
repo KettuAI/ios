@@ -37,9 +37,12 @@ public struct SessionMentions: Hashable, Sendable {
   public var text: String
   public var sessions: [SessionMention]
 
+  /// The line a message closes with today, over the sessions it names.
+  static let header =
+    "Referenced sessions (the user picked these; read them with get_session / read_session_history and message them with send_message, using the exact id):"
   /// Bot chats wrote the last two before every composer could reference sessions.
   private static let headers: Set<String> = [
-    "Referenced sessions (the user picked these; read them with get_session / read_session_history and message them with send_message, using the exact id):",
+    header,
     "Referenced sessions (the user picked these; read them with `get_session` / `read_session_history` and message them with `send_message`, using the exact id):",
     "Referenced project session (use `get_session`, `read_session_history`, or `send_message` with exact `id`):",
     "Referenced project sessions (use `get_session`, `read_session_history`, or `send_message` with exact `id`):",

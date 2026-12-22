@@ -81,6 +81,16 @@ enum AppRoute: Hashable {
   case hostNotifications(String)
   /// A host's load, live while the page shows.
   case hostLoad(String)
+  /// A host's terminals, outside any project.
+  case hostTerminal(String)
+  /// A host's files, from its home folder or the one named.
+  case hostFiles(String, path: String?)
+  /// The simulators, emulators and phones on a host.
+  case hostDevices(String)
+  /// How this device reaches every computer.
+  case network
+  /// Kettu's and the agents' updates on every computer.
+  case updates
   /// A project on a host, with what the desktop's project menu does.
   case project(hostId: String, path: String)
   /// A project's worktree settings pushed directly from Home's project menu.
@@ -100,11 +110,12 @@ enum AppRoute: Hashable {
   case routineRun(RoutineRunRef)
   /// A single routine's page pushed directly from a session entry.
   case routine(hostId: String, routineId: String)
-  case usage(hostId: String?)
-  /// One account's plan limits: an agent, or an OpenCode provider as `agentId:providerId`.
-  case planLimits(hostId: String, card: String)
-  /// A host's Marketplace, open on a tab.
-  case marketplace(hostId: String, tab: MarketTab)
+  /// New routine, on a computer or with an example filled in.
+  case newRoutine(hostId: String?, example: RoutineExample?)
+  /// Usage of every computer, or of one and an agent's account on it.
+  case usage(hostId: String?, agent: String? = nil)
+  /// One computer's Marketplace, or every computer's without one.
+  case marketplace(hostId: String?, tab: MarketTab)
   /// A plugin's single home page in a host's Marketplace.
   case plugin(hostId: String, pluginId: String)
   /// A library MCP server's page in a host's Marketplace.
@@ -182,10 +193,7 @@ struct MainView: View {
     }
     .animation(.snappy, value: app.toast?.id)
     .popHost()
-    .sheet(item: $app.newSession) { target in
-      NewSessionView(target: target)
-    }
-    .sheet(isPresented: $requests.sheet) { RequestSheet() }
+    .drawer(isPresented: $requests.sheet) { NeedDrawer() }
     .modifier(RequestReads())
     .pairingRequestSheet(app.pairingRequests)
     .fullScreenCover(item: $app.pairing) { request in
@@ -229,6 +237,7 @@ extension MainView {
     switch app.shared {
     case .session(let ref): "session:\(ref.hostId)/\(ref.sessionId)"
     case .newSession(let share): "new:\(share.id)"
+    case .bot(let ref, _): "bot:\(ref.hostId)/\(ref.botId)"
     case nil: nil
     }
   }
@@ -248,6 +257,7 @@ extension MainView {
     switch shared {
     case .session(let ref):
       app.openExternalSession(hostId: ref.hostId, sessionId: ref.sessionId, regular: app.usesSplitSelection)
+    case .bot(let ref, let text): app.openExternalBot(ref, text: text)
     case .newSession(let share):
       app.startNewSession(
         NewSessionTarget(
@@ -348,13 +358,13 @@ struct RouteView: View {
     case .taskDocument(let ref, let roundId):
       if let host = app.host(ref.hostId) { TaskDocumentScreen(host: host, taskId: ref.taskId, roundId: roundId) }
     case .search: SearchView()
-    case .overview: OverviewPage()
+    case .overview: NeedPage()
     case .inboxDetail(let route): InboxDetailPage(initialRoute: route)
-    case .newSession(let target): NewSessionView(target: target, pushed: true)
+    case .newSession(let target): NewSessionView(target: target)
     case .phoneReport(let crash): PhoneReportPage(crash: crash)
     case .newSubSession(let parent):
       if let host = app.host(parent.hostId) { NewSubSessionPage(host: host, parentId: parent.sessionId) }
-    case .hosts: HostsView()
+    case .hosts: ComputersTab()
     case .addComputer: AddComputerPage()
     case .ownRelayDiscovery: OwnRelayDiscoveryView()
     case .host(let id):
@@ -365,7 +375,7 @@ struct RouteView: View {
       if let host = app.host(id) { HostProjectsPage(host: host) }
     case .hostSessions(let id, let filter): SessionListView(hostId: id, filter: filter)
     case .hostSettings(let id):
-      if let host = app.host(id) { HostSettingsPage(host: host) }
+      if let host = app.host(id) { GeneralSettingsPage(host: host) }
     case .archivedSessions(let id):
       if let host = app.host(id) { ArchivedSessionsView(host: host) }
     case .manage(let id, let page):
@@ -374,6 +384,14 @@ struct RouteView: View {
       if let host = app.host(id) { HostNotificationsPage(host: host) }
     case .hostLoad(let id):
       if let host = app.host(id) { HostLoadPage(host: host) }
+    case .hostTerminal(let id):
+      if let host = app.host(id) { HostTerminalPage(host: host) }
+    case .hostFiles(let id, let path):
+      if let host = app.host(id) { HostFileBrowserPage(host: host, start: path) }
+    case .hostDevices(let id):
+      if let host = app.host(id) { HostDevicesPage(host: host) }
+    case .network: NetworkPage()
+    case .updates: UpdatesPage()
     case .project(let hostId, let path):
       if let host = app.host(hostId) { ProjectPage(host: host, path: path) }
     case .projectWorktreeSettings(let hostId, let path):
@@ -389,15 +407,14 @@ struct RouteView: View {
     case .noProject(let hostId):
       if let host = app.host(hostId) { NoProjectPage(host: host) }
     case .artifacts: ArtifactsView()
-    case .workflowTasks: EmptyView()
+    case .workflowTasks: WorkflowTasksPage()
     case .routines(let hostId): RoutinesView(hostId: hostId)
+    case .newRoutine(let hostId, let example): NewRoutinePage(hostId: hostId, example: example)
     case .routineRun(let ref):
       if let host = app.host(ref.hostId) { RoutineRunScreen(ref: ref, host: host) }
     case .routine(let hostId, let routineId):
-      if let host = app.host(hostId) { RoutineRouteView(host: host, routineId: routineId) }
-    case .usage(let hostId): UsageView(hostId: hostId, pushed: true)
-    case .planLimits(let hostId, let card):
-      if let host = app.host(hostId) { UsageAccountPage(host: host, cardId: card) }
+      if let host = app.host(hostId) { RoutinePage(host: host, routineId: routineId) }
+    case .usage(let hostId, let agent): UsageView(hostId: hostId, agent: agent)
     case .marketplace(let hostId, let tab): MarketplaceView(hostId: hostId, tab: tab)
     case .plugin(let hostId, let pluginId):
       if let host = app.host(hostId) { PluginRouteView(host: host, pluginId: pluginId) }

@@ -41,6 +41,8 @@ struct KettuApp: App {
             .environment(themeStore)
             .preferredColorScheme(themeStore.effectiveColorScheme(for: appearance))
             .onAppear { themeStore.syncWindowScenes() }
+        } else if CardGallery.isOn {
+          CardGallery()
         } else if UserDefaults.standard.bool(forKey: "KettuGallery") {
           KitGallery()
             .environment(themeStore)
