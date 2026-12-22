@@ -94,7 +94,7 @@ struct YouView: View {
         Text("Help")
       }
     }
-    .formPage(Text("You"))
+    .heroPage()
     .task { await app.account.refresh() }
     .task { await NotificationsModel.shared.refreshAuthorization() }
     .task { stored = await StoredPart.total(app) }

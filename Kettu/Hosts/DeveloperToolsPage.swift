@@ -82,7 +82,7 @@ struct DeveloperToolsPage: View {
     switch state {
     case .ready: mark(Text("Ready"), tone: Palette.ok)
     case .signedOut: mark(Text("Not signed in"), tone: Palette.warning)
-    case .missing: mark(Text("Not found"), tone: Palette.dangerStrong)
+    case .missing: mark(Text("Not found"), tone: Palette.danger)
     case nil:
       if toolsError == nil, host.state.isConnected { ProgressView().controlSize(.small) }
     }
@@ -124,7 +124,7 @@ struct DeveloperToolsPage: View {
           }
         }
       }
-      NavigationLink {
+      SetPush {
         HostPathPage.worktreeLocation(host: host, root: settings.git.worktreeRoot)
       } label: {
         SetRow(
@@ -176,7 +176,7 @@ struct DeveloperToolsPage: View {
 
   private func terminal(_ settings: HostSettings) -> some View {
     Section {
-      NavigationLink {
+      SetPush {
         shellPage(settings.terminal.shellPath)
       } label: {
         SetRow(

@@ -125,7 +125,7 @@ struct HarnessLogPage: View {
             SetMenu(Text("Install another way"), lead: .icon(.swap), value: Text(verbatim: "")) { otherItems(harness) }
           }
           if harness.binaryCommand != nil {
-            NavigationLink {
+            SetPush {
               HostPathPage(
                 host: host, title: String(localized: "Program"), kind: .program,
                 initial: harness.binaryOverride ?? "",
@@ -164,7 +164,7 @@ struct HarnessLogPage: View {
       }
     } else if let task = work(harness) {
       HStack(spacing: 12) {
-        Image(icon: .xCircle).font(Typography.icon(24)).foregroundStyle(Palette.dangerStrong)
+        Image(icon: .xCircle).font(Typography.icon(24)).foregroundStyle(Palette.danger)
         VStack(alignment: .leading, spacing: 2) {
           (updating ? Text("Update failed") : Text("Install failed")).font(.headline)
           if let error = task.error {
@@ -196,7 +196,7 @@ struct HarnessLogPage: View {
       if let command = task.command { Text(verbatim: "$ \(command)").foregroundStyle(.primary) }
       ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
         Text(verbatim: line).foregroundStyle(
-          Self.isError(line) ? AnyShapeStyle(Palette.dangerStrong) : AnyShapeStyle(.secondary))
+          Self.isError(line) ? AnyShapeStyle(Palette.danger) : AnyShapeStyle(.secondary))
       }
       if lines.isEmpty && !task.running {
         Text("It stopped before printing anything.").font(Typography.facts).foregroundStyle(Palette.ink3)

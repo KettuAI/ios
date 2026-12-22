@@ -64,7 +64,8 @@
           answers[method] = answer
         }
       }
-      self.answers = Mutex(answers)
+      let since = (Date.now.timeIntervalSince1970 * 1000 - written).rounded()
+      self.answers = Mutex(answers.mapValues { Self.moved($0, by: since) })
       (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
       events.yield(.state(.connected))
     }
@@ -92,6 +93,29 @@
         return .null
       case "providers.get":
         return item("providers.list", id) ?? .null
+      case "ssh.probeServers":
+        let asked = Self.list(params["serverIds"]).compactMap(\.stringValue)
+        return .array(
+          Self.list(answers.withLock { $0["sshVault.get"]?["servers"] }).compactMap { server in
+            guard let id = server["id"]?.stringValue, asked.contains(id) else { return nil }
+            let check = server["lastCheck"]
+            let status = check?["status"]?.stringValue
+            var answer: JSONValue = [
+              "serverId": .string(id), "alias": server["alias"] ?? "", "host": server["host"] ?? "",
+              "port": server["port"] ?? 22, "username": server["username"] ?? "",
+              "status": status == "ready" ? "verified" : status == "host_key_changed" ? "mismatch" : "unreachable",
+            ]
+            if let latency = check?["latencyMs"] { answer = Self.merged(answer, ["latencyMs": latency]) }
+            if let new = check?["offeredKey"], let old = check?["expectedKey"] {
+              answer = Self.merged(
+                answer,
+                [
+                  "algorithm": new["algorithm"] ?? "", "fingerprint": new["fingerprint"] ?? "",
+                  "expectedAlgorithm": old["algorithm"] ?? "", "expectedFingerprint": old["fingerprint"] ?? "",
+                ])
+            }
+            return answer
+          })
       case "sshVault.setEnabled":
         return change("sshVault.get") { Self.merged($0, ["enabled": params["enabled"] ?? true]) }
       case "sshVault.trustHostKeys":
@@ -100,7 +124,7 @@
           let servers = Self.list(vault["servers"]).map { server in
             guard let id = server["id"]?.stringValue, ids.contains(id) else { return server }
             return Self.merged(
-              server, ["lastCheck": ["status": "ok", "checkedAt": 1_795_362_000_000, "latencyMs": 21]])
+              server, ["lastCheck": ["status": "ready", "checkedAt": 1_795_362_000_000, "latencyMs": 21]])
           }
           return Self.merged(vault, ["servers": .array(servers)])
         }
@@ -126,6 +150,17 @@
     }
 
     // MARK: Changing an answer
+
+    /// The fixtures' times, which were written at one moment, as if that were now.
+    private static func moved(_ value: JSONValue, by since: Double) -> JSONValue {
+      switch value {
+      case .array(let items): .array(items.map { moved($0, by: since) })
+      case .object(let object): .object(object.mapValues { moved($0, by: since) })
+      case .double(let number) where number > 1.7e12 && number < 1.9e12: .double(number + since)
+      case .int(let number) where number > 1_700_000_000_000 && number < 1_900_000_000_000: .int(number + Int(since))
+      default: value
+      }
+    }
 
     private static func list(_ value: JSONValue?) -> [JSONValue] {
       if case .array(let items)? = value { return items }
@@ -170,11 +205,14 @@
     }
   }
 
+  /// The moment the fixtures' times are written from.
+  nonisolated private let written = 1_795_362_000_000.0
+
   // Fixed values, example names and addresses.
   private let fixture = #"""
     {
       "+settings.get": {
-        "general": {"sessionTitles": true, "continueAfterLimit": true, "autoSwitchAccountOnLimit": false,
+        "general": {"sessionTitles": true, "defaultAgent": "claude-code", "continueAfterLimit": true, "autoSwitchAccountOnLimit": false,
           "strictPermissions": false, "agentPasswords": false},
         "agentOrder": ["claude-code", "codex", "deepseek", "gemini"],
         "agentProxies": {}, "startedSessions": {"working": 4, "reports": 20, "unarchived": 20},
@@ -184,6 +222,7 @@
         "git": {"backgroundFetch": true, "newSessionWorkspace": "local", "autoFixMaxFailures": 3},
         "workflow": {"maxWorkingSteps": 4, "customModels": {"claude-code": ["claude-opus-4-1-20250805"]}}
       },
+      "+host.info": {"computerUse": true},
       "computer.status": {"driver": true, "accessibility": "granted", "screenRecording": "granted",
         "fullDiskAccess": "denied"},
       "git.tools": {"git": {"found": true, "version": "2.50.1"},
@@ -266,8 +305,8 @@
           "remoteHost": "127.0.0.1", "remotePort": 5432, "localHost": "127.0.0.1", "localPort": 15432,
           "previewUrl": "", "createdAt": 1795361000000}],
       "ssh.probeServers": [
-        {"serverId": "s1", "alias": "api-staging", "host": "10.0.8.20", "port": 22, "username": "deploy", "status": "ok",
-          "latencyMs": 12}],
+        {"serverId": "s1", "alias": "api-staging", "host": "10.0.8.20", "port": 22, "username": "deploy",
+          "status": "verified", "latencyMs": 12}],
       "sshVault.discoverConfig": {"state": "ok", "candidates": [
         {"alias": "web-1", "host": "10.0.8.41", "port": 22, "username": "deploy"},
         {"alias": "web-2", "host": "10.0.8.42", "port": 22, "username": "deploy", "jumpAlias": "bastion"},
@@ -298,7 +337,7 @@
           {"id": "s1", "alias": "api-staging", "host": "10.0.8.20", "port": 22, "username": "deploy", "tier": "standard",
             "credentialId": "c1", "groups": ["staging"], "note": "Docker compose in /srv/habits",
             "hostKey": {"algorithm": "ssh-ed25519", "fingerprint": "SHA256:uV2m8QdXw0sLr5nTk9YcBfE1aH3jK6pR8tV0wX2yZ4", "verifiedAt": 1793660000000},
-            "lastCheck": {"status": "ok", "checkedAt": 1795361880000, "latencyMs": 12}},
+            "lastCheck": {"status": "ready", "checkedAt": 1795361880000, "latencyMs": 12}},
           {"id": "s2", "alias": "api-prod", "host": "api.example.com", "port": 22, "username": "deploy",
             "tier": "production", "credentialId": "c1", "groups": ["prod"],
             "hostKey": {"algorithm": "ssh-ed25519", "fingerprint": "SHA256:uV2m8QdXw0sLr5nTk9YcBfE1aH3jK6pR8tV0wX2yZ4", "verifiedAt": 1793660000000},
@@ -307,10 +346,10 @@
               "expectedKey": {"algorithm": "ssh-ed25519", "fingerprint": "SHA256:uV2m8QdXw0sLr5nTk9YcBfE1aH3jK6pR8tV0wX2yZ4"}}},
           {"id": "s3", "alias": "db-replica", "host": "10.0.8.31", "port": 22, "username": "ops", "tier": "production",
             "credentialId": "c2", "jumpServerId": "s1", "groups": ["prod"],
-            "lastCheck": {"status": "ok", "checkedAt": 1795361880000, "latencyMs": 31}},
+            "lastCheck": {"status": "ready", "checkedAt": 1795361880000, "latencyMs": 31}},
           {"id": "s4", "alias": "relay-tokyo", "host": "tokyo.example.com", "port": 2222, "username": "root",
             "tier": "production", "credentialId": "c1", "groups": ["relay"],
-            "lastCheck": {"status": "ok", "checkedAt": 1795361880000, "latencyMs": 48}},
+            "lastCheck": {"status": "ready", "checkedAt": 1795361880000, "latencyMs": 48}},
           {"id": "s5", "alias": "old-nas", "host": "192.168.1.40", "port": 22, "username": "sam", "tier": "standard",
             "groups": [], "lastCheck": {"status": "unreachable", "checkedAt": 1795361880000, "error": "Timed out"}}]}
     }

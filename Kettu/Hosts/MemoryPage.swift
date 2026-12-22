@@ -244,7 +244,7 @@ struct HostMemoryPage: View {
           MemoryRow(host: host, scope: .global, entry: $0)
         }
         if cut {
-          NavigationLink {
+          SetPush {
             MemoryLayerPage(host: host, scope: .global)
           } label: {
             SetRow(Text("\((total ?? entries.count) - Self.shortGlobal) more"), lead: .icon(.more)) {}
@@ -270,7 +270,7 @@ struct HostMemoryPage: View {
           MemoryDegradedCard(host: host, layer: .project, status: status)
         } else {
           ForEach(shown) { project in
-            NavigationLink {
+            SetPush {
               MemoryLayerPage(host: host, scope: .project(project.path))
             } label: {
               SetRow(
@@ -479,12 +479,12 @@ struct MemoryRow: View {
   let entry: MemoryEntry
 
   var body: some View {
-    NavigationLink {
+    SetPush {
       MemoryEntryPage(host: host, scope: scope, id: entry.id)
     } label: {
       SetRow(
         Text(verbatim: entry.title), note: entry.description.isEmpty ? nil : Text(verbatim: entry.description),
-        lead: .icon(.memory), noteLines: 1
+        lead: .icon(.memory)
       ) {
         if entry.isReadOnly {
           Image(icon: .lock).font(Typography.icon(14)).foregroundStyle(Palette.faint).accessibilityLabel("Read-only")
@@ -506,7 +506,7 @@ struct MemoryStatusRow: View {
         Image(icon: .unavailable).foregroundStyle(.tertiary)
         Text("Opens once \(host.displayName) is online.")
       } else if let error {
-        Image(icon: .alertCircle).foregroundStyle(Palette.dangerStrong)
+        Image(icon: .alertCircle).foregroundStyle(Palette.danger)
         Text("Memory could not be read: \(error)").frame(maxWidth: .infinity, alignment: .leading)
         Button("Try again", action: retry)
           .buttonStyle(.secondary(.small))

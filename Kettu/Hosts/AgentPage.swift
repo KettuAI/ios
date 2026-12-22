@@ -291,7 +291,9 @@ struct AgentPage: View {
     guard several, account.id != agent?.id,
       let window = host.planLimits(of: account).tightest(now: Date.now.timeIntervalSince1970 * 1000)
     else { return shown.map { Text(verbatim: $0) } ?? (account.account == nil ? Text("Account not reported") : nil) }
-    let used = Text("\(window.percent)% of \(window.limit.windowName)")
+    let used =
+      window.limit.window == "seven_day"
+      ? Text("\(window.percent)% of the week") : Text("\(window.percent)% of \(window.limit.windowName)")
     return shown.map { Text("\(Text(verbatim: $0)) · \(used)") } ?? used
   }
 
@@ -425,7 +427,7 @@ struct AgentPage: View {
     if compact != nil || (compactOld && claude != nil) || claude != nil {
       Section {
         if let compact {
-          NavigationLink {
+          SetPush {
             AutoCompactPage(host: host, agent: agent, settings: $compact)
           } label: {
             SetRow(
@@ -512,7 +514,7 @@ struct AgentPage: View {
           }
         }
         if let own {
-          NavigationLink {
+          SetPush {
             OwnModelsPage(host: host, agent: agent)
           } label: {
             SetRow(
@@ -698,6 +700,11 @@ private struct AgentLimits: View {
   }
 
   private func name(_ window: CardWindow) -> String {
+    switch window.limit.window {
+    case "seven_day": return String(localized: "Week")
+    case "five_hour": return String(localized: "5 hours")
+    default: break
+    }
     let title = window.limit.title
     return title.model.map { "\(title.name) · \($0)" } ?? title.name
   }
@@ -947,7 +954,7 @@ struct OwnModelsPage: View {
             Button {
               save(own.filter { $0 != id })
             } label: {
-              Image(icon: .minusCircle).font(Typography.icon(19)).foregroundStyle(Palette.dangerStrong)
+              Image(icon: .minusCircle).font(Typography.icon(19)).foregroundStyle(Palette.danger)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
