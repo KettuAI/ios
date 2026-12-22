@@ -532,7 +532,8 @@ struct ProjectPage: View {
     }
   }
 
-  /// 读取当前项目是否为 Git 仓库以及 Worktree 分支模板；切换项目时忽略已取消或过期的回调。
+  /// Reads whether the project is a repository and how its worktree branches are named, ignoring an
+  /// answer that comes after the page moved to another project.
   private func readStatus() async {
     guard online, let targetPath = activePath else { return }
     let watch = GitWatch(client: host.client, projectPath: targetPath)
@@ -570,13 +571,9 @@ private struct ProjectNewSessionBar: View {
               .foregroundStyle(Palette.ink)
               .lineLimit(1)
           }
-          .padding(.horizontal, 12)
-          .frame(height: 40)
-          .background(Palette.subtle, in: Capsule())
         }
       }
-      .padding(.leading, 18)
-      .padding(.trailing, 8)
+      .padding(.horizontal, 18)
       .frame(minHeight: 56)
       .contentShape(Capsule())
       .kettuGlass(in: Capsule(), interactive: true, fallback: .tray)

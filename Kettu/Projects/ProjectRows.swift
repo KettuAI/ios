@@ -31,7 +31,7 @@ struct ProjectSessionRow: View, Equatable {
     HomeSessionRow(host: host, summary: summary) {
       Row(
         title: Text(verbatim: summary.shownTitle), clock: clock,
-        unread: part == .needsYou || (summary.attention == .unread && ending == nil),
+        unread: part != .needsYou && summary.attention == .unread && ending == nil,
         pinned: part == .rest && summary.pinnedAt != nil
       ) {
         Bubble { if let ending { ending.mark } else { summary.mark } }
@@ -159,7 +159,7 @@ struct ProjectTaskRow: View {
           guard part != .rest, host.state.isConnected else { return Text(verbatim: RelativeTime.clock(task.updatedAt)) }
           return Text(verbatim: RelativeTime.short(part == .needsYou ? task.updatedAt : task.createdAt, now: now))
         },
-        unread: part == .needsYou || task.unread, pinned: part == .rest && task.pinnedAt != nil
+        unread: part != .needsYou && task.unread, pinned: part == .rest && task.pinnedAt != nil
       ) {
         TaskMark(task: task)
           .overlay(alignment: .topTrailing) {
