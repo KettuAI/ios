@@ -345,7 +345,7 @@ struct WorkflowPage: View {
         ForEach(servers, id: \.self) { name in
           let server = kept?.mcp.first { $0.name == name || $0.id == name }
           useRow(
-            art: server.map { MarketTileArt.of(.kept($0)) } ?? .tinted(MarketTileArt.server, MarketHue.of(name)),
+            art: server.map { MarketTileArt.of(.kept($0)) } ?? .glyph(MarketTileArt.server),
             name: server?.title ?? name, state: serverState(server))
         }
         ForEach(skills, id: \.self) { name in

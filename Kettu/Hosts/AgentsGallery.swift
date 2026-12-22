@@ -229,7 +229,7 @@
         "gh": {"state": "ready", "version": "2.86.0", "account": "sam"}},
       "agentProviders.listAll": {
         "claude-code": {"bindings": [{"providerId": "deepseek", "protocol": "anthropic"}], "defaultSelection": null}},
-      "providers.presets": {"version": 1, "updatedAt": "2026-11-20", "source": "bundled", "presets": [
+      "providers.presets": {"sequence": 1, "updatedAt": "2026-11-20", "pricesAsOf": "2026-11-20", "source": "bundled", "presets": [
         {"id": "deepseek", "name": "DeepSeek", "icon": "deepseek", "category": "official", "authKind": "bearer",
           "keyUrl": "https://platform.deepseek.com/api_keys",
           "endpoints": {"anthropic": "https://api.deepseek.com/anthropic", "chat": "https://api.deepseek.com/v1"},

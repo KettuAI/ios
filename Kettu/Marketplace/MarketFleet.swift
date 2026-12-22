@@ -10,7 +10,7 @@ struct MarketNeed: Identifiable {
   enum Kind {
     case signIn(MarketServer)
     case failing(MarketServer)
-    case tools(MarketServer, Int)
+    case tools(MarketServer, McpToolChanges)
     case setUp(InstalledKettuPlugin)
     case held(InstalledKettuPlugin)
     case stopped(InstalledKettuPlugin)
@@ -49,7 +49,7 @@ struct MarketNeed: Identifiable {
         ? String(localized: "Sign-in expired, agents can’t use it")
         : String(localized: "Not signed in, agents can’t use it")
     case .failing(let s): McpWords.state(McpLibrary.of(host).checks[s.id], spec: s.spec)
-    case .tools(_, let count): String(localized: "\(count) tools changed")
+    case .tools(_, let changes): McpWords.changedTag(changes)
     case .setUp: String(localized: "Needs a setting before it runs")
     case .held: String(localized: "Its update asks for more")
     case .stopped(let p): p.status ?? String(localized: "It stopped working")
@@ -64,7 +64,11 @@ struct MarketNeed: Identifiable {
       expired(server)
         ? String(localized: "Sign-in expired. Agents can’t use it until you sign in again.")
         : String(localized: "Agents can’t use it until you sign in.")
-    default: line
+    case .tools(_, let changes): McpWords.changedBanner(changes)
+    case .setUp: String(localized: "It needs a setting before it runs.")
+    case .held: String(localized: "Its update asks for more than it may do now.")
+    case .approve: String(localized: "It waits for your approval.")
+    case .failing, .stopped: line.last.map { ".!?。！？".contains($0) } == true ? line : "\(line)."
     }
   }
 
@@ -131,7 +135,7 @@ extension MarketplaceModel {
       case .error?: rest.append(MarketNeed(model: self, kind: .failing(server)))
       default:
         if let changed = library.toolChanges[server.id] {
-          rest.append(MarketNeed(model: self, kind: .tools(server, changed.count)))
+          rest.append(MarketNeed(model: self, kind: .tools(server, changed)))
         }
       }
     }
@@ -176,7 +180,7 @@ struct MarketMark: View {
       }
       .frame(width: size, height: size)
       .accessibilityHidden(true)
-    case .tinted(let icon, _), .glyph(let icon):
+    case .glyph(let icon):
       Image(icon: icon).font(Typography.icon(size)).foregroundStyle(Palette.iconInk).accessibilityHidden(true)
     default: MarketTile(art: art, size: .tiny)
     }

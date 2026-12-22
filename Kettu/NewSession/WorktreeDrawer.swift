@@ -146,7 +146,7 @@ struct WorktreeDrawer: View {
           note(Text("Works on its own branch and folder."))
         }
         if place.uncommitted > 0 {
-          note(Text("^[\(place.uncommitted) uncommitted change](inflect: true) stay in the project folder."))
+          note(Text("\(place.uncommitted) uncommitted changes stay in the project folder."))
             .foregroundStyle(Palette.warning)
         }
         if let failed = choice.templateError(host: place.host, project: place.project) {

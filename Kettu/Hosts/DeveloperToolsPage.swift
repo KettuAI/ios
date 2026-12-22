@@ -162,7 +162,7 @@ struct DeveloperToolsPage: View {
     Section {
       SetMenu(Text("Stop AutoFix after"), lead: .icon(.repeat), value: Text("^[\(failures) failure](inflect: true)")) {
         [1, 2, 3, 5, 10, 20].map { count in
-          .row(String(localized: "^[\(count) failure](inflect: true)"), on: count == failures) {
+          .row(String(counted: "^[\(count) failure](inflect: true)"), on: count == failures) {
             update(.init().autoFixMaxFailures(count))
           }
         }
@@ -222,5 +222,26 @@ enum TerminalTextSize {
   static var current: CGFloat {
     let size = UserDefaults.standard.integer(forKey: key)
     return CGFloat(all.contains(size) ? size : regular)
+  }
+}
+
+extension HostPathPage {
+  /// Where the host puts sessions' worktrees, one setting for every project.
+  static func worktreeLocation(host: HostModel, root: String?) -> HostPathPage {
+    let reset: HostPathPage.ResetAction? =
+      root == nil
+      ? nil
+      : HostPathPage.ResetAction(
+        label: String(localized: "Next to each project"),
+        run: { try await host.admin.update(HostSettingsPatch().worktreeRoot(nil)) }
+      )
+    return HostPathPage(
+      host: host, title: String(localized: "Worktree location"), kind: .folder, initial: root ?? "",
+      note: String(
+        localized: "Where new worktrees of sessions go on \(host.displayName). Folders complete from it as you type."),
+      reset: reset
+    ) { path in
+      try await host.admin.update(HostSettingsPatch().worktreeRoot(path))
+    }
   }
 }

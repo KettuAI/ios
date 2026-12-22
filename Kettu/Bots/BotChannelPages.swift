@@ -15,7 +15,10 @@ struct BotChannelsPage: View {
 
   /// Connected or set up for this Bot, whether or not it is on.
   private func isUsed(_ channel: BotChannelView) -> Bool {
-    if channel.effectiveMode == .connections { return channel.connection(for: bot.id)?.set.isEmpty == false }
+    if channel.effectiveMode == .connections {
+      guard let connection = channel.connection(for: bot.id) else { return false }
+      return !connection.set.isEmpty || connection.state != .off
+    }
     return bot.binding(for: channel.channelKey)?.enabled == true
   }
 
@@ -25,7 +28,7 @@ struct BotChannelsPage: View {
     Form {
       Section {
         LabeledContent {
-          Text("Always on")
+          Text("Always on").fixedSize()
         } label: {
           TwoLineLabel(
             title: Text(verbatim: "Kettu"), note: Text("Its chats on your computers and phone"), icon: .phone)

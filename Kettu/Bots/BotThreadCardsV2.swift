@@ -253,11 +253,52 @@ struct BotEventLine: View {
 
 // MARK: - 5. 就地放行项目/文件夹/整台电脑卡片（bot_target_access）
 
+/// What a Bot asks for in its chat: what it is and where, its reason beside a bar, and the answers
+/// when no dock under the thread gives them.
+private struct BotAskCard<Answers: View>: View {
+  let icon: ImageResource
+  let title: Text
+  let place: Text
+  let reason: String
+  var danger = false
+  @ViewBuilder let answers: Answers
+  @Environment(\.answersInDock) private var answersInDock
+
+  var body: some View {
+    let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+    VStack(alignment: .leading, spacing: 12) {
+      HStack(alignment: .top, spacing: 10) {
+        BotRowTile(raised: true) { Image(icon: icon).font(Typography.icon(17)) }
+        VStack(alignment: .leading, spacing: 2) {
+          title.font(Typography.scaled(16, .semibold, relativeTo: .callout)).foregroundStyle(Palette.ink)
+          place.font(Typography.scaled(14, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      if !reason.isEmpty {
+        Text(BotDisplay.inline(reason))
+          .font(Typography.scaled(14.5, relativeTo: .subheadline))
+          .foregroundStyle(Palette.ink2)
+          .lineSpacing(3)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.leading, 12)
+          .overlay(alignment: .leading) { Rectangle().fill(Palette.line).frame(width: 2) }
+      }
+      if !answersInDock {
+        VStack(spacing: 6) { answers }.frame(maxWidth: .infinity)
+      }
+    }
+    .padding(14)
+    .background(Palette.card, in: shape)
+    .overlay { shape.strokeBorder(danger ? Palette.danger.opacity(0.4) : Palette.attRing, lineWidth: 1) }
+  }
+}
+
 struct BotTargetAccessCard: View {
   let entry: BotTargetAccessEntry
   let model: SessionModel
 
-  @Environment(\.answersInDock) private var answersInDock
   @State private var chosenLevel: BotGrantLevel
   @State private var busy = false
   @State private var failure: String?
@@ -274,125 +315,77 @@ struct BotTargetAccessCard: View {
     return entry.hostName
   }
 
+  private var reads: Bool { chosenLevel == .read }
+
+  private var title: Text {
+    if entry.registerProjectOnly { return Text("Add \(targetLabel) as a project?") }
+    return entry.requestedLevel == .read
+      ? Text("Let \(entry.botName) read \(targetLabel)?") : Text("Let \(entry.botName) change \(targetLabel)?")
+  }
+
+  private var place: Text {
+    guard let path = entry.requestedProjectPath, !path.isEmpty else {
+      return Text("\(entry.hostName) · every project on it")
+    }
+    return Text(verbatim: "\(entry.hostName) · \(BotDisplay.compactPath(path))")
+  }
+
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 8) {
-        Image(icon: entry.registerProjectOnly ? .folderAdd : (entry.requestedProjectPath == nil ? .computer : .folder))
-          .font(Typography.icon(17))
-          .foregroundStyle(Palette.att)
-        VStack(alignment: .leading, spacing: 2) {
-          if entry.registerProjectOnly {
-            Text("Register \(targetLabel) as project")
-              .font(Typography.scaled(14.5, .semibold, relativeTo: .callout))
-              .foregroundStyle(Palette.ink)
-            Text(verbatim: "\(entry.hostName) · \(String(localized: "Register folder as project"))")
-              .font(Typography.scaled(12, relativeTo: .caption))
-              .foregroundStyle(Palette.ink3)
-          } else {
-            Text("\(entry.botName) asks for \(targetLabel)")
-              .font(Typography.scaled(14.5, .semibold, relativeTo: .callout))
-              .foregroundStyle(Palette.ink)
-            Text(
-              verbatim:
-                "\(entry.hostName) · \(entry.requestedFolder == true ? String(localized: "Folder") : entry.requestedProjectPath == nil ? String(localized: "Whole computer") : String(localized: "Project"))"
-            )
-            .font(Typography.scaled(12, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
+    BotAskCard(
+      icon: entry.registerProjectOnly ? .folderAdd : entry.requestedProjectPath == nil ? .computer : .folder,
+      title: title, place: place, reason: entry.reason
+    ) {
+      // A lower level than the one asked for can be given, never a higher one.
+      let levels = entry.registerProjectOnly ? [] : BotGrantLevel.upTo(entry.requestedLevel)
+      if levels.count > 1 {
+        PopButton {
+          levels.map { level in
+            .row(BotV2Labels.grantLevelTitle(level), on: chosenLevel == level) { chosenLevel = level }
           }
-        }
-        Spacer()
-        if !entry.registerProjectOnly {
-          BotGrantLevelPill(level: chosenLevel, compact: true)
-        }
-      }
-
-      if !entry.reason.isEmpty {
-        Text(verbatim: entry.reason)
-          .font(Typography.scaled(13.5, relativeTo: .footnote))
+        } label: {
+          HStack(spacing: 5) {
+            Text(verbatim: BotV2Labels.grantLevelTitle(chosenLevel))
+            Image(icon: .chevronDown).font(Typography.icon(11))
+          }
+          .font(Typography.scaled(14, relativeTo: .footnote))
           .foregroundStyle(Palette.ink2)
+          .frame(minHeight: 32)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
       }
-
-      if !answersInDock {
+      HStack(spacing: 8) {
+        Button("Deny", image: .close) { answer(.decline) }.buttonStyle(BotAnswerStyle(role: .decline, large: true))
         if entry.registerProjectOnly {
-          HStack(spacing: 8) {
-            Button("Register folder as project") {
-              answer(.allowPermanent, registerProject: true)
-            }
-            .buttonStyle(.primary(.regular, fill: true))
-            .disabled(busy || !model.host.state.isConnected)
-
-            Button("Deny") {
-              answer(.decline)
-            }
-            .buttonStyle(.quiet(.regular, fill: true))
-            .disabled(busy || !model.host.state.isConnected)
-          }
+          Button("Add", image: .check) { answer(.allowPermanent, registerProject: true) }
+            .buttonStyle(BotAnswerStyle(role: .main, large: true))
         } else {
-          // Allow downgrading the granted permission level inline (never above the requested level).
-          let allowedLevels = BotGrantLevel.upTo(entry.requestedLevel)
-          if allowedLevels.count > 1 {
-            PopButton {
-              allowedLevels.map { level in
-                .row(BotV2Labels.grantLevelTitle(level), on: chosenLevel == level) {
-                  chosenLevel = level
-                }
-              }
-            } label: {
-              HStack(spacing: 5) {
-                Text("Grant level:")
-                  .foregroundStyle(Palette.ink3)
-                Text(verbatim: BotV2Labels.grantLevelTitle(chosenLevel))
-                  .fontWeight(.medium)
-                  .foregroundStyle(Palette.ink)
-                Image(icon: .chevronDown).font(Typography.icon(10, .semibold)).foregroundStyle(Palette.ink3)
-              }
-              .font(Typography.scaled(12.5, relativeTo: .caption))
-              .padding(.horizontal, 10)
-              .padding(.vertical, 6)
-              .background(Palette.subtle, in: Capsule())
-            }
-          }
-
-          VStack(spacing: 8) {
-            if entry.canPromoteLocalFolderToProject {
-              Button {
-                answer(.allowPermanent, registerProject: true)
-              } label: {
-                Label("Add as project & allow", image: .folderAdd)
-                  .frame(maxWidth: .infinity)
-              }
-              .buttonStyle(.primary(.regular, fill: true))
-              .disabled(busy || !model.host.state.isConnected)
-            }
-
-            HStack(spacing: 8) {
-              Button("Just this once") {
-                answer(.allowOnce)
-              }
-              .buttonStyle(.secondary(.regular, fill: true))
-              .disabled(busy || !model.host.state.isConnected)
-
-              Button(entry.requestedFolder == true ? "Add folder to grants" : "Add to grants") {
-                answer(.allowPermanent)
-              }
-              .buttonStyle(.secondary(.regular, fill: true))
-              .disabled(busy || !model.host.state.isConnected)
-
-              Button("Deny") {
-                answer(.decline)
-              }
-              .buttonStyle(.quiet(.regular, fill: true))
-              .disabled(busy || !model.host.state.isConnected)
-            }
-          }
+          Button("Allow once", image: .check) { answer(.allowOnce) }
+            .buttonStyle(BotAnswerStyle(role: .main, large: true))
         }
       }
+      if !entry.registerProjectOnly {
+        Button {
+          answer(.allowPermanent)
+        } label: {
+          Label {
+            reads
+              ? Text("Always let \(entry.botName) read \(targetLabel)")
+              : Text("Always let \(entry.botName) change \(targetLabel)")
+          } icon: {
+            Image(icon: .checkDouble)
+          }
+        }
+        .buttonStyle(.ghost(.small))
+      }
+      if entry.canPromoteLocalFolderToProject {
+        Button("Add as a project and always allow", image: .folderAdd) {
+          answer(.allowPermanent, registerProject: true)
+        }
+        .buttonStyle(.ghost(.small))
+      }
     }
-    .padding(13)
-    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay {
-      RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Palette.attRing, lineWidth: 0.8)
-    }
+    .disabled(busy || !model.host.state.isConnected)
     .failureAlert($failure)
   }
 
@@ -451,7 +444,6 @@ struct BotSshAccessCard: View {
   let entry: BotSshAccessEntry
   let model: SessionModel
 
-  @Environment(\.answersInDock) private var answersInDock
   @State private var chosenLevel: BotSshGrantLevel
   @State private var busy = false
   @State private var failure: String?
@@ -463,67 +455,24 @@ struct BotSshAccessCard: View {
   }
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
+    let server = entry.alias.isEmpty ? entry.endpoint : entry.alias
+    BotAskCard(
+      icon: .server, title: Text("Let it use SSH on \(server)?"),
+      place: entry.production ? Text("\(entry.endpoint) · production") : Text(verbatim: entry.endpoint),
+      reason: entry.reason, danger: entry.production
+    ) {
+      if entry.level == .exec && entry.current == .none {
+        Segmented(selection: $chosenLevel, options: [.read, .exec]) { Text(verbatim: BotV2Labels.sshLevelTitle($0)) }
+      }
       HStack(spacing: 8) {
-        Image(icon: .server)
-          .font(Typography.icon(17))
-          .foregroundStyle(entry.production ? Palette.danger : Palette.att)
-        VStack(alignment: .leading, spacing: 2) {
-          HStack(spacing: 6) {
-            Text(verbatim: entry.alias.isEmpty ? entry.endpoint : entry.alias)
-              .font(Typography.scaled(14.5, .semibold, relativeTo: .callout))
-              .foregroundStyle(Palette.ink)
-            if entry.production {
-              Text("Production")
-                .font(Typography.scaled(10.5, .bold, relativeTo: .caption2))
-                .foregroundStyle(Palette.danger)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Palette.dangerTint, in: Capsule())
-            }
-          }
-          Text(verbatim: entry.endpoint)
-            .font(Typography.mono(12, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-        }
-        Spacer()
-        BotSshLevelPill(level: chosenLevel)
+        Button("Deny", image: .close) { answer(.decline) }.buttonStyle(BotAnswerStyle(role: .decline, large: true))
+        Button("Allow once", image: .check) { answer(.allowOnce) }
+          .buttonStyle(BotAnswerStyle(role: .main, large: true))
       }
-
-      if !entry.reason.isEmpty {
-        Text(verbatim: entry.reason)
-          .font(Typography.scaled(13.5, relativeTo: .footnote))
-          .foregroundStyle(Palette.ink2)
-      }
-
-      if !answersInDock {
-        if entry.level == .exec && entry.current == .none {
-          Picker("SSH level", selection: $chosenLevel) {
-            Text("Read-only").tag(BotSshGrantLevel.read)
-            Text("Run commands").tag(BotSshGrantLevel.exec)
-          }
-          .pickerStyle(.segmented)
-        }
-
-        HStack(spacing: 8) {
-          Button("Just this once") { answer(.allowOnce) }
-            .buttonStyle(.secondary(.regular, fill: true))
-            .disabled(busy || !model.host.state.isConnected)
-          Button("Add to grants") { answer(.allowPermanent) }
-            .buttonStyle(.secondary(.regular, fill: true))
-            .disabled(busy || !model.host.state.isConnected)
-          Button("Deny") { answer(.decline) }
-            .buttonStyle(.quiet(.regular, fill: true))
-            .disabled(busy || !model.host.state.isConnected)
-        }
-      }
+      Button("Always allow SSH to \(server)", image: .checkDouble) { answer(.allowPermanent) }
+        .buttonStyle(.ghost(.small))
     }
-    .padding(13)
-    .background(Palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay {
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .strokeBorder(entry.production ? Palette.danger.opacity(0.4) : Palette.attRing, lineWidth: 0.8)
-    }
+    .disabled(busy || !model.host.state.isConnected)
     .failureAlert($failure)
   }
 

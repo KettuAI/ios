@@ -30,6 +30,9 @@ private struct DrawerStageSize: Equatable {
   var height: CGFloat = 700
   /// What the Home indicator needs under the content; 0 while the keyboard is up.
   var bottom: CGFloat = 0
+  /// What the screen's sides need, such as a phone on its side or a system column at the edge.
+  var leading: CGFloat = 0
+  var trailing: CGFloat = 0
   /// A card beside a split layout instead of a drawer.
   var card = false
 }
@@ -124,7 +127,9 @@ private struct DrawerStage<C: View>: View {
             content()
               .environment(
                 \.drawerStage,
-                DrawerStageSize(height: whole - insets.top - 8 - keyboard, bottom: keyboard > 0 ? 0 : indicator)
+                DrawerStageSize(
+                  height: whole - insets.top - 8 - keyboard, bottom: keyboard > 0 ? 0 : indicator,
+                  leading: insets.leading, trailing: insets.trailing)
               )
               .padding(.bottom, keyboard)
               .transition(still ? .opacity : .move(edge: .bottom))
@@ -219,6 +224,8 @@ private struct DrawerBody: ViewModifier {
       topLeadingRadius: radius, bottomLeadingRadius: stage.card ? radius : 0,
       bottomTrailingRadius: stage.card ? radius : 0, topTrailingRadius: radius, style: .continuous)
     sized(content)
+      .padding(.leading, stage.leading)
+      .padding(.trailing, stage.trailing)
       .background(fill)
       .overlay(alignment: .top) {
         if !stage.card {

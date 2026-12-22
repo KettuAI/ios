@@ -149,7 +149,9 @@ struct NewSessionView: View {
 
   /// The workflow the message starts a task through, when the project has one chosen.
   private var workflow: (entry: WorkflowEntry, workflow: Workflow)? {
-    guard let host, let project, let entries = library?.entries else { return nil }
+    guard let host, let project, workflowChoice.chosen(host: host.id, project: project) != nil,
+      let entries = library?.entries
+    else { return nil }
     return workflowChoice.resolve(host: host.id, project: project, entries: entries)
   }
 
@@ -538,7 +540,7 @@ struct NewSessionView: View {
       tray
     }
     .padding([.horizontal, .top], 4)
-    .kettuGlass(in: outer, fallback: .tray)
+    .kettuGlass(in: outer, tint: Palette.composerTrayTint, fallback: .tray)
     .padding(.horizontal, 10)
     .padding(.bottom, keyboardUp ? 8 : 0)
     .keyboardAway(while: choosingAgent || choosingProject || choosingWorktree, focused: $focused)
@@ -619,9 +621,13 @@ struct NewSessionView: View {
       }
       Button(action: start) {
         if starting {
-          ProgressView().frame(width: 34, height: 34)
+          ProgressView().frame(width: 32, height: 32)
         } else {
-          SendFace(face: canStart ? .send : .idle)
+          Image(icon: .arrowUp).font(Typography.icon(17, .semibold))
+            .foregroundStyle(canStart ? Color.white : Palette.faint)
+            .frame(width: 32, height: 32)
+            .background(canStart ? Palette.control : Palette.selected, in: Circle())
+            .contentShape(Circle().inset(by: -6))
         }
       }
       .buttonStyle(.plain)
@@ -765,19 +771,18 @@ struct NewSessionView: View {
   // MARK: Plus
 
   private var plusItems: [PopItem] {
-    let takes = workflow == nil && attachments != nil
-    var items: [PopItem] = [
-      .tiles([
-        .row(String(localized: "Photos"), icon: .image, disabled: !takes) { choosingPhotos = true },
-        .row(String(localized: "Camera"), icon: .camera, disabled: !takes || !CameraPicker.isAvailable) {
-          takingPhoto = true
-        },
-        .row(String(localized: "Files"), icon: .file, disabled: !takes) { choosingFiles = true },
-      ]),
-      .line,
-    ]
+    let takes = attachments != nil
+    var items: [PopItem] = []
     if workflow == nil {
       items += [
+        .tiles([
+          .row(String(localized: "Photos"), icon: .image, disabled: !takes) { choosingPhotos = true },
+          .row(String(localized: "Camera"), icon: .camera, disabled: !takes || !CameraPicker.isAvailable) {
+            takingPhoto = true
+          },
+          .row(String(localized: "Files"), icon: .file, disabled: !takes) { choosingFiles = true },
+        ]),
+        .line,
         .row(String(localized: "Mention"), icon: .at, disabled: !canOpenMention, action: startMention),
         .row(String(localized: "Slash commands"), icon: .slash, disabled: commands.isEmpty, action: startCommand),
       ]
@@ -785,7 +790,6 @@ struct NewSessionView: View {
     if library != nil, project != nil {
       items.append(.more(String(localized: "Run a workflow"), icon: .flow, workflowRows))
     }
-    if case .line? = items.last?.kind { items.removeLast() }
     return items
   }
 
@@ -1299,6 +1303,11 @@ extension AppModel {
     guard let (host, summary) = latest else { return nil }
     return (host, summary.scratch ? nil : summary.projectPath, summary.agentId)
   }
+}
+
+extension Palette {
+  /// What tints the composer's glass, so its white card stands out of it.
+  fileprivate static let composerTrayTint = Color(light: 0x808080, 0.09, dark: 0xFFFFFF, 0.04)
 }
 
 /// The computers that are away, in place of the latest sessions: since when, and that what is

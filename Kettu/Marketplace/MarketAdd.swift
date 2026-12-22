@@ -214,7 +214,7 @@ private struct UnifiedFolderAddPage: View {
         Form {
           Section {
             HStack(spacing: 12) {
-              MarketTile(art: .tinted(MarketTileArt.plugin, .violet), size: .discover)
+              MarketTile(art: .glyph(MarketTileArt.plugin), size: .discover)
               VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: (path as NSString).lastPathComponent)
                   .font(Typography.scaled(16, .semibold, relativeTo: .callout))
@@ -245,7 +245,7 @@ private struct UnifiedFolderAddPage: View {
         Form {
           Section {
             HStack(spacing: 12) {
-              MarketTile(art: .tinted(.package, .blue), size: .discover)
+              MarketTile(art: .glyph(.package), size: .discover)
               VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: (filePath as NSString).lastPathComponent)
                   .font(Typography.scaled(16, .semibold, relativeTo: .callout))

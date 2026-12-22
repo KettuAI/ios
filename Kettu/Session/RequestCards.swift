@@ -52,19 +52,6 @@ extension View {
 }
 
 extension ToolEntry {
-  /// What a permission request asks to do, after "wants to".
-  var wantsWhat: LocalizedStringKey {
-    switch toolKind {
-    case .execute: "run a command"
-    case .edit: "edit a file"
-    case .delete: "delete a file"
-    case .move: "move a file"
-    case .read: "read a file"
-    case .fetch: "fetch a page"
-    case .search: "search"
-    default: "use a tool"
-    }
-  }
 
   /// A waiting card's heading.
   var permissionTitle: LocalizedStringKey {

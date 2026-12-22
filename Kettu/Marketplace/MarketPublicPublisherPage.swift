@@ -178,7 +178,7 @@ struct MarketPublicPublisherPage: View {
       HStack(spacing: 8) {
         ForEach(available, id: \.self) { kind in
           let count = kind == .all ? allEntries.count : allEntries.count { $0.filterKind == kind }
-          FilterChip(title: Text(verbatim: "\(kind.name) \(count)"), on: filter == kind, desk: true) {
+          FilterChip(title: Text(verbatim: "\(kind.name) \(count)"), on: filter == kind) {
             filter = kind
           }
         }

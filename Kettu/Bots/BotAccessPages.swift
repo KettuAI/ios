@@ -190,7 +190,7 @@ private struct BotPlaceAsk: View {
         BotProjectTile { ProjectFolderMark(size: 16) }
         BotRowText(
           Text(verbatim: name),
-          note: Text(verbatim: entry.reason.isEmpty ? entry.hostName : "\(entry.hostName) · \(entry.reason)"))
+          note: Text(BotDisplay.inline(entry.reason.isEmpty ? entry.hostName : "\(entry.hostName) · \(entry.reason)")))
       }
       if let failure { Text(verbatim: failure).font(Typography.facts).foregroundStyle(Palette.danger) }
       HStack(spacing: 8) {
@@ -475,7 +475,9 @@ struct BotServersPage: View {
       let server = host.sshServers.first { $0.id == id }
       BotChoiceRow(
         title: Text(verbatim: server?.alias ?? name ?? id),
-        note: Text(verbatim: server?.endpoint ?? String(localized: "No longer on \(host.displayName)")),
+        // Without the computer's list nothing is known about it, so nothing is said.
+        note: server.map { Text(verbatim: $0.endpoint) }
+          ?? (host.sshServers.isEmpty ? nil : Text("No longer on \(host.displayName)")),
         icon: .server,
         value: level == .exec ? String(localized: "Full access") : String(localized: "Read only")
       ) {

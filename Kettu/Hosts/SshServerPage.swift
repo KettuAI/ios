@@ -504,7 +504,7 @@ private struct SshCredentialDrawer: View {
       title: String(localized: "Delete \(item.name)?"),
       message: used == 0
         ? String(localized: "No server uses it.")
-        : String(localized: "^[\(used) server](inflect: true) can't sign in until you give another one."),
+        : String(counted: "^[\(used) server](inflect: true) can't sign in until you give another one."),
       action: String(localized: "Delete")
     ) {
       Task {

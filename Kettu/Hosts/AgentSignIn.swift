@@ -19,6 +19,7 @@ struct AgentSignInDrawer: View {
   @State private var signing: Task<Void, Never>?
   @State private var busy = false
   @State private var failure: String?
+  @FocusState private var naming: Bool
 
   private enum Step { case ways, page, key }
 
@@ -35,6 +36,7 @@ struct AgentSignInDrawer: View {
     agent.authMethods?.first { $0.type == "terminal" && $0.command?.isEmpty == false }?.command
   }
   private var named: Bool { !adding || !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+  private var onMac: Bool { DevicePlatform.hostOS(host.info.system ?? "") == .macOS }
   private var screenReady: Bool {
     host.info.sharedBy == nil && host.remoteDesktopStatus?.isReadyToConnect == true
   }
@@ -75,24 +77,31 @@ struct AgentSignInDrawer: View {
     VStack(spacing: 0) {
       head
       if adding {
-        SetFieldCard { SetField(Text("Name"), prompt: Text("Work"), text: $name) }
+        SetFieldCard { SetField(Text("Name"), prompt: Text("Work"), text: $name).focused($naming) }
           .padding(.bottom, 14)
       }
       SetFieldCard {
         if delegated != nil || antigravity {
           way(
             .phone, Text("Sign in on this \(UIDevice.current.model)"),
-            Text("The page opens here; the sign-in stays on the computer"), perform: openHere)
+            onMac
+              ? Text("The page opens here; the sign-in stays on the Mac")
+              : Text("The page opens here; the sign-in stays on the computer"), perform: openHere)
         }
         if screenReady {
-          way(.cursor, Text("Open the computer's screen"), Text("Sign in there yourself")) {
+          way(
+            .cursor, onMac ? Text("Open the Mac's screen") : Text("Open the computer's screen"),
+            Text("Sign in there yourself")
+          ) {
             try await make()
             putAway()
             app.remoteDesktop = RemoteDesktopTarget(hostId: host.id)
           }
         }
         if agent.apiKey != nil {
-          way(.key, Text("Use an API key"), Text("Kept on the computer")) {
+          way(
+            .key, Text("Use an API key"), onMac ? Text("Kept in the Mac's keychain") : Text("Kept on the computer")
+          ) {
             try await make()
             withAnimation(.snappy) { step = .key }
           }
@@ -111,8 +120,7 @@ struct AgentSignInDrawer: View {
           }
         }
       }
-      .disabled(!named || busy)
-      .opacity(named ? 1 : 0.5)
+      .disabled(busy)
       if !adding && delegated == nil && !antigravity && !screenReady && agent.apiKey == nil && command == nil {
         SetNote(Text("\(harness) signs in on \(host.displayName), where it opens a browser."))
       }
@@ -126,6 +134,10 @@ struct AgentSignInDrawer: View {
     perform: @escaping () async throws -> Void
   ) -> some View {
     Button {
+      guard named else {
+        naming = true
+        return
+      }
       busy = true
       Task {
         defer { busy = false }
@@ -141,7 +153,7 @@ struct AgentSignInDrawer: View {
         }
         .multilineTextAlignment(.leading)
         Spacer(minLength: 8)
-        Image(icon: .chevronRight).font(Typography.icon(14, .semibold)).foregroundStyle(Palette.faint)
+        SetChevron()
       }
       .contentShape(Rectangle())
     }

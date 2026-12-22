@@ -84,13 +84,21 @@ struct BotIdentityPage: View {
       }
       Section {
         field("Name", $name)
-        field("Handle", $handle, prefix: "@")
-          .textInputAutocapitalization(.never)
-          .autocorrectionDisabled()
-          .onChange(of: handle) { _, next in
-            let clean = BotDisplay.sanitizeHandleInput(next)
-            if clean != next { handle = clean }
+        // The handle is shown with its sign and kept without it.
+        field(
+          "Handle",
+          Binding {
+            "@\(handle)"
+          } set: {
+            handle = String($0.drop { $0 == "@" })
           }
+        )
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .onChange(of: handle) { _, next in
+          let clean = BotDisplay.sanitizeHandleInput(next)
+          if clean != next { handle = clean }
+        }
         field("In a line", $summary)
       }
       Section {
@@ -124,20 +132,16 @@ struct BotIdentityPage: View {
     }
   }
 
-  private func field(_ title: LocalizedStringKey, _ text: Binding<String>, prefix: String = "") -> some View {
+  private func field(_ title: LocalizedStringKey, _ text: Binding<String>) -> some View {
     HStack(spacing: 0) {
       Text(title).foregroundStyle(Palette.ink)
       Spacer(minLength: 16)
-      Group {
-        if !prefix.isEmpty { Text(verbatim: prefix) }
-        TextField(title, text: text, prompt: Text(verbatim: ""), axis: .vertical)
-          .lineLimit(1...3)
-          .multilineTextAlignment(.trailing)
-          .fixedSize(horizontal: !prefix.isEmpty, vertical: false)
-          .focused($typing)
-      }
-      .font(Typography.scaled(15, relativeTo: .subheadline))
-      .foregroundStyle(Palette.ink2)
+      TextField(title, text: text, prompt: Text(verbatim: ""), axis: .vertical)
+        .lineLimit(1...3)
+        .multilineTextAlignment(.trailing)
+        .focused($typing)
+        .font(Typography.scaled(15, relativeTo: .subheadline))
+        .foregroundStyle(Palette.ink2)
     }
   }
 
@@ -180,7 +184,7 @@ private struct BotRoleCard: View {
   }
 
   private var facts: String {
-    let lines = String(localized: "^[\(role.components(separatedBy: .newlines).count) line](inflect: true)")
+    let lines = String(counted: "^[\(role.components(separatedBy: .newlines).count) line](inflect: true)")
     guard let at = bot.roleChangedAt, at > 0 else { return "ROLE.md · \(lines)" }
     let day = Date(timeIntervalSince1970: at / 1000).formatted(.dateTime.month(.abbreviated).day())
     return "ROLE.md · \(lines) · \(String(localized: "changed \(day)"))"
@@ -366,7 +370,7 @@ struct BotAgentPage: View {
       Section {
         BotChoiceRow(
           title: Text("Permission mode"), icon: .shield,
-          value: BotV2Labels.grantLevelTitle(bot.chatLevel ?? BotView.defaultChatLevel)
+          value: BotV2Labels.grantLevelShort(bot.chatLevel ?? BotView.defaultChatLevel)
         ) {
           BotGrantLevel.allCases.map { level in
             .row(
@@ -579,7 +583,7 @@ struct BotGuardrailsPage: View {
     _ title: LocalizedStringKey, _ note: LocalizedStringKey?, _ icon: ImageResource, value: String? = nil
   ) -> some View {
     LabeledContent {
-      if let value { Text(verbatim: value) }
+      if let value { Text(verbatim: value).fixedSize() }
     } label: {
       TwoLineLabel(title: Text(title), note: note.map { Text($0) }, icon: icon)
     }
@@ -635,16 +639,16 @@ struct BotLimitsPage: View {
       Section {
         row(
           "At the same time", "Extra jobs queue, first come, first served", \.maxConcurrent, [1, 2, 3, 4, 5, 6, 8, 10]
-        ) { String(localized: "^[\($0) session](inflect: true)") }
+        ) { String(counted: "^[\($0) session](inflect: true)") }
         row("A day at most", "Only work it starts without you", \.maxDaily, [10, 20, 50, 100, 200, 500]) {
-          String(localized: "^[\($0) session](inflect: true)")
+          String(counted: "^[\($0) session](inflect: true)")
         }
         row(
           "Time limit", "Working time only, not time waiting for you", \.timeLimitMinutes, Routine.timeLimits,
           RoutineFormat.minutes)
         row(
           "Unattended back-and-forth", "Pauses after this many rounds", \.maxUnattendedRounds, [5, 10, 20, 50]
-        ) { String(localized: "^[\($0) round](inflect: true)") }
+        ) { String(counted: "^[\($0) round](inflect: true)") }
       } footer: {
         FormFootnoteMark {
           Text("Your own chats are never held back.")

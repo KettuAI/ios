@@ -55,9 +55,11 @@ struct RoutinesView: View {
         if root {
           TabTitle(Text("Routines")) {
             if canAdd {
-              Button(action: { add(nil) }) { TitlePill(Text("New"), icon: .plus) }
-                .buttonStyle(.plain)
-                .accessibilityLabel("New routine")
+              Button(action: { add(nil) }) {
+                TitlePill(Text(LocalizedStringResource("New routine button", defaultValue: "New")), icon: .plus)
+              }
+              .buttonStyle(.plain)
+              .accessibilityLabel("New routine")
             }
           }
           chips
@@ -103,7 +105,7 @@ struct RoutinesView: View {
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 8) {
           let all = having.reduce(0) { $0 + (store.lists[$1.id]?.routines?.count ?? 0) }
-          FilterChip(title: Text("All \(all)"), on: only == nil, desk: true) { only = nil }
+          FilterChip(title: Text("All \(all)"), on: only == nil) { only = nil }
           ForEach(having) { host in
             RoutineHostChip(host: host, on: only == host.id) { only = only == host.id ? nil : host.id }
           }
@@ -180,12 +182,12 @@ struct RoutinesView: View {
         .padding(.top, -6)
     }
     ForEach(hosts.filter { store.lists[$0.id]?.routines == nil }) { host in
-      if let error = store.lists[host.id]?.error {
-        DeskNote(Text("Couldn’t read the routines on \(host.displayName): \(error)"))
-      } else if host.state.isConnected {
-        DeskCard { DeskLoadingRow() }.padding(.top, 8)
-      } else {
+      if !host.state.isConnected {
         DeskNote(Text("\(host.displayName) is offline. Its routines show once it is back."))
+      } else if let error = store.lists[host.id]?.error {
+        DeskNote(Text("Couldn’t read the routines on \(host.displayName): \(error)"))
+      } else {
+        DeskCard { DeskLoadingRow() }.padding(.top, 8)
       }
     }
   }
@@ -199,7 +201,7 @@ private struct RoutinesBar: ViewModifier {
 
   func body(content: Content) -> some View {
     if root {
-      content.tabTopBar()
+      content.tabTopBar(ground: Palette.desk)
     } else {
       content
         .kettuNavigationTitle(Text("Routines"), subtitle: host.map { Text(verbatim: $0.displayName) })
@@ -231,7 +233,7 @@ private struct RoutineHostChip: View {
       .foregroundStyle(on ? Palette.onFill : Palette.ink2)
       .padding(.horizontal, 12)
       .frame(minHeight: 32)
-      .background(on ? Palette.inkFill : Palette.selected, in: Capsule())
+      .background(on ? Palette.inkFill : Palette.subtle, in: Capsule())
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)

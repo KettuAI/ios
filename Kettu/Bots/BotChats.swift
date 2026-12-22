@@ -20,7 +20,7 @@ import SwiftUI
     if away > 0 {
       items.append(
         .row(
-          String(localized: "Archived chats"), icon: .archive, value: away.formatted(.number), action: archived))
+          String(localized: "Archived chats"), icon: .archiveBox, value: away.formatted(.number), action: archived))
     }
     return items
   }
@@ -100,7 +100,7 @@ struct BotArchivedChatsDrawer: View {
     VStack(spacing: 0) {
       DrawerBar(title: Text("Archived chats"))
       if chats.isEmpty && query.isEmpty {
-        ContentUnavailableView("No archived chats", image: .archive)
+        ContentUnavailableView("No archived chats", image: .archiveBox)
       } else {
         Form {
           if !query.isEmpty || chats.count > 6 {

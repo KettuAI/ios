@@ -24,6 +24,7 @@ struct WorkflowTasksPage: View {
           finished(groups[.finished] ?? [])
         }
       }
+      .padding(.top, lines.isEmpty ? 0 : -8)
       .padding(.bottom, 24)
       .frame(maxWidth: 700)
       .frame(maxWidth: .infinity)

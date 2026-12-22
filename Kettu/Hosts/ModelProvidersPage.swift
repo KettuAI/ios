@@ -1092,7 +1092,7 @@ private struct AddModelProviderDrawer: View {
     ScrollView {
       VStack(spacing: 0) {
         SetFieldCard {
-          SetField(Text("Name"), prompt: Text(verbatim: preset?.name ?? "My provider"), text: $name)
+          SetField(Text("Name"), prompt: preset.map { Text(verbatim: $0.name) } ?? Text("My provider"), text: $name)
           if auth != .none {
             SetField(
               name: Text("API key"), prompt: Text(verbatim: "sk-…"), text: $key, secret: !shown, mono: true,

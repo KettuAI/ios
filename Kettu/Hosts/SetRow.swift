@@ -30,6 +30,7 @@ struct SetLabel: View {
   var noteLines: Int? = 2
   var danger = false
   @Environment(\.isEnabled) private var isEnabled
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
     switch lead {
@@ -65,13 +66,13 @@ struct SetLabel: View {
       HStack(spacing: 7) {
         title.font(mono ? Typography.mono(13.5, relativeTo: .footnote) : Typography.body)
           .foregroundStyle(danger ? Palette.danger : isEnabled ? Palette.ink : Palette.ink3)
-          .lineLimit(mono ? 1 : 2)
+          .lineLimit(mono ? 1 : typeSize.isAccessibilitySize ? nil : 2)
           .fixedSize(horizontal: false, vertical: true)
         if let tag { KindTag(tag) }
       }
       if let note {
         note.font(Typography.facts).foregroundStyle(noteTone ?? Palette.ink3)
-          .lineLimit(noteLines)
+          .lineLimit(typeSize.isAccessibilitySize ? nil : noteLines)
           .fixedSize(horizontal: false, vertical: true)
       }
     }
@@ -81,31 +82,50 @@ struct SetLabel: View {
 }
 
 /// The words of a row beside its end: the end takes what it needs while the title keeps its line, and
-/// half the row at the most once they cannot both have it.
+/// half the row at the most once they cannot both have it. At the accessibility text sizes a wide end
+/// goes under the words, in line with them.
 private struct SetRowLayout: Layout {
-  var spacing: CGFloat = 12
+  var large = false
+  private let spacing: CGFloat = 12
 
-  private func widths(_ subviews: Subviews, _ total: CGFloat) -> (CGFloat, CGFloat) {
-    let end = subviews[1].sizeThatFits(.unspecified).width
-    guard end > 0 else { return (total, 0) }
-    let words = subviews[0].sizeThatFits(.unspecified).width
-    let room = max(total / 2, total - words - spacing)
+  private struct Plan {
+    var words: CGRect
+    var end: CGRect
+    /// What the end is offered: a stack offered exactly what it needs still shares it out evenly and
+    /// cuts its widest part, so one that fits is offered no width.
+    var offer: ProposedViewSize
+    var size: CGSize
+  }
+
+  private func arrange(_ subviews: Subviews, _ width: CGFloat?) -> Plan {
+    let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }
+    let total = width.flatMap { $0.isFinite ? $0 : nil } ?? ideal.reduce(spacing, +)
+    let end = ideal[1]
+    let under = large && end > total / 4
+    let room = under ? total : max(total / 2, total - ideal[0] - spacing)
     let taken = min(end, room)
-    return (max(0, total - taken - spacing), taken)
+    let offer = end <= room ? ProposedViewSize.unspecified : ProposedViewSize(width: taken, height: nil)
+    let left = end == 0 || under ? total : max(0, total - taken - spacing)
+    let words = subviews[0].sizeThatFits(ProposedViewSize(width: left, height: nil))
+    let tall = end == 0 ? 0 : subviews[1].sizeThatFits(offer).height
+    guard under else {
+      let height = max(words.height, tall)
+      return Plan(
+        words: CGRect(x: 0, y: (height - words.height) / 2, width: left, height: words.height),
+        end: CGRect(x: total - taken, y: (height - tall) / 2, width: taken, height: tall), offer: offer,
+        size: CGSize(width: total, height: height))
+    }
+    let start =
+      subviews[0].dimensions(in: ProposedViewSize(width: left, height: nil))[explicit: .listRowSeparatorLeading] ?? 0
+    return Plan(
+      words: CGRect(x: 0, y: 0, width: left, height: words.height),
+      end: CGRect(x: min(max(0, start), total - taken), y: words.height + 6, width: taken, height: tall), offer: offer,
+      size: CGSize(width: total, height: words.height + 6 + tall))
   }
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    guard subviews.count == 2 else {
-      return subviews.first?.sizeThatFits(proposal) ?? .zero
-    }
-    let ideal = subviews.map { $0.sizeThatFits(.unspecified).width }.reduce(spacing, +)
-    let total = proposal.width.map { $0.isFinite ? $0 : ideal } ?? ideal
-    let (words, end) = widths(subviews, total)
-    let heights = [
-      subviews[0].sizeThatFits(ProposedViewSize(width: words, height: nil)).height,
-      end > 0 ? subviews[1].sizeThatFits(ProposedViewSize(width: end, height: nil)).height : 0,
-    ]
-    return CGSize(width: total, height: heights.max() ?? 0)
+    guard subviews.count == 2 else { return subviews.first?.sizeThatFits(proposal) ?? .zero }
+    return arrange(subviews, proposal.width).size
   }
 
   func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
@@ -113,16 +133,13 @@ private struct SetRowLayout: Layout {
       subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size))
       return
     }
-    let (words, end) = widths(subviews, bounds.width)
+    let plan = arrange(subviews, bounds.width)
     subviews[0].place(
-      at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading,
-      proposal: ProposedViewSize(width: words, height: nil)
-    )
-    if end > 0 {
-      subviews[1].place(
-        at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing,
-        proposal: ProposedViewSize(width: end, height: nil))
-    }
+      at: CGPoint(x: bounds.minX, y: bounds.minY + plan.words.minY),
+      proposal: ProposedViewSize(width: plan.words.width, height: nil))
+    guard plan.end.width > 0 else { return }
+    subviews[1].place(
+      at: CGPoint(x: bounds.minX + plan.end.minX, y: bounds.minY + plan.end.minY), proposal: plan.offer)
   }
 }
 
@@ -142,10 +159,7 @@ struct SetRow<End: View>: View {
   }
 
   var body: some View {
-    let layout =
-      typeSize.isAccessibilitySize
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(SetRowLayout())
-    layout {
+    SetRowLayout(large: typeSize.isAccessibilitySize) {
       label
       HStack(spacing: 0) { end }
         .font(Typography.scaled(15, relativeTo: .subheadline))

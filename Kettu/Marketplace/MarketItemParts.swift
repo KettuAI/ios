@@ -116,27 +116,29 @@ private struct MarketPlaceRow: View {
   var body: some View {
     let live = host.state.isConnected
     HStack(spacing: 12) {
-      Button {
-        place.open?()
-      } label: {
-        HStack(spacing: 12) {
-          HostIcon(host.info, size: 19).frame(width: 22)
-          VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: host.displayName).foregroundStyle(Palette.ink).lineLimit(1)
-            if let note = note(live) {
-              note.font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3).lineLimit(2)
-            }
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .contentShape(Rectangle())
+      if live, let open = place.open {
+        Button(action: open) { name(live) }.buttonStyle(.plain)
+      } else {
+        name(live)
       }
-      .buttonStyle(.plain)
-      .disabled(!live || place.open == nil)
       if live { trail }
     }
     .opacity(faded(live) ? 0.45 : 1)
     .accessibilityElement(children: .contain)
+  }
+
+  private func name(_ live: Bool) -> some View {
+    HStack(spacing: 12) {
+      HostIcon(host.info, size: 19).frame(width: 22)
+      VStack(alignment: .leading, spacing: 1) {
+        Text(verbatim: host.displayName).foregroundStyle(Palette.ink).lineLimit(1)
+        if let note = note(live) {
+          note.font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3).lineLimit(2)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+    }
+    .contentShape(Rectangle())
   }
 
   @ViewBuilder private var trail: some View {

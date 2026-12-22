@@ -277,9 +277,13 @@ struct RoutinePage: View {
   }
 
   @ViewBuilder private func failed(_ routine: Routine, _ run: RoutineRun) -> some View {
-    Text(verbatim: RoutineFormat.outcome(run)).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+    let why = RoutineFormat.outcome(run)
+    let first = RoutineFormat.sentence(why)
+    let rest = why.dropFirst(first.count).trimmingCharacters(in: .whitespacesAndNewlines)
+    Text(verbatim: first).fontWeight(.semibold).fixedSize(horizontal: false, vertical: true)
+    if !rest.isEmpty { Text(verbatim: rest).fixedSize(horizontal: false, vertical: true).padding(.top, 4) }
     if let detail = run.error?.detail ?? run.output, !detail.isEmpty {
-      Text(TaskText.inline(detail)).lineLimit(8).fixedSize(horizontal: false, vertical: true)
+      Text(TaskText.inline(detail)).lineLimit(8).fixedSize(horizontal: false, vertical: true).padding(.top, 4)
     }
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 8) { failedActions(routine, run) }
@@ -713,7 +717,7 @@ struct SchedulePage: View {
         }
       }
     }
-    .formPage(Text("When"))
+    .formPage(Text("Schedule"))
     .onChange(of: schedule) {
       guard schedule != routine.schedule, schedule.problem(now: Date.now.timeIntervalSince1970 * 1000) == nil else {
         return

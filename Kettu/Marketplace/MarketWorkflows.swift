@@ -2,51 +2,11 @@ import KettuKit
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A workflow of the library: its tile, its name, where it came from and how many steps, then what
-/// keeps it from starting tasks, or its steps.
-struct WorkflowRow: View {
-  let entry: WorkflowEntry
-  let host: HostModel
-
-  var body: some View {
-    MarketRow(
-      tile: MarketTile(art: entry.art, size: .list),
-      title: entry.shownName, below: below
-    ) {
-      MarketFacts(kind: MarketKind.of(kind: "workflow"), kettu: entry.source == .official, parts: facts)
-    } trailing: {
-      EmptyView()
-    }
-  }
-
-  private var facts: [Text] {
-    var parts = [Text(verbatim: WorkflowFiles.byline(entry, host: host))]
-    if let count = entry.workflow?.steps.count { parts.append(Text("\(count) steps")) }
-    return parts
-  }
-
-  private var below: Text {
-    guard let block = entry.block else {
-      guard let workflow = entry.workflow else { return Text(verbatim: "") }
-      return WorkflowLine.steps(
-        workflow.steps.map { workflow.shownName($0.id) },
-        waits: Set(workflow.steps.filter { $0.by == .you || $0.youReview }.map { workflow.shownName($0.id) }))
-    }
-    let text: Text =
-      switch block {
-      case .changed: Text("Changed · Needs approval")
-      case .pending: Text("Needs approval")
-      default: Text(block.label)
-      }
-    return text.fontWeight(.medium).foregroundStyle(block.waits ? Palette.warning : Palette.dangerStrong)
-  }
-}
-
 extension WorkflowEntry {
   /// Its tile: a Marketplace listing's as its page draws it, else an icon from its name.
   var art: MarketTileArt {
     if case .community(_, _, _, let slug)? = origin { return .community(kind: "workflow", slug: slug) }
-    return .tinted(MarketTileArt.workflowIcon(name), MarketHue.of(id))
+    return .glyph(MarketTileArt.workflowIcon(name))
   }
 }
 

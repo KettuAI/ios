@@ -83,8 +83,17 @@ struct StatsView: View {
 
   /// The dates the trend covers.
   private func rangeText(_ board: UsageBoard) -> String {
-    if let window = model.window { return UsageWindowNote.text(window.span) }
-    if board.dayCount <= 1 { return UsageFormat.weekdayDay(board.range.from) }
+    // The note above says a window's hours; the days are enough here.
+    if let window = model.window {
+      let (from, to) = (UsageFormat.date(window.span.from), UsageFormat.date(window.span.to))
+      return Calendar.current.isDate(from, inSameDayAs: to)
+        ? UsageWindowNote.text(window.span)
+        : "\(UsageFormat.day(window.span.from)) – \(UsageFormat.day(window.span.to))"
+    }
+    if board.dayCount <= 1 {
+      return board.current
+        ? String(localized: "Today, \(UsageFormat.day(board.range.from))") : UsageFormat.weekdayDay(board.range.from)
+    }
     return UsageWords.span(board.range, board.calendar)
   }
 
@@ -182,6 +191,8 @@ struct UsageRangeBar: View {
           get: { model.window == nil ? model.range : .custom(from: 0, to: 0) }, set: { model.choose(range: $0) }),
         options: UsageRange.segments, height: 34
       ) { Text(verbatim: UsageWords.segment($0)) }
+      // Six ranges share one line, so they stop growing before the words are cut.
+      .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
       Button(action: dates) {
         Image(icon: .calendar).font(Typography.icon(19))
           .foregroundStyle(custom ? Palette.primaryInk : Palette.ink2)
@@ -212,10 +223,14 @@ struct UsageTools: View {
   /// The chosen account's windows under way.
   let windows: [UsageWindow]
   let export: (UsageExport.Format) -> Void
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 14) {
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: 12))
+    return VStack(alignment: .leading, spacing: 0) {
+      layout {
         if let focus = model.focus {
           UsageChip {
             model.choose(focus: nil)
@@ -224,6 +239,7 @@ struct UsageTools: View {
             Text(verbatim: focus.name).fontWeight(.medium)
             if let tier = focus.tier { Text(verbatim: tier).opacity(0.75) }
           }
+          .layoutPriority(1)
           if !windows.isEmpty { windowPick }
         } else {
           agentPick
@@ -271,13 +287,13 @@ struct UsageTools: View {
     if model.status?.fromComputer == true || model.scope == .kettu {
       PopButton {
         [
-          .row(String(localized: "Logs + Kettu"), icon: .database, on: model.scope == .computer) {
+          .row(String(localized: "Logs + Kettu"), icon: .databaseCylinder, on: model.scope == .computer) {
             model.choose(scope: .computer)
           },
           .row(String(localized: "Kettu only"), icon: .bot, on: model.scope == .kettu) { model.choose(scope: .kettu) },
         ]
       } label: {
-        UsagePick(icon: .database, text: model.scope == .kettu ? Text("Kettu only") : Text("Logs + Kettu"))
+        UsagePick(icon: .databaseCylinder, text: model.scope == .kettu ? Text("Kettu only") : Text("Logs + Kettu"))
       }
       .accessibilityIdentifier("usage-source")
     }
@@ -395,6 +411,7 @@ struct UsageFigureGrid: View {
   let metric: UsageMetric
   let choose: (UsageMetric) -> Void
   @Environment(\.dynamicTypeSize) private var typeSize
+  @ScaledMetric(relativeTo: .title2) private var savedHeight: CGFloat = 24
 
   var body: some View {
     let columns = Array(
@@ -473,14 +490,16 @@ struct UsageFigureGrid: View {
     let parts = board.parts
     let share = parts.total > 0 ? Double(parts.cacheRead) / Double(parts.total) : 0
     let kinds = [parts.cacheRead, parts.cacheWrite, parts.input, parts.output, parts.reasoning]
-    return UsageFigureBox(icon: .database, name: Text("From cache"), on: false, change: nil) {
+    return UsageFigureBox(icon: .databaseCylinder, name: Text("From cache"), on: false, change: nil) {
       HStack(alignment: .lastTextBaseline, spacing: 6) {
         value(UsageFormat.percent(share))
         Spacer(minLength: 0)
         if parts.cacheSaved >= 0.01 {
+          // It stands on the number's line without pushing it down.
           Text("\(UsageFormat.usdShort(parts.cacheSaved))\nsaved")
             .font(Typography.scaled(12.5, .medium, relativeTo: .caption)).tracking(-0.25)
-            .foregroundStyle(Palette.success).multilineTextAlignment(.trailing).lineLimit(2).minimumScaleFactor(0.8)
+            .foregroundStyle(Palette.success).multilineTextAlignment(.trailing)
+            .lineLimit(2).fixedSize().frame(height: savedHeight, alignment: .bottom)
         }
       }
       Spacer(minLength: 6)

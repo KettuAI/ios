@@ -244,7 +244,9 @@ private struct LoadWords: View {
   var body: some View {
     HStack(spacing: 12) {
       stat("CPU", LoadText.percent(load.cpu.percent), ink: nil)
-      stat("Memory", LoadText.percent(load.memory.percent), ink: load.memory.level.ink)
+      stat(
+        LocalizedStringResource("Computer memory", defaultValue: "Memory"), LoadText.percent(load.memory.percent),
+        ink: load.memory.level.ink)
     }
     .font(Typography.scaled(13, relativeTo: .footnote))
     .monospacedDigit()
@@ -253,7 +255,7 @@ private struct LoadWords: View {
     .accessibilityElement(children: .combine)
   }
 
-  private func stat(_ name: LocalizedStringKey, _ value: String, ink: Color?) -> some View {
+  private func stat(_ name: LocalizedStringResource, _ value: String, ink: Color?) -> some View {
     HStack(spacing: 4) {
       Text(name).foregroundStyle(Palette.ink3)
       Text(verbatim: value).fontWeight(.medium).foregroundStyle(ink ?? Palette.ink2)

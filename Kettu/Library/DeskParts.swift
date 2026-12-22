@@ -93,7 +93,7 @@ struct DeskCard<Content: View>: View {
 }
 
 /// A row of a `DeskCard`: its icon or mark, the name, a gray line under it, and what goes at the
-/// end.
+/// end. Without a gray line the name stands whole, and the value at the end takes what is left.
 struct DeskRow<Lead: View, Trail: View>: View {
   let title: Text
   var note: Text?
@@ -126,7 +126,9 @@ struct DeskRow<Lead: View, Trail: View>: View {
             .fixedSize(horizontal: false, vertical: true)
         }
       }
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: note == nil ? nil : .infinity, alignment: .leading)
+      .layoutPriority(note == nil ? 1 : 0)
+      if note == nil { Spacer(minLength: 0) }
       trail
     }
     .padding(.horizontal, 16)

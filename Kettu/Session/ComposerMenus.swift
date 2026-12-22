@@ -56,7 +56,7 @@ struct ModeChipLabel: View {
     HStack(spacing: 5) {
       Image(icon: ModeIcon.icon(raw, name: mode.valueName))
         .font(Typography.icon(17))
-      if !compact { Text(verbatim: label).fontWeight(.medium).fixedSize() }
+      if !compact { Text(verbatim: label).font(Typography.scaled(15, relativeTo: .subheadline)).fixedSize() }
     }
     .foregroundStyle(full ? Palette.dangerStrong : Palette.ink)
   }
@@ -114,7 +114,7 @@ struct ModeButton: View {
         ModeChipLabel(mode: mode, compact: true)
       }
     }
-    .buttonStyle(ComposerChipStyle(filled: true, open: false))
+    .buttonStyle(ComposerChipStyle(inset: 5))
     .accessibilityLabel(Text("Mode, \(mode.valueName)"))
   }
 }

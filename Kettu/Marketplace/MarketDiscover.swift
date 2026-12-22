@@ -565,6 +565,7 @@ struct MarketDiscoverBody: View {
       ForEach(groups) {
         DiscoverGroupSection(model: model, group: $0, hideKind: model.discoverFilter != .all, open: $open)
       }
+      if model.discoverFilter != .all { DiscoverMore(model: model) }
     }
   }
 
@@ -590,6 +591,7 @@ struct MarketDiscoverBody: View {
       } header: {
         CountedHeader(title: Text("Results"), count: hits.count)
       }
+      DiscoverMore(model: model)
     }
     Section {
       byHand(Text("Add an MCP server by its address"), MarketTileArt.server, .addServer)
@@ -673,6 +675,33 @@ private struct DiscoverGroupSection: View {
   }
 }
 
+/// The directory's next page, read as the end of what was read comes into view.
+private struct DiscoverMore: View {
+  let model: MarketplaceModel
+
+  var body: some View {
+    let scope = model.communityScope()
+    if let pages = model.communityPages[scope], let next = pages.next {
+      Section {
+        if let error = pages.moreError {
+          Button {
+            Task { await model.loadMoreCommunity(scope) }
+          } label: {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("Try again").foregroundStyle(Palette.primaryInk)
+              Text("Couldn't read more: \(error)")
+                .font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
+            }
+          }
+        } else {
+          FormLoadingRow().padding(.vertical, 16).formBareRow()
+            .task(id: next) { await model.loadMoreCommunity(scope) }
+        }
+      }
+    }
+  }
+}
+
 /// A whole Discover group.
 struct MarketDiscoverGroupPage: View {
   let model: MarketplaceModel
@@ -681,10 +710,17 @@ struct MarketDiscoverGroupPage: View {
   @State private var open: MarketOpen?
 
   var body: some View {
+    // Its entries grow as more of the directory is read.
+    let now = DiscoverCatalog.groups(
+      model: model, library: WorkflowLibrary.of(model.host), filter: model.discoverFilter
+    ).first { $0.id == group.id }
     Form {
       Section {
-        ForEach(group.entries) { DiscoverEntryLink(model: model, entry: $0, hideKind: hideKind, open: $open) }
+        ForEach((now ?? group).entries) {
+          DiscoverEntryLink(model: model, entry: $0, hideKind: hideKind, open: $open)
+        }
       }
+      DiscoverMore(model: model)
     }
     .formPage(Text(verbatim: group.title))
     .modifier(MarketSheetPresenter(open: $open))
@@ -739,7 +775,7 @@ struct DiscoverEntryLink: View {
     case .skill(let skill): model.art(.skill(skill))
     case .community(let item): .community(kind: item.kind, slug: item.slug, name: entry.title, icon: item.icon)
     case .officialWorkflow(let workflow):
-      .tinted(MarketTileArt.workflowIcon(workflow.name), MarketHue.of(workflow.id))
+      .glyph(MarketTileArt.workflowIcon(workflow.name))
     }
   }
 }
