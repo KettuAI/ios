@@ -200,7 +200,7 @@ struct BotAboutView: View {
       }
       .lineLimit(1)
       .minimumScaleFactor(0.85)
-      .frame(minWidth: 84, maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
+      .frame(minWidth: 72, maxWidth: .infinity, minHeight: 64, alignment: .topLeading)
       .padding(12)
       .background { Color.clear.raised(.card, in: shape) }
       .contentShape(shape)

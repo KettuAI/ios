@@ -179,7 +179,7 @@ struct BotChoiceRow: View {
         Image(icon: icon).font(Typography.icon(19)).foregroundStyle(Palette.iconInk).frame(width: 20, height: 20)
           .padding(.horizontal, 1)
       }
-      BotRowText(title, note: note).frame(maxWidth: .infinity, alignment: .leading)
+      BotRowText(title, note: note).frame(minWidth: 88, maxWidth: .infinity, alignment: .leading)
       PopButton(items: items) {
         MenuValue(text: Text(verbatim: value))
           .font(Typography.scaled(15, relativeTo: .subheadline))

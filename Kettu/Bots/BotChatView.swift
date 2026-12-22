@@ -463,7 +463,8 @@ struct BotChatView: View {
   }
 
   private func openAbout(_ bot: BotView) {
-    if let tabletWorkbench, tabletWorkbench.canDock {
+    // Beside the chat only where the list keeps its place too; else over the chat, beside the list.
+    if let tabletWorkbench, tabletWorkbench.canDock, !tabletWorkbench.slides {
       tabletWorkbench.toggle()
     } else {
       app.open(.botAbout(BotRef(hostId: host.id, botId: bot.id)))
