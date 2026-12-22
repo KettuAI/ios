@@ -405,4 +405,3 @@ struct MenuRule: View {
     Rectangle().fill(Palette.line).frame(height: 0.5).padding(.vertical, 6).padding(.horizontal, 12)
   }
 }
-

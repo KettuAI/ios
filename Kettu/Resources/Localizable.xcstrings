@@ -105733,6 +105733,46 @@
           }
         }
       }
+    },
+    "Cloud and monitoring": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云和监控"
+          }
+        }
+      }
+    },
+    "Search and web": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "搜索和网页"
+          }
+        }
+      }
+    },
+    "Your computers show this name. One you named this device on by itself keeps that name.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的电脑都会显示这个名字。单独改过名的那台保留原来的名字。"
+          }
+        }
+      }
+    },
+    "Your connected computers show this name. %@ keeps the old one: change it on that computer's page once it is back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已连接的电脑都会显示这个名字。%@ 不在线，仍显示旧名字，等它上线后在它的页面里改。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

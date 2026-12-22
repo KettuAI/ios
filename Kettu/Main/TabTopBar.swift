@@ -294,4 +294,3 @@ private struct TabTopBarScrollMask: View {
     .allowsHitTesting(false)
   }
 }
-
