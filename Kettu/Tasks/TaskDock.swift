@@ -246,7 +246,7 @@ private struct TaskNeedDock: View {
         Text(
           error
             ?? String(
-              inflected:
+              counted:
                 "^[\(conflicts.count) file](inflect: true) conflict. Resolve them in the task's worktree, then retry.")
         ))
       code(conflicts)

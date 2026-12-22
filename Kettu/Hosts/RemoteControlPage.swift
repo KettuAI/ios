@@ -292,7 +292,7 @@ struct RemoteControlPage: View {
     confirm = Confirmation(
       title: String(localized: "Turn off remote access?"),
       message: String(
-        inflected:
+        counted:
           "This \(model) and ^[\(others) other device](inflect: true) will disconnect from \(host.displayName) right away. To reconnect later, turn Remote access back on at \(host.displayName)."
       ),
       action: String(localized: "Turn off")
@@ -322,7 +322,7 @@ struct RemoteControlPage: View {
     confirm = Confirmation(
       title: String(localized: "Reset remote control?"),
       message: String(
-        inflected:
+        counted:
           "All ^[\(status.devices.count) paired device](inflect: true) — including this \(model) — will be cut off immediately and \(host.displayName) will generate a new identity key. \(hint)"
       ),
       action: String(localized: "Reset")

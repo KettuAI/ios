@@ -162,7 +162,7 @@ struct DeveloperToolsPage: View {
     Section {
       SetMenu(Text("Stop AutoFix after"), lead: .icon(.repeat), value: Text("^[\(failures) failure](inflect: true)")) {
         [1, 2, 3, 5, 10, 20].map { count in
-          .row(String(inflected: "^[\(count) failure](inflect: true)"), on: count == failures) {
+          .row(String(counted: "^[\(count) failure](inflect: true)"), on: count == failures) {
             update(.init().autoFixMaxFailures(count))
           }
         }

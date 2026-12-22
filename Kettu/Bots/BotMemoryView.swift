@@ -65,7 +65,7 @@ struct BotMemoryView: View {
         proposalsSection
       } else if isCompletelyEmpty {
         BotDetailEmptyStage(
-          icon: .brain,
+          icon: .idea,
           title: Text("Nothing remembered yet"),
           description: Text("What \(bot.name) learns here is shared by every chat with it.")
         ) {
@@ -573,7 +573,7 @@ struct BotMemoryEntryView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.desk.ignoresSafeArea())
       } else {
-        ContentUnavailableView("This memory entry is no longer here.", image: .brain)
+        ContentUnavailableView("This memory entry is no longer here.", image: .idea)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
           .background(Palette.desk.ignoresSafeArea())
       }

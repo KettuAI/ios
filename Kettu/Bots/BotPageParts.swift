@@ -16,19 +16,24 @@ struct BotStateLine: Equatable {
 extension BotDisplay {
   /// Work under way, counted from the Bot and from the requests at hand, whichever knows more.
   @MainActor static func workingCount(_ bot: BotView, on host: HostModel) -> Int {
-    let requests = host.requests(forBot: bot.id).count {
-      $0.archivedAt == nil && ($0.status == .running || $0.status == .queued || $0.status == .received)
-    }
-    return max(bot.activeCount, requests)
+    let requests = host.requests(forBot: bot.id)
+    guard !requests.isEmpty else { return bot.activeCount }
+    return requests.count { $0.archivedAt == nil && ($0.status == .running || $0.status == .received) }
   }
 
-  /// What waits for the user: requests, deliveries, replies to send and access asked for.
+  /// What waits for the user: jobs that ask or are ready, replies to send and access asked for.
   @MainActor static func waitingCount(_ bot: BotView, on host: HostModel) -> Int {
-    let rows = BotRequest.groupedAttempts(host.requests(forBot: bot.id)).rows.filter { $0.archivedAt == nil }
-    let waiting = rows.count {
-      $0.status == .waitingUser || ($0.status == .delivered && $0.awaitsDeliveryAction)
+    let rows = BotRequest.groupedAttempts(host.requests(forBot: bot.id)).rows.filter {
+      $0.archivedAt == nil && ($0.status == .waitingUser || ($0.status == .delivered && $0.awaitsDeliveryAction))
     }
-    return max(bot.needsYouCount, waiting) + (bot.channelReplies?.count ?? 0) + (bot.grantAsks?.count ?? 0)
+    let listed = rows.count + (bot.channelReplies?.count ?? 0) + looseAsks(bot, waiting: rows).count
+    return max(bot.needsYouCount, listed)
+  }
+
+  /// Access a Bot asks for that no waiting job shows already.
+  @MainActor static func looseAsks(_ bot: BotView, waiting: [BotRequest]) -> [BotGrantAsk] {
+    let shown = Set(waiting.compactMap { BotWorkApprovalTarget.resolve(bot: bot, request: $0).entryId })
+    return (bot.grantAsks ?? []).filter { !shown.contains($0.entryId) }
   }
 
   /// "2 working · MacBook Pro", "Needs you · MacBook Pro", or only the computer when nothing goes
@@ -370,5 +375,12 @@ struct BotChipFlow: Layout {
       rowHeight = max(rowHeight, size.height)
       x += size.width + gap
     }
+  }
+}
+
+extension String {
+  /// Words with a number whose plural follows it.
+  init(counted words: LocalizedStringResource) {
+    self = String(AttributedString(localized: words).characters)
   }
 }
