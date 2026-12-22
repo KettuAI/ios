@@ -438,10 +438,11 @@ private struct BotTile: View {
       .padding(.horizontal, 8)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
       .background(alignment: .bottom) {
-        FaceView(key: bot.id, mood: bot.mood, size: 92).offset(y: face?.shape == .figure ? 8 : -2)
+        FaceView(key: bot.id, mood: bot.mood, size: face?.shape == .figure ? 92 : 80)
+          .offset(y: face?.shape == .figure ? 8 : -6)
       }
       .overlay(alignment: .topTrailing) {
-        if bot.state == .done { ReadMark().padding(9) }
+        if bot.state == .done { ReadMark().padding(6) }
       }
       .modifier(OnBotGround(face: face))
       .background {
