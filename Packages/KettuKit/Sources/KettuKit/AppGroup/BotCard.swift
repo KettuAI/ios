@@ -92,6 +92,8 @@ public struct ProjectCard: Codable, Hashable, Sendable, Identifiable {
   public var hostId: String
   public var path: String
   public var name: String
+  /// Its folder is a Git repository; nil when it is not.
+  public var isRepo: Bool?
   public var needs: Int
   public var working: Int
   public var unread: Int
@@ -111,13 +113,14 @@ public struct ProjectCard: Codable, Hashable, Sendable, Identifiable {
   public static let mostRows = 5
 
   public init(
-    hostId: String, path: String, name: String, needs: Int = 0, working: Int = 0, unread: Int = 0,
+    hostId: String, path: String, name: String, isRepo: Bool? = nil, needs: Int = 0, working: Int = 0, unread: Int = 0,
     rows: [SessionsSnapshot.Row] = [], files: Int? = nil, added: Int? = nil, removed: Int? = nil,
     pullRequest: Int? = nil, updatedAt: Double? = nil, hostName: String? = nil, platform: String? = nil
   ) {
     self.hostId = hostId
     self.path = path
     self.name = name
+    self.isRepo = isRepo
     self.needs = needs
     self.working = working
     self.unread = unread

@@ -85,7 +85,7 @@ struct FollowActivity: Widget {
       } compactLeading: {
         FollowWho(what: what, state: state).liveSurface()
       } compactTrailing: {
-        FollowHow(state: state).liveSurface()
+        FollowHow(state: state, isSession: what.isSession).liveSurface()
       } minimal: {
         Group {
           if case .bot = what.subject { FollowWho(what: what, state: state) } else { FollowHow(state: state) }

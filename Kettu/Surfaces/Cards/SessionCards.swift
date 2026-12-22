@@ -105,7 +105,7 @@ private struct WaitingRow: View {
           Text(verbatim: row.isTask ? row.title : row.heading)
             .font(.system(size: 15, weight: .medium)).tracking(-0.25).foregroundStyle(inks.ink).lineLimit(1)
           if let project = row.projectName {
-            FolderName(name: project, mark: 13, font: 12)
+            FolderName(name: project, repo: row.projectIsRepo == true, mark: 13, font: 12)
           } else if let computer = row.hostName {
             ComputerName(name: computer, platform: row.platform, font: 12)
           }
@@ -209,14 +209,11 @@ struct MarkStack: View {
     content()
       .frame(width: size, height: size)
       .background(
-        inks.isWhite ? AnyShapeStyle(.white.opacity(0.2)) : AnyShapeStyle(Color(light: 0xF1F1F3, dark: 0x343438))
+        inks.isWhite ? AnyShapeStyle(.white.opacity(0.2)) : AnyShapeStyle(Color(light: 0xFFFFFF, dark: 0x2A2A2D))
       )
       .clipShape(Circle())
       .overlay {
-        Circle().strokeBorder(
-          inks.isWhite ? .clear : Color(light: 0xFFFFFF, dark: 0x1C1C1E), lineWidth: max(1.5, size / 18)
-        )
-        .padding(-max(1.5, size / 18))
+        Circle().strokeBorder(inks.isWhite ? .clear : Color.primary.opacity(0.13), lineWidth: 0.5)
       }
   }
 }
@@ -231,7 +228,8 @@ struct NeedNumber: View {
       if snapshot.needs > 0 {
         HStack(alignment: .bottom, spacing: 7) {
           Text(snapshot.needs, format: .number).cardText(.huge, ink: inks.hot).frame(height: 42)
-          Text(snapshot.needs == 1 ? "needs\nyou" : "need\nyou").cardText(.title).lineSpacing(-2).padding(.bottom, 2)
+          Text(snapshot.needs == 1 ? "needs\nyou" : "need\nyou").cardText(.title).lineSpacing(-2)
+            .multilineTextAlignment(.leading).fixedSize().padding(.bottom, 2)
         }
         HStack(spacing: 5) {
           if snapshot.running > 0 {
@@ -336,7 +334,7 @@ struct SessionsMediumCard: View {
       .padding(.top, -7)
       .padding(.leading, -7)
       HStack(spacing: 8) {
-        if let project = request.projectName { FolderName(name: project) }
+        if let project = request.projectName { FolderName(name: project, repo: request.projectIsRepo == true) }
         if let computer = request.hostName { ComputerName(name: computer, platform: request.platform) }
       }
       .padding(.top, 5)
@@ -348,7 +346,7 @@ struct SessionsMediumCard: View {
         Text(verbatim: command).cardText(request.isCommand == true ? .code : .small).lineLimit(1).padding(.top, 2)
       }
       HStack(spacing: 8) {
-        if let project = request.projectName { FolderName(name: project) }
+        if let project = request.projectName { FolderName(name: project, repo: request.projectIsRepo == true) }
         if let caution = request.caution { Text(verbatim: caution).cardText(.caution).lineLimit(1) }
       }
       .padding(.top, 4)
@@ -418,7 +416,7 @@ struct SessionsLargeCard: View {
 
   @ViewBuilder private var footer: some View {
     if snapshot.needs > 0, snapshot.running > 0 {
-      Rectangle().fill(inks.line).frame(height: 0.5).padding(.bottom, 7)
+      Hairline().padding(.bottom, 7)
       HStack(spacing: 6) {
         StillDots(size: 12)
         Text("\(snapshot.running) working").cardText(.small)

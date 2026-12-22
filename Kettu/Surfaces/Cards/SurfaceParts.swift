@@ -123,12 +123,18 @@ struct FaceView: View {
       }
     }
     .frame(width: side, height: side)
-    .overlay(alignment: shape == .figure ? .topTrailing : .bottomTrailing) {
+    .overlay(alignment: .topTrailing) {
       if badge, size >= 38, mood != .idle, face?.has(mood) != true {
-        let mark = max(14, size * 0.27)
-        StateBadge(mood: mood, size: mark).offset(x: mark * 0.28, y: shape == .figure ? 0 : mark * 0.28)
+        let mark = max(14, side * 0.27)
+        StateBadge(mood: mood, size: mark)
+          .background {
+            // Cuts a ring out of the avatar, so the mark stands clear of it.
+            Circle().padding(-mark * 0.14).blendMode(.destinationOut)
+          }
+          .offset(x: shape == .figure ? -mark * 0.5 : mark * 0.36, y: shape == .figure ? mark * 0.5 : -mark * 0.28)
       }
     }
+    .compositingGroup()
     .frame(width: size, height: size)
     .accessibilityHidden(true)
   }
@@ -178,13 +184,13 @@ struct StillDots: View {
   var size: CGFloat = 13
   @Environment(\.inks) private var inks
 
-  private static let shades: [Double] = [1, 0.86, 0.6, 0.3, 0.3, 0.42, 0.3, 0.3, 0.3]
+  private static let shades: [Double] = [1, 0.32, 1, 0.32, 1, 0.32, 1, 0.32, 1]
 
   var body: some View {
     let color = inks.running
     Canvas { context, canvas in
       let step = canvas.width / 3
-      let dot = step * 0.7
+      let dot = step * 0.56
       for index in 0..<9 {
         let rect = CGRect(
           x: CGFloat(index % 3) * step + (step - dot) / 2, y: CGFloat(index / 3) * step + (step - dot) / 2,
@@ -238,15 +244,22 @@ struct NeedCount: View {
   }
 }
 
+/// The line between two rows.
+struct Hairline: View {
+  @Environment(\.inks) private var inks
+  var body: some View { Rectangle().fill(inks.line).frame(height: 0.5) }
+}
+
 struct FolderName: View {
   let name: String
+  var repo = false
   var mark: CGFloat = 14
   var font: CGFloat = 12.5
   @Environment(\.inks) private var inks
 
   var body: some View {
     HStack(spacing: 4) {
-      CardFolder(size: mark)
+      CardFolder(size: mark, repo: repo)
       Text(verbatim: name).lineLimit(1)
     }
     .font(.system(size: font))
@@ -257,16 +270,11 @@ struct FolderName: View {
 /// The blue folder, in white when a card has no colors.
 struct CardFolder: View {
   let size: CGFloat
+  var repo = false
   @Environment(\.inks) private var inks
 
   var body: some View {
-    if inks.isWhite {
-      Image(icon: .folder).font(.system(size: size, weight: .medium)).foregroundStyle(inks.ink)
-        .frame(width: size, height: size)
-        .accessibilityHidden(true)
-    } else {
-      ProjectFolderMark(size: size)
-    }
+    ProjectFolderMark(size: size, repo: repo, tint: inks.isWhite ? inks.ink : nil)
   }
 }
 
@@ -691,6 +699,12 @@ nonisolated enum CardLink {
 
   static func bot(hostId: String, botId: String, write: Bool = false) -> URL {
     make("bot", ["host": hostId, "id": botId].merging(write ? ["write": "1"] : [:]) { a, _ in a })
+  }
+
+  /// The chat of the Bot `BotCard.key` names, ready to write in.
+  static func write(toBot key: String) -> URL? {
+    let place = key.split(separator: "/", maxSplits: 1).map(String.init)
+    return place.count == 2 ? bot(hostId: place[0], botId: place[1], write: true) : nil
   }
 
   static func project(hostId: String, path: String) -> URL { make("project", ["host": hostId, "path": path]) }

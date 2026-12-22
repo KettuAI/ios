@@ -265,6 +265,8 @@ public struct ActivityFacts: Hashable, Sendable {
   public var caution: String?
   /// The pull request a finished session opened.
   public var pullRequest: Int?
+  /// The project's folder is a Git repository.
+  public var projectIsRepo = false
   /// 请求动作类型（如 execute、edit、review），用于展示对应语义图标。
   public var actionKind: String?
   /// 文件编辑请求的新增与删除行数摘要。
@@ -336,6 +338,7 @@ public struct ActivityFacts: Hashable, Sendable {
     projectName = json["project"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
     ask = json["ask"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
     caution = json["caution"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
+    projectIsRepo = json["repo"]?.boolValue == true
     pullRequest = json["pullRequest"]?.intValue.flatMap { $0 > 0 ? $0 : nil }
     actionKind = json["actionKind"]?.stringValue.flatMap { $0.isEmpty ? nil : $0 }
     diffAdded = json["diffAdded"]?.intValue.flatMap { $0 >= 0 ? $0 : nil }
