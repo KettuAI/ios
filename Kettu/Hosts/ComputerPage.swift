@@ -285,7 +285,7 @@ private struct ComputerAwayCard: View {
     VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 7) {
         ConnectionMark(signal: host.signal, size: 7)
-        Text(verbatim: host.offlineSince)
+        Text(verbatim: host.offlineWords)
       }
       .font(Typography.scaled(14, relativeTo: .footnote))
       .foregroundStyle(Palette.ink2)
@@ -312,7 +312,7 @@ private struct ComputerAwayCard: View {
 
 extension HostModel {
   /// "Offline since yesterday, 6:12 PM", or only that it is offline.
-  var offlineSince: String {
+  var offlineWords: String {
     lastSeen.map { String(localized: "Offline since \($0)") } ?? String(localized: "Offline")
   }
 }

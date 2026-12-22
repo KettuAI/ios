@@ -38,7 +38,7 @@ struct ConnectionPage: View {
       LabeledContent {
         HStack(spacing: 6) {
           ConnectionMark(signal: host.signal, size: 7)
-          Text(verbatim: host.isAway ? host.offlineSince : host.reachName(app) ?? host.statusLabel).lineLimit(1)
+          Text(verbatim: host.isAway ? host.offlineWords : host.reachName(app) ?? host.statusLabel).lineLimit(1)
         }
       } label: {
         Text("Now")

@@ -292,7 +292,7 @@ private struct ComputerOverviewRow: View {
 
   private var route: String {
     if host.wasRemoved { return String(localized: "Removed this \(UIDevice.current.model)") }
-    if host.isAway { return host.offlineSince }
+    if host.isAway { return host.offlineWords }
     return host.signal == .online ? host.reachName(app) ?? String(localized: "Online") : host.reachSentence(app)
   }
 
