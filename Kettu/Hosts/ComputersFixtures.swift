@@ -101,9 +101,8 @@
       private var like: (any HostChannel)?
       private var sync: JSONValue
       private var storage: [(id: String, bytes: Double, count: Int, cleanable: Bool)] = [
-        ("threads", 5.6e9, 4_812, false), ("artifacts", 3.1e9, 388, false), ("backups", 1.2e9, 14, false),
-        ("caches", 1.3e9, 9_204, true), ("staleUpdates", 0.52e9, 3, true), ("rotatedLogs", 0.18e9, 41, true),
-        ("searchIndex", 0.1e9, 6, true),
+        ("threads", 9.9e9, 5_214, false), ("caches", 1.3e9, 9_204, true), ("staleUpdates", 0.52e9, 3, true),
+        ("rotatedLogs", 0.18e9, 41, true), ("searchIndex", 0.1e9, 6, true),
       ]
       private var imported: Set<String> = []
       private var made = 0

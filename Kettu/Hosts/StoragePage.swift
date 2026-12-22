@@ -250,7 +250,7 @@ private struct StorageCard: View {
     case .caches: Text("Caches")
     case .updates: Text("Old updates")
     case .searchIndex: Text("Search index")
-    case .other(let id): Text(verbatim: id)
+    case .other: Text("Other")
     }
   }
 }
