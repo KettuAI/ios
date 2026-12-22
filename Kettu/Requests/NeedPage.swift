@@ -20,7 +20,7 @@ struct NeedPage: View {
   }
 
   var body: some View {
-    let items = app.agentInbox.orderedBlocking(app.requests.items(in: app))
+    let items = app.requests.items(in: app)
     let messages = app.agentInbox.openMessages()
     let running = RunningNowItem.items(in: app).filter { $0.group == .running }
     let done = app.agentInbox.doneDaySections()
@@ -106,7 +106,6 @@ struct NeedPage: View {
     } message: { batch in
       Text(verbatim: batch.items.map { $0.name(in: app) }.joined(separator: ", "))
     }
-    .onChange(of: items.map(\.id)) { _, ids in app.agentInbox.pruneBlocking(activeIds: Set(ids)) }
     .task(id: app.hosts.map { "\($0.id):\($0.state.isConnected)" }.joined(separator: ",")) {
       await app.agentInbox.refresh(hosts: app.hosts)
     }
