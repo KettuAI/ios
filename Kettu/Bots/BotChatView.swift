@@ -166,14 +166,6 @@ struct BotChatView: View {
     BotDisplay.chatTitle(chat, bot: bot, on: host)
   }
 
-  private var activeWorkRequest: BotRequest? {
-    guard let bot else { return nil }
-    return host.requests(forBot: bot.id)
-      .filter { $0.archivedAt == nil && ($0.status == .running || $0.status == .queued || $0.status == .received) }
-      .sorted { $0.updatedAt > $1.updatedAt }
-      .first
-  }
-
   /// 收集当前 Bot 下全部已升级等待用户审批的工作项（审批必须经由 Home Host 上的 Bot 对话转发）。
   private var waitingWorkItems: [WaitingBotWork] {
     guard let bot else { return [] }
@@ -494,14 +486,12 @@ struct BotChatView: View {
       host: host,
       chatCeiling: bot.chatCeiling(for: chat),
       isOutsideGroup: chat?.isOutsideGroup == true,
-      activeWorkRequest: activeWorkRequest,
       hasNewElsewhere: hasNewElsewhere(bot),
       chats: { chatItems(bot) },
       onOpenAbout: { openAbout(bot) },
       onQuickDispatch: { showQuickDispatch = true },
       onOpenProjects: { openSettings(bot, .projects) },
-      onOpenEntries: { openSettings(bot, .channels) },
-      onOpenActiveWork: { openActiveWork() }
+      onOpenEntries: { openSettings(bot, .channels) }
     )
   }
 
@@ -936,12 +926,6 @@ struct BotChatView: View {
           .padding(.horizontal, 18)
           .padding(.bottom, 6)
       }
-      if let activeReq = activeWorkRequest {
-        BotLiveWorkStrip(request: activeReq) { openActiveWork() }
-          .padding(.horizontal, 12)
-          .padding(.bottom, 7)
-          .transition(.move(edge: .bottom).combined(with: .opacity))
-      }
       firstMessageComposer(
         bot,
         header: header,
@@ -951,7 +935,6 @@ struct BotChatView: View {
       )
       .zIndex(1)
     }
-    .animation(.easeOut(duration: 0.22), value: activeWorkRequest?.id)
     .coordinateSpace(.named(ComposerCard.space))
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
@@ -1360,17 +1343,6 @@ struct BotChatView: View {
     pendingModel = PendingBotModel(agentId: picked, model: nil, effort: nil, mode: nil)
   }
 
-  private func openActiveWork() {
-    if let req = activeWorkRequest, let sid = req.sessionId {
-      let targetHost = req.targetHostId.flatMap { app.host($0) } ?? (req.targetHostId == nil ? host : nil)
-      if let targetHost {
-        app.open(SessionRef(hostId: targetHost.id, sessionId: sid), regular: splitCanDockColumns)
-        return
-      }
-    }
-    app.open(.botPanel(BotPanelRoute(hostId: host.id, botId: botId, tab: .tasks)))
-  }
-
   private func sendFirstMessage(bot: BotView, text: String, includeAttachments: Bool = true) {
     let target = BotFirstMessageTarget(hostId: host.id, botId: bot.id, chatId: chat?.id ?? currentChatId)
     guard !firstSendState.isSending(for: target) else { return }
@@ -1449,7 +1421,6 @@ struct BotChatHeaderContext {
   let host: HostModel
   var chatCeiling: BotGrantLevel = .full
   var isOutsideGroup = false
-  let activeWorkRequest: BotRequest?
   var hasNewElsewhere = false
   /// The chats button's menu.
   let chats: () -> [PopItem]
@@ -1457,7 +1428,6 @@ struct BotChatHeaderContext {
   let onQuickDispatch: () -> Void
   let onOpenProjects: () -> Void
   let onOpenEntries: () -> Void
-  let onOpenActiveWork: () -> Void
 }
 
 /// One thing to ask a Bot for, on a card over the composer (`.sug span`).
@@ -1481,44 +1451,6 @@ private struct StarterCard: View {
       .background(Palette.app, in: shape)
       .overlay(shape.strokeBorder(Palette.lineStrong, lineWidth: 0.5))
       .contentShape(shape)
-    }
-    .buttonStyle(.plain)
-  }
-}
-
-/// 输入框上方 1 行轻浮实时任务条（点击直达正在执行的工作会话）。
-struct BotLiveWorkStrip: View {
-  let request: BotRequest
-  let action: () -> Void
-
-  var body: some View {
-    let label: String = {
-      if !request.projectName.isEmpty && !request.title.isEmpty {
-        return "\(request.projectName) · \(request.title)"
-      }
-      return request.title.isEmpty ? request.projectName : request.title
-    }()
-
-    Button(action: action) {
-      HStack(spacing: 7) {
-        DotMatrix(phase: .chase, size: 10, tint: Palette.att)
-        Text(verbatim: label)
-          .lineLimit(1)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        HStack(spacing: 2) {
-          Text("View")
-          Image(icon: .chevronRight).font(Typography.icon(10.5, .semibold))
-        }
-        .fontWeight(.semibold)
-        .fixedSize()
-      }
-      .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
-      .foregroundStyle(Palette.att)
-      .padding(.horizontal, 12)
-      .padding(.vertical, 7.5)
-      .background(Palette.attTint, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-      .overlay(RoundedRectangle(cornerRadius: 13, style: .continuous).strokeBorder(Palette.attRing, lineWidth: 0.5))
-      .contentShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
     }
     .buttonStyle(.plain)
   }

@@ -155,7 +155,7 @@ struct BotTasksView: View {
             } else if let asked = request.waitingTitle, !asked.isEmpty {
               Text(verbatim: asked)
             } else {
-              Text(verbatim: place(request))
+              Text(verbatim: request.place(bot: bot, home: host))
             }
           }
           .fixedSize(horizontal: false, vertical: true)
@@ -319,7 +319,7 @@ struct BotTasksView: View {
       let minutes = Int((Date.now.timeIntervalSince1970 - since / 1000) / 60)
       if minutes > 0 { parts = [String(localized: "Working · \(BotV2Labels.durationText(Double(minutes) * 60_000))")] }
     }
-    parts.append(place(request))
+    parts.append(request.place(bot: bot, home: host))
     return parts.joined(separator: " · ")
   }
 
@@ -389,7 +389,8 @@ struct BotTasksView: View {
     let why =
       request.waitsForWriter == true
       ? String(localized: "After the job that writes here")
-      : request.waitsFor?.isEmpty == false ? String(localized: "After the previous job") : place(request)
+      : request.waitsFor?.isEmpty == false
+        ? String(localized: "After the previous job") : request.place(bot: bot, home: host)
     return "\(source) · \(why)"
   }
 
@@ -432,7 +433,7 @@ struct BotTasksView: View {
       BotListRow(title: request.shownTitle, time: BotV2Labels.shortRowTime(request.endTimestampMs)) {
         BotRowTile { Image(icon: .checkCircle).font(Typography.icon(17)).foregroundStyle(Palette.success) }
       } lines: {
-        Text(verbatim: doneLine(request)).lineLimit(1)
+        Text(verbatim: request.endLine(bot: bot, home: host)).lineLimit(1)
       }
     }
     .botRow()
@@ -441,32 +442,6 @@ struct BotTasksView: View {
         Button("Put away", image: .archive) { archive([request], notDone: false) }.tint(Palette.ink3)
       }
     }
-  }
-
-  private func doneLine(_ request: BotRequest) -> String {
-    if let delivery = request.delivery, delivery.empty != true {
-      if delivery.choice == .discard { return String(localized: "Changes discarded") }
-      let pull = delivery.steps.compactMap(\.pr).first
-      if delivery.steps.contains(where: { $0.kind == .merge && $0.state == .done }) {
-        return pull.map { String(localized: "PR #\($0) merged") } ?? String(localized: "Merged")
-      }
-      if let pull { return String(localized: "PR #\(pull)") }
-    }
-    if request.source.repliedAt != nil, let channel = request.source.channelTitle, !channel.isEmpty {
-      return String(localized: "Sent back to \(channel)")
-    }
-    if let summary = request.summary, !summary.isEmpty { return summary }
-    return place(request)
-  }
-
-  private func place(_ request: BotRequest) -> String {
-    if request.workspace == true { return String(localized: "\(bot.name)’s workspace") }
-    let project =
-      request.projectName.isEmpty
-      ? SessionLocationInfo.lastPathComponent(request.projectPath) : request.projectName
-    let elsewhere = request.targetHostId != nil && request.targetHostId != host.id
-    guard !project.isEmpty else { return request.targetHostName.isEmpty ? host.displayName : request.targetHostName }
-    return elsewhere && !request.targetHostName.isEmpty ? "\(project) · \(request.targetHostName)" : project
   }
 
   // MARK: Not done
@@ -541,7 +516,33 @@ struct BotTasksView: View {
   }
 }
 
-extension BotRequest {
+@MainActor extension BotRequest {
+  /// How finished work ended, in a line of a list.
+  func endLine(bot: BotView, home: HostModel) -> String {
+    if let delivery, delivery.empty != true {
+      if delivery.choice == .discard { return String(localized: "Changes discarded") }
+      let pull = delivery.steps.compactMap(\.pr).first
+      if delivery.steps.contains(where: { $0.kind == .merge && $0.state == .done }) {
+        return pull.map { String(localized: "PR #\($0) merged") } ?? String(localized: "Merged")
+      }
+      if let pull { return String(localized: "PR #\(pull)") }
+    }
+    if source.repliedAt != nil, let channel = source.channelTitle, !channel.isEmpty {
+      return String(localized: "Sent back to \(channel)")
+    }
+    if let summary, !summary.isEmpty { return summary }
+    return place(bot: bot, home: home)
+  }
+
+  /// Where it works: the project, and the computer when it is not the Bot's own.
+  func place(bot: BotView, home: HostModel) -> String {
+    if workspace == true { return String(localized: "\(bot.name)’s workspace") }
+    let project = projectName.isEmpty ? SessionLocationInfo.lastPathComponent(projectPath) : projectName
+    let elsewhere = targetHostId != nil && targetHostId != home.id
+    guard !project.isEmpty else { return targetHostName.isEmpty ? home.displayName : targetHostName }
+    return elsewhere && !targetHostName.isEmpty ? "\(project) · \(targetHostName)" : project
+  }
+
   /// What it is called in a list: its title, else where it works.
   var shownTitle: String {
     if !title.isEmpty { return title }
@@ -615,7 +616,7 @@ private func botChatDisplayTitle(_ chat: BotChat, host: HostModel) -> String {
 }
 
 @MainActor
-private func resolveDoneChatOrigin(for req: BotRequest, bot: BotView, host: HostModel) -> (id: String, title: String) {
+func resolveDoneChatOrigin(for req: BotRequest, bot: BotView, host: HostModel) -> (id: String, title: String) {
   let source = req.source
   if source.kind == .channel {
     if let chat = bot.allChats.first(where: {
@@ -694,38 +695,30 @@ private struct BotNotDoneDrawer: View {
   }
 }
 
-/// Compact two-line not-done row shared between the native sheet and the Last 7 days list.
-private struct BotNotDoneListRow: View {
+/// Work that did not end well, in two lines, in the drawer and in the work record.
+struct BotNotDoneListRow: View {
   let request: BotRequest
   let online: Bool
-  var showDismissedState: Bool = false
   let onSelect: () -> Void
   let onRetry: () -> Void
 
   var body: some View {
-    let dismissed = showDismissedState && request.archivedAt != nil
+    let away = request.archivedAt != nil
     let timeText = BotV2Labels.shortRowTime(request.releasedAt ?? request.endTimestampMs)
     HStack(alignment: .center, spacing: 10) {
       Button(action: onSelect) {
         HStack(alignment: .top, spacing: 10) {
           Group {
-            if dismissed {
-              Circle().fill(Palette.ink3).frame(width: 6.5, height: 6.5)
-            } else {
-              BotNotDoneStatusDot(status: request.status)
-            }
+            BotNotDoneStatusDot(status: away ? .cancelled : request.status)
           }
           .frame(width: 14, height: 20)
           VStack(alignment: .leading, spacing: 2.5) {
             HStack(spacing: 6) {
-              Text(verbatim: request.title.isEmpty ? request.projectName : request.title)
+              Text(verbatim: request.shownTitle)
                 .font(Typography.scaled(15, .medium, relativeTo: .body))
-                .foregroundStyle(dismissed ? Palette.ink2 : Palette.ink)
+                .foregroundStyle(away ? Palette.ink2 : Palette.ink)
                 .lineLimit(1)
               Spacer(minLength: 4)
-              if dismissed {
-                BotMiniTag("Dismissed")
-              }
               Text(verbatim: timeText)
                 .font(Typography.scaled(12, relativeTo: .caption))
                 .foregroundStyle(Palette.ink3)
@@ -753,7 +746,7 @@ private struct BotNotDoneListRow: View {
         .accessibilityLabel(request.status == .approvalTimeout ? "Restart" : "Retry")
       }
     }
-    .opacity(dismissed ? 0.68 : 1)
+    .opacity(away ? 0.68 : 1)
     .padding(.vertical, 2)
   }
 }
@@ -1500,303 +1493,6 @@ struct BotMoveRequestDrawer: View {
         putAway()
       } catch {
         failure = host.words(for: error)
-      }
-    }
-  }
-}
-
-// MARK: - Last 7 Days (Grouped by Day or Chat, Unified Not-Done Rows & Swipe Dismiss)
-
-struct BotDoneIssuesView: View {
-  enum Grouping: String, CaseIterable {
-    case byDay
-    case byChat
-  }
-
-  let host: HostModel
-  let bot: BotView
-
-  @Environment(AppModel.self) private var app
-  @State private var onlyIssues = false
-  @State private var grouping: Grouping = .byDay
-  @State private var selectedRequestId: String?
-  @State private var busyArchive = false
-  @State private var actionFailure: String?
-
-  private var online: Bool { host.state.isConnected }
-
-  private var recentGrouped: [BotRequest] {
-    let cutoff = Date().timeIntervalSince1970 * 1000 - 7 * 24 * 60 * 60 * 1000
-    let all = host.requests(forBot: bot.id).filter { req in
-      (req.status.isTerminal || req.status == .approvalTimeout) && req.endTimestampMs >= cutoff
-    }
-    .sorted { $0.endTimestampMs > $1.endTimestampMs }
-    return BotRequest.groupedAttempts(all).rows
-  }
-
-  private var notDoneItems: [BotRequest] {
-    recentGrouped.filter { $0.status != .delivered }
-  }
-
-  private var deliveredItems: [BotRequest] {
-    recentGrouped.filter { $0.status == .delivered }
-  }
-
-  var body: some View {
-    let issues = notDoneItems
-    let done = deliveredItems
-    let archivableIssues = issues.filter(\.canArchive)
-    let isEmpty = onlyIssues ? issues.isEmpty : recentGrouped.isEmpty
-
-    Form {
-      Section {
-        HStack(spacing: 6) {
-          Button {
-            onlyIssues = false
-          } label: {
-            Text("All")
-              .font(Typography.scaled(12.5, !onlyIssues ? .semibold : .medium, relativeTo: .caption))
-              .foregroundStyle(!onlyIssues ? Palette.primaryInk : Palette.ink2)
-              .padding(.horizontal, 11)
-              .padding(.vertical, 6)
-              .background(!onlyIssues ? Palette.primaryBg : Palette.card, in: Capsule())
-              .overlay {
-                Capsule().strokeBorder(!onlyIssues ? Palette.control.opacity(0.35) : Palette.line, lineWidth: 0.5)
-              }
-          }
-          .buttonStyle(.plain)
-
-          Button {
-            onlyIssues = true
-          } label: {
-            Text(issues.isEmpty ? "Not done" : "Not done \(issues.count)")
-              .font(Typography.scaled(12.5, onlyIssues ? .semibold : .medium, relativeTo: .caption))
-              .foregroundStyle(onlyIssues ? Palette.primaryInk : Palette.ink2)
-              .padding(.horizontal, 11)
-              .padding(.vertical, 6)
-              .background(onlyIssues ? Palette.primaryBg : Palette.card, in: Capsule())
-              .overlay {
-                Capsule().strokeBorder(onlyIssues ? Palette.control.opacity(0.35) : Palette.line, lineWidth: 0.5)
-              }
-          }
-          .buttonStyle(.plain)
-
-          Spacer(minLength: 4)
-
-          HStack(spacing: 2) {
-            Button {
-              grouping = .byDay
-            } label: {
-              Text("By day")
-                .font(Typography.scaled(11.5, grouping == .byDay ? .semibold : .medium, relativeTo: .caption2))
-                .foregroundStyle(grouping == .byDay ? Palette.ink : Palette.ink3)
-                .padding(.horizontal, 8.5)
-                .padding(.vertical, 4.5)
-                .background(grouping == .byDay ? Palette.card : Color.clear, in: Capsule())
-            }
-            .buttonStyle(.plain)
-
-            Button {
-              grouping = .byChat
-            } label: {
-              Text("By chat")
-                .font(Typography.scaled(11.5, grouping == .byChat ? .semibold : .medium, relativeTo: .caption2))
-                .foregroundStyle(grouping == .byChat ? Palette.ink : Palette.ink3)
-                .padding(.horizontal, 8.5)
-                .padding(.vertical, 4.5)
-                .background(grouping == .byChat ? Palette.card : Color.clear, in: Capsule())
-            }
-            .buttonStyle(.plain)
-          }
-          .padding(2)
-          .background(Palette.subtle, in: Capsule())
-        }
-        .formBareRow()
-      }
-
-      if isEmpty {
-        Section {
-          BotDetailEmptyStage(
-            icon: .checkCircle,
-            title: Text(onlyIssues ? "No unfinished issues" : "Nothing in the last 7 days")
-          )
-          .formBareRow()
-        }
-      } else {
-        if !issues.isEmpty {
-          Section {
-            ForEach(issues) { req in
-              BotNotDoneListRow(
-                request: req,
-                online: online,
-                showDismissedState: true,
-                onSelect: { openTask(req.id) },
-                onRetry: { Task { await host.retryPendingBotRequest(req.id) } }
-              )
-              .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                if online && req.canArchive {
-                  Button {
-                    dismissIssues([req])
-                  } label: {
-                    Label("Dismiss", image: .close)
-                  }
-                  .tint(Palette.ink3)
-                }
-              }
-              .swipeActions(edge: .leading, allowsFullSwipe: false) {
-                if online && (req.status == .failed || req.status == .approvalTimeout) {
-                  Button {
-                    Task { await host.retryPendingBotRequest(req.id) }
-                  } label: {
-                    Label(req.status == .approvalTimeout ? "Restart" : "Retry", image: .refresh)
-                  }
-                  .tint(Palette.control)
-                }
-              }
-            }
-          } header: {
-            HStack(spacing: 6) {
-              BotNotDoneStatusDot(
-                status: issues.contains { $0.status == .failed }
-                  ? .failed
-                  : (issues.contains { $0.status == .approvalTimeout } ? .approvalTimeout : .expired)
-              )
-              CountedHeader(title: Text("Not done"), count: issues.count)
-            }
-          }
-        }
-
-        if !onlyIssues && !done.isEmpty {
-          if grouping == .byDay {
-            let daySections = BotRequest.groupDoneByDay(done)
-            ForEach(daySections) { section in
-              Section {
-                ForEach(section.requests) { req in
-                  deliveredRow(req)
-                }
-              } header: {
-                CountedHeader(
-                  title: Text(verbatim: BotV2Labels.doneDayTitle(section.dayStartMs)),
-                  count: section.requests.count
-                )
-              }
-            }
-          } else {
-            let chatSections = BotRequest.groupDoneByChat(done) { req in
-              resolveDoneChatOrigin(for: req, bot: bot, host: host)
-            }
-            ForEach(chatSections) { section in
-              Section {
-                ForEach(section.requests) { req in
-                  deliveredRow(req)
-                }
-              } header: {
-                CountedHeader(title: Text(verbatim: section.title), count: section.requests.count)
-              }
-            }
-          }
-        }
-      }
-    }
-    .deskForm()
-    .kettuNavigationTitle(
-      Text("Done"),
-      subtitle: String(localized: "Last 7 days · \(recentGrouped.count)")
-    )
-    .navigationBarTitleDisplayMode(.inline)
-    .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
-        Menu {
-          Button {
-            grouping = .byDay
-          } label: {
-            grouping == .byDay ? Label("By day", image: .check) : Label("By day", image: .calendar)
-          }
-          Button {
-            grouping = .byChat
-          } label: {
-            grouping == .byChat ? Label("By chat", image: .check) : Label("By chat", image: .chat)
-          }
-          if online && !archivableIssues.isEmpty {
-            Divider()
-            Button {
-              dismissIssues(archivableIssues)
-            } label: {
-              Label("Dismiss all issues", image: .close)
-            }
-            .disabled(busyArchive)
-          }
-        } label: {
-          Image(icon: .sort)
-        }
-        .accessibilityLabel("Sort and actions")
-      }
-    }
-    .navigationDestination(item: $selectedRequestId) { BotTaskDetailView(host: host, bot: bot, requestId: $0) }
-    .failureAlert($actionFailure)
-  }
-
-  private func openTask(_ requestId: String) { selectedRequestId = requestId }
-
-  private func deliveredRow(_ req: BotRequest) -> some View {
-    Button {
-      openTask(req.id)
-    } label: {
-      HStack(alignment: .top, spacing: 10) {
-        Image(icon: .check)
-          .font(Typography.icon(15, .medium))
-          .foregroundStyle(Palette.success)
-          .frame(width: 16, height: 20)
-        VStack(alignment: .leading, spacing: 2.5) {
-          HStack(spacing: 8) {
-            Text(verbatim: req.title.isEmpty ? req.projectName : req.title)
-              .font(Typography.scaled(15, .medium, relativeTo: .body))
-              .foregroundStyle(Palette.ink)
-              .lineLimit(1)
-            Spacer(minLength: 4)
-            Text(verbatim: BotV2Labels.shortRowTime(req.endTimestampMs))
-              .font(Typography.scaled(12, relativeTo: .caption))
-              .foregroundStyle(Palette.ink3)
-              .monospacedDigit()
-          }
-          Text(
-            verbatim:
-              "\(req.projectName.isEmpty ? host.displayName : req.projectName) · \(BotV2Labels.relativeTime(req.endTimestampMs))"
-          )
-          .font(Typography.scaled(12.5, relativeTo: .caption))
-          .foregroundStyle(Palette.ink3)
-          .lineLimit(1)
-        }
-      }
-      .padding(.vertical, 2)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-  }
-
-  private func dismissIssues(_ items: [BotRequest]) {
-    let ids = items.filter(\.canArchive).map(\.id)
-    guard !ids.isEmpty else { return }
-    busyArchive = true
-    Task {
-      defer { busyArchive = false }
-      do {
-        let archived = try await host.archiveBotRequests(ids)
-        guard !archived.isEmpty else { return }
-        let archivedIds = archived.map(\.id)
-        let message: String =
-          if archivedIds.count > 1 {
-            String(localized: "Dismissed \(archivedIds.count) not-done · kept in Work record")
-          } else {
-            String(localized: "Dismissed 1 task · kept in Work record")
-          }
-        app.toast = Toast(message: message) {
-          Task {
-            try? await host.unarchiveBotRequests(archivedIds)
-          }
-        }
-      } catch {
-        actionFailure = host.words(for: error)
       }
     }
   }

@@ -75,16 +75,6 @@ struct ComposerArea: View {
     return model.host.bot(botId)
   }
 
-  /// Active background `bot_work` request rendered as a single-line live strip above the composer tray.
-  private var activeBotWorkRequest: BotRequest? {
-    if let req = botContext?.activeWorkRequest { return req }
-    guard let bot = currentBot else { return nil }
-    return model.host.requests(forBot: bot.id)
-      .filter { $0.archivedAt == nil && ($0.status == .running || $0.status == .queued || $0.status == .received) }
-      .sorted { $0.updatedAt > $1.updatedAt }
-      .first
-  }
-
   /// The agent the next message goes to: the one picked to take over, or the session's own.
   private var agentId: String { model.switchingTo ?? session.agentId }
   private var agentName: String { model.host.agentName(agentId) }
@@ -339,7 +329,7 @@ struct ComposerArea: View {
           .transition(.move(edge: .bottom).combined(with: .opacity))
       } else if !displayedQueue.isEmpty {
         let canTuckUnderTray =
-          model.held.isEmpty && !(isBotMainComposer && activeBotWorkRequest != nil)
+          model.held.isEmpty
         ComposerQueue(
           model: model,
           queue: displayedQueue,
@@ -354,14 +344,6 @@ struct ComposerArea: View {
       }
       if !model.held.isEmpty {
         HeldMessages(model: model).transition(.move(edge: .bottom).combined(with: .opacity))
-      }
-      if isBotMainComposer, let activeReq = activeBotWorkRequest {
-        BotLiveWorkStrip(request: activeReq) {
-          botContext?.onOpenActiveWork()
-        }
-        .padding(.horizontal, 12)
-        .padding(.bottom, 7)
-        .transition(.move(edge: .bottom).combined(with: .opacity))
       }
       ComposerTray(dimmed: !connected && !reconnecting, folded: isKeyboardDocked) {
         if historyOpen {
@@ -404,7 +386,6 @@ struct ComposerArea: View {
     .animation(.easeOut(duration: 0.22), value: historyOpen)
     .animation(.easeOut(duration: 0.22), value: session.computer)
     .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: session.rewound)
-    .animation(.easeOut(duration: 0.22), value: activeBotWorkRequest?.id)
     .task(id: mentionFolder) {
       guard let folder = mentionFolder else {
         files.forget()
@@ -1329,7 +1310,7 @@ struct ComposerArea: View {
     }
     if running { return steersByDefault ? "Send into this turn" : "Queue a message" }
     if session.origin == .botMain, let bot = currentBot {
-      return bot.handle.isEmpty ? "Message \(bot.name)…" : "Message \(bot.name) (@\(bot.handle))…"
+      return "Message \(bot.name)…"
     }
     if session.origin == .task { return "Reply… the flow moves on when it reports" }
     // A task this session's workflow card started runs on its own.
