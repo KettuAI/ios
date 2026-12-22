@@ -130,15 +130,17 @@ struct RoutineCard: View {
       VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 8) {
           RoutineMark(host: host, routine: routine, size: 20)
-          Text(verbatim: routine.name).font(Typography.scaled(16, .medium, relativeTo: .callout))
-            .foregroundStyle(Palette.ink)
-            .lineLimit(1)
-            .frame(maxWidth: .infinity, alignment: .leading)
-          when(context.date)
-            .font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
-            .monospacedDigit().lineLimit(1).fixedSize()
+          Group {
+            Text(verbatim: routine.name).font(Typography.scaled(16, .medium, relativeTo: .callout))
+              .foregroundStyle(Palette.ink)
+              .lineLimit(1)
+              .frame(maxWidth: .infinity, alignment: .leading)
+            when(context.date)
+              .font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
+              .monospacedDigit().lineLimit(1).fixedSize()
+          }
+          .opacity(off ? 0.45 : 1)
         }
-        .opacity(off ? 0.45 : 1)
         RoutineStrip(runs: runs, next: !off && routine.nextRunAt != nil)
           .padding(.top, 10)
           .opacity(off ? 0.45 : 1)
@@ -183,6 +185,11 @@ struct RoutineCard: View {
     switch routine.activity {
     case .waiting:
       guard let ask else { return (.chatQuestion, Palette.att, Text("Waiting for you")) }
+      if case .permission(let tool) = ask, tool.toolKind == .fetch,
+        let site = URL(string: PermissionSubject.of(tool, folder: nil))?.host()
+      {
+        return (.chatQuestion, Palette.att, Text("Waiting for you: may it open \(site)?"))
+      }
       return (
         .chatQuestion, Palette.att,
         Text("Waiting for you: \(ask.headline(computer: host.displayName, folder: routine.projectPath, mono: 13))")
@@ -206,7 +213,7 @@ struct RoutineCard: View {
     }
     let failures = runs.prefix { $0.status.isFailed }.count
     if last.status.isFailed, !off {
-      let why = RoutineFormat.outcome(last)
+      let why = RoutineFormat.sentence(RoutineFormat.outcome(last))
       return (
         .xCircle, Palette.danger, failures > 1 ? Text("\(failures) failures in a row: \(why)") : Text("Failed: \(why)")
       )
@@ -328,6 +335,17 @@ extension RoutineFormat {
     }
   }
 
+  /// The first sentence of a reason, where a line has room for no more.
+  static func sentence(_ text: String) -> String {
+    let line = text.split(whereSeparator: \.isNewline).first.map(String.init) ?? text
+    var first = line
+    line.enumerateSubstrings(in: line.startIndex..., options: .bySentences) { words, _, _, stop in
+      if let words { first = words.trimmingCharacters(in: .whitespaces) }
+      stop = true
+    }
+    return first
+  }
+
   /// A line of Markdown without its marks.
   static func plain(_ line: String) -> String {
     let bare = line.trimmingCharacters(in: CharacterSet(charactersIn: "#>-* ").union(.whitespaces))
@@ -338,7 +356,10 @@ extension RoutineFormat {
   static func took(_ ms: Double) -> String {
     let seconds = max(0, Int(ms / 1000))
     if seconds < 60 { return String(localized: "\(seconds) s") }
-    if seconds < 3600 { return String(localized: "\(seconds / 60) min \(seconds % 60) s") }
+    if seconds < 3600 {
+      let rest = String(format: "%02d", seconds % 60)
+      return String(localized: "\(seconds / 60) min \(rest) s")
+    }
     return String(localized: "\(seconds / 3600) h \(seconds / 60 % 60) min")
   }
 }

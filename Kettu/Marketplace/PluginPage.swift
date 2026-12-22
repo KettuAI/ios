@@ -230,7 +230,7 @@ struct KettuPluginPage: View {
     let publisher = plugin.publisher(model: model)
     Section {
       MarketHero(
-        art: .kettuPlugin(name: contents.name, title: model.pluginName(plugin), icon: contents.icon),
+        art: .kettuPlugin(name: contents.name, icon: contents.icon),
         title: model.pluginName(plugin),
         kind: plugin.development ? String(localized: "Plugin in development") : String(localized: "Plugin"),
         publisher: publisher, about: contents.shownDescription(locale: WorkflowLocale.code)

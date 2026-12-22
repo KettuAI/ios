@@ -23,6 +23,7 @@ struct TaskScreen: View {
   @State private var chart = true
   /// The dock is open over the Flowchart, rather than folded into its pill.
   @State private var docked = false
+  @State private var met = false
   /// What the dock shows when several wait, by its key; nil for the first.
   @State private var dockNeed: String?
   @State private var menu: TaskBarMenu?
@@ -248,6 +249,10 @@ struct TaskScreen: View {
       TaskViewSwitch(chart: $chart)
         .padding(.top, 6)
         .padding(.bottom, 8)
+    }
+    // What waits is in front from the start; once put away it stays a pill until tapped.
+    .onAppear {
+      if !met { (met, docked) = (true, !needs.isEmpty) }
     }
     .onChange(of: needs.isEmpty) { _, empty in
       if empty { docked = false }

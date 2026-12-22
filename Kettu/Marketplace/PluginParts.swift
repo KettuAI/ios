@@ -283,16 +283,12 @@ struct PluginItemsSection: View {
 // MARK: Its tile
 
 extension MarketTileArt {
-  /// 已安装或待审插件的图标瓷砖：支持 data URL、远程图片 URL、已知品牌与优雅首字母/拼图兜底。
-  static func kettuPlugin(name: String, title: String? = nil, icon: String?) -> MarketTileArt {
+  /// A plugin's tile: its own icon, its service's mark, else the plugin icon.
+  static func kettuPlugin(name: String, icon: String?) -> MarketTileArt {
     if let image = PluginIcon.image(from: icon) { return .logo(image) }
-    let hue = MarketHue.of(name)
-    let letter = MarketTileArt.monogram(from: title ?? name)
-    if let icon, MarketRemoteIconStore.isRemoteURL(icon) {
-      return .remote(url: icon, fallbackIcon: .puzzle, hue: hue, monogram: letter)
-    }
+    if let icon, MarketRemoteIconStore.isRemoteURL(icon) { return .remote(url: icon, fallbackIcon: plugin) }
     if let mark = BrandMark.named(name) { return .mark(mark) }
-    return .tinted(.puzzle, hue)
+    return .glyph(plugin)
   }
 }
 

@@ -332,7 +332,7 @@ private struct McpServerTile: View {
   private var art: MarketTileArt {
     if let mark = BrandMark.named(server.name) { return .mark(mark) }
     if let url = siteURL, let icon = SiteIcons.shared.icon(for: url) { return .site(icon) }
-    return .tinted(MarketTileArt.server, MarketHue.of(server.serverId))
+    return .glyph(MarketTileArt.server)
   }
 }
 
