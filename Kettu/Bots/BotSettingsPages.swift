@@ -180,7 +180,7 @@ private struct BotRoleCard: View {
   }
 
   private var facts: String {
-    let lines = String(localized: "^[\(role.components(separatedBy: .newlines).count) line](inflect: true)")
+    let lines = String(inflected: "^[\(role.components(separatedBy: .newlines).count) line](inflect: true)")
     guard let at = bot.roleChangedAt, at > 0 else { return "ROLE.md · \(lines)" }
     let day = Date(timeIntervalSince1970: at / 1000).formatted(.dateTime.month(.abbreviated).day())
     return "ROLE.md · \(lines) · \(String(localized: "changed \(day)"))"
@@ -635,16 +635,16 @@ struct BotLimitsPage: View {
       Section {
         row(
           "At the same time", "Extra jobs queue, first come, first served", \.maxConcurrent, [1, 2, 3, 4, 5, 6, 8, 10]
-        ) { String(localized: "^[\($0) session](inflect: true)") }
+        ) { String(inflected: "^[\($0) session](inflect: true)") }
         row("A day at most", "Only work it starts without you", \.maxDaily, [10, 20, 50, 100, 200, 500]) {
-          String(localized: "^[\($0) session](inflect: true)")
+          String(inflected: "^[\($0) session](inflect: true)")
         }
         row(
           "Time limit", "Working time only, not time waiting for you", \.timeLimitMinutes, Routine.timeLimits,
           RoutineFormat.minutes)
         row(
           "Unattended back-and-forth", "Pauses after this many rounds", \.maxUnattendedRounds, [5, 10, 20, 50]
-        ) { String(localized: "^[\($0) round](inflect: true)") }
+        ) { String(inflected: "^[\($0) round](inflect: true)") }
       } footer: {
         FormFootnoteMark {
           Text("Your own chats are never held back.")

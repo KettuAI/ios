@@ -608,7 +608,7 @@ final class MarketplaceModel {
     await checkSkillUpdates()
     await loadCommunityInstalled(refresh: true)
     if updatedCount > 0 {
-      show(String(localized: "Updated ^[\(updatedCount) item](inflect: true)."))
+      show(String(inflected: "Updated ^[\(updatedCount) item](inflect: true)."))
     }
   }
 

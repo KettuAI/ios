@@ -47,10 +47,10 @@ struct BotDeleteDrawer: View {
         Section("Deleted") {
           bulletRow(
             icon: .xCircle, color: Palette.danger,
-            text: String(localized: "All ^[\(bot.allChats.count) chat](inflect: true) with \(bot.name)"))
+            text: String(inflected: "All ^[\(bot.allChats.count) chat](inflect: true) with \(bot.name)"))
           bulletRow(
             icon: .xCircle, color: Palette.danger,
-            text: String(localized: "^[\(bot.memoryCount) shared memory entry](inflect: true)"))
+            text: String(inflected: "^[\(bot.memoryCount) shared memory entry](inflect: true)"))
           bulletRow(
             icon: .xCircle, color: Palette.danger,
             text: String(localized: "Files in \(bot.name)’s workspace and ROLE.md"))
@@ -69,7 +69,7 @@ struct BotDeleteDrawer: View {
               icon: .checkCircle, color: Palette.online,
               text: workSessionsCount > 0
                 ? String(
-                  localized: "^[\(workSessionsCount) project work session](inflect: true) stay as regular sessions")
+                  inflected: "^[\(workSessionsCount) project work session](inflect: true) stay as regular sessions")
                 : String(localized: "Project work sessions stay in their projects as your own"))
           }
         }

@@ -640,7 +640,7 @@ struct ArtifactsView: View {
         if deleted.count == 1, let only = deleted.first {
           String(localized: "Moved \u{201C}\(only.artifact.title)\u{201D} to Recently deleted")
         } else {
-          String(localized: "Moved ^[\(deleted.count) artifact](inflect: true) to Recently deleted")
+          String(inflected: "Moved ^[\(deleted.count) artifact](inflect: true) to Recently deleted")
         }
       app.toast = Toast(message: message) {
         model.undeleteArtifacts(deleted)

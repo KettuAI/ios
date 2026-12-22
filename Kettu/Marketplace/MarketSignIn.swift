@@ -298,7 +298,7 @@ struct MarketSignInView: View {
           if expiresAt > 0 {
             Text(
               remaining > 0
-                ? String(localized: "Code expires in ^[\(remaining) minute](inflect: true)")
+                ? String(inflected: "Code expires in ^[\(remaining) minute](inflect: true)")
                 : String(localized: "Code expired")
             )
             .font(Typography.scaled(12.5, relativeTo: .caption))

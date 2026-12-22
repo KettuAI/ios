@@ -279,7 +279,7 @@ enum BotV2Labels {
     var parts: [String] = [err ?? String(localized: "Failed")]
     if let attempt = request.attempt, attempt > 1 {
       let count = attempt - 1
-      parts.append(String(localized: "retried ^[\(count) time](inflect: true)"))
+      parts.append(String(inflected: "retried ^[\(count) time](inflect: true)"))
     }
     return parts.joined(separator: " · ")
   }

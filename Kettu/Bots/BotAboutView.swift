@@ -215,7 +215,7 @@ struct BotAboutView: View {
   private func roleValue(_ bot: BotView) -> String? {
     let role = bot.roleMarkdown.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !role.isEmpty else { return String(localized: "No role yet") }
-    return String(localized: "Role, ^[\(role.components(separatedBy: .newlines).count) line](inflect: true)")
+    return String(inflected: "Role, ^[\(role.components(separatedBy: .newlines).count) line](inflect: true)")
   }
 
   private func agentValue(_ bot: BotView) -> String {
