@@ -590,12 +590,23 @@ struct BotChannelConnectDrawer: View {
                 .font(Typography.scaled(13, .medium, relativeTo: .footnote))
                 .foregroundStyle(Palette.ink2)
               if field.type == "select", let options = field.options {
-                Picker(field.shownTitle(locale: locale), selection: binding(for: field.key)) {
-                  ForEach(options, id: \.value) { opt in
-                    Text(verbatim: opt.shownTitle(locale: locale)).tag(opt.value)
+                let choice = binding(for: field.key)
+                PopButton {
+                  options.map { option in
+                    .row(option.shownTitle(locale: locale), on: choice.wrappedValue == option.value) {
+                      choice.wrappedValue = option.value
+                    }
                   }
+                } label: {
+                  MenuValue(
+                    text: Text(
+                      verbatim: options.first { $0.value == choice.wrappedValue }?.shownTitle(locale: locale)
+                        ?? String(localized: "Choose"))
+                  )
+                  .frame(maxWidth: .infinity, minHeight: 32, alignment: .leading)
+                  .contentShape(Rectangle())
                 }
-                .labelsHidden()
+                .buttonStyle(.plain)
               } else if field.isSecret {
                 SecureField(
                   isAlreadySet ? String(localized: "Saved · leave blank to keep") : field.shownTitle(locale: locale),
