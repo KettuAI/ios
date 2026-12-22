@@ -71,7 +71,7 @@ struct SessionMcpSection: View {
     .sheet(item: $reviewing) { server in
       McpToolReviewSheet(host: host, serverId: server.serverId, title: server.title, changes: server.changes)
     }
-    .sheet(item: $signingIn) { server in
+    .drawer(item: $signingIn) { server in
       SessionMcpSignIn(host: host, server: server)
     }
   }
@@ -358,7 +358,7 @@ private struct SessionMcpSignIn: View {
   init(host: HostModel, server: MarketServer) {
     self.host = host
     self.server = server
-    _model = State(initialValue: MarketplaceModel(host: host))
+    _model = State(initialValue: MarketplaceModel.of(host))
   }
 
   var body: some View {

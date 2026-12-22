@@ -350,7 +350,7 @@ struct NewSessionView: View {
     .onChange(of: workflowChoiceSyncKey) { reconcileWorkflowChoice() }
     .onChange(of: workflow?.entry.id, initial: true) { firstToStepAgent() }
     .onChange(of: agents.map(\.id)) { firstToStepAgent() }
-    .sheet(item: $picking) { choice in
+    .drawer(item: $picking) { choice in
       if let host { stepSheet(choice, host: host) }
     }
     .sheet(isPresented: $choosingWorkflow) {

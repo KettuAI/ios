@@ -1,24 +1,23 @@
 import KettuKit
 import SwiftUI
 
-/// Unified rounded bottom sheet for installing an MCP server that needs sign-in or setup:
-/// transitions cleanly through Configure -> Wait for sign-in (browser or device code) -> Ready.
-struct MarketInstallFlowSheet: View {
+/// Signing in to a server that keeps an account: starts it on the computer, shows the code or
+/// where the browser waits, and says when it is ready. Installed first when it is new there.
+struct MarketSignInView: View {
   let model: MarketplaceModel
   let server: CatalogServer?
   let kept: MarketServer?
-  /// Skips the Configure step when reconnecting an already-installed server.
-  var startImmediately = false
+  /// Who gets a server that is installed by this.
+  var agents: MarketAgents = .all
+  /// Which of several computers this is, each of which signs in on its own.
+  var step: (at: Int, of: Int)?
+  /// Called in place of the ready page, to go on with the next computer.
+  var next: (() -> Void)?
 
   @Environment(AppModel.self) private var app
-  @Environment(\.dismiss) private var dismiss
+  @Environment(\.putAway) private var putAway
   @Environment(\.openURL) private var openURL
 
-  @State private var allAgents = true
-  @State private var chosenAgents: Set<String> = []
-  @State private var selectedHostId: String
-  @State private var values: [String: String] = [:]
-  @State private var localReady: ReadySummary?
   @State private var copiedCode = false
   @State private var copiedLink = false
   @State private var copiedTryPrompt = false
@@ -26,7 +25,6 @@ struct MarketInstallFlowSheet: View {
   @State private var reopenFallbackToCopy = false
   @State private var reopenFeedbackCount = 0
   @State private var reopenedNotice = false
-  @State private var altModel: MarketplaceModel?
 
   private struct ReadySummary: Equatable {
     let title: String
@@ -36,255 +34,48 @@ struct MarketInstallFlowSheet: View {
     let hostName: String
   }
 
-  init(model: MarketplaceModel, server: CatalogServer?, kept: MarketServer?, startImmediately: Bool = false) {
-    self.model = model
-    self.server = server
-    self.kept = kept
-    self.startImmediately = startImmediately
-    _selectedHostId = State(initialValue: model.host.id)
-  }
-
-  private var activeModel: MarketplaceModel {
-    if let altModel, altModel.host.id == selectedHostId { return altModel }
-    return model
-  }
-
-  private var targetHost: HostModel {
-    app.host(selectedHostId) ?? model.host
-  }
-
+  private var host: HostModel { model.host }
   private var serverId: String { server?.id ?? kept?.id ?? "" }
   private var title: String { server?.shownTitle(locale: WorkflowLocale.code) ?? kept?.title ?? "" }
-  private var spec: McpSpec? { server?.spec ?? kept?.spec }
-  private var oauthFlow: String? { spec?.oauthFlow }
+  private var oauthFlow: String? { (server?.spec ?? kept?.spec)?.oauthFlow }
 
-  private var connectState: ConnectFlow.Phase? {
-    guard let flow = activeModel.connecting, flow.serverId == serverId else { return nil }
+  private var phase: ConnectFlow.Phase {
+    guard let flow = model.connecting, flow.serverId == serverId else { return .starting }
     return flow.phase
   }
 
   var body: some View {
     Group {
-      if let ready = localReady {
-        readyView(ready)
-      } else if case .ready(let account)? = connectState {
-        readyView(
-          ReadySummary(
-            title: title,
-            account: account,
-            audience: audiencePhrase(for: selectedMarketAgents),
-            hostId: targetHost.id,
-            hostName: targetHost.displayName))
-      } else if let connectState {
-        waitingView(connectState)
-      } else {
-        configureView
-      }
-    }
-    .onAppear {
-      syncAgentsFromActiveHost()
-      if startImmediately {
-        startConnect()
-      }
-    }
-    .onChange(of: selectedHostId) { _, newId in
-      if newId == model.host.id {
-        altModel = nil
-      } else if let other = app.host(newId) {
-        let created = MarketplaceModel(host: other)
-        altModel = created
-        Task { await created.loadKept() }
-      }
-      syncAgentsFromActiveHost()
-    }
-  }
-
-  // MARK: Step 1 — Configure
-
-  private var configureView: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      header(title: String(localized: "Install \(title)"))
-
-      whoCanUseSection
-
-      installOnSection
-
-      if let inputs = spec?.inputs, !inputs.isEmpty {
-        inputsSection(inputs)
-      }
-
-      if let flow = oauthFlow {
-        oauthNotice(flow: flow)
-      }
-
-      MarketBlueCapsuleButton(
-        title: primaryButtonTitle,
-        busy: activeModel.busy.contains(serverId),
-        disabled: !canContinue
-      ) {
-        submitConfigure()
-      }
-      .padding(.top, 2)
-    }
-  }
-
-  private var whoCanUseSection: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      sectionCaption("Who can use it")
-      MarketSheetCard {
-        choiceRow(
-          title: Text("All your agents"),
-          subtitle: allAgentsSubtitle,
-          selected: allAgents
-        ) {
-          withAnimation(.snappy) { allAgents = true }
-        }
-        choiceRow(
-          title: Text("Only some agents"),
-          subtitle: String(localized: "Pick which ones"),
-          selected: !allAgents
-        ) {
-          withAnimation(.snappy) { allAgents = false }
-        }
-        if !allAgents {
-          ForEach(activeAgents, id: \.id) { agent in
-            Button {
-              if chosenAgents.contains(agent.id) {
-                chosenAgents.remove(agent.id)
-              } else {
-                chosenAgents.insert(agent.id)
-              }
-            } label: {
-              HStack(spacing: 12) {
-                AgentMark(agent.id, size: 19).frame(width: 22)
-                Text(verbatim: agent.name)
-                  .font(Typography.scaled(15, relativeTo: .callout))
-                  .foregroundStyle(Palette.ink)
-                Spacer(minLength: 8)
-                MarketCheckbox(on: chosenAgents.contains(agent.id))
-              }
-              .frame(minHeight: 46)
-              .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-          }
-        }
-      }
-    }
-  }
-
-  private var installOnSection: some View {
-    let onlineHosts = app.hosts.filter { $0.state.isConnected }
-    return VStack(alignment: .leading, spacing: 6) {
-      sectionCaption("Install on")
-      MarketSheetCard {
-        if onlineHosts.count > 1 {
-          Menu {
-            ForEach(onlineHosts) { item in
-              Button {
-                selectedHostId = item.id
-              } label: {
-                Text(item.displayName)
-                Image(host: item.info)
-              }
-            }
-          } label: {
-            hostPickerRow(canSwitch: true)
-          }
-          .buttonStyle(.plain)
+      if case .ready(let account) = phase {
+        if next == nil {
+          readyView(
+            ReadySummary(
+              title: title, account: account, audience: audiencePhrase(for: kept?.agents ?? agents),
+              hostId: host.id, hostName: host.displayName))
         } else {
-          hostPickerRow(canSwitch: false)
+          waitingView(.starting)
         }
-      }
-    }
-  }
-
-  private func hostPickerRow(canSwitch: Bool) -> some View {
-    HStack(spacing: 12) {
-      HostIcon(targetHost.info, size: 18, relativeTo: .callout)
-        .foregroundStyle(Palette.ink2)
-        .frame(width: 24)
-      VStack(alignment: .leading, spacing: 1) {
-        Text(verbatim: targetHost.displayName)
-          .font(Typography.scaled(15.5, .medium, relativeTo: .callout))
-          .foregroundStyle(Palette.ink)
-        HStack(spacing: 5) {
-          Circle()
-            .fill(targetHost.state.isConnected ? Palette.online : Palette.faint)
-            .frame(width: 7, height: 7)
-          Text(targetHost.state.isConnected ? "Online" : "Offline")
-            .font(Typography.scaled(12.5, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-        }
-      }
-      Spacer(minLength: 8)
-      if canSwitch {
-        Image(icon: .chevronDown)
-          .font(Typography.icon(13, .semibold))
-          .foregroundStyle(Palette.ink3)
-      }
-    }
-    .frame(minHeight: 52)
-    .contentShape(Rectangle())
-  }
-
-  private func inputsSection(_ inputs: [McpInput]) -> some View {
-    VStack(alignment: .leading, spacing: 6) {
-      sectionCaption("Configuration")
-      MarketSheetCard {
-        ForEach(inputs, id: \.name) { input in
-          MarketField(
-            input: input,
-            value: Binding(get: { values[input.name] ?? "" }, set: { values[input.name] = $0 })
-          )
-          .padding(.vertical, 8)
-        }
-      }
-      Text("Kept in \(targetHost.displayName)'s keychain. Not stored on this iPhone.")
-        .font(Typography.scaled(12, relativeTo: .caption))
-        .foregroundStyle(Palette.ink3)
-        .padding(.horizontal, 4)
-    }
-  }
-
-  private func oauthNotice(flow: String) -> some View {
-    HStack(alignment: .top, spacing: 10) {
-      if flow == "device" {
-        Image(icon: .key)
-          .font(Typography.icon(16, .medium))
-          .foregroundStyle(Palette.primaryInk)
-          .padding(.top, 1)
       } else {
-        HostIcon(targetHost.info, size: 16, relativeTo: .subheadline)
-          .foregroundStyle(Palette.primaryInk)
-          .padding(.top, 1)
+        waitingView(phase)
       }
-      Text(
-        flow == "device"
-          ? String(localized: "Next, you'll get a short code to enter at \(title).")
-          : String(
-            localized:
-              "Next, \(title) will open in a browser on \(targetHost.displayName) to sign in. Finish there, then come back here."
-          )
-      )
-      .font(Typography.scaled(13.5, relativeTo: .footnote))
-      .foregroundStyle(Palette.primaryInk)
-      .fixedSize(horizontal: false, vertical: true)
     }
-    .padding(.horizontal, 13)
-    .padding(.vertical, 11)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(Palette.primaryBg, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    .onAppear { startConnect() }
+    .onChange(of: phase) { _, now in
+      guard case .ready = now, let next else { return }
+      model.connecting = nil
+      next()
+    }
+    // The sign-in's end comes with the computer's events.
+    .task { await model.followInstalled() }
   }
 
-  // MARK: Step 2 — Waiting for sign-in
+  // MARK: Waiting
 
   private func waitingView(_ phase: ConnectFlow.Phase) -> some View {
     VStack(spacing: 16) {
       header(
-        title: oauthFlow != nil
-          ? String(localized: "Sign in to \(title)")
-          : String(localized: "Install \(title)"))
+        title: String(localized: "Sign in to \(title)"),
+        note: step.map { String(localized: "\(host.displayName), computer \($0.at) of \($0.of)") })
 
       switch phase {
       case .waiting(.device(_, let code, let uri, let expiresAt)):
@@ -308,16 +99,16 @@ struct MarketInstallFlowSheet: View {
         .fill(Palette.primaryBg)
         .frame(width: 72, height: 72)
         .overlay {
-          HostIcon(targetHost.info, size: 30, relativeTo: .title2)
+          HostIcon(host.info, size: 30, relativeTo: .title2)
             .foregroundStyle(Palette.control)
         }
 
       VStack(spacing: 6) {
-        Text("Finish on \(targetHost.displayName)")
+        Text("Finish on \(host.displayName)")
           .font(Typography.scaled(22, .bold, relativeTo: .title3))
           .foregroundStyle(Palette.ink)
           .multilineTextAlignment(.center)
-        Text("Opening \(title) in your browser on \(targetHost.displayName)…")
+        Text("Opening \(title) in your browser on \(host.displayName)…")
           .font(Typography.scaled(14.5, relativeTo: .subheadline))
           .foregroundStyle(Palette.ink2)
           .multilineTextAlignment(.center)
@@ -342,8 +133,8 @@ struct MarketInstallFlowSheet: View {
       .hairlineCard(radius: 16)
 
       MarketGrayCapsuleButton(title: Text(cancelButtonTitle), tint: Palette.ink2) {
-        Task { await activeModel.cancelConnect() }
-        dismiss()
+        Task { await model.cancelConnect() }
+        putAway()
       }
       .padding(.top, 4)
     }
@@ -359,12 +150,12 @@ struct MarketInstallFlowSheet: View {
         .fill(Palette.primaryBg)
         .frame(width: 72, height: 72)
         .overlay {
-          HostIcon(targetHost.info, size: 30, relativeTo: .title2)
+          HostIcon(host.info, size: 30, relativeTo: .title2)
             .foregroundStyle(Palette.control)
         }
 
       VStack(spacing: 6) {
-        Text("Finish on \(targetHost.displayName)")
+        Text("Finish on \(host.displayName)")
           .font(Typography.scaled(22, .bold, relativeTo: .title3))
           .foregroundStyle(Palette.ink)
           .multilineTextAlignment(.center)
@@ -380,7 +171,7 @@ struct MarketInstallFlowSheet: View {
         DotMatrix(phase: .chase, size: 16, tint: Palette.control)
           .frame(width: 24)
         VStack(alignment: .leading, spacing: 2) {
-          Text(reopenedNotice ? "Opened on \(targetHost.displayName)" : "Waiting for the sign-in")
+          Text(reopenedNotice ? "Opened on \(host.displayName)" : "Waiting for the sign-in")
             .font(Typography.scaled(15, .semibold, relativeTo: .callout))
             .foregroundStyle(Palette.ink)
           Text("This screen will update as soon as you're done.")
@@ -425,8 +216,8 @@ struct MarketInstallFlowSheet: View {
         }
 
         MarketGrayCapsuleButton(title: Text(cancelButtonTitle), tint: Palette.ink2) {
-          Task { await activeModel.cancelConnect() }
-          dismiss()
+          Task { await model.cancelConnect() }
+          putAway()
         }
       }
       .padding(.top, 4)
@@ -438,15 +229,15 @@ struct MarketInstallFlowSheet: View {
       if let domain {
         return String(
           localized:
-            "\(domain) opened in your browser on \(targetHost.displayName). Finish signing in there to continue."
+            "\(domain) opened in your browser on \(host.displayName). Finish signing in there to continue."
         )
       }
       return String(
-        localized: "Opened in your browser on \(targetHost.displayName). Finish signing in there to continue.")
+        localized: "Opened in your browser on \(host.displayName). Finish signing in there to continue.")
     }
     return String(
       localized:
-        "Couldn't open a browser automatically on \(targetHost.displayName). Copy the sign-in link and open it in a browser on \(targetHost.displayName)."
+        "Couldn't open a browser automatically on \(host.displayName). Copy the sign-in link and open it in a browser on \(host.displayName)."
     )
   }
 
@@ -455,7 +246,7 @@ struct MarketInstallFlowSheet: View {
     reopeningBrowser = true
     Task {
       defer { reopeningBrowser = false }
-      switch await activeModel.openConnectOnHost(loginId: loginId) {
+      switch await model.openConnectOnHost(loginId: loginId) {
       case .opened:
         reopenFeedbackCount += 1
         reopenedNotice = true
@@ -468,7 +259,7 @@ struct MarketInstallFlowSheet: View {
           reopenFallbackToCopy = true
         }
       case .ended:
-        await activeModel.expireConnect(serverId: serverId)
+        await model.expireConnect(serverId: serverId)
       }
     }
   }
@@ -532,8 +323,8 @@ struct MarketInstallFlowSheet: View {
       .sensoryFeedback(.success, trigger: copiedCode)
 
       MarketGrayCapsuleButton(title: Text(cancelButtonTitle), tint: Palette.ink2) {
-        Task { await activeModel.cancelConnect() }
-        dismiss()
+        Task { await model.cancelConnect() }
+        putAway()
       }
     }
   }
@@ -550,13 +341,13 @@ struct MarketInstallFlowSheet: View {
         startConnect()
       }
       MarketGrayCapsuleButton(title: Text(cancelButtonTitle), tint: Palette.ink2) {
-        Task { await activeModel.cancelConnect() }
-        dismiss()
+        Task { await model.cancelConnect() }
+        putAway()
       }
     }
   }
 
-  // MARK: Step 3 — Ready
+  // MARK: Ready
 
   private func readyView(_ summary: ReadySummary) -> some View {
     let tryPrompt = String(localized: "Use \(summary.title) to help with this project")
@@ -622,128 +413,26 @@ struct MarketInstallFlowSheet: View {
 
       VStack(spacing: 8) {
         MarketBlueCapsuleButton(title: Text("Try it in a new session"), icon: .newSession) {
-          activeModel.connecting = nil
-          dismiss()
+          model.connecting = nil
+          putAway()
           app.startNewSession(NewSessionTarget(hostId: summary.hostId, draft: tryPrompt))
         }
         MarketGrayCapsuleButton(title: Text("Done")) {
-          activeModel.connecting = nil
-          dismiss()
+          model.connecting = nil
+          putAway()
         }
       }
       .padding(.top, 4)
     }
   }
 
-  // MARK: Shared sheet chrome & actions
+  // MARK: Shared parts and actions
 
-  private func header(title: String) -> some View {
-    HStack {
-      SheetCloseButton()
-      Spacer(minLength: 8)
-      if !title.isEmpty {
-        Text(verbatim: title)
-          .font(Typography.navTitle)
-          .foregroundStyle(Palette.ink)
-          .lineLimit(1)
-      }
-      Spacer(minLength: 8)
-      // Balances the close button so the title stays optically centered.
-      Color.clear.frame(width: 32, height: 32)
-    }
-    .padding(.top, 14)
-    .padding(.bottom, 2)
-  }
-
-  private func sectionCaption(_ text: LocalizedStringKey) -> some View {
-    Text(text)
-      .font(Typography.scaled(12, .semibold, relativeTo: .caption2))
-      .tracking(0.4)
-      .textCase(.uppercase)
-      .foregroundStyle(Palette.ink3)
-      .padding(.horizontal, 4)
-  }
-
-  private func choiceRow(title: Text, subtitle: String, selected: Bool, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      HStack(spacing: 12) {
-        VStack(alignment: .leading, spacing: 2) {
-          title
-            .font(Typography.scaled(15.5, .medium, relativeTo: .callout))
-            .foregroundStyle(Palette.ink)
-          Text(verbatim: subtitle)
-            .font(Typography.scaled(12.5, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-            .lineLimit(1)
-        }
-        Spacer(minLength: 8)
-        if selected {
-          Image(icon: .check)
-            .font(Typography.icon(17, .semibold))
-            .foregroundStyle(Palette.control)
-        }
-      }
-      .frame(minHeight: 54)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-  }
-
-  private var activeAgents: [AgentStatus] {
-    activeModel.agents
-  }
-
-  private var allAgentsSubtitle: String {
-    let names = activeAgents.prefix(2).map(\.name)
-    if names.isEmpty { return String(localized: "Current and future agents") }
-    return String(localized: "\(names.joined(separator: ", ")), and future agents")
-  }
-
-  private var selectedMarketAgents: MarketAgents {
-    if allAgents { return .all }
-    let allIds = activeAgents.map(\.id)
-    return Set(allIds).isSubset(of: chosenAgents) ? .all : .some(allIds.filter(chosenAgents.contains))
-  }
-
-  private var canContinue: Bool {
-    guard targetHost.state.isConnected else { return false }
-    if !allAgents && chosenAgents.isEmpty { return false }
-    if let inputs = spec?.inputs {
-      let missing = inputs.contains {
-        $0.required && (values[$0.name] ?? "").trimmingCharacters(in: .whitespaces).isEmpty
-      }
-      if missing { return false }
-    }
-    return true
-  }
-
-  private var primaryButtonTitle: Text {
-    if let flow = oauthFlow {
-      return flow == "device"
-        ? Text("Continue")
-        : Text("Continue on \(targetHost.displayName)")
-    }
-    return Text("Install")
-  }
-
-  private func submitConfigure() {
-    if oauthFlow != nil {
-      startConnect()
-      return
-    }
-    guard let server else { return }
-    let chosen = selectedMarketAgents
-    let trimmed = values.mapValues { $0.trimmingCharacters(in: .whitespaces) }
-    Task {
-      let ok = await activeModel.installServer(server, agents: chosen, values: trimmed, announce: false)
-      if ok {
-        await activeModel.loadCommunityInstalled(refresh: true)
-        localReady = ReadySummary(
-          title: title,
-          account: nil,
-          audience: audiencePhrase(for: chosen),
-          hostId: targetHost.id,
-          hostName: targetHost.displayName)
+  private func header(title: String, note: String? = nil) -> some View {
+    VStack(spacing: 0) {
+      DrawerBar(title: Text(verbatim: title)).padding(.horizontal, -20)
+      if let note {
+        Text(verbatim: note).font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
       }
     }
   }
@@ -758,17 +447,7 @@ struct MarketInstallFlowSheet: View {
     reopenedNotice = false
     copiedLink = false
     copiedCode = false
-    let chosen = kept?.agents ?? selectedMarketAgents
-    Task {
-      if activeModel !== model {
-        Task { await activeModel.open() }
-      }
-      await activeModel.connect(server, kept: kept, agents: chosen, showReady: true)
-    }
-  }
-
-  private func syncAgentsFromActiveHost() {
-    chosenAgents = Set(activeAgents.map(\.id))
+    Task { await model.connect(server, kept: kept, agents: kept?.agents ?? agents, showReady: true) }
   }
 
   private func audiencePhrase(for agents: MarketAgents) -> String {
@@ -777,7 +456,7 @@ struct MarketInstallFlowSheet: View {
     case .some(let ids):
       ids.isEmpty
         ? String(localized: "no agents")
-        : ids.map(targetHost.agentName).formatted(.list(type: .and))
+        : ids.map(host.agentName).formatted(.list(type: .and))
     }
   }
 

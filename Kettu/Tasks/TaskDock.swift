@@ -408,7 +408,7 @@ private struct TaskNeedDock: View {
               }
             }
           }
-          .buttonStyle(.dock(.primary))
+          .buttonStyle(ApproveButtonStyle(dock: true))
         } others: {
           Button {
             Task { if await model.review(round.id, approve: false, note: note.noteValue) { note = "" } }

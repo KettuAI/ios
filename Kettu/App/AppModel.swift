@@ -850,6 +850,13 @@ final class AppModel {
     paths[stack, default: []].append(route)
   }
 
+  /// Takes the page in front away.
+  func goBack() {
+    guard var path = paths[stack], !path.isEmpty else { return }
+    path.removeLast()
+    paths[stack] = path
+  }
+
   /// Opens a page beside the list in place of the one there. Without a list it goes over the page in
   /// front.
   func openInPlace(_ route: AppRoute) {
@@ -865,11 +872,11 @@ final class AppModel {
     }
   }
 
-  /// Takes the page in front away.
-  func goBack() {
-    guard var path = paths[stack], !path.isEmpty else { return }
-    path.removeLast()
-    paths[stack] = path
+  /// Puts a page in the place of the one in front, such as what a form just made.
+  func replaceTop(_ route: AppRoute) {
+    var path = paths[stack] ?? []
+    if !path.isEmpty { path.removeLast() }
+    paths[stack] = path + [route]
   }
 
   /// Pops the stack in front to its root.
