@@ -202,8 +202,10 @@ struct BotChatView: View {
 
   /// 需由底部 `BotWorkApprovalDock` 跨对话承接的待审批项：
   /// 若某项正上报在当前已打开的 Bot 对话中，则交由 `SessionScreen` 原生 `RequestDock` 处理，避免双 Dock 冲突与回闪。
+  /// 旁支对话是用户特意打开来写字的，待审批只在主对话里占用输入框；其他对话由对话按钮上的圆点提示。
   private var dockWaitingWorkItems: [WaitingBotWork] {
-    waitingWorkItems.filter { item in
+    guard isDefaultChat else { return [] }
+    return waitingWorkItems.filter { item in
       guard let currentSid = resolvedSessionId, let approvalSid = item.approvalSessionId else { return true }
       return currentSid != approvalSid
     }
@@ -1432,41 +1434,30 @@ struct BotWorkApprovalDock: View {
           .transition(.opacity)
         }
 
-        if let approve {
-          Button(action: approve.action) {
-            Label {
-              approve.title
-            } icon: {
-              Image(icon: approve.icon)
-            }
-          }
-          .buttonStyle(.dock(.primary))
-          .disabled(!item.homeHost.state.isConnected)
-        } else if !item.botId.isEmpty {
-          Button {
-            onOpenApprovalChat(item)
-          } label: {
-            Label("Review & approve", image: .external)
-          }
-          .buttonStyle(.dock(.primary))
-        }
-
         HStack(spacing: 8) {
           if let reject {
-            Button(action: reject.action) {
-              Label("Decline", image: .close)
-            }
-            .buttonStyle(.secondary(.regular, fill: true))
-            .disabled(!item.homeHost.state.isConnected)
+            Button("Deny", image: .close, action: reject.action)
+              .buttonStyle(BotAnswerStyle(role: .decline, large: true))
           }
-          if let targetHost = item.targetHost, let sessionId = item.sessionId {
-            Button {
-              onOpenSession(targetHost, sessionId)
-            } label: {
-              Label("Open session", image: .external)
+          if let approve {
+            Button(action: approve.action) {
+              Label {
+                approve.title
+              } icon: {
+                Image(icon: approve.icon)
+              }
             }
+            .buttonStyle(BotAnswerStyle(role: .main, large: true))
+          } else if !item.botId.isEmpty {
+            Button("Review", image: .external) { onOpenApprovalChat(item) }
+              .buttonStyle(.secondary(.regular, fill: true))
+          }
+        }
+        .disabled(!item.homeHost.state.isConnected)
+
+        if let targetHost = item.targetHost, let sessionId = item.sessionId {
+          Button("Open session", image: .external) { onOpenSession(targetHost, sessionId) }
             .buttonStyle(.quiet(.regular, fill: true))
-          }
         }
 
         HStack(spacing: 8) {
