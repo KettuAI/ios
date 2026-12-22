@@ -49,7 +49,7 @@ struct AddComputerPage: View {
         ShareLink(item: Self.download) {
           ChevronRow {
             LabeledContent {
-              Text(verbatim: "kettu.sh")
+              Text(verbatim: "kettu.sh").fixedSize()
             } label: {
               Label("Send yourself the download link", image: .share)
             }

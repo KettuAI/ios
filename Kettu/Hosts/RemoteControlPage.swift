@@ -357,7 +357,7 @@ struct SettingRow: View {
       Toggle(isOn: Binding(get: { on }, set: set)) { label }
     } else {
       LabeledContent {
-        Text(on ? "On" : "Off")
+        Text(on ? "On" : "Off").fixedSize()
       } label: {
         label
       }
