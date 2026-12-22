@@ -622,13 +622,17 @@ struct AgentPanel: View {
       Text("Roles").fontWeight(.semibold).foregroundStyle(Palette.ink)
       Text(roles.count, format: .number).foregroundStyle(Palette.ink3)
       Spacer(minLength: 0)
+      Button("Manage roles…") { open(.roles) }
+        .buttonStyle(.plain)
+        .font(Typography.scaled(13, relativeTo: .footnote))
+        .foregroundStyle(Palette.control)
+        .frame(minHeight: 40)
+        .contentShape(Rectangle())
     }
     .font(Typography.scaled(15, relativeTo: .subheadline))
     .frame(minHeight: 40)
     .padding(.horizontal, 13)
     .padding(.bottom, 4)
-    .accessibilityElement(children: .combine)
-    .accessibilityAddTraits(.isHeader)
     if roles.isEmpty {
       VStack(spacing: 3) {
         Text("No roles yet").font(Typography.scaled(15, .semibold, relativeTo: .subheadline))
