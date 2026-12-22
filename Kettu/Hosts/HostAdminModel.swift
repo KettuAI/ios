@@ -401,21 +401,6 @@ final class HostAdminModel {
     syncState = try await client.requestSyncKeyHandoff(targetHostId: targetHostId)
   }
 
-  func resolveSyncGateItems(approveIds: [String], rejectIds: [String]) async throws {
-    guard let client else { return }
-    syncState = try await client.resolveSyncGateItems(approveIds: approveIds, rejectIds: rejectIds)
-  }
-
-  func approveSyncKeyHandoff(requestId: String) async throws {
-    guard let client else { return }
-    syncState = try await client.approveSyncKeyHandoff(requestId: requestId)
-  }
-
-  func rejectSyncKeyHandoff(requestId: String) async throws {
-    guard let client else { return }
-    syncState = try await client.rejectSyncKeyHandoff(requestId: requestId)
-  }
-
   /// 主动检查 Kettu 新版本并同步最新状态。
   @discardableResult
   func checkForUpdate() async throws -> HostUpdateStatus? {

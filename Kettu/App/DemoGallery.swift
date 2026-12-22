@@ -22,7 +22,7 @@
           "routines.": channel(RoutinesGallery.hosts()), "bots.": channel(BotsGallery.hosts()),
           "market.": channel(MarketplaceGallery.hosts()), "plugins.": channel(MarketplaceGallery.hosts()),
           "mcp.": channel(MarketplaceGallery.hosts()), "skills.": channel(MarketplaceGallery.hosts()),
-        ].compactMapValues { $0 },
+        ].compactMapValues { $0 }.merging(itself(.macbook)) { $1 },
         // The Bots' own chats and work are sessions of theirs.
         joined: ["sessions.list": "bots."])
       let macbook = HostModel(
@@ -30,7 +30,8 @@
         channel: mac)
       guard !one, home.count > 1 else { return [macbook] }
       let box = DemoChannel(
-        first: home[1].client.channel, owners: ["usage.": channel(usage, 1)].compactMapValues { $0 }, joined: [:])
+        first: home[1].client.channel,
+        owners: ["usage.": channel(usage, 1)].compactMapValues { $0 }.merging(itself(.box)) { $1 }, joined: [:])
       let studio = ComputersGallery.answers()
       return [
         macbook,
@@ -41,6 +42,12 @@
           info: HostInfo(id: "gallery-studio", name: "Studio PC", kind: .desktop, system: "Windows", version: "0.2.3"),
           channel: FixtureChannel(answers: studio.filter { !$0.key.hasPrefix("sessions.") }, offline: true)),
       ]
+    }
+
+    /// What the computer says of itself, by the methods it answers.
+    private static func itself(_ kind: ComputerFixture.Kind) -> [String: any HostChannel] {
+      let fixture = ComputerFixture(kind)
+      return Dictionary(uniqueKeysWithValues: ComputerFixture.prefixes.map { ($0, fixture) })
     }
 
     @MainActor static func stage(_ app: AppModel) {
@@ -64,7 +71,10 @@
       self.joined = joined
       (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
       events.yield(.state(.connected))
-      for channel in [first] + owners.sorted(by: { $0.key < $1.key }).map(\.value) {
+      // A channel that owns several prefixes is heard once.
+      var heard: Set<ObjectIdentifier> = []
+      for channel in [first] + owners.sorted(by: { $0.key < $1.key }).map(\.value)
+      where heard.insert(ObjectIdentifier(channel as AnyObject)).inserted {
         Task { [events] in
           for await message in channel.messages() {
             if case .state = message { continue }
