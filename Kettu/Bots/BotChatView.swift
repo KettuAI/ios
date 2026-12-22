@@ -511,7 +511,7 @@ struct BotChatView: View {
     }
     if canDismissCurrentChat {
       items.append(
-        .row(String(localized: "Archive"), icon: .archive, disabled: offline) { archiveCurrentChat(chat, bot: bot) })
+        .row(String(localized: "Archive"), icon: .archiveBox, disabled: offline) { archiveCurrentChat(chat, bot: bot) })
     }
     if canDeleteCurrentChat {
       items.append(
@@ -666,8 +666,8 @@ struct BotChatView: View {
           Text(
             "Hi, I’m \(bot.name). I split work into jobs, hand each to a session, and report back here. What should I take care of first?"
           )
-          .font(Typography.prose())
-          .foregroundStyle(Palette.threadInk)
+          .font(Font(ReplyType.font()))
+          .foregroundStyle(Palette.prose)
           .lineSpacing(5)
           .padding(.horizontal, 20)
           .padding(.top, 6)

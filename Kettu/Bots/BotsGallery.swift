@@ -152,7 +152,7 @@
         guard let index else { return .null }
         let chat = BotChat(id: "c-new\(bots[index].chats?.count ?? 0)", kind: .user, createdAt: now, updatedAt: now)
         bots[index].chats?.append(chat)
-        return try JSONValue(encoding: chat)
+        return try JSONValue(encoding: BotNewChatResult(chatId: chat.id, bot: bots[index]))
       case "bots.archiveChat", "bots.restoreChat", "bots.renameChat", "bots.setDefaultChat", "bots.deleteChat":
         guard let index, let id = params["chatId"]?.stringValue,
           let at = bots[index].chats?.firstIndex(where: { $0.id == id })

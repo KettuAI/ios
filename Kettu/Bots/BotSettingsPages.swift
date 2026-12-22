@@ -84,13 +84,21 @@ struct BotIdentityPage: View {
       }
       Section {
         field("Name", $name)
-        field("Handle", $handle, prefix: "@")
-          .textInputAutocapitalization(.never)
-          .autocorrectionDisabled()
-          .onChange(of: handle) { _, next in
-            let clean = BotDisplay.sanitizeHandleInput(next)
-            if clean != next { handle = clean }
+        // The handle is shown with its sign and kept without it.
+        field(
+          "Handle",
+          Binding {
+            "@\(handle)"
+          } set: {
+            handle = String($0.drop { $0 == "@" })
           }
+        )
+        .textInputAutocapitalization(.never)
+        .autocorrectionDisabled()
+        .onChange(of: handle) { _, next in
+          let clean = BotDisplay.sanitizeHandleInput(next)
+          if clean != next { handle = clean }
+        }
         field("In a line", $summary)
       }
       Section {
@@ -124,20 +132,16 @@ struct BotIdentityPage: View {
     }
   }
 
-  private func field(_ title: LocalizedStringKey, _ text: Binding<String>, prefix: String = "") -> some View {
+  private func field(_ title: LocalizedStringKey, _ text: Binding<String>) -> some View {
     HStack(spacing: 0) {
       Text(title).foregroundStyle(Palette.ink)
       Spacer(minLength: 16)
-      Group {
-        if !prefix.isEmpty { Text(verbatim: prefix) }
-        TextField(title, text: text, prompt: Text(verbatim: ""), axis: .vertical)
-          .lineLimit(1...3)
-          .multilineTextAlignment(.trailing)
-          .fixedSize(horizontal: !prefix.isEmpty, vertical: false)
-          .focused($typing)
-      }
-      .font(Typography.scaled(15, relativeTo: .subheadline))
-      .foregroundStyle(Palette.ink2)
+      TextField(title, text: text, prompt: Text(verbatim: ""), axis: .vertical)
+        .lineLimit(1...3)
+        .multilineTextAlignment(.trailing)
+        .focused($typing)
+        .font(Typography.scaled(15, relativeTo: .subheadline))
+        .foregroundStyle(Palette.ink2)
     }
   }
 
@@ -366,7 +370,7 @@ struct BotAgentPage: View {
       Section {
         BotChoiceRow(
           title: Text("Permission mode"), icon: .shield,
-          value: BotV2Labels.grantLevelTitle(bot.chatLevel ?? BotView.defaultChatLevel)
+          value: BotV2Labels.grantLevelShort(bot.chatLevel ?? BotView.defaultChatLevel)
         ) {
           BotGrantLevel.allCases.map { level in
             .row(
@@ -579,7 +583,7 @@ struct BotGuardrailsPage: View {
     _ title: LocalizedStringKey, _ note: LocalizedStringKey?, _ icon: ImageResource, value: String? = nil
   ) -> some View {
     LabeledContent {
-      if let value { Text(verbatim: value) }
+      if let value { Text(verbatim: value).fixedSize() }
     } label: {
       TwoLineLabel(title: Text(title), note: note.map { Text($0) }, icon: icon)
     }

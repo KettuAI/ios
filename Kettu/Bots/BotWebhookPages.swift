@@ -71,7 +71,7 @@ struct BotWebhooksPage: View {
         if !hook.enabled {
           Text("Off")
         } else if count > 0 {
-          Text("\(count) today")
+          Text("\(count) today").fixedSize()
         }
       } label: {
         TwoLineLabel(
@@ -89,7 +89,7 @@ private struct BotWebhookCallRow: View {
 
   var body: some View {
     LabeledContent {
-      Text(verbatim: BotV2Labels.shortRowTime(call.at))
+      Text(verbatim: BotV2Labels.shortRowTime(call.at)).fixedSize()
     } label: {
       TwoLineLabel(title: title, note: note, icon: call.status == .accepted ? .checkCircle : .xCircle)
     }
