@@ -84,10 +84,10 @@ struct SessionListView: View {
     List(selection: selection) {
       Section {
         // The same four as the iPhone's tabs, without counts: the request bar says what waits.
-        sectionRow(.sessions, "Sessions", .sessions)
-        sectionRow(.artifacts, "Artifacts", .artifacts)
+        sectionRow(.home, "Home", .home)
+        sectionRow(.library, "Library", .library)
         sectionRow(.routines, "Routines", .routines)
-        sectionRow(.usage, "Usage", .usage)
+        sectionRow(.computers, "Computers", .laptop)
       }
       Section {
         HostFilterChips()

@@ -1,27 +1,27 @@
 import KettuKit
 import SwiftUI
 
-/// The iPhone's tabs and the iPad sidebar's sections. You is pushed from the account's picture,
-/// with the computers under it; Bots are reached from Home's row.
+/// The four tabs, on iPhone and at the foot of the list on iPad: Home, Library, Routines and
+/// Computers. You is pushed from the account's picture and Usage from the ring on Home's bar.
 enum AppSection: Hashable, CaseIterable {
-  case sessions, artifacts, routines, usage
+  case home, library, routines, computers
 
   /// 与 KettuKit 纯逻辑导航规划器对应的 Tab 枚举。
   var externalTab: ExternalNavTab {
     switch self {
-    case .sessions: .sessions
-    case .artifacts: .artifacts
+    case .home: .home
+    case .library: .library
     case .routines: .routines
-    case .usage: .usage
+    case .computers: .computers
     }
   }
 
   init(_ externalTab: ExternalNavTab) {
     switch externalTab {
-    case .sessions: self = .sessions
-    case .artifacts: self = .artifacts
+    case .home: self = .home
+    case .library: self = .library
     case .routines: self = .routines
-    case .usage: self = .usage
+    case .computers: self = .computers
     }
   }
 }
@@ -35,8 +35,10 @@ enum AppRoute: Hashable {
   case workbenchPanel(SessionRef, WorkbenchPanel)
   /// A workflow task's page.
   case task(TaskRef)
-  /// A Bot's home page (Plan C: metric strip + multi-chat list).
+  /// A Bot, open on its main chat.
   case bot(BotRef)
+  /// What a Bot is and can do: its tasks, memory, files and settings, from its picture.
+  case botAbout(BotRef)
   /// A specific chat (main, parallel, or channel) of a Bot.
   case botChat(BotChatRoute)
   /// A Bot's three-tab work panel (Tasks / Memory / Space).
@@ -89,6 +91,10 @@ enum AppRoute: Hashable {
   case projectArchived(hostId: String, path: String?, repo: Bool)
   /// A computer's sessions outside any project.
   case noProject(hostId: String)
+  /// Every artifact, from the Library.
+  case artifacts
+  /// Every workflow task, from the Library.
+  case workflowTasks
   case routines(hostId: String?)
   /// A routine's run, its session under the run's banner.
   case routineRun(RoutineRunRef)
@@ -155,7 +161,7 @@ struct MainView: View {
     }
     .overlay(alignment: .bottom) {
       if CrashReports.shared.notice && app.toast == nil
-        && (app.paths[.sessions]?.isEmpty ?? true)
+        && (app.paths[.home]?.isEmpty ?? true)
       {
         CrashNotice()
           .padding(.horizontal, 16)
@@ -175,6 +181,7 @@ struct MainView: View {
       }
     }
     .animation(.snappy, value: app.toast?.id)
+    .popHost()
     .sheet(item: $app.newSession) { target in
       NewSessionView(target: target)
     }
@@ -291,10 +298,11 @@ private struct CrashNotice: View {
   }
 }
 
-/// The iPhone's tabs: Sessions, Artifacts, Routines and Usage as line icons, wrapped in a single
-/// outer `NavigationStack` so pushed pages cover the tab bar natively and popping back slides the
-/// Tab Dock back in sync from frame 0, with New session as the separate round button. No tab
-/// carries a count: the request bar over the tab bar says what waits, on every tab's root.
+/// The iPhone's tabs: Home, Library, Routines and Computers as line icons without names, wrapped
+/// in a single outer `NavigationStack` so pushed pages cover the tab bar natively and popping back
+/// slides the Tab Dock back in sync from frame 0, with New session as the separate round button.
+/// A tab carries a dot at most, orange when something there waits for you and red when something
+/// failed, never a count: the request bar over the tab bar says what waits.
 private struct TabsMain: View {
   private enum Choice: Hashable {
     case section(AppSection)
@@ -302,43 +310,44 @@ private struct TabsMain: View {
   }
 
   @Environment(AppModel.self) private var app
-  @State private var tab = Choice.section(.sessions)
+  @Environment(\.colorScheme) private var scheme
+  @State private var tab = Choice.section(.home)
   @State private var startingNewSession = false
   @State private var showingShortcuts = false
 
   var body: some View {
     NavigationStack(
       path: Binding(
-        get: { app.paths[.sessions] ?? [] },
-        set: { app.paths[.sessions] = $0 }
+        get: { app.paths[.home] ?? [] },
+        set: { app.paths[.home] = $0 }
       )
     ) {
       TabView(selection: $tab) {
-        Tab(value: Choice.section(.sessions)) {
+        Tab(value: Choice.section(.home)) {
           tabRoot { HomeView() }
         } label: {
-          Self.icon(.sessions, "Sessions")
+          TabIcon.view(.home, "Home", scheme: scheme)
         }
-        Tab(value: Choice.section(.artifacts)) {
-          tabRoot { ArtifactsView() }
+        Tab(value: Choice.section(.library)) {
+          tabRoot { LibraryView() }
         } label: {
-          Self.icon(.artifacts, "Artifacts")
+          TabIcon.view(.library, "Library", mark: app.tabMark(.library), scheme: scheme)
         }
         Tab(value: Choice.section(.routines)) {
           tabRoot { RoutinesView(root: true) }
         } label: {
-          Self.icon(.routines, "Routines")
+          TabIcon.view(.routines, "Routines", mark: app.tabMark(.routines), scheme: scheme)
         }
-        Tab(value: Choice.section(.usage)) {
-          tabRoot { UsageView() }
+        Tab(value: Choice.section(.computers)) {
+          tabRoot { ComputersTab() }
         } label: {
-          Self.icon(.usage, "Usage")
+          TabIcon.view(.laptop, "Computers", scheme: scheme)
         }
         // New session is the separate round button and never stays chosen.
         Tab(value: Choice.newSession, role: Self.separate) {
           Color.clear
         } label: {
-          Self.icon(.newSession, "New session")
+          TabIcon.view(.newSession, "New session", scheme: scheme)
         }
       }
       // The chosen tab is ink on the selected gray, as in the frames; the pages keep the blue tint.
@@ -375,18 +384,18 @@ private struct TabsMain: View {
         openYou: { app.open(.settings) },
         toggleSidebar: {},
         goBack: {
-          var path = app.paths[.sessions] ?? []
+          var path = app.paths[.home] ?? []
           if !path.isEmpty {
             path.removeLast()
-            app.paths[.sessions] = path
+            app.paths[.home] = path
           }
         },
         toggleHelp: { showingShortcuts.toggle() },
         closeOrLeave: {
-          var path = app.paths[.sessions] ?? []
+          var path = app.paths[.home] ?? []
           if !path.isEmpty {
             path.removeLast()
-            app.paths[.sessions] = path
+            app.paths[.home] = path
           }
         },
         previousSession: {},
@@ -426,23 +435,73 @@ private struct TabsMain: View {
       return nil
     }
   }
+}
 
-  /// 缓存 5 个 Tab 的模板图标，避免根视图重建时重复构造 UIImage。
-  private static var tabIcons: [ImageResource: UIImage] = [:]
+/// What a tab says besides its icon: something there waits for you, or something failed.
+enum TabMark: Hashable {
+  case waiting, failed
 
-  /// A kit icon at the tab bar's size, as a template image so the bar tints it.
-  private static func icon(_ icon: ImageResource, _ label: LocalizedStringKey) -> some View {
-    let image: UIImage
-    if let cached = tabIcons[icon] {
-      image = cached
-    } else {
-      let config = UIImage.SymbolConfiguration(pointSize: 21)
-      let built = (UIImage(resource: icon).applyingSymbolConfiguration(config) ?? UIImage(resource: icon))
-        .withRenderingMode(.alwaysTemplate)
-      tabIcons[icon] = built
-      image = built
+  var color: Color { self == .waiting ? Palette.attDot : Palette.dangerStrong }
+  var words: LocalizedStringKey { self == .waiting ? "Something needs you" : "Something failed" }
+}
+
+/// The tab bar's icons. The bar tints a plain one; a marked one is drawn whole, since the bar
+/// would tint its dot too.
+enum TabIcon {
+  private struct Key: Hashable {
+    let icon: ImageResource
+    let mark: TabMark?
+    let dark: Bool
+  }
+
+  private static var made: [Key: UIImage] = [:]
+
+  static func view(_ icon: ImageResource, _ label: LocalizedStringKey, mark: TabMark? = nil, scheme: ColorScheme)
+    -> some View
+  {
+    Image(uiImage: image(icon, mark: mark, dark: scheme == .dark))
+      .accessibilityLabel(label)
+      .accessibilityValue(mark.map { Text($0.words) } ?? Text(verbatim: ""))
+  }
+
+  private static func image(_ icon: ImageResource, mark: TabMark?, dark: Bool) -> UIImage {
+    let key = Key(icon: icon, mark: mark, dark: mark != nil && dark)
+    if let image = made[key] { return image }
+    let config = UIImage.SymbolConfiguration(pointSize: 21)
+    let plain = UIImage(resource: icon).applyingSymbolConfiguration(config) ?? UIImage(resource: icon)
+    let image = mark.map { marked(plain, $0, dark: dark) } ?? plain.withRenderingMode(.alwaysTemplate)
+    made[key] = image
+    return image
+  }
+
+  private static func marked(_ plain: UIImage, _ mark: TabMark, dark: Bool) -> UIImage {
+    let look = UITraitCollection(userInterfaceStyle: dark ? .dark : .light)
+    let icon = plain.withTintColor(UIColor(Palette.ink).resolvedColor(with: look), renderingMode: .alwaysOriginal)
+    let size = icon.size
+    let box = CGSize(width: size.width + 8, height: size.height)
+    return UIGraphicsImageRenderer(size: box).image { context in
+      icon.draw(in: CGRect(x: 4, y: 0, width: size.width, height: size.height))
+      let dot = CGRect(x: box.width - 9, y: 0, width: 8, height: 8)
+      let canvas = context.cgContext
+      canvas.setBlendMode(.clear)
+      canvas.fillEllipse(in: dot.insetBy(dx: -2, dy: -2))
+      canvas.setBlendMode(.normal)
+      UIColor(mark.color).resolvedColor(with: look).setFill()
+      canvas.fillEllipse(in: dot)
     }
-    return Image(uiImage: image).accessibilityLabel(label)
+    .withRenderingMode(.alwaysOriginal)
+  }
+}
+
+extension AppModel {
+  /// The dot on a tab: what waits for you there first, then what failed.
+  func tabMark(_ section: AppSection) -> TabMark? {
+    switch section {
+    case .home, .computers: nil
+    case .library: requests.tasks(on: hosts).isEmpty ? nil : .waiting
+    case .routines:
+      requests.items(in: self).contains { if case .run = $0.kind { true } else { false } } ? .waiting : nil
+    }
   }
 }
 
@@ -486,7 +545,7 @@ struct RouteView: View {
       }
     case .task(let ref):
       if let host = app.host(ref.hostId) { TaskScreen(host: host, taskId: ref.taskId) }
-    case .bot(let ref):
+    case .bot(let ref), .botAbout(let ref):
       if let host = app.host(ref.hostId) { BotPage(host: host, botId: ref.botId) }
     case .botChat(let route):
       if let host = app.host(route.hostId) {
@@ -547,6 +606,8 @@ struct RouteView: View {
       }
     case .noProject(let hostId):
       if let host = app.host(hostId) { NoProjectPage(host: host) }
+    case .artifacts: ArtifactsView()
+    case .workflowTasks: EmptyView()
     case .routines(let hostId): RoutinesView(hostId: hostId)
     case .routineRun(let ref):
       if let host = app.host(ref.hostId) { RoutineRunScreen(ref: ref, host: host) }
@@ -597,7 +658,7 @@ private struct SplitMain: View {
   @State private var splitFrame: CGRect = .zero
   @State private var stableDetailSizeClass: TabletSplitSizeClass = .regular
 
-  private var topRoute: AppRoute? { app.paths[.sessions]?.last }
+  private var topRoute: AppRoute? { app.paths[.home]?.last }
   private var isArtifactFullScreen: Bool {
     if case .artifact = topRoute { return true }
     return false
@@ -647,7 +708,7 @@ private struct SplitMain: View {
     !layout.showsDockedSidebar
       && !layout.showsDrawerSidebar
       && !isArtifactFullScreen
-      && (app.paths[.sessions]?.isEmpty ?? true)
+      && (app.paths[.home]?.isEmpty ?? true)
   }
 
   private func applySidebarTransition(_ transition: TabletSplitLayout.SidebarTransition) {
@@ -821,7 +882,7 @@ private struct SplitMain: View {
         dismissCompactSidebar()
       }
     }
-    .onChange(of: app.paths[.sessions]) { old, next in
+    .onChange(of: app.paths[.home]) { old, next in
       if old != next && !layout.canDockTwoColumns && sidebarOpenCompact {
         dismissCompactSidebar()
       }
@@ -845,33 +906,33 @@ private struct SplitMain: View {
     TabletSidebar(
       showingYou: $showingYou,
       onSelectSection: { section in
-        app.paths[.sessions] = []
+        app.paths[.home] = []
         app.selection = nil
         app.section = section
         if !canDockTwoColumns { dismissCompactSidebar() }
       },
       onOpenRouteInDetail: { route in
         app.selection = nil
-        app.paths[.sessions] = [route]
+        app.paths[.home] = [route]
         if !canDockTwoColumns { dismissCompactSidebar() }
       },
       onSelectSession: { ref in
-        app.section = .sessions
+        app.section = .home
         app.prefetch(ref)
         if canDockTwoColumns {
-          app.paths[.sessions] = []
+          app.paths[.home] = []
           app.selection = ref
         } else {
           dismissCompactSidebar()
           app.selection = nil
-          app.paths[.sessions] = [.session(ref)]
+          app.paths[.home] = [.session(ref)]
         }
       }
     )
   }
 
   private func detailPane(showsDockedSidebar: Bool) -> some View {
-    SectionStack(section: .sessions) { detail(showsDockedSidebar: showsDockedSidebar) }
+    SectionStack(section: .home) { detail(showsDockedSidebar: showsDockedSidebar) }
       .id(app.selection.map { "\($0.hostId)/\($0.sessionId)" } ?? "\(app.section)")
   }
 
@@ -881,15 +942,15 @@ private struct SplitMain: View {
     } else {
       Group {
         switch app.section {
-        case .sessions:
+        case .home:
           if showsDockedSidebar {
             SplitSessionsEmptyView()
           } else {
             HomeView()
           }
-        case .artifacts: ArtifactsView()
+        case .library: LibraryView()
         case .routines: RoutinesView(root: true)
-        case .usage: UsageView()
+        case .computers: ComputersTab()
         }
       }
       .requestBarInset(!showsDockedSidebar)
@@ -903,7 +964,7 @@ private struct SplitMain: View {
       newSession: { app.startNewSession() },
       search: {
         app.selection = nil
-        app.paths[.sessions] = [.search]
+        app.paths[.home] = [.search]
       },
       openYou: {
         let transition = TabletSplitLayout.openYouSidebar(
@@ -922,20 +983,20 @@ private struct SplitMain: View {
           workbench.backToGrid()
           return
         }
-        var path = app.paths[.sessions] ?? []
+        var path = app.paths[.home] ?? []
         if !path.isEmpty {
           path.removeLast()
-          app.paths[.sessions] = path
+          app.paths[.home] = path
         }
       },
       toggleHelp: { showingShortcuts.toggle() },
       closeOrLeave: {
         if workbench.isOpen {
           workbench.close()
-        } else if !(app.paths[.sessions]?.isEmpty ?? true) {
-          var path = app.paths[.sessions] ?? []
+        } else if !(app.paths[.home]?.isEmpty ?? true) {
+          var path = app.paths[.home] ?? []
           path.removeLast()
-          app.paths[.sessions] = path
+          app.paths[.home] = path
         } else if app.selection != nil {
           app.selection = nil
         }
@@ -974,7 +1035,7 @@ private struct SplitMain: View {
     let currentRef: SessionRef? =
       if let sel = app.selection {
         sel
-      } else if case .session(let ref) = app.paths[.sessions]?.last {
+      } else if case .session(let ref) = app.paths[.home]?.last {
         ref
       } else {
         nil
@@ -982,14 +1043,14 @@ private struct SplitMain: View {
     let currentIndex = currentRef.flatMap { all.firstIndex(of: $0) } ?? -1
     let nextIndex = (currentIndex + delta + all.count) % all.count
     let next = all[nextIndex]
-    app.section = .sessions
+    app.section = .home
     app.prefetch(next)
     if canDockTwoColumns {
-      app.paths[.sessions] = []
+      app.paths[.home] = []
       app.selection = next
     } else {
       app.selection = nil
-      app.paths[.sessions] = [.session(next)]
+      app.paths[.home] = [.session(next)]
     }
   }
 }
@@ -1268,7 +1329,7 @@ extension EnvironmentValues {
   @Entry var inSplitLayout = false
 
   /// True when `SplitMain` is wide enough (`>= 820pt`) to dock two columns side by side and
-  /// select sessions into `app.selection` rather than pushing them onto `app.paths[.sessions]`.
+  /// select sessions into `app.selection` rather than pushing them onto `app.paths[.home]`.
   @Entry var splitCanDockColumns = false
 
   /// True while `SplitMain`'s sidebar column is visible alongside or over the detail column.

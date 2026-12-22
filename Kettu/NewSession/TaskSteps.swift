@@ -105,10 +105,10 @@ extension AppModel {
       newSession = nil
       open(task)
     } else {
-      var path = paths[.sessions] ?? []
+      var path = paths[.home] ?? []
       if !path.isEmpty { path.removeLast() }
       path.append(.task(task))
-      paths[.sessions] = path
+      paths[.home] = path
     }
   }
 }

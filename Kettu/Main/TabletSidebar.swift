@@ -327,15 +327,15 @@ struct TabletSidebar: View {
 
   private var sectionRows: some View {
     VStack(spacing: 2) {
-      sectionRow(.sessions, icon: .sessions, title: "Sessions")
-      sectionRow(.artifacts, icon: .artifacts, title: "Artifacts")
+      sectionRow(.home, icon: .home, title: "Home")
+      sectionRow(.library, icon: .library, title: "Library")
       sectionRow(.routines, icon: .routines, title: "Routines")
-      sectionRow(.usage, icon: .usage, title: "Usage")
+      sectionRow(.computers, icon: .laptop, title: "Computers")
     }
   }
 
   private func sectionRow(_ section: AppSection, icon: ImageResource, title: LocalizedStringKey) -> some View {
-    let active = app.selection == nil && (app.paths[.sessions]?.isEmpty ?? true) && app.section == section
+    let active = app.selection == nil && (app.paths[.home]?.isEmpty ?? true) && app.section == section
     return Button {
       onSelectSection(section)
     } label: {
@@ -455,7 +455,7 @@ struct TabletSidebar: View {
   }
 
   private func isProjectSelected(_ item: HomeProject) -> Bool {
-    guard app.selection == nil, let top = app.paths[.sessions]?.last else { return false }
+    guard app.selection == nil, let top = app.paths[.home]?.last else { return false }
     switch top {
     case .project(let hostId, let path):
       return item.host.id == hostId && item.project?.path == path

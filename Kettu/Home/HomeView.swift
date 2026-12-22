@@ -163,7 +163,6 @@ struct HomeView: View {
     .modifier(HomeBars())
     .onChange(of: app.hostFilter) { draggingProjectId = nil }
     .onChange(of: app.homeProjectLayout) { draggingProjectId = nil }
-    .onChange(of: app.homeProjectStyle) { draggingProjectId = nil }
     .onChange(of: app.homeProjectSort) { draggingProjectId = nil }
     .onAppear {
       onScreen = true
@@ -488,7 +487,7 @@ private struct HomeBars: ViewModifier {
           }
         }
     } else {
-      content.tabTopBar(overview: true)
+      content.tabTopBar(home: true)
     }
   }
 }

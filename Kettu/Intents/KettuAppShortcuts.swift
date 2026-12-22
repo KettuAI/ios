@@ -91,7 +91,7 @@ struct NewSessionIntent: AppIntent {
   @MainActor
   func perform() async throws -> some IntentResult {
     let app = await NotificationsModel.shared.attachedApp()
-    app.section = .sessions
+    app.section = .home
     app.startNewSession()
     return .result()
   }
@@ -170,7 +170,7 @@ struct OpenKettuFromSnippetIntent: AppIntent {
     case "usage":
       app.openExternalUsage(hostId: hostId.isEmpty ? nil : hostId)
     default:
-      app.section = .sessions
+      app.section = .home
       app.popToRoot()
     }
     return .result()

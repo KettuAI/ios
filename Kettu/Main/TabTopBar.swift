@@ -9,37 +9,44 @@ enum TabBarSearch {
   case action(icon: ImageResource, label: LocalizedStringKey, () -> Void)
 }
 
-/// A tab root's own top bar (`.topbar`): the account at the left, which opens Settings, the
-/// computer scope beside it, and the tab's actions at the right, all on Liquid Glass; once content
-/// scrolls under it the bar turns to solid glass. The tab's opening sentence (`TabHello`) goes
-/// under it, in the page.
+/// A tab root's own top bar: the account at the left, which opens You, the computer switcher
+/// beside it on Home, and at the right the tab's actions and search, all on Liquid Glass; once
+/// content scrolls under it the bar turns to solid glass. A tab other than Home names itself with
+/// a `TabTitle` at the top of its page.
 struct TabTopBar<Actions: View>: View {
   typealias Search = TabBarSearch
 
   var search = Search.app
+  /// The computer switcher and the usage ring, which only Home carries.
+  var home = false
   /// Actions before search, such as Home's Overview.
   @ViewBuilder var actions: Actions
   @Environment(AppModel.self) private var app
 
   var body: some View {
-    HStack(spacing: 10) {
+    HStack(spacing: 8) {
       Button {
         app.open(.settings)
       } label: {
         let profile = app.account.account?.profile
         AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 36)
+          .frame(width: 44, height: 44).contentShape(Circle())
       }
       .buttonStyle(.plain)
+      .padding(.horizontal, -4)
       .fixedSize()
       .accessibilityLabel("You")
-      ComputerScope()
-        .layoutPriority(-1)
+      if home {
+        ComputerScope()
+          .layoutPriority(-1)
+      }
       Spacer(minLength: 0)
         .layoutPriority(-2)
       Group {
         actions
         switch search {
         case .hidden: EmptyView()
+        case .app where home: UsageAndSearch()
         case .app: GlassButton(.search, label: "Search") { app.open(.search) }
         case .own(let action): GlassButton(.search, label: "Search", action: action)
         case .action(let icon, let label, let action): GlassButton(icon, label: label, action: action)
@@ -54,31 +61,146 @@ struct TabTopBar<Actions: View>: View {
 }
 
 extension TabTopBar where Actions == EmptyView {
-  init(search: Search = .app) {
-    self.init(search: search) { EmptyView() }
+  init(search: Search = .app, home: Bool = false) {
+    self.init(search: search, home: home) { EmptyView() }
+  }
+}
+
+/// The tightest plan window of the computers shown as a ring, which opens Usage, and search, in
+/// one capsule.
+struct UsageAndSearch: View {
+  @Environment(AppModel.self) private var app
+
+  var body: some View {
+    GlassGroup {
+      Button {
+        app.open(.usage(hostId: nil))
+      } label: {
+        UsageRing()
+          .padding(.leading, 14).padding(.trailing, 6).frame(minWidth: 44, minHeight: 44)
+          .contentShape(Rectangle())
+      }
+      .accessibilityLabel("Usage")
+      Button {
+        app.open(.search)
+      } label: {
+        GlassGroupIcon(.search)
+      }
+      .accessibilityLabel("Search")
+    }
+  }
+}
+
+/// The ring's mark: how full the tightest plan window is, amber from 70 % and red from 90 %, with
+/// its number; the usage icon alone while no plan reports one.
+struct UsageRing: View {
+  /// Without its number, where the bar stands upright.
+  var bare = false
+  @Environment(AppModel.self) private var app
+
+  var body: some View {
+    let hosts = app.hostFilter.flatMap(app.host).map { [$0] } ?? app.hosts
+    let used = hosts.flatMap(\.agents).flatMap(\.limits)
+      .tightest(now: Date.now.timeIntervalSince1970 * 1000)?.percent
+    if let used {
+      HStack(spacing: 5) {
+        ZStack {
+          Circle().stroke(Palette.ringTrack, lineWidth: 3)
+          Circle().trim(from: 0, to: min(1, max(0.02, Double(used) / 100)))
+            .stroke(
+              used >= 90 ? Palette.limitBad : used >= 70 ? Palette.limitWarn : Palette.limitOk,
+              style: StrokeStyle(lineWidth: 3, lineCap: .round)
+            )
+            .rotationEffect(.degrees(-90))
+        }
+        .frame(width: 15, height: 15)
+        if !bare {
+          Text(verbatim: "\(used)%").font(Typography.scaled(15, .medium, relativeTo: .subheadline)).monospacedDigit()
+        }
+      }
+      .accessibilityElement(children: .ignore)
+      .accessibilityValue(Text(verbatim: "\(used)%"))
+    } else {
+      Image(icon: .usage).font(Typography.icon(19))
+    }
+  }
+}
+
+/// A tab's name at the top of its page, with what the tab does most at the end.
+struct TabTitle<Trail: View>: View {
+  let title: Text
+  @ViewBuilder var trail: Trail
+
+  init(_ title: Text, @ViewBuilder trail: () -> Trail) {
+    self.title = title
+    self.trail = trail()
+  }
+
+  var body: some View {
+    HStack(alignment: .center, spacing: 10) {
+      title.font(Typography.scaled(28, .bold, relativeTo: .title)).foregroundStyle(Palette.ink)
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .accessibilityAddTraits(.isHeader)
+      Spacer(minLength: 0)
+      trail
+    }
+    .frame(minHeight: 44)
+    .padding(.horizontal, 20)
+  }
+}
+
+extension TabTitle where Trail == EmptyView {
+  init(_ title: Text) {
+    self.init(title) { EmptyView() }
+  }
+}
+
+/// The capsule at a tab title's end, such as New, Add or a filter with a chevron.
+struct TitlePill: View {
+  let icon: ImageResource?
+  let title: Text
+  var menu = false
+  var tint = Palette.control
+
+  init(_ title: Text, icon: ImageResource? = nil, menu: Bool = false, tint: Color = Palette.control) {
+    self.title = title
+    self.icon = icon
+    self.menu = menu
+    self.tint = tint
+  }
+
+  var body: some View {
+    HStack(spacing: 6) {
+      if let icon { Image(icon: icon).font(Typography.icon(15, .medium)) }
+      title.font(Typography.scaled(15, .medium, relativeTo: .subheadline)).lineLimit(1)
+      if menu { Image(icon: .chevronDown).font(Typography.icon(12)).foregroundStyle(Palette.ink3) }
+    }
+    .foregroundStyle(tint)
+    .padding(.horizontal, 14)
+    .frame(minHeight: 36)
+    .contentShape(Capsule())
+    .kettuGlass(in: Capsule(), interactive: true)
   }
 }
 
 extension View {
-  /// Puts `TabTopBar` over a tab's root page in place of the navigation bar.
-  /// `overview` puts Home's Overview button before search.
-  func tabTopBar(search: TabBarSearch = .app, overview: Bool = false) -> some View {
-    modifier(
-      TabTopBarModifier(search: search) {
-        if overview { OverviewButton() }
-      })
+  /// Puts `TabTopBar` over a tab's root page in place of the navigation bar. `home` adds the
+  /// computer switcher and the usage ring.
+  func tabTopBar(search: TabBarSearch = .app, home: Bool = false) -> some View {
+    modifier(TabTopBarModifier(search: search, home: home) { EmptyView() })
   }
 
   /// Puts `TabTopBar` with the tab's own actions before search over a tab's root page.
   func tabTopBar<Actions: View>(search: TabBarSearch = .app, @ViewBuilder actions: @escaping () -> Actions)
     -> some View
   {
-    modifier(TabTopBarModifier(search: search, actions: actions))
+    modifier(TabTopBarModifier(search: search, home: false, actions: actions))
   }
 }
 
 private struct TabTopBarModifier<Actions: View>: ViewModifier {
   let search: TabBarSearch
+  let home: Bool
   @ViewBuilder let actions: () -> Actions
   @State private var scrolled = false
 
@@ -117,7 +239,7 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
         scrolled = now
       }
       .safeAreaInset(edge: .top, spacing: 0) {
-        TabTopBar(search: search, actions: actions)
+        TabTopBar(search: search, home: home, actions: actions)
           .background(alignment: .top) {
             // Keep the scroll mask out of the tree at rest; when content scrolls underneath, fade
             // `Palette.app` smoothly instead of `.bar` material so Liquid Glass pills stay untinted

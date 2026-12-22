@@ -45,7 +45,7 @@ final class AppModel {
   /// The session open beside the list on iPad.
   var selection: SessionRef?
   /// The section in front: the iPhone's tab, the iPad sidebar's choice.
-  var section: AppSection = .sessions
+  var section: AppSection = .home
   /// 每个 Tab 导航栈当前压入的路由序列（iPhone 按 Tab 分栈，iPad 详情列统一使用 `.sessions`）。
   var paths: [AppSection: [AppRoute]] = [:]
   /// 冷启动外部入口因缺少本地缓存而暂以单层打开的会话标记，待拉回归属信息后静默补入父级页。
@@ -70,13 +70,9 @@ final class AppModel {
   {
     didSet { defaults.set(hostOrder, forKey: HomeDisplayStorageKeys.hostOrder) }
   }
-  /// 首页项目展示样式偏好：两层项目列表（默认）或桌面同款展开树。
-  var homeProjectStyle: HomeProjectStyle =
-    UserDefaults.standard.string(forKey: HomeDisplayStorageKeys.projectStyle)
-    .flatMap(HomeProjectStyle.init(rawValue:)) ?? .drilldown
-  {
-    didSet { defaults.set(homeProjectStyle.rawValue, forKey: HomeDisplayStorageKeys.projectStyle) }
-  }
+  /// Home lists projects as a tree their sessions open in, so a session opened from outside goes
+  /// back to Home with its project open rather than to a project's page.
+  let homeProjectStyle = HomeProjectStyle.tree
   /// 首页项目布局偏好：按电脑分组（默认）或平铺列表。
   var homeProjectLayout: HomeProjectLayout =
     UserDefaults.standard.string(forKey: HomeDisplayStorageKeys.projectLayout)
@@ -123,7 +119,7 @@ final class AppModel {
   /// The iPad's layout, where every page is pushed on the detail column.
   var regular = false
   /// True when `SplitMain` is wide enough (`>= 820pt`) to dock two columns and present sessions
-  /// via `selection` beside the sidebar rather than pushing `.session` onto `paths[.sessions]`.
+  /// via `selection` beside the sidebar rather than pushing `.session` onto `paths[.home]`.
   var usesSplitSelection = false
   /// The pairing page over the tabs, when it is open.
   var pairing: PairingStart?
@@ -377,6 +373,13 @@ final class AppModel {
   /// network note the first time.
   private func startKnownHosts() {
     #if DEBUG
+      if DemoGallery.isOn {
+        allHosts = DemoGallery.hosts()
+        allHosts.forEach { $0.app = self }
+        phase = .main
+        DemoGallery.stage(self)
+        return
+      }
       if WelcomeGallery.isOn {
         allHosts = WelcomeGallery.hosts()
         allHosts.forEach { $0.app = self }
@@ -426,8 +429,8 @@ final class AppModel {
                   ? UsageGallery.hosts()
                   : FlowGallery.isOn
                     ? FlowGallery.hosts() : HomeGallery.isOn ? HomeGallery.hosts() : ComputersGallery.hosts()
-        if UsageGallery.isOn { section = .usage }
-        if ArtifactsGallery.isOn { section = .artifacts }
+        if UsageGallery.isOn { paths[.home] = [.usage(hostId: nil)] }
+        if ArtifactsGallery.isOn { section = .library }
         allHosts.forEach { $0.app = self }
         phase = .main
         if RoutinesGallery.isOn { section = .routines }
@@ -830,7 +833,7 @@ final class AppModel {
 
   /// The stack that pages are pushed on: shared by `TabsMain`'s outer `NavigationStack` on iPhone
   /// and `SplitMain`'s detail column on iPad.
-  private var stack: AppSection { .sessions }
+  private var stack: AppSection { .home }
 
   /// Pushes a page on the stack in front.
   func open(_ route: AppRoute) {
@@ -881,8 +884,8 @@ final class AppModel {
     prefetch(ref)
     if regular && usesSplitSelection {
       pendingExternalBackfill = nil
-      section = .sessions
-      paths[.sessions] = []
+      section = .home
+      paths[.home] = []
       selection = ref
     } else {
       open(.session(ref))
@@ -904,25 +907,25 @@ final class AppModel {
 
   /// Updates whether `SplitMain` can dock two columns (`>= 820pt`), promoting a single root-level
   /// pushed session into `selection` when entering 2-column mode and demoting `selection` onto
-  /// `paths[.sessions]` when narrowing to single-column regular mode.
+  /// `paths[.home]` when narrowing to single-column regular mode.
   func adaptSplitSelection(enabled: Bool) {
     let changed = usesSplitSelection != enabled
     usesSplitSelection = enabled
     if enabled {
       guard changed else { return }
-      if section == .sessions {
-        if let stack = paths[.sessions], stack.count == 1, case .session(let ref) = stack[0] {
+      if section == .home {
+        if let stack = paths[.home], stack.count == 1, case .session(let ref) = stack[0] {
           selection = ref
-          paths[.sessions] = []
+          paths[.home] = []
         }
-      } else if !(paths[.sessions]?.isEmpty ?? true) {
+      } else if !(paths[.home]?.isEmpty ?? true) {
         selection = nil
       }
     } else if let ref = selection {
       selection = nil
-      let existing = paths[.sessions] ?? []
-      paths[.sessions] = [.session(ref)] + existing
-      section = .sessions
+      let existing = paths[.home] ?? []
+      paths[.home] = [.session(ref)] + existing
+      section = .home
     }
   }
 
@@ -962,10 +965,10 @@ final class AppModel {
       uniquingKeysWith: { a, _ in a })
     switch url.host() {
     case "home":
-      section = .sessions
+      section = .home
       popToRoot()
     case "overview":
-      section = .sessions
+      section = .home
       open(.overview)
     case "pairing":
       openedPairing = PairingStart()
@@ -980,7 +983,7 @@ final class AppModel {
       guard let hostId = query["host"], let id = query["id"], host(hostId) != nil else { return }
       openExternalTask(hostId: hostId, taskId: id, regular: regular)
     case "new-session":
-      section = .sessions
+      section = .home
       startNewSession()
     default: break
     }
@@ -997,18 +1000,18 @@ final class AppModel {
       pendingExternalBackfill = nil
       if let context, context.origin == .botMain, let botId = context.botId, context.botKnown {
         let homeId = context.botHomeHostId ?? hostId
-        section = .sessions
+        section = .home
         selection = nil
         let botRoute = AppRoute.bot(BotRef(hostId: homeId, botId: botId))
         if let chatId = context.botChatId, !chatId.isEmpty {
-          paths[.sessions] = [botRoute, .botChat(BotChatRoute(hostId: homeId, botId: botId, chatId: chatId))]
+          paths[.home] = [botRoute, .botChat(BotChatRoute(hostId: homeId, botId: botId, chatId: chatId))]
         } else {
-          paths[.sessions] = [botRoute]
+          paths[.home] = [botRoute]
         }
         return
       }
-      section = .sessions
-      paths[.sessions] = []
+      section = .home
+      paths[.home] = []
       selection = ref
       return
     }
@@ -1035,9 +1038,9 @@ final class AppModel {
     guard let host = host(hostId) else { return }
     if regular && usesSplitSelection {
       pendingExternalBackfill = nil
-      section = .sessions
+      section = .home
       selection = nil
-      paths[.sessions] = [.task(TaskRef(hostId: hostId, taskId: taskId))]
+      paths[.home] = [.task(TaskRef(hostId: hostId, taskId: taskId))]
       return
     }
 
@@ -1053,14 +1056,14 @@ final class AppModel {
     applyExternalNavigation(action, backfillSession: nil)
   }
 
-  /// 外部入口打开用量页：优先切到 Usage Tab 根页，仅在当前筛选为其他电脑时压入单主机页。
+  /// 外部入口打开用量页：压在首页之上，仅在当前筛选为其他电脑时限定到那一台。
   func openExternalUsage(hostId: String?) {
     pendingExternalBackfill = nil
-    let needsScopedPush = ExternalNavigationPlanner.needsHostScopedPush(
+    let scoped = ExternalNavigationPlanner.needsHostScopedPush(
       targetHostId: hostId, currentHostFilter: hostFilter)
-    section = .usage
+    section = .home
     if selection != nil { selection = nil }
-    paths[.sessions] = needsScopedPush ? [.usage(hostId: hostId)] : []
+    paths[.home] = [.usage(hostId: scoped ? hostId : nil)]
   }
 
   /// 外部入口打开例行任务页：优先切到 Routines Tab 根页，仅在当前筛选为其他电脑时压入单主机页。
@@ -1070,7 +1073,7 @@ final class AppModel {
       targetHostId: hostId, currentHostFilter: hostFilter)
     section = .routines
     if selection != nil { selection = nil }
-    paths[.sessions] = needsScopedPush ? [.routines(hostId: hostId)] : []
+    paths[.home] = needsScopedPush ? [.routines(hostId: hostId)] : []
   }
 
   /// 冷启动时因缺少本地缓存而先以单层打开的外部会话，在拉取到摘要或详情后静默补齐所属父级页。
@@ -1084,7 +1087,7 @@ final class AppModel {
       pendingExternalBackfill = nil
       return
     }
-    let currentStack = paths[.sessions] ?? []
+    let currentStack = paths[.home] ?? []
     guard currentStack.count == 1 else {
       pendingExternalBackfill = nil
       return
@@ -1121,7 +1124,7 @@ final class AppModel {
     var transaction = Transaction()
     transaction.disablesAnimations = true
     withTransaction(transaction) {
-      paths[.sessions] = parentRoutes + currentStack
+      paths[.home] = parentRoutes + currentStack
     }
     pendingExternalBackfill = nil
   }
@@ -1142,10 +1145,10 @@ final class AppModel {
     case .replace(let tab, let plannedStack, let needsBackfill):
       UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
       let targetSection = AppSection(tab)
-      let existingStack = section == targetSection ? (paths[.sessions] ?? []) : []
+      let existingStack = section == targetSection ? (paths[.home] ?? []) : []
       let resolved = resolveAppRoutes(plannedStack, preservingFrom: existingStack)
       section = targetSection
-      paths[.sessions] = resolved
+      paths[.home] = resolved
       if needsBackfill, let backfillSession {
         pendingExternalBackfill = PendingExternalBackfill(
           section: targetSection, hostId: backfillSession.hostId, sessionId: backfillSession.sessionId)
@@ -1156,7 +1159,7 @@ final class AppModel {
   }
 
   private func externalStacks() -> [ExternalNavTab: [ExternalNavRoute]] {
-    [section.externalTab: (paths[.sessions] ?? []).map(\.externalRoute)]
+    [section.externalTab: (paths[.home] ?? []).map(\.externalRoute)]
   }
 
   /// 将纯逻辑规划结果还原为真实 `AppRoute` 数组，并无损保留与现有栈重合的前缀节点。

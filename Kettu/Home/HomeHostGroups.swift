@@ -219,20 +219,6 @@ struct HomeProjectsDisplayMenu: View {
 
   var body: some View {
     Menu {
-      Section {
-        Picker(
-          "Style",
-          selection: Binding(
-            get: { app.homeProjectStyle },
-            set: { next in withAnimation(.snappy) { app.homeProjectStyle = next } }
-          )
-        ) {
-          Label("Project list", image: .folder).tag(HomeProjectStyle.drilldown)
-          Label("Expandable tree", image: .folderOpen).tag(HomeProjectStyle.tree)
-        }
-        .pickerStyle(.inline)
-      }
-
       if several {
         Section {
           Picker(

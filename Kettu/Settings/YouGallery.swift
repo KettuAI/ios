@@ -127,7 +127,7 @@
 
     // MARK: Fixtures
 
-    private static func account() -> SignedInAccount? {
+    static func account() -> SignedInAccount? {
       let plan = try? JSONDecoder().decode(
         AccountPlan.self, from: Data(#"{"id":"free","name":"Free","maxDevices":5,"storageBytes":1073741824}"#.utf8))
       let usage = try? JSONDecoder().decode(
@@ -137,7 +137,7 @@
         subscription: "free", plan: plan, usage: usage)
     }
 
-    private static func clients(_ now: Date) -> [AccountClient] {
+    static func clients(_ now: Date) -> [AccountClient] {
       let day: TimeInterval = 86_400
       let eighth = Calendar.current.date(byAdding: .day, value: -15, to: now) ?? now
       return [
