@@ -404,7 +404,7 @@ struct SessionDelegateSheet: View {
       guard case .user(let u) = entry, u.approval != true, u.kettu != true, u.kettuEvent?.isKettuDivider != true else {
         return nil
       }
-      let text = u.content.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
+      let text = SessionMentions.visibleText(u.content.plainText).trimmingCharacters(in: .whitespacesAndNewlines)
       return text.isEmpty ? nil : text
     }.suffix(2)
 

@@ -17,12 +17,14 @@ struct QuotedMessage: View {
 
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-    let text = entry.content.plainText
+    let (shown, sent) = SentSessions.read(entry.content.plainText, in: model.summary?.projectPath)
     let card = VStack(alignment: .leading, spacing: 6) {
       QuotedMessageHead(entry: entry, host: model.host, heading: heading, markAgent: markAgent)
-      MarkdownText(markdown: text, font: .system(size: 15.5), projectPath: model.folder, selectsText: false)
-        .foregroundStyle(Palette.prose)
-        .fixedSize(horizontal: false, vertical: true)
+      MarkdownText(
+        markdown: shown, font: .system(size: 15.5), projectPath: model.folder, selectsText: false, sent: sent
+      )
+      .foregroundStyle(Palette.prose)
+      .fixedSize(horizontal: false, vertical: true)
     }
     .padding(.horizontal, 12)
     .padding(.top, 10)
@@ -39,7 +41,7 @@ struct QuotedMessage: View {
     .contentShape(.contextMenuPreview, shape)
     .contextMenu {
       Button {
-        UIPasteboard.general.string = text
+        UIPasteboard.general.string = SessionMentions.visibleText(entry.content.plainText)
       } label: {
         Label {
           Text("Copy")

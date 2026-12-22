@@ -26,13 +26,19 @@
           "git.": channel(panel), "terminals.": channel(panel), "devices.": channel(panel),
         ].compactMapValues { $0 },
         // The Bots' own chats and work are sessions of theirs.
-        joined: ["sessions.list": "bots."])
+        joined: ["sessions.list": "bots."],
+        load: load(
+          cpu: 34, cores: 12, used: 24.5, of: 36, free: 412, disk: 994, down: 1_200_000, up: 84_000, watts: 18,
+          battery: 86), reach: .direct(DirectAddress(host: "192.168.1.20", port: 4400)))
       let macbook = HostModel(
         info: HostInfo(id: "gallery-macbook", name: "MacBook Pro", kind: .laptop, system: "macOS", version: "0.2.4"),
         channel: mac)
       guard !one, home.count > 1 else { return [macbook] }
       let box = DemoChannel(
-        first: home[1].client.channel, owners: ["usage.": channel(usage, 1)].compactMapValues { $0 }, joined: [:])
+        first: home[1].client.channel, owners: ["usage.": channel(usage, 1)].compactMapValues { $0 }, joined: [:],
+        load: load(
+          cpu: 91, cores: 16, used: 52.5, of: 64, tight: true, free: 1300, disk: 2000, down: 8_600_000, up: 2_100_000,
+          watts: 142), reach: .relay(origin: CloudServices.current.relay, region: "Tokyo"))
       let studio = ComputersGallery.answers()
       return [
         macbook,
@@ -43,6 +49,32 @@
           info: HostInfo(id: "gallery-studio", name: "Studio PC", kind: .desktop, system: "Windows", version: "0.2.3"),
           channel: FixtureChannel(answers: studio.filter { !$0.key.hasPrefix("sessions.") }, offline: true)),
       ]
+    }
+
+    /// How busy a computer is, sizes in gigabytes.
+    private static func load(
+      cpu: Double, cores: Double, used: Double, of total: Double, tight: Bool = false, free: Double, disk: Double,
+      down: Double, up: Double, watts: Double, battery: Double? = nil
+    ) -> JSONValue {
+      let gigabyte = 1_000_000_000.0
+      let gibibyte = 1_073_741_824.0
+      var load: [String: JSONValue] = [
+        "at": .double(Date.now.timeIntervalSince1970 * 1000),
+        "cpu": .object(["percent": .double(cpu), "cores": .double(cores)]),
+        "memory": .object([
+          "used": .double(used * gibibyte), "total": .double(total * gibibyte),
+          "state": .string(tight ? "tight" : "plenty"),
+        ]),
+        "disk": .object(["name": .string("Data"), "free": .double(free * gigabyte), "total": .double(disk * gigabyte)]),
+        "network": .object(["receivePerSecond": .double(down), "sendPerSecond": .double(up)]),
+        "power": .object(["systemWatts": .double(watts)]),
+      ]
+      if let battery {
+        load["battery"] = .object([
+          "percent": .double(battery), "charging": .bool(false), "onBattery": .bool(true), "minutesLeft": .double(300),
+        ])
+      }
+      return .object(["load": .object(load)])
     }
 
     @MainActor static func stage(_ app: AppModel) {
@@ -60,17 +92,28 @@
     private let stream: AsyncStream<ChannelMessage>
     private let events: AsyncStream<ChannelMessage>.Continuation
 
-    init(first: any HostChannel, owners: [String: any HostChannel], joined: [String: String]) {
+    private let load: JSONValue
+
+    init(
+      first: any HostChannel, owners: [String: any HostChannel], joined: [String: String], load: JSONValue,
+      reach: HostReach
+    ) {
+      self.load = load
       self.first = first
       self.owners = owners
       self.joined = joined
       (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
+      events.yield(.features([HostLoadProtocol.feature]))
+      events.yield(.reach(reach))
       events.yield(.state(.connected))
       for channel in [first] + owners.sorted(by: { $0.key < $1.key }).map(\.value) {
         Task { [events] in
           for await message in channel.messages() {
-            if case .state = message { continue }
-            events.yield(message)
+            switch message {
+            case .state, .reach: continue
+            case .features(let features): events.yield(.features(features.union([HostLoadProtocol.feature])))
+            default: events.yield(message)
+            }
           }
         }
       }
@@ -79,6 +122,7 @@
     func messages() -> AsyncStream<ChannelMessage> { stream }
 
     func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
+      if method == "host.load.watch" { return load }
       if let prefix = joined[method], let other = owners[prefix] {
         let own = try await first.request(method, params)
         guard case .array(let rows) = own, case .array(let more)? = try? await other.request(method, params) else {

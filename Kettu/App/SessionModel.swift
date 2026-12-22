@@ -1234,7 +1234,7 @@ final class SessionModel {
       do {
         let content = try await host.client.rewind(id, entryId: entryId, draft: draftSnapshot)
         let payload = Rewind.extractDraftPayload(from: content)
-        draft = Rewind.prependMessage(SessionMentions.draft(from: payload.text), to: draft)
+        draft = Rewind.prependMessage(SessionMentionDraft.draft(from: payload.text), to: draft)
         attachments.prependRestored(attachments: payload.attachments, surfaces: payload.surfaces)
         replyingInstead = false
         focusComposer = true
@@ -1269,7 +1269,7 @@ final class SessionModel {
         let returned = try await host.client.putBack(id)
         let payload = Rewind.extractDraftPayload(from: returned)
         let nextDraft = Rewind.reconcilePutBackDraft(
-          restored: SessionMentions.draft(from: payload.text),
+          restored: SessionMentionDraft.draft(from: payload.text),
           draftAtStart: snapshot.text,
           currentDraft: draft
         )
@@ -2041,7 +2041,7 @@ final class SessionModel {
       case .restored(let payload, let localSnapshot):
         self.optimisticQueue.markRemoved(hostId: item.id)
         let nextDraft = QueuedPromptEdit.mergeDraft(
-          restored: SessionMentions.draft(from: payload.text), into: self.draft)
+          restored: SessionMentionDraft.draft(from: payload.text), into: self.draft)
         let mentions = QueuedPromptEdit.resolvedAttachmentMentions(
           for: payload.attachments,
           localSnapshot: localSnapshot,

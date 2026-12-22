@@ -98,7 +98,7 @@ struct MentionList: View {
         if !sessions.isEmpty { heading(Text("Sessions")) }
         ForEach(sessions) { summary in
           Button {
-            write(String(SessionMentions.token(summary.id).dropFirst()))
+            write(String(SessionMentionDraft.token(summary.id).dropFirst()))
           } label: {
             HStack(spacing: 10) {
               AgentMark(summary.agentId, size: 18).frame(width: 20)
@@ -309,40 +309,16 @@ extension SessionModel {
 extension HostModel {
   /// A draft as it goes, its session words written out for the agent.
   func namingSessions(in text: String) -> String {
-    SessionMentions.write(text) { id in
+    SessionMentionDraft.write(text) { id in
       summary(id).map { found in
-        SessionMention(
-          sessionId: id, title: found.shownTitle, projectPath: found.scratch ? nil : found.projectPath,
-          status: found.status.rawValue)
+        let project = found.scratch ? "" : found.projectPath
+        return (
+          SessionMention(
+            sessionId: id, projectPath: project, projectName: found.scratch ? "" : projectName(project),
+            title: found.shownTitle), found.status.rawValue
+        )
       }
     }
-  }
-}
-
-/// A session a sent message names, which opens it.
-struct SessionMentionChip: View {
-  let mention: SessionMention
-  let host: HostModel
-  @Environment(AppModel.self) private var app
-
-  var body: some View {
-    let found = mention.hostId == nil ? host.summary(mention.sessionId) : nil
-    Button {
-      app.open(.session(SessionRef(hostId: host.id, sessionId: mention.sessionId)))
-    } label: {
-      HStack(spacing: 6) {
-        if let found { AgentMark(found.agentId, size: 14) } else { Image(icon: .chat).font(Typography.icon(14)) }
-        Text(verbatim: found?.shownTitle ?? mention.title).lineLimit(1)
-      }
-      .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
-      .foregroundStyle(Palette.ink2)
-      .padding(.horizontal, 10)
-      .frame(minHeight: 32)
-      .background(Palette.subtle, in: Capsule())
-      .contentShape(Capsule())
-    }
-    .buttonStyle(.plain)
-    .disabled(found == nil)
   }
 }
 
@@ -428,7 +404,7 @@ struct InputHistory: Equatable {
   /// What a message can bring back: its words, when the user sent it and it has some.
   static func text(of user: UserEntry) -> String? {
     guard user.from == nil, user.kettu != true, user.approval != true else { return nil }
-    let text = user.content.plainText
+    let text = SessionMentions.visibleText(user.content.plainText)
     return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
   }
 }

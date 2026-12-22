@@ -2105,6 +2105,7 @@ private struct SessionLinksModifier: ViewModifier {
         OpenFileLinkAction { url in openFileLink(url) }
       )
       .environment(\.githubReferences, model.host.references)
+      .environment(\.threadRefs, model.host.threadRefs)
       .task(id: "\(drawnLive ?? ""):\(supportsNativeBranches)") {
         guard drawnLive == model.id, supportsNativeBranches, model.host.state.isConnected else { return }
         if let result = try? await model.host.client.branches(model.id), !result.nodes.isEmpty {

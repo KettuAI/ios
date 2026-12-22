@@ -986,23 +986,14 @@ extension [UserContent] {
     return result
   }
 
-  /// The text parts joined, for a row or a notification, without the block of ids under one that
-  /// names sessions.
+  /// The text parts joined, for a row or a notification.
   public var plainText: String {
     displayContent.compactMap {
       switch $0 {
-      case .text(let text), .command(let text, _): SessionMentions.read(text)?.text ?? text
+      case .text(let text), .command(let text, _): text
       default: nil
       }
     }.joined(separator: "\n")
-  }
-
-  /// The sessions the message names.
-  public var sessionMentions: [SessionMention] {
-    flatMap { part -> [SessionMention] in
-      guard case .text(let text) = part else { return [] }
-      return SessionMentions.read(text)?.sessions ?? []
-    }
   }
 
   /// The command the message starts with, as the host expanded it.

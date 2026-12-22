@@ -9,8 +9,11 @@ import SwiftUI
 @MainActor
 final class TabletWorkbenchState {
   var isOpen = false
-  /// True when `SplitMain` is wide enough (`>= 820 pt`) to dock Column 3 beside Column 2.
+  /// True when `SplitMain` is wide enough to dock Column 3 beside Column 2.
   private(set) var canDock = false
+  /// Opening and closing Column 3 leaves the page's width as it is, so it moves in and out instead
+  /// of appearing in one step.
+  @ObservationIgnored var slides = true
   /// Whether Column 3 is currently docked beside Column 2 rather than presented as a floating card.
   /// Computed synchronously from `canDock && isOpen` so detail-pane toolbars never suffer a
   /// second-frame invalidation from a deferred `.onChange` mutation.
@@ -30,7 +33,7 @@ final class TabletWorkbenchState {
     let transition = TabletWorkbenchPanelMachine.toggle(
       isOpen: isOpen,
       selectedPanel: selectedPanel,
-      canDock: canDock
+      canDock: !slides
     )
     apply(transition, duration: 0.22)
   }
@@ -40,7 +43,7 @@ final class TabletWorkbenchState {
       currentOpen: isOpen,
       currentPanel: selectedPanel,
       targetPanel: panel,
-      canDock: canDock
+      canDock: !slides
     )
     apply(transition, duration: 0.22)
   }
@@ -53,7 +56,7 @@ final class TabletWorkbenchState {
     let transition = TabletWorkbenchPanelMachine.close(
       isOpen: isOpen,
       selectedPanel: selectedPanel,
-      canDock: canDock
+      canDock: !slides
     )
     apply(transition, duration: 0.22)
   }
@@ -70,7 +73,7 @@ final class TabletWorkbenchState {
     let openChanged = !isOpen
     let detailChanged = overviewDetail != route
     guard openChanged || detailChanged else { return }
-    let animate = openChanged && !canDock
+    let animate = openChanged && slides
     perform(animated: animate, duration: 0.22) {
       if detailChanged { overviewDetail = route }
       if openChanged { isOpen = true }

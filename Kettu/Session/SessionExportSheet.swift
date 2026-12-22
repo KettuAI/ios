@@ -163,7 +163,7 @@ struct SessionExportSheet: View {
       switch entry {
       case .user(let user):
         if user.approval == true || user.kettu == true || user.kettuEvent?.isKettuDivider == true { continue }
-        let body = user.content.plainText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = SessionMentions.visibleText(user.content.plainText).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { continue }
         lines.append("")
         lines.append("## You")

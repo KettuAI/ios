@@ -70,9 +70,11 @@
             ]
           ])
       case .mentions:
-        let text = SessionMentions.write("Follow what @session:g-sub-review found, then fix the flag.") { id in
-          SessionMention(
-            sessionId: id, title: "Review the --json flag", projectPath: "/Users/me/Dev/habit-tracker", status: "closed"
+        let text = SessionMentionDraft.write("Follow what @session:g-sub-review found, then fix the flag.") { id in
+          (
+            SessionMention(
+              sessionId: id, projectPath: "/Users/me/Dev/habit-tracker", projectName: "habit-tracker",
+              title: "Review the --json flag"), "closed"
           )
         }
         return .array(first + [user("u-2", text, 300), answer, end("e-2", "end_turn", 64)])

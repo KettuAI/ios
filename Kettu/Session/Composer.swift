@@ -142,7 +142,7 @@ struct ComposerArea: View {
     for (link, reference) in draftReferences {
       if let title = model.host.references.found[reference.url]?.title { titles[link] = title }
     }
-    for token in SessionMentions.tokens(in: model.draft) {
+    for token in SessionMentionDraft.tokens(in: model.draft) {
       titles[token] = model.host.summary(String(token.dropFirst("@session:".count)))?.shownTitle
     }
     return titles
@@ -560,7 +560,7 @@ struct ComposerArea: View {
             },
             style: .callout,
             references: SlashQuery.committedTokens(in: model.draft, commands: commands, active: slash),
-            chips: model.attachments.mentionTokens + SessionMentions.tokens(in: model.draft),
+            chips: model.attachments.mentionTokens + SessionMentionDraft.tokens(in: model.draft),
             chipTitles: chipTitles,
             tinted: matches.isEmpty
               ? mention.map { NSRange(location: $0.start, length: 1 + ($0.query as NSString).length) }

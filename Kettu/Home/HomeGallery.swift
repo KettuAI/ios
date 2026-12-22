@@ -742,7 +742,11 @@
               "unread": true,
               "status": "open",
               "options": [
-                ["id": "retry-alt", "title": "Start on port 8788", "summary": "Keeps the existing worker intact.", "recommended": true, "pros": ["No downtime for current preview"], "cons": ["Updates local preview URL"]],
+                [
+                  "id": "retry-alt", "title": "Start on port 8788", "summary": "Keeps the existing worker intact.",
+                  "recommended": true, "pros": ["No downtime for current preview"],
+                  "cons": ["Updates local preview URL"],
+                ],
                 ["id": "restart", "title": "Restart listener on 8787", "summary": "Stops the stale process first."],
               ],
             ],
@@ -796,7 +800,8 @@
             "kind": "hand_off",
             "renderKind": "question",
             "title": "Submit build 30 for review",
-            "context": "Build 30 with the scroll fix is on TestFlight and passed the smoke test. Submitting it for review needs you in App Store Connect; I can’t sign in there.",
+            "context":
+              "Build 30 with the scroll fix is on TestFlight and passed the smoke test. Submitting it for review needs you in App Store Connect; I can’t sign in there.",
             "taskTitle": "Fix the composer scroll jump",
             "createdAt": .double(now - 9 * 60_000),
             "updatedAt": .double(now - 9 * 60_000),
@@ -818,7 +823,8 @@
             "kind": "default_chosen",
             "renderKind": "pick",
             "title": "Folder icons for the project list",
-            "context": "I went with B so the list could keep moving. Pick another one and I will switch it in the next commit.",
+            "context":
+              "I went with B so the list could keep moving. Pick another one and I will switch it in the next commit.",
             "taskTitle": "Refresh the project icons",
             "createdAt": .double(now - 12 * 60_000),
             "updatedAt": .double(now - 12 * 60_000),

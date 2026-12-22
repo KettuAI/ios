@@ -505,6 +505,7 @@ extension PluginNoticeKind {
 struct PluginBotChannelsSection: View {
   let model: MarketplaceModel
   let plugin: InstalledKettuPlugin
+  @Environment(AppModel.self) private var app
 
   var body: some View {
     let channels = plugin.declaredBotChannels
@@ -514,7 +515,10 @@ struct PluginBotChannelsSection: View {
         ForEach(channels) { channel in
           PluginBotChannelRow(channel: channel, locale: locale)
         }
-        NavigationLink(value: AppRoute.bots(hostId: model.host.id)) {
+        Button {
+          app.section = .home
+          app.popToRoot()
+        } label: {
           Label {
             VStack(alignment: .leading, spacing: 1) {
               Text("Open Bots")

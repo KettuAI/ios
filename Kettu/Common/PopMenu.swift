@@ -312,7 +312,7 @@ private struct PopCard: View {
       .opacity(item.disabled ? 0.4 : 1)
       .contentShape(Rectangle())
     }
-    .buttonStyle(PopRowStyle(on: item.on, danger: item.danger))
+    .buttonStyle(PopRowStyle(on: item.on && !item.stays, danger: item.danger))
     .disabled(item.disabled)
     .accessibilityAddTraits(item.on ? .isSelected : [])
   }
