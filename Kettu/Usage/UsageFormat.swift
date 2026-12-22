@@ -20,7 +20,7 @@ nonisolated enum UsageFormat {
   /// US dollars, with cents under $100.
   static func usd(_ amount: Double) -> String {
     let safe = GeometrySafety.finite(amount)
-    return safe.formatted(.currency(code: "USD").precision(.fractionLength(safe < 100 ? 2 : 0)))
+    return safe.formatted(.currency(code: "USD").presentation(.narrow).precision(.fractionLength(safe < 100 ? 2 : 0)))
   }
 
   /// US dollars where there is little room: "$18.8K" from ten thousand on.
@@ -28,9 +28,10 @@ nonisolated enum UsageFormat {
     let safe = GeometrySafety.finite(amount)
     guard abs(safe) >= 10_000 else {
       return safe == safe.rounded() && safe < 100
-        ? safe.formatted(.currency(code: "USD").precision(.fractionLength(0))) : usd(safe)
+        ? safe.formatted(.currency(code: "USD").presentation(.narrow).precision(.fractionLength(0))) : usd(safe)
     }
-    let sign = 0.formatted(.currency(code: "USD").precision(.fractionLength(0))).replacing("0", with: "")
+    let sign = 0.formatted(.currency(code: "USD").presentation(.narrow).precision(.fractionLength(0))).replacing(
+      "0", with: "")
     return sign.trimmingCharacters(in: .whitespaces) + figure(safe)
   }
 

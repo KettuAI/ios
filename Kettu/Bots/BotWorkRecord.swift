@@ -148,7 +148,7 @@ struct BotWorkRecordView: View {
     }
     let left = rows.filter { isNotDone($0) && $0.canArchive && $0.archivedAt == nil }
     if online, !left.isEmpty {
-      items += [.line, .row(String(localized: "Put all not done away"), icon: .archive) { putAway(left) }]
+      items += [.line, .row(String(localized: "Put all not done away"), icon: .archiveBox) { putAway(left) }]
     }
     return items
   }
@@ -163,7 +163,7 @@ struct BotWorkRecordView: View {
       .botRow()
       .swipeActions(edge: .trailing, allowsFullSwipe: true) {
         if online, request.canArchive, request.archivedAt == nil {
-          Button("Put away", image: .archive) { putAway([request]) }.tint(Palette.ink3)
+          Button("Put away", image: .archiveBox) { putAway([request]) }.tint(Palette.ink3)
         }
       }
     } else {
