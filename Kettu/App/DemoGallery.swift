@@ -92,6 +92,7 @@
       self.joined = joined
       (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
       events.yield(.features([HostLoadProtocol.feature]))
+      events.yield(.reach(reach))
       events.yield(.state(.connected))
       // A channel that owns several prefixes is heard once.
       var heard: Set<ObjectIdentifier> = []
@@ -100,7 +101,7 @@
         Task { [events] in
           for await message in channel.messages() {
             switch message {
-            case .state: continue
+            case .state, .reach: continue
             case .features(let features): events.yield(.features(features.union([HostLoadProtocol.feature])))
             default: events.yield(message)
             }
