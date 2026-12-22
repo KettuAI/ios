@@ -456,8 +456,6 @@ extension EnvironmentValues {
   @Entry var splitCanDockColumns = false
 
   /// True while `SplitMain`'s sidebar column is visible alongside or over the detail column.
-  /// Detail-column root views hide their `AccountToolbarItem` when this is true so two settings
-  /// avatars never appear side by side, and restore it when the sidebar collapses.
   @Entry var splitSidebarVisible = false
 
   /// True while `SplitMain`'s sidebar column is persistently docked beside the detail pane (as
@@ -503,12 +501,5 @@ struct TabletSessionWorkbenchGrid: View {
       guard let folder = session.folder, let projectPath else { return }
       await summary.follow(session.host, folder: folder, projectPath: projectPath, sessionId: session.id)
     }
-  }
-}
-
-/// Nothing: the list beside the page carries the account, and the split layout its own button.
-struct AccountToolbarItem: ToolbarContent {
-  var body: some ToolbarContent {
-    ToolbarItem(placement: .topBarLeading) {}
   }
 }

@@ -390,7 +390,6 @@ struct SessionScreen: View {
         .kettuSharedBackgroundHidden()
       } else if !hasBackButton {
         // Show the native sidebar toggle (or standalone settings avatar) in split detail root.
-        AccountToolbarItem()
       }
       if !showsVerticalRail {
         ToolbarItem(placement: .principal) {
