@@ -147,6 +147,14 @@ private func session(origin: String, task: JSONValue? = nil) -> JSONValue {
     #expect(task.from?.sessionId == "s-parent")
   }
 
+  @Test func readsATaskFromAHostThatOmitsPace() throws {
+    guard case .object(var fields) = taskView() else { return }
+    fields["pace"] = nil
+    fields["paceReason"] = nil
+    let task: TaskView = try JSONValue.object(fields).decode()
+    #expect(task.pace == nil && task.paceReason == nil && task.title == "Export shortcut")
+  }
+
   @Test func tellsArrowsBackFromArrowsForward() throws {
     let flow: Workflow = try workflow.decode()
     let review = try #require(flow.steps.last)
