@@ -124,7 +124,7 @@ struct ShelfItem: Identifiable {
       case .plugin:
         guard let plugin = model.kettuPlugins.plugin(id) else { return nil }
         title = model.pluginName(plugin)
-        art = .kettuPlugin(name: plugin.contents.name, title: title, icon: plugin.contents.icon)
+        art = .kettuPlugin(name: plugin.contents.name, icon: plugin.contents.icon)
       case .server:
         guard let server = model.keptServer(id) else { return nil }
         title = server.title
@@ -210,7 +210,7 @@ struct InstalledShelf: View {
               need.open(app)
             } label: {
               HStack(spacing: 12) {
-                MarketTile(art: need.art, size: .row)
+                MarketRowMark(art: need.art)
                 VStack(alignment: .leading, spacing: 1) {
                   Text(verbatim: need.title).foregroundStyle(Palette.ink).lineLimit(1)
                   Text(verbatim: models.count > 1 ? "\(need.detail) \(on(need))" : need.detail)
@@ -351,10 +351,11 @@ struct ShelfRow: View {
         page
       } label: {
         HStack(spacing: 12) {
-          MarketTile(art: item.art, size: .row)
+          MarketRowMark(art: item.art)
           VStack(alignment: .leading, spacing: 1) {
             Text(verbatim: item.title).foregroundStyle(Palette.ink).lineLimit(1)
-            item.note.font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3).lineLimit(1)
+            item.note.font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3).lineLimit(2)
+              .fixedSize(horizontal: false, vertical: true)
           }
           .frame(maxWidth: .infinity, alignment: .leading)
         }

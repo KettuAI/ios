@@ -15,6 +15,7 @@ struct BotAboutView: View {
   @State private var routinesOn: Int?
   @State private var dispatching = false
   @State private var turnedAway = false
+  @State private var scrolled = false
 
   private var bot: BotView? { host.bot(botId) }
   private var online: Bool { host.state.isConnected }
@@ -61,7 +62,14 @@ struct BotAboutView: View {
       }
     }
     .formPage(Text(verbatim: ""))
-    .kettuScrollEdgeTopHidden(true)
+    // The picture stands under the bar; once it is gone, the bar covers what scrolls and says whose
+    // page this is.
+    .kettuScrollEdgeTopHidden(!scrolled)
+    .onScrollGeometryChange(for: Bool.self) {
+      $0.contentOffset.y + $0.contentInsets.top > 96
+    } action: {
+      scrolled = $1
+    }
     .contentMargins(.top, 0, for: .scrollContent)
     .refreshable { await read() }
     .toolbar {
@@ -69,6 +77,14 @@ struct BotAboutView: View {
         ToolbarItem(placement: .topBarLeading) {
           Button(action: close) { Image(icon: .close) }.accessibilityLabel("Close")
         }
+      }
+      ToolbarItem(placement: .principal) {
+        Text(verbatim: bot.name)
+          .font(Typography.scaled(17, .semibold, relativeTo: .headline))
+          .foregroundStyle(Palette.ink)
+          .opacity(scrolled ? 1 : 0)
+          .animation(.easeOut(duration: 0.18), value: scrolled)
+          .accessibilityHidden(!scrolled)
       }
       ToolbarItem(placement: .topBarTrailing) {
         PopButton(items: { menu(bot) }) { Image(icon: .more) }.accessibilityLabel("More")
@@ -215,7 +231,7 @@ struct BotAboutView: View {
   private func roleValue(_ bot: BotView) -> String? {
     let role = bot.roleMarkdown.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !role.isEmpty else { return String(localized: "No role yet") }
-    return String(localized: "Role, ^[\(role.components(separatedBy: .newlines).count) line](inflect: true)")
+    return String(counted: "Role, ^[\(role.components(separatedBy: .newlines).count) line](inflect: true)")
   }
 
   private func agentValue(_ bot: BotView) -> String {

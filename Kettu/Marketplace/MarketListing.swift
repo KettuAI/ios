@@ -120,29 +120,6 @@ struct MarketFactGrid: View {
   }
 }
 
-/// The agents' marks before what they say, as "Works with" shows them.
-struct MarketAgentMarks: View {
-  let agentIds: [String]
-  var size: CGFloat = 15
-  let text: Text
-
-  var body: some View {
-    HStack(spacing: 5) {
-      HStack(spacing: 3) {
-        ForEach(Self.harnesses(agentIds).prefix(3), id: \.self) { AgentMark($0, size: size) }
-      }
-      text
-    }
-  }
-
-  /// One mark per harness, in order.
-  static func harnesses(_ ids: [String]) -> [String] {
-    ids.map(AgentMark.harness).reduce(into: [String]()) { list, id in
-      if !list.contains(id) { list.append(id) }
-    }
-  }
-}
-
 /// The round check on the success tint, with what is here and a line under it.
 struct MarketInstalledState: View {
   var title: Text = Text("Installed")
@@ -191,78 +168,6 @@ struct MarketBarAction: View {
     }
     .buttonStyle(prominent ? .primary(.large, fill: true) : .secondary(.large, fill: true))
     .disabled(busy)
-  }
-}
-
-/// An agent to tick (`.frow` with `.cbx`): its mark, its name, a note when it can't take it.
-struct MarketAgentTick: View {
-  let agent: AgentStatus
-  let on: Bool
-  var note: Text?
-  var enabled = true
-  let toggle: () -> Void
-
-  var body: some View {
-    Button(action: toggle) {
-      HStack(spacing: 12) {
-        AgentMark(agent.id, size: 20).frame(width: 22)
-        VStack(alignment: .leading, spacing: 1) {
-          Text(verbatim: agent.name).foregroundStyle(Palette.ink).lineLimit(1)
-          if let note { note.font(Typography.facts).foregroundStyle(Palette.ink3).lineLimit(1) }
-        }
-        .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
-        Spacer(minLength: 8)
-        MarketCheckbox(on: on && enabled)
-      }
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .disabled(!enabled)
-    .opacity(enabled ? 1 : 0.5)
-    .accessibilityAddTraits(on ? .isSelected : [])
-  }
-}
-
-/// Which agents get it (`Choose agents  3 of 4`), each ticked or not; a change goes to the host
-/// at once.
-struct MarketChooseAgents: View {
-  let model: MarketplaceModel
-  let agents: MarketAgents
-  var skills = false
-  let set: (MarketAgents) -> Void
-
-  var body: some View {
-    let chosen = Set(agents.ids(in: model, skills: skills))
-    Section {
-      ForEach(model.agents, id: \.id) { agent in
-        let takes = !skills || MarketplaceModel.takesSkills(agent.id)
-        MarketAgentTick(
-          agent: agent, on: chosen.contains(agent.id),
-          note: takes
-            ? (AgentMark.harness(agent.id) == "opencode" ? Text("Takes it from its next start") : nil)
-            : Text("Takes no Skills folder yet"),
-          enabled: takes
-        ) {
-          set(agents.setting(agent.id, !chosen.contains(agent.id), in: model, skills: skills))
-        }
-      }
-    } header: {
-      MarketCountHeader(
-        title: Text("Choose agents"),
-        trailing: AnyView(
-          MarketOfCount(
-            count: chosen.count, total: model.agents.count { !skills || MarketplaceModel.takesSkills($0.id) })))
-    }
-  }
-}
-
-/// "3 of 4", at the end of a group's title.
-struct MarketOfCount: View {
-  let count: Int
-  let total: Int
-
-  var body: some View {
-    Text("\(count) of \(total)").fontWeight(.regular).foregroundStyle(Palette.ink3).monospacedDigit()
   }
 }
 

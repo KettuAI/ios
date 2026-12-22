@@ -74,22 +74,27 @@ struct SshServerForm: View {
             .padding(.horizontal, 16)
             .padding(.top, 14)
         }
-        Button {
-          connect()
-        } label: {
-          if connecting { ProgressView().controlSize(.small) } else { Text("Connect and add") }
-        }
-        .buttonStyle(.primary(.large, fill: true))
-        .disabled(!ready || connecting)
-        .padding(16)
         if refusal != nil, made != nil {
           Button("Keep it anyway") { connected(keep()) }
             .buttonStyle(.ghost(.regular))
+            .padding(.top, 10)
         }
       }
       .padding(.bottom, 20)
     }
     .scrollDismissesKeyboard(.interactively)
+    .safeAreaInset(edge: .bottom, spacing: 0) {
+      Button {
+        connect()
+      } label: {
+        if connecting { ProgressView().controlSize(.small) } else { Text("Connect and add") }
+      }
+      .buttonStyle(.primary(.large, fill: true))
+      .disabled(!ready || connecting)
+      .padding(.horizontal, 16)
+      .padding(.vertical, 12)
+      .background(Palette.desk)
+    }
     .failureAlert($failure)
   }
 
@@ -119,6 +124,11 @@ struct SshServerForm: View {
   }
 
   private func connect() {
+    // A port typed after the address, rather than pasted with it.
+    if let typed = SshAddress(pasted: address), let number = typed.port {
+      address = typed.host
+      port = String(number)
+    }
     guard let portNumber else { return }
     connecting = true
     refusal = nil

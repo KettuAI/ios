@@ -191,7 +191,13 @@ struct LiveCard: View {
       place.padding(.top, 5)
       LiveAnswers.Buttons(shown: shown).padding(.top, 10)
     } else {
-      LiveHead(agentId: facts.agentId, title: shown.shown.title) { NeedCount(count: count) }
+      // With nothing said about the request the title stands below, so the agent's name stands here.
+      LiveHead(
+        agentId: facts.agentId,
+        title: shown.heading == shown.shown.title ? facts.agentId.map(LiveNames.agent) : shown.shown.title
+      ) {
+        NeedCount(count: count)
+      }
       Text(verbatim: shown.heading).liveTitle().lineLimit(
         facts.actionKind == "question" && facts.quickOptions == nil ? 2 : 1
       )
@@ -675,14 +681,13 @@ struct IslandCount<Mark: View>: View {
   }
 
   var body: some View {
-    ViewThatFits(in: .horizontal) {
-      HStack(spacing: 5) {
-        if markLast { number }
-        mark
-        if !markLast { number }
-      }
-      number
+    // The island asks for the least width first, so nothing here may give way to fit it.
+    HStack(spacing: 5) {
+      if markLast { number }
+      mark
+      if !markLast { number }
     }
+    .fixedSize()
   }
 
   private var number: some View {

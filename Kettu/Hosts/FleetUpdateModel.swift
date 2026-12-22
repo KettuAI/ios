@@ -175,21 +175,6 @@ final class FleetUpdateModel {
     batchActive = false
   }
 
-  /// Retries all failed computers without touching those that already succeeded.
-  func retryFailed(hosts: [HostModel]) async {
-    let snap = summary(for: hosts)
-    let failedIds = Set(snap.primaryHosts.filter { $0.phase == .failed }.map(\.id))
-    let targets = hosts.filter { failedIds.contains($0.id) }
-    let tasks = targets.map { host in
-      Task { [weak self] in
-        await self?.updateOne(host: host, joinBatch: true)
-      }
-    }
-    for task in tasks {
-      await task.value
-    }
-  }
-
   /// Clears completed banners and resets batch tracking.
   func dismissCompleted(hosts: [HostModel]) {
     for host in hosts {

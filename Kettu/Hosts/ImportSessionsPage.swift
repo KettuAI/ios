@@ -97,7 +97,7 @@ struct ImportSessionsPage: View {
     let harnesses = Dictionary(grouping: found, by: \.harnessId).mapValues(\.count).sorted { $0.value > $1.value }
     return ScrollView(.horizontal) {
       HStack(spacing: 8) {
-        FilterChip(title: Text("All \(max(total, found.count))"), on: filter == .all, large: true, desk: true) {
+        FilterChip(title: Text("All \(max(total, found.count))"), on: filter == .all, large: true) {
           filter = .all
         }
         ForEach(harnesses, id: \.key) { harness, count in
@@ -120,7 +120,7 @@ struct ImportSessionsPage: View {
           .accessibilityLabel(Text(verbatim: "\(host.agentName(harness)) \(count)"))
           .accessibilityAddTraits(on ? .isSelected : [])
         }
-        FilterChip(title: Text("This week"), on: filter == .week, large: true, desk: true) { filter = .week }
+        FilterChip(title: Text("This week"), on: filter == .week, large: true) { filter = .week }
       }
       .padding(.vertical, 2)
     }

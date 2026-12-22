@@ -139,41 +139,6 @@ struct ConnectionMark: View {
   }
 }
 
-/// A line on a computer's state: the mark, what is happening in the state's color, then the detail
-/// in gray, counting down while the next try waits.
-struct ConnectionLine: View {
-  let host: HostModel
-
-  var body: some View {
-    let signal = host.signal
-    Group {
-      // 仅在存在重连倒计时时启用每秒 TimelineView，在线或静置离线状态零定时重建。
-      if host.nextTry != nil {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-          line(signal: signal, at: context.date)
-        }
-      } else {
-        line(signal: signal, at: .now)
-      }
-    }
-    .accessibilityElement(children: .combine)
-  }
-
-  private func line(signal: HostSignal, at date: Date) -> some View {
-    HStack(spacing: 7) {
-      ConnectionMark(signal: signal).frame(width: 12)
-      Text(verbatim: host.signalSentence).foregroundStyle(
-        signal == .offline ? AnyShapeStyle(.secondary) : AnyShapeStyle(signal.color)
-      )
-      .layoutPriority(1)
-      if let detail = host.signalDetail(at: date), !detail.isEmpty {
-        Text(verbatim: detail).foregroundStyle(.secondary)
-      }
-    }
-    .lineLimit(1)
-  }
-}
-
 /// Under a session's title while its computer is not connected, and for a moment once it is back.
 struct ConnectionCapsule: View {
   let host: HostModel

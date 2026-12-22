@@ -89,24 +89,28 @@ struct SettingsEntry: Identifiable {
     }
     for host in app.hosts {
       let name = host.displayName
-      let settings = AppRoute.hostSettings(host.id)
       let entries: [(String, String, ImageResource, AppRoute)] = [
-        ("settings", String(localized: "Computer settings"), .settings, settings),
+        ("settings", String(localized: "Computer settings"), .settings, .host(host.id)),
         ("agents", String(localized: "Agents"), .robot, .manage(host.id, .agents)),
-        ("remote", String(localized: "Remote access"), .relay, .manage(host.id, .remote)),
+        ("providers", String(localized: "Model providers"), .plug, .manage(host.id, .providers)),
+        ("new-sessions", String(localized: "New sessions"), .newSession, .hostSettings(host.id)),
+        ("remote", String(localized: "Remote control"), .devices, .manage(host.id, .remote)),
+        ("relay", String(localized: "Relay"), .relay, .manage(host.id, .relay)),
         ("notify", String(localized: "Notifications from this computer"), .bell, .hostNotifications(host.id)),
         ("updates", String(localized: "Updates"), .download, .manage(host.id, .updates)),
         ("report", String(localized: "Report a problem"), .flag, .manage(host.id, .report)),
-        ("memory", String(localized: "Memory"), .memory, settings),
-        ("usage", String(localized: "Usage"), .usage, settings),
-        ("git", String(localized: "Git"), .branch, settings),
+        ("memory", String(localized: "Memory"), .memory, .manage(host.id, .memory)),
+        ("ssh", String(localized: "SSH servers"), .server, .manage(host.id, .sshServers)),
+        ("storage", String(localized: "Storage"), .database, .manage(host.id, .storage)),
+        ("cloud-sync", String(localized: "Cloud sync"), .cloud, .manage(host.id, .cloudSync)),
+        ("git", String(localized: "Git"), .branch, .manage(host.id, .developerTools)),
         ("archived", String(localized: "Archived sessions"), .archive, .archivedSessions(host.id)),
-        ("artifacts", String(localized: "Artifacts"), .artifacts, settings),
-        ("sharing", String(localized: "Sharing"), .share, settings),
-        ("terminal", String(localized: "Terminal"), .terminal, settings),
-        ("computer-use", String(localized: "Computer use"), .cursor, settings),
-        ("devices", String(localized: "Mobile devices"), .phone, settings),
-        ("advanced", String(localized: "Advanced"), .wrench, settings),
+        ("permissions", String(localized: "Permissions"), .shield, .manage(host.id, .permissions)),
+        ("sharing", String(localized: "Sharing"), .share, .manage(host.id, .advanced)),
+        ("terminal", String(localized: "Terminal"), .terminal, .hostTerminal(host.id)),
+        ("files", String(localized: "Files"), .folder, .hostFiles(host.id, path: nil)),
+        ("mobile-devices", String(localized: "Mobile devices"), .phone, .hostDevices(host.id)),
+        ("advanced", String(localized: "Advanced"), .wrench, .manage(host.id, .advanced)),
       ]
       for (key, title, icon, route) in entries {
         out.append(.init(id: "\(host.id)/\(key)", title: title, detail: name, icon: icon, route: route, host: host))

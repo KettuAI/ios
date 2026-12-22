@@ -324,7 +324,7 @@ private struct RoleEditor: View {
         SetMenu(
           Text("Reasoning effort"), lead: .icon(.think),
           value: draft.suggests.effort.map { id in
-            Text(verbatim: levels.first { $0.value == id }?.name ?? id)
+            Text(verbatim: levels.first { $0.value == id }?.name ?? id.capitalized)
           } ?? Text("Model default")
         ) {
           [.row(String(localized: "Model default"), on: draft.suggests.effort == nil) { draft.suggests.effort = nil }]
@@ -352,12 +352,13 @@ private struct RoleEditor: View {
     }
   }
 
+  /// The efforts of the suggested model, or of the one the agent runs without one. An effort already
+  /// suggested keeps its row while they are not known.
   private var levels: [ConfigOption.Choice]? {
-    guard let options else { return nil }
-    let option =
-      draft.suggests.model.flatMap { options.levels?[$0] } ?? options.config.first { $0.category == .thoughtLevel }
-    guard let choices = option?.choices, !choices.isEmpty else { return nil }
-    return choices
+    let model = draft.suggests.model ?? options?.config.first { $0.category == .model }?.stringValue
+    let option = model.flatMap { options?.levels?[$0] } ?? options?.config.first { $0.category == .thoughtLevel }
+    if let choices = option?.choices, !choices.isEmpty { return choices }
+    return draft.suggests.effort == nil ? nil : []
   }
 
   private static func count(_ list: [String]) -> Text {

@@ -53,7 +53,7 @@ struct LibraryView: View {
       .frame(maxWidth: .infinity)
     }
     .deskGround()
-    .tabTopBar()
+    .tabTopBar(ground: Palette.desk)
     .modifier(MarketSheets(models: connected.map(MarketplaceModel.of), open: $open))
     // Read while the tab is in front only, so it takes nothing while a page covers it.
     .task(id: reads(connected)) {
@@ -141,6 +141,7 @@ private struct LibraryArtifacts: View {
     DeskHeader(Text("Artifacts"), count: all.isEmpty ? nil : all.count) {
       if !all.isEmpty { DeskLink(Text("See all")) { app.open(.artifacts) } }
     }
+    .padding(.top, -8)
     if !all.isEmpty {
       ScrollView(.horizontal) {
         LazyHStack(spacing: 12) {
@@ -256,7 +257,8 @@ private struct LibraryMarket: View {
         DeskRow(
           Text(verbatim: need.title),
           note: Text(
-            verbatim: app.hosts.count > 1 && only == nil ? "\(need.line) · \(need.host.displayName)" : need.line)
+            verbatim: app.hosts.count > 1 && only == nil ? "\(need.line) · \(need.host.displayName)" : need.line),
+          noteLines: 2
         ) {
           MarketMark(art: need.art, size: 20)
         } trail: {
@@ -271,7 +273,7 @@ private struct LibraryMarket: View {
       if !updates.isEmpty {
         DeskRow(
           updates.count == 1 ? Text("1 update") : Text("\(updates.count) updates"), icon: .download,
-          note: Text(verbatim: updates.formatted(.list(type: .and, width: .narrow)))
+          note: Text(verbatim: updates.formatted(.list(type: .and, width: .narrow))), noteLines: 2
         ) {
           Button(updates.count == 1 ? "Update" : "Update all") { fleet.updateAll() }
             .buttonStyle(.secondary(.small)).fixedSize()

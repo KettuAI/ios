@@ -166,6 +166,7 @@ struct MemoryEntryPage: View {
         ToolbarItem(placement: .topBarTrailing) {
           Button("Edit") { editing = true }.disabled(!connected)
         }
+        KettuToolbarSpacer()
       }
       ToolbarItem(placement: .topBarTrailing) {
         SetMore { menu(entry, movable: movable, deletable: deletable) }

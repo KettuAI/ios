@@ -398,7 +398,7 @@ private struct MarketKindBar: View {
           let empty = searching && filter != .all && count == 0
           FilterChip(
             title: Text(verbatim: searching ? "\(filter.name) \(count)" : filter.name),
-            on: model.discoverFilter == filter, desk: true
+            on: model.discoverFilter == filter
           ) {
             model.discoverFilter = filter
           }

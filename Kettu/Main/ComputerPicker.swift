@@ -380,7 +380,8 @@ private struct ComputerDrawerRow: View {
         name: Text("CPU"), value: load.map { LoadText.percent($0.cpu.percent) }, share: (load?.cpu.percent ?? 0) / 100,
         note: full ? load.map(LoadText.cores) : nil)
       LoadMeter(
-        name: Text("Memory"), value: load.map { LoadText.percent($0.memory.percent) },
+        name: Text(LocalizedStringResource("Computer memory", defaultValue: "Memory")),
+        value: load.map { LoadText.percent($0.memory.percent) },
         share: (load?.memory.percent ?? 0) / 100, level: load?.memory.level ?? .ok,
         note: full ? load.map { LoadText.memoryOf($0.memory) } : nil)
       LoadMeter(

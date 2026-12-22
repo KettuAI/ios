@@ -205,7 +205,9 @@ struct UsageRings: View {
     Canvas { context, size in
       let center = CGPoint(x: size.width / 2, y: size.height / 2)
       let line: CGFloat = 3
-      let shown: [QuotaWindow?] = rings.isEmpty ? [nil, mark == nil ? nil : nil] : rings.prefix(3).map { $0 }
+      // Nothing signed in keeps both rings empty; an account that has not reported keeps one.
+      let shown: [QuotaWindow?] =
+        rings.isEmpty ? Array(repeating: nil, count: mark == nil ? 2 : 1) : rings.prefix(3).map { $0 }
       for (index, window) in shown.enumerated() {
         let radius = (size.width - line) / 2 - CGFloat(index) * 4.4
         guard radius > 3 else { break }

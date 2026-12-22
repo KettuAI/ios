@@ -75,7 +75,7 @@ Kettu for iOS & iPadOS is free and open source. Everything on your own local net
 
 - **Liquid Glass & Dynamic Type**: Built with pure SwiftUI, custom SF Symbols, light and dark modes, full iPad layout support, and instant English / Simplified Chinese localization.
 - **Notifications & lock-screen actions**: End-to-end encrypted push notifications sealed to your device key let you respond directly from the lock screen.
-- **Live Activities, Widgets & Share Extension**: Track waiting requests in Live Activities, pin plan-limit and session widgets to your Home Screen or Lock Screen, and share text, links, images, or files from other apps straight into a Kettu session draft.
+- **Live Activities, Widgets & Share Extension**: Answer waiting requests from a Live Activity or the Dynamic Island and follow a Bot, project or session there, pin widgets for Bots, projects, sessions and plan limits to your Home Screen or Lock Screen, and share text, links, images, or files from other apps to a Bot, a project or a session draft.
 
 ## Privacy & End-to-End Encryption
 

@@ -59,9 +59,9 @@
     private var busy: BotCard {
       var bot = dev
       bot.state = .working
-      bot.line = String(localized: "Back in a few minutes")
-      bot.said = String(
-        localized: "On it. I'm running the test in a loop to catch the failure. Both report back here.")
+      bot.line = "Back in a few minutes"
+      bot.said =
+        "On it. I'm running the test in a loop to catch the failure. Both report back here."
       bot.jobs = self.bot("ops").jobs
       return bot
     }
@@ -357,7 +357,7 @@
             }
             onDark { IslandMinimal(shown: shown) }.foregroundStyle(.white).frame(width: 37, height: 37).background(
               .black, in: Circle())
-            onDark { IslandHow(shown: shown) }.foregroundStyle(.white).frame(width: 40, height: 37).background(.black)
+            onDark { IslandHow(shown: shown) }.foregroundStyle(.white).frame(width: 64, height: 37).background(.black)
           }
         }
       }

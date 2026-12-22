@@ -51,10 +51,11 @@ struct UsageTrendCard: View {
         Button {
           toggle(series.id)
         } label: {
-          HStack(spacing: 7) {
+          HStack(spacing: 0) {
             RoundedRectangle(cornerRadius: 3).fill(Palette.usageAgent(series.color)).frame(width: 9, height: 9)
+              .padding(.trailing, 7)
             Text(verbatim: series.name).lineLimit(1)
-            Spacer(minLength: 4)
+            Spacer(minLength: 6)
             Text(verbatim: UsageWords.value(value, trend.kind)).fontWeight(.medium).strikethrough(off)
               .foregroundStyle(Palette.ink).lineLimit(1).layoutPriority(1)
           }
@@ -126,13 +127,20 @@ struct UsageTrendCard: View {
     }
   }
 
+  /// "9:00", or "9 AM" where the clock counts to 12; a plan window's hours keep their minutes.
+  private func hour(_ at: Double) -> String {
+    let parts = board.calendar.calendar.dateComponents([.hour, .minute], from: UsageFormat.date(at))
+    guard parts.minute == 0, let hour = parts.hour else { return UsageFormat.clock(at) }
+    return UsageFormat.axisHour(hour)
+  }
+
   private func foot(_ plot: UsagePlot) -> some View {
     UsageFoot {
       if let best = plot.best {
         let bar = trend.bars[best]
         let when =
           switch trend.unit {
-          case .hour: UsageFormat.clock(bar.from)
+          case .hour: hour(bar.from)
           case .month: UsageFormat.date(bar.from).formatted(.dateTime.month(.abbreviated).year())
           default: UsageFormat.day(bar.from)
           }

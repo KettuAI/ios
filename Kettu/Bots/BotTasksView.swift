@@ -30,7 +30,7 @@ struct BotTasksView: View {
   var body: some View {
     let current = BotTaskSections.build(from: host.requests(forBot: bot.id))
     let replies = bot.channelReplies ?? []
-    let grantAsks = bot.grantAsks ?? []
+    let grantAsks = BotDisplay.looseAsks(bot, waiting: current.needsYou)
     let handoffs = (bot.handoffs ?? []).filter { $0.status == .running }
     let waiting = grantAsks.count + replies.count + current.needsYou.count
     let working = current.running.count + handoffs.count
@@ -177,6 +177,8 @@ struct BotTasksView: View {
         .padding(.top, 5)
       }
     }
+    .font(Typography.scaled(13.5, relativeTo: .footnote))
+    .foregroundStyle(Palette.ink2)
   }
 
   /// Deny, then what allows, then the rest; the answers of the chat's own request.
@@ -406,16 +408,19 @@ struct BotTasksView: View {
           Label("Move to another computer", image: .swap)
         }
         .buttonStyle(.secondary(.small))
-        Button("Try again") { Task { await host.retryPendingBotRequest(request.id) } }
-          .buttonStyle(.ghost(.small))
         Button("Cancel") { Task { await host.cancelBotRequest(request.id) } }
           .buttonStyle(.ghost(.small))
       }
       .disabled(!online)
       .padding(.top, 5)
     }
-    .botRow()
+    .contentShape(Rectangle())
     .onTapGesture { onNavigate(.task(request.id)) }
+    .botRow()
+    .contextMenu {
+      Button("Try again", image: .refresh) { Task { await host.retryPendingBotRequest(request.id) } }
+        .disabled(!online)
+    }
   }
 
   private func offlineLine(_ request: BotRequest) -> String {
@@ -439,7 +444,7 @@ struct BotTasksView: View {
     .botRow()
     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
       if online && request.canArchive {
-        Button("Put away", image: .archive) { archive([request], notDone: false) }.tint(Palette.ink3)
+        Button("Put away", image: .archiveBox) { archive([request], notDone: false) }.tint(Palette.ink3)
       }
     }
   }
@@ -562,15 +567,18 @@ struct BotPlatformMark: View {
 /// An answer in a list's card: green allows, red denies, the rest are words.
 struct BotAnswerStyle: ButtonStyle {
   let role: RequestAnswer.Role
+  /// Half the width of a card in the chat instead of a chip in a list.
+  var large = false
   @Environment(\.isEnabled) private var isEnabled
 
   func makeBody(configuration: Configuration) -> some View {
-    let shape = RoundedRectangle(cornerRadius: 9, style: .continuous)
+    let shape = RoundedRectangle(cornerRadius: large ? 22 : 9, style: .continuous)
     configuration.label
-      .font(Typography.scaled(14, .medium, relativeTo: .footnote))
+      .labelStyle(.titleAndIcon)
+      .font(Typography.scaled(large ? 16 : 14, large ? .semibold : .medium, relativeTo: large ? .callout : .footnote))
       .foregroundStyle(role == .main ? Palette.success : role == .decline ? Palette.danger : Palette.ink2)
       .padding(.horizontal, 12)
-      .frame(minHeight: 32)
+      .frame(maxWidth: large ? .infinity : nil, minHeight: large ? 44 : 32)
       .background {
         if role == .main { shape.fill(Palette.ok.opacity(0.2)) }
         if role == .decline { shape.fill(Palette.dangerStrong.opacity(0.14)) }
@@ -683,7 +691,7 @@ private struct BotNotDoneDrawer: View {
           .botRow()
           .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if online && request.canArchive {
-              Button("Put away", image: .archive) { archive([request]) }.tint(Palette.ink3)
+              Button("Put away", image: .archiveBox) { archive([request]) }.tint(Palette.ink3)
             }
           }
         }

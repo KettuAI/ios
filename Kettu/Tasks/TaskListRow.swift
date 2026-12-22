@@ -151,7 +151,7 @@ struct TaskListRow: View {
   var body: some View {
     let stand = line.stand
     HomeTaskRow(host: line.host, task: line.task, swipes: false, holdsButtons: stand == .stopped) {
-      DeskRow(Text(verbatim: line.task.title), icon: icon(stand), note: note) { trail(stand) }
+      DeskRow(Text(verbatim: line.task.title), icon: icon(stand), note: note, noteLines: 2) { trail(stand) }
     }
     .buttonStyle(DeskPressStyle())
     .opacity(line.host.isOffline ? 0.5 : 1)
@@ -162,7 +162,7 @@ struct TaskListRow: View {
   }
 
   private func icon(_ stand: TaskStand) -> ImageResource {
-    guard stand == .finished else { return .workflowSquare }
+    guard stand == .finished else { return .flow }
     return line.task.status == .done ? .checkCircle : .xCircle
   }
 
@@ -178,7 +178,7 @@ struct TaskListRow: View {
     case .stopped:
       Button("Continue") { line.carryOn(app) }.buttonStyle(.secondary(.small)).fixedSize()
     case .finished:
-      DeskChevron(value: Text(verbatim: ArtifactTime.card(line.task.endedAt ?? line.task.updatedAt)))
+      DeskChevron(value: Text(verbatim: TaskWords.day(line.task.endedAt ?? line.task.updatedAt)))
     }
   }
 }

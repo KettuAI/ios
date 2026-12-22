@@ -274,7 +274,9 @@ private struct NetworkMap: View {
     ZStack(alignment: .topLeading) {
       ForEach(plan.lines) { line in
         Self.curve(line.from, line.to)
-          .stroke(line.color, style: StrokeStyle(lineWidth: line.color == Self.direct ? 2.6 : 2, lineCap: .round, dash: line.dash))
+          .stroke(
+            line.color,
+            style: StrokeStyle(lineWidth: line.color == Self.direct ? 2.6 : 2, lineCap: .round, dash: line.dash))
       }
       ForEach(plan.lines.filter { $0.label != nil }) { line in
         label(line)
@@ -285,7 +287,11 @@ private struct NetworkMap: View {
     }
     .frame(height: plan.height)
     .frame(maxWidth: .infinity)
-    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.width
+    } action: {
+      width = $0
+    }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(
       Text(verbatim: hosts.map { "\($0.displayName): \($0.routesInOrder(app))" }.formatted(.list(type: .and))))
@@ -325,7 +331,8 @@ private struct NetworkMap: View {
     // The relays in use, then those standing by, two at most.
     let stops = hosts.map { ($0, $0.relayStops(app)) }
     var relays: [RelayStop] = []
-    for stop in stops.flatMap(\.1).sorted(by: { $0.used && !$1.used }) where !relays.contains(where: { $0.id == stop.id }) {
+    for stop in stops.flatMap(\.1).sorted(by: { $0.used && !$1.used })
+    where !relays.contains(where: { $0.id == stop.id }) {
       relays.append(stop)
     }
     relays = Array(relays.prefix(2))
@@ -428,7 +435,10 @@ private struct NetworkMap: View {
   }
 
   private func box(host: HostModel) -> some View {
-    NetworkBox(name: host.displayName, note: host.adminIfCreated?.details.map { SystemText.split($0.system).system } ?? host.info.system ?? "") {
+    NetworkBox(
+      name: host.displayName,
+      note: host.adminIfCreated?.details.map { SystemText.split($0.system).system } ?? host.info.system ?? ""
+    ) {
       HostIcon(host.info, size: 17)
     }
   }
