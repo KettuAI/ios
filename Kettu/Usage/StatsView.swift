@@ -83,7 +83,13 @@ struct StatsView: View {
 
   /// The dates the trend covers.
   private func rangeText(_ board: UsageBoard) -> String {
-    if let window = model.window { return UsageWindowNote.text(window.span) }
+    // The note above says a window's hours; the days are enough here.
+    if let window = model.window {
+      let (from, to) = (UsageFormat.date(window.span.from), UsageFormat.date(window.span.to))
+      return Calendar.current.isDate(from, inSameDayAs: to)
+        ? UsageWindowNote.text(window.span)
+        : "\(UsageFormat.day(window.span.from)) – \(UsageFormat.day(window.span.to))"
+    }
     if board.dayCount <= 1 {
       return board.current
         ? String(localized: "Today, \(UsageFormat.day(board.range.from))") : UsageFormat.weekdayDay(board.range.from)
@@ -218,7 +224,7 @@ struct UsageTools: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      HStack(spacing: 14) {
+      HStack(spacing: 12) {
         if let focus = model.focus {
           UsageChip {
             model.choose(focus: nil)
@@ -227,6 +233,7 @@ struct UsageTools: View {
             Text(verbatim: focus.name).fontWeight(.medium)
             if let tier = focus.tier { Text(verbatim: tier).opacity(0.75) }
           }
+          .layoutPriority(1)
           if !windows.isEmpty { windowPick }
         } else {
           agentPick

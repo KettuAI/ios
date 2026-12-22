@@ -103,7 +103,7 @@ struct UsagePick: View {
     HStack(spacing: 6) {
       Image(icon: icon).font(Typography.icon(16)).foregroundStyle(Palette.iconInk)
       text.font(Typography.scaled(14.5, relativeTo: .subheadline)).tracking(-0.15).lineLimit(1)
-        .foregroundStyle(Palette.ink)
+        .minimumScaleFactor(0.85).foregroundStyle(Palette.ink)
       Image(icon: .chevronDown).font(Typography.icon(13, .medium)).foregroundStyle(Palette.faint)
         .padding(.leading, -2)
     }
