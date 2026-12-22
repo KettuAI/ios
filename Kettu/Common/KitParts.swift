@@ -113,6 +113,8 @@ struct FilterChip: View {
   var icon: ImageResource?
   let on: Bool
   var large = false
+  /// On the gray desk, where the sunk gray would not show: `--bg-selected` instead.
+  var desk = false
   let action: () -> Void
 
   var body: some View {
@@ -125,7 +127,7 @@ struct FilterChip: View {
       .foregroundStyle(on ? Palette.onFill : Palette.ink2)
       .padding(.horizontal, large ? 14 : 12)
       .frame(minHeight: large ? 36 : 32)
-      .background(on ? Palette.inkFill : Palette.subtle, in: Capsule())
+      .background(on ? Palette.inkFill : desk ? Palette.selected : Palette.subtle, in: Capsule())
       .contentShape(Capsule())
     }
     .buttonStyle(.plain)

@@ -144,7 +144,11 @@ struct WorkflowsPage: View {
     }
     let steps = entry.workflow?.steps.count ?? 0
     if !entry.isEnabled { return Text("\(steps) steps · off") }
-    return used > 0 ? Text("\(steps) steps · used \(used) times") : Text("\(steps) steps")
+    switch used {
+    case 0: return Text("\(steps) steps")
+    case 1: return Text("\(steps) steps · used once")
+    default: return Text("\(steps) steps · used \(used) times")
+    }
   }
 
   // MARK: How they run

@@ -180,12 +180,12 @@ struct RoutinesView: View {
         .padding(.top, -6)
     }
     ForEach(hosts.filter { store.lists[$0.id]?.routines == nil }) { host in
-      if let error = store.lists[host.id]?.error {
-        DeskNote(Text("Couldn’t read the routines on \(host.displayName): \(error)"))
-      } else if host.state.isConnected {
-        DeskCard { DeskLoadingRow() }.padding(.top, 8)
-      } else {
+      if !host.state.isConnected {
         DeskNote(Text("\(host.displayName) is offline. Its routines show once it is back."))
+      } else if let error = store.lists[host.id]?.error {
+        DeskNote(Text("Couldn’t read the routines on \(host.displayName): \(error)"))
+      } else {
+        DeskCard { DeskLoadingRow() }.padding(.top, 8)
       }
     }
   }

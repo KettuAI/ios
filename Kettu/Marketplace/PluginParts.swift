@@ -90,16 +90,19 @@ struct PluginLine: View {
     Label {
       VStack(alignment: .leading, spacing: 2) {
         HStack(spacing: 6) {
-          title.foregroundStyle(high ? Palette.danger : Palette.ink)
+          title.foregroundStyle(Palette.ink)
           if let kind { kind.font(Typography.tag).foregroundStyle(Palette.ink3) }
-          if high { Pill(Text("High"), tone: .bad) }
+          if high {
+            Spacer(minLength: 4)
+            Pill(Text("High risk"), tone: .warn).fixedSize()
+          }
         }
         if let note {
           note.font(Typography.facts).foregroundStyle(Palette.ink3).fixedSize(horizontal: false, vertical: true)
         }
       }
     } icon: {
-      Image(icon: icon).foregroundStyle(high ? Palette.danger : Palette.ink2)
+      Image(icon: icon).foregroundStyle(Palette.ink2)
     }
   }
 }
@@ -159,7 +162,7 @@ extension PluginPermission {
   }
 }
 
-/// A permission as the consent lists it; a high one in red with its tag.
+/// A permission as the consent lists it; one that asks for most carries its tag.
 struct PluginPermissionLine: View {
   let permission: PluginPermission
 
