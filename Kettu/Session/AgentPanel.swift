@@ -77,7 +77,7 @@ struct AgentPanel: View {
   var body: some View {
     HStack(spacing: 0) {
       rail
-      Rectangle().fill(Palette.line).frame(width: 0.5)
+      Rectangle().fill(Palette.line).frame(width: 0.5).ignoresSafeArea(edges: .bottom)
       VStack(spacing: 0) {
         switch viewed {
         case .roles: rolesList
@@ -230,7 +230,7 @@ struct AgentPanel: View {
     let name = host.agentName(id)
     let provider = id == agentId ? activeProvider.map { host.provider(id: $0.providerId)?.name ?? $0.providerId } : nil
     let plan = provider ?? item?.account?.planTier
-    let who = provider == nil ? item?.account?.label : nil
+    let who = provider == nil ? item?.account?.email ?? item?.account?.label : nil
     let tag = item.flatMap { AgentStatus.tag($0, host: host, displayMode: limitMode) }
     return HStack(alignment: .bottom, spacing: 0) {
       VStack(alignment: .leading, spacing: 1) {
@@ -293,7 +293,7 @@ struct AgentPanel: View {
               }
               .font(Typography.scaled(15, relativeTo: .subheadline))
               .padding(.horizontal, 13)
-              .frame(minHeight: 40)
+              .frame(minHeight: 41)
               .contentShape(Rectangle())
             }
             .buttonStyle(RowPressStyle())
@@ -334,7 +334,7 @@ struct AgentPanel: View {
         if let rating = entry.rating { Pips(rating: rating, lit: chosen) }
       }
       .padding(.horizontal, 13)
-      .frame(minHeight: plain || entry.line == nil ? 44 : 47)
+      .frame(minHeight: plain || entry.line == nil ? 44 : 46)
       .opacity(held ? 0.45 : 1)
       .contentShape(Rectangle())
     }
@@ -382,7 +382,7 @@ struct AgentPanel: View {
         ForEach(selects) { selectRow($0, of: id) }
         ForEach(switches) { switchRow($0, of: id) }
       }
-      .padding(.vertical, 3)
+      .padding(.vertical, 1.5)
       .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
     }
   }
@@ -416,23 +416,23 @@ struct AgentPanel: View {
       }
       .accessibilityLabel(Text(verbatim: option.name))
       .padding(.horizontal, 12)
-      .frame(minHeight: 44)
+      .frame(minHeight: 41)
     } else {
-      line(.bulb, Text(verbatim: option.name)) {
-        Button {
-          guard !held else {
-            hint = String(localized: "Changes between turns")
-            return
-          }
-          withAnimation(.snappy(duration: 0.26)) { wideEffort = true }
-        } label: {
-          valuePill(name, icon: .chevronLeft)
+      Button {
+        guard !held else {
+          hint = String(localized: "Changes between turns")
+          return
         }
-        .buttonStyle(.plain)
-        .opacity(held ? 0.45 : 1)
-        .accessibilityLabel(Text(verbatim: "\(option.name), \(name)"))
-        .accessibilityHint(Text("Shows the levels"))
+        withAnimation(.snappy(duration: 0.26)) { wideEffort = true }
+      } label: {
+        line(.bulb, Text(verbatim: option.name)) {
+          valuePill(name, icon: .chevronLeft).opacity(held ? 0.45 : 1)
+        }
+        .contentShape(Rectangle())
       }
+      .buttonStyle(.plain)
+      .accessibilityLabel(Text(verbatim: "\(option.name), \(name)"))
+      .accessibilityHint(Text("Shows the levels"))
     }
   }
 
@@ -445,7 +445,7 @@ struct AgentPanel: View {
     .padding(.trailing, 11)
     .frame(minHeight: 30)
     .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-    .frame(minHeight: 44)
+    .frame(minHeight: 41)
     .contentShape(Rectangle())
   }
 
@@ -507,7 +507,7 @@ struct AgentPanel: View {
       end()
     }
     .padding(.horizontal, 13)
-    .frame(minHeight: 44)
+    .frame(minHeight: 41)
   }
 
   // MARK: More models
@@ -606,7 +606,7 @@ struct AgentPanel: View {
       title.font(Typography.scaled(15, .semibold, relativeTo: .subheadline)).foregroundStyle(Palette.ink)
       line.font(Typography.facts).foregroundStyle(Palette.ink3).padding(.top, 3)
       action()
-        .buttonStyle(.primary(.regular))
+        .buttonStyle(.primary(.regular, pill: true))
         .padding(.top, 16)
     }
     .multilineTextAlignment(.center)
@@ -690,7 +690,8 @@ struct AgentPanel: View {
     let agent = role.suggests.agent.map { id in
       host.agents.contains { $0.id == id } ? host.agentName(id) : host.harnessName(id)
     }
-    let line = [agent, role.suggests.model, role.suggests.effort].compactMap(\.self).joined(separator: " · ")
+    let line = [agent, role.suggests.model, role.suggests.effort?.capitalized].compactMap(\.self).joined(
+      separator: " · ")
     return line.isEmpty ? nil : line
   }
 

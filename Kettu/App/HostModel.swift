@@ -373,18 +373,6 @@ final class HostModel: Identifiable {
     if cachedReadyCount != homeTotals.ready { cachedReadyCount = homeTotals.ready }
   }
 
-  /// Returns the latest non-empty agent message from an already-loaded session thread, if any.
-  func lastAgentMessage(in sessionId: String) -> String? {
-    guard let entries = sessionModels[sessionId]?.thread?.entries else { return nil }
-    for entry in entries.reversed() {
-      if case .agent(let message) = entry {
-        let trimmed = message.markdown.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !trimmed.isEmpty { return trimmed }
-      }
-    }
-    return nil
-  }
-
   /// The prepared session as the host answered with it, should its event not have come yet, for
   /// the start `key` names: the computer, agent and folder.
   func hold(prepared summary: SessionSummary, for key: String) {

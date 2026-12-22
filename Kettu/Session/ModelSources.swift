@@ -142,18 +142,6 @@ struct ModelSources {
     return Array(first.prefix(rows - 1)) + [chosen]
   }
 
-  private var officialVendorDetail: String? {
-    if let tier = agent?.account?.planTier, !tier.isEmpty { return tier }
-    if let label = agent?.account?.label, !label.isEmpty { return label }
-    switch AgentProviderRouting.harnessId(of: agentId) {
-    case "codex": return "OpenAI"
-    case "claude-code": return "Anthropic"
-    case "gemini": return "Google"
-    case "deepseek": return "DeepSeek"
-    default: return nil
-    }
-  }
-
   /// Every source with what it offers, the providers bound to the agent before its own account.
   var all: [Source] {
     var sources: [Source] = []

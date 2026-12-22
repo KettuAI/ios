@@ -20,9 +20,9 @@ struct NewSessionHero: View {
           .lineLimit(2)
           .minimumScaleFactor(0.8)
           .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
       }
       .accessibilityAddTraits(.isHeader)
-      Spacer(minLength: 0)
     }
     .padding(.horizontal, 16)
     .padding(.top, 6)
@@ -170,12 +170,29 @@ struct PickUpList: View {
       } else if summary.status == .authRequired {
         Text("Sign in").foregroundStyle(Palette.att)
       } else {
-        if let pr = summary.pr { HomeFact(pr: pr) }
+        if let pr = summary.pr {
+          HStack(spacing: 4) {
+            Image(icon: pr.state == "merged" ? .merge : .pr).font(Typography.icon(14))
+            Text(verbatim: "\(pr.number)").monospacedDigit()
+          }
+          .foregroundStyle(Self.color(pr))
+          .accessibilityElement(children: .ignore)
+          .accessibilityLabel(Text("Pull request \(pr.number)"))
+        }
         if summary.attention == .unread { UnreadDot() }
       }
     }
     .font(Typography.scaled(14, relativeTo: .subheadline))
     .fixedSize()
+  }
+
+  private static func color(_ pr: PullRequestRef) -> Color {
+    switch pr.state {
+    case "merged": Palette.ghMerged
+    case "closed": Palette.dangerStrong
+    case "draft": Palette.ghDraft
+    default: Palette.ghOpen
+    }
   }
 
   /// "3 min ago", "1 h ago", as the desktop writes how long ago a session finished.

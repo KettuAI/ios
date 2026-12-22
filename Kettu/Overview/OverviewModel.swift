@@ -30,20 +30,6 @@ enum OverviewState: CaseIterable, Hashable {
   }
 }
 
-/// How a step looks on a row.
-enum StepLook: Hashable {
-  case done, running, you, error, waiting, todo
-}
-
-struct OverviewStep: Identifiable, Hashable {
-  let id: String
-  let name: String
-  let look: StepLook
-  var agentId: String?
-  var startedAt: Double?
-  var endedAt: Double?
-}
-
 /// A task or top-level session tracked across paired hosts (used by Home greeting & Running now).
 struct OverviewRow: Identifiable {
   let node: HomeNode
@@ -82,10 +68,6 @@ struct OverviewRow: Identifiable {
       let (x, y) = (order.firstIndex(of: a.state) ?? 0, order.firstIndex(of: b.state) ?? 0)
       return x != y ? x < y : a.updatedAt > b.updatedAt
     }
-  }
-
-  static func readyCount(_ hosts: [HostModel]) -> Int {
-    hosts.reduce(0) { $0 + $1.cachedReadyCount }
   }
 
   static func key(_ rows: [OverviewRow]) -> String {
