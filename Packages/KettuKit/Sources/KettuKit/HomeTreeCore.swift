@@ -504,6 +504,19 @@ public enum HomeTreeBuilder {
     }
   }
 
+  /// The Bot work sessions a project may list, in a fixed order, so equal lists compare equal: not
+  /// archived ones, those under another session, or those kept private to their Bot. One that
+  /// leaves it to its Bot's setting is in, for the reader to ask `isProjectListed(shownBotIds:)`.
+  public static func botWorkNodes(summaries: [String: SessionSummary], index: HomeTreeIndex) -> [HomeTreeNode] {
+    summaries.values.filter { summary in
+      guard summary.origin == .botWork, let bot = summary.bot else { return false }
+      return summary.isProjectListed(shownBotIds: [bot.botId]) && !isArchived(summary.id, summaries: summaries)
+        && summary.parentId.flatMap { summaries[$0] } == nil
+    }
+    .sorted { $0.id < $1.id }
+    .map { sessionNode($0, summaries: summaries, index: index) }
+  }
+
   public static func sessionNode(
     _ summary: SessionSummary,
     summaries: [String: SessionSummary],

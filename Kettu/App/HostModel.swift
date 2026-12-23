@@ -74,6 +74,12 @@ final class HostModel: Identifiable {
   private(set) var cachedHomeTree: [HomeNode] = []
   /// The same parents by Home's groups, in the order each shows.
   private(set) var homeGroups = HomeGroups()
+  /// The Bot work sessions projects may list, kept as summaries change, so Home does not follow
+  /// every summary for them.
+  private(set) var cachedBotWorkNodes: [HomeNode] = []
+  /// 当前宿主机上处于等待用户审批的 Bot 对话会话（`bot_main`，含已上报的 `bot_work_request` 与授权请求）。
+  /// Kept the same way: the tabs, the request bar and the Bots' rows read it.
+  private(set) var waitingBotMainSessions: [SessionSummary] = []
   @ObservationIgnored var homeIndex = HomeTreeIndex()
   @ObservationIgnored private var homeTotals = HomeTotals()
   /// The cache's revision of the summaries last published.
@@ -298,6 +304,7 @@ final class HostModel: Identifiable {
     } else if !touched.isEmpty {
       buildHomeParents(of: touched)
     }
+    if moved || !touched.isEmpty { refreshBotSessions() }
     if noProject != cache.noProject { noProject = cache.noProject }
     if agents != cache.agents { agents = cache.agents }
     if agentOptions != cache.agentOptions { agentOptions = cache.agentOptions }
@@ -377,6 +384,18 @@ final class HostModel: Identifiable {
     cachedHomeTree = nodes
     homeGroups = groups
     setHomeTotals(totals)
+  }
+
+  /// What Home and the tabs read of the Bots' sessions, published only when it changes: most
+  /// summaries that come are of other sessions.
+  private func refreshBotSessions() {
+    let work = HomeTreeBuilder.botWorkNodes(summaries: summaries, index: homeIndex)
+      .map { HomeNode(host: self, core: $0) }
+    if cachedBotWorkNodes != work { cachedBotWorkNodes = work }
+    let waiting = summaries.values
+      .filter { $0.archivedAt == nil && $0.origin == .botMain && $0.waits }
+      .sorted { $0.updatedAt != $1.updatedAt ? $0.updatedAt > $1.updatedAt : $0.id < $1.id }
+    if waitingBotMainSessions != waiting { waitingBotMainSessions = waiting }
   }
 
   private func setHomeTotals(_ totals: HomeTotals) {
@@ -1082,14 +1101,6 @@ final class HostModel: Identifiable {
 
   // MARK: Bots
 
-  /// 当前宿主机上处于等待用户审批的 Bot 对话会话（`bot_main`，含已上报的 `bot_work_request` 与授权请求）。
-  var waitingBotMainSessions: [SessionSummary] {
-    summaries.values.filter {
-      $0.archivedAt == nil && $0.origin == .botMain && $0.waits
-    }
-    .sorted { $0.updatedAt > $1.updatedAt }
-  }
-
   func bot(_ id: String) -> BotView? {
     botById[id]
   }
@@ -1125,11 +1136,8 @@ final class HostModel: Identifiable {
     let escalatedRequests = botRequests.count {
       $0.botId == botId && $0.archivedAt == nil && $0.status == .waitingUser
     }
-    let waitingMain = summaries.values.reduce(0) { total, summary in
-      guard summary.archivedAt == nil, summary.origin == .botMain, summary.bot?.botId == botId, summary.waits else {
-        return total
-      }
-      return total + max(1, summary.permissionCount)
+    let waitingMain = waitingBotMainSessions.reduce(0) { total, summary in
+      summary.bot?.botId == botId ? total + max(1, summary.permissionCount) : total
     }
     return max(escalatedRequests, waitingMain)
   }

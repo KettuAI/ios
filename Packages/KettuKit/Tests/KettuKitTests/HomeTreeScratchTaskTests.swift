@@ -573,6 +573,38 @@ private func makeProject(
     #expect(HomeTreeIndex.moves(origin, flipped) == true)
   }
 
+  @Test func botWorkNodesHoldWhatProjectsMayListInAFixedOrder() throws {
+    func work(
+      _ id: String, _ visibility: BotWorkVisibility?, scratch: Bool = false, parentId: String? = nil,
+      archivedAt: Double? = nil
+    ) throws -> SessionSummary {
+      var summary = try makeSession(
+        id: id, projectPath: "/Users/me/app", scratch: scratch, parentId: parentId, origin: .botWork,
+        archivedAt: archivedAt)
+      summary.bot = BotSessionRef(botId: "dev", role: .work, visibility: visibility)
+      return summary
+    }
+    let sessions = [
+      try work("c-shown", .project),
+      try work("a-by-setting", nil),
+      try work("b-gone-parent", .project, parentId: "missing"),
+      try work("private", .botPrivate),
+      try work("scratch", .project, scratch: true),
+      try work("archived", .project, archivedAt: 5_000),
+      try work("under-another", .project, parentId: "c-shown"),
+      try makeSession(id: "user", projectPath: "/Users/me/app", scratch: false),
+    ]
+    let summaries = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
+    let nodes = HomeTreeBuilder.botWorkNodes(summaries: summaries, index: HomeTreeIndex())
+    #expect(nodes.map(\.id) == ["a-by-setting", "b-gone-parent", "c-shown"])
+    #expect(nodes.filter { $0.session?.isProjectListed() == true }.map(\.id) == ["b-gone-parent", "c-shown"])
+
+    // A change to a session no project lists leaves the nodes equal, so Home is not drawn again.
+    var streamed = summaries
+    streamed["private"]?.updatedAt = 9_000
+    #expect(HomeTreeBuilder.botWorkNodes(summaries: streamed, index: HomeTreeIndex()) == nodes)
+  }
+
   @Test func scratchDirectoryPathHeuristicDistinguishesScratchFoldersFromNormalProjects() {
     #expect(
       HomeTreeBuilder.isScratchDirectoryPath(

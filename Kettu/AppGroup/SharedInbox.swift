@@ -36,8 +36,18 @@ extension AppModel {
   /// the last session shared to. A New session in `shared` stays until the navigation opens it.
   func receiveShares() {
     guard let store = PendingShareStore.appGroup else { return }
+    let earlier = receivingShares
+    // Read off the main actor, so the app group's disk does not hold up the frame the app comes
+    // forward in. One read follows another, so none places a share twice or misses a new one.
+    receivingShares = Task {
+      await earlier?.value
+      let pending = await Task.detached(priority: .userInitiated) { store.pending() }.value
+      place(pending, from: store)
+    }
+  }
+
+  private func place(_ pending: [PendingShare], from store: PendingShareStore) {
     let folder = FileManager.default.temporaryDirectory.appending(path: "Shared")
-    let pending = store.pending()
     // One New session at a time; the others wait for the next return to the foreground.
     let newSession = pending.last { if case .newSession = $0.destination { true } else { false } }
     for share in pending {

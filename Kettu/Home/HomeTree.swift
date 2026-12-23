@@ -221,16 +221,7 @@ extension HostModel {
 
   /// The Bot work sessions put in their projects here, running or done, but the archived ones.
   func projectBotWorkNodes(shownBotIds: Set<String> = []) -> [HomeNode] {
-    var nodes: [HomeNode] = []
-    for summary in summaries.values
-    where summary.origin == .botWork && summary.isProjectListed(shownBotIds: shownBotIds)
-      && !isArchived(summary.id)
-    {
-      if let parent = summary.parentId, summaries[parent] != nil { continue }
-      let core = HomeTreeBuilder.sessionNode(summary, summaries: summaries, index: homeIndex)
-      nodes.append(HomeNode(host: self, core: core))
-    }
-    return nodes
+    cachedBotWorkNodes.filter { $0.session?.isProjectListed(shownBotIds: shownBotIds) == true }
   }
 
   /// Builds the tree whole, as `HostModel.publish()` does when a session moved, projects changed,
