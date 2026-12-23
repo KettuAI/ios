@@ -83890,16 +83890,6 @@
         }
       }
     },
-    "Remote Desktop plugin": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "远程桌面插件"
-          }
-        }
-      }
-    },
     "Install the official Remote Desktop plugin in Kettu on %@.": {
       "localizations": {
         "zh-Hans": {
@@ -97478,12 +97468,12 @@
         }
       }
     },
-    "Settings, Remote access": {
+    "Settings, Remote control": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设置 › 远程访问"
+            "value": "设置 › 远程控制"
           }
         }
       }
@@ -97774,16 +97764,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在电脑上开启官方中继（Pro 包含）。"
-          }
-        }
-      }
-    },
-    "Turned on at %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在 %@ 上开启"
           }
         }
       }
