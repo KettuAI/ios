@@ -1088,7 +1088,12 @@ struct ComposerArea: View {
     let left = expiry.remainingMs(now: Date.now.timeIntervalSince1970 * 1000)
     if left > 0 {
       expiredCache = nil
-      do { try await Task.sleep(for: .milliseconds(Int64(left.rounded(.up)))) } catch { return }
+      // Left to itself, the system may end a long wait up to a minute late.
+      do {
+        try await Task.sleep(for: .milliseconds(Int64(left.rounded(.up))), tolerance: .milliseconds(500))
+      } catch {
+        return
+      }
     }
     expiredCache = expiry
   }
