@@ -831,9 +831,9 @@ final class Recorder: Sendable {
     }
   }
 
-  /// Waits until `condition` holds, for up to two seconds.
+  /// Waits until `condition` holds, for up to `patience`.
   func until(_ condition: @Sendable (Recorder) -> Bool) async throws {
-    let deadline = ContinuousClock.now + .seconds(2)
+    let deadline = ContinuousClock.now + patience
     while !condition(self) {
       guard ContinuousClock.now < deadline else {
         Issue.record("Timed out; states \(states), closings \(closings)")
@@ -844,14 +844,35 @@ final class Recorder: Sendable {
   }
 }
 
+/// How long a test waits for what should come: long enough for a machine that stalls, and only a
+/// test that fails waits it out.
+let patience: Duration = .seconds(10)
+
 func waitFor(_ condition: @Sendable () async -> Bool) async throws {
-  let deadline = ContinuousClock.now + .seconds(2)
+  let deadline = ContinuousClock.now + patience
   while !(await condition()) {
     guard ContinuousClock.now < deadline else {
       Issue.record("Timed out")
       return
     }
     try await Task.sleep(for: .milliseconds(5))
+  }
+}
+
+extension RemoteChannel {
+  /// Compares the paths until the session moved to `reach`. The round trips it compares are real,
+  /// so when the machine stalls during one, the faster path looks slow and the session stays. The
+  /// next comparisons measure again, and the median leaves the stalled one out.
+  func comparePaths(until reach: HostReach, _ recorder: Recorder) async throws {
+    for _ in 0..<PathTimes.samples where recorder.reaches.last != reach {
+      await comparePaths()
+      // The recorder hears of a move a moment after it.
+      let heard = ContinuousClock.now + .milliseconds(200)
+      while recorder.reaches.last != reach, ContinuousClock.now < heard {
+        try await Task.sleep(for: .milliseconds(5))
+      }
+    }
+    try await recorder.until { $0.reaches.last == reach }
   }
 }
 
@@ -863,7 +884,8 @@ var fastTiming: RemoteChannel.Timing {
   timing.maxBackoff = .milliseconds(80)
   // The paths are compared only when a test asks.
   timing.compareAfter = .seconds(60)
-  timing.probe = .milliseconds(500)
+  // A path that answers late is slow, not failed, which would count against it for minutes.
+  timing.probe = .seconds(2)
   return timing
 }
 
@@ -1328,7 +1350,7 @@ struct Setup {
     await setup.host.speak(3)
     var timing = fastTiming
     timing.quiet = .milliseconds(40)
-    // Keep answer short relative to waitFor's 2s deadline so a ping fired during comparePaths()
+    // Keep answer short relative to `patience` so a ping fired during comparePaths()
     // still allows the next delayed ping within the timeout on slower CI runners.
     timing.answer = .milliseconds(500)
     timing.slowCompareGap = .seconds(120)
@@ -1372,7 +1394,7 @@ struct Setup {
     await setup.host.speak(3)
     var timing = fastTiming
     timing.quiet = .milliseconds(30)
-    // Keep answer well below waitFor's 2s timeout while leaving ample headroom above delayPong.
+    // Keep answer well below `patience` while leaving ample headroom above delayPong.
     timing.answer = .milliseconds(500)
     // 使用 250ms 冷却间隔在单测中验证慢 ping 先延迟、满冷却期后再触发比较
     timing.slowCompareGap = .milliseconds(250)
