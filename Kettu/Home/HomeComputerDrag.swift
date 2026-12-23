@@ -69,6 +69,9 @@ struct HomeComputerDrag: UIViewRepresentable {
     }
 
     func dragInteraction(_ interaction: UIDragInteraction, sessionWillBegin session: any UIDragSession) {
+      // The list takes a heading down with its drag still on when it scrolls away or its computer
+      // goes. The interaction holds its delegate weakly, so the session keeps this for `didEndWith`.
+      session.localContext = self
       withAnimation(.snappy(duration: 0.22)) { parent.moving = true }
     }
 
