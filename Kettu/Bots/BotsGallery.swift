@@ -569,9 +569,18 @@
           "origin": "bot_main", "bot": row["bot"] ?? .null, "routine": nil, "subagent": nil, "queue": [],
           "queuePaused": false, "commands": [],
         ],
-        "entries": .array(entries), "seq": 1, "older": nil, "plan": nil,
+        "entries": .array(id == "s-dev" ? entries + [Self.plan] : entries), "seq": 1, "older": nil, "plan": nil,
       ]
     }
+
+    private static let plan: JSONValue = [
+      "kind": "plan", "id": "e-plan",
+      "items": .array(
+        [
+          ("Read the open issues", "completed"), ("Hand out the CSV export", "completed"),
+          ("Fix the flaky streak test", "in_progress"), ("Draft the release notes", "pending"),
+        ].map { ["content": .string($0.0), "priority": "medium", "status": .string($0.1)] }),
+    ]
 
     private func summary(
       _ id: String, _ title: String, bot: BotView, role: String, working: Bool

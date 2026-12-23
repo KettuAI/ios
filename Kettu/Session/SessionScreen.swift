@@ -1996,6 +1996,7 @@ private struct FlashedPill: ViewModifier {
           .frame(height: 38)
           .kettuGlass(in: Capsule())
           .padding(.top, topInset)
+          .underBotHeader()
           .id(flashed.id)
           .transition(.move(edge: .top).combined(with: .opacity))
           .accessibilityAddTraits(.isStaticText)
@@ -2389,7 +2390,7 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
         .animation(.easeOut(duration: 0.18), value: farFromEnd)
       }
       .overlay(alignment: .top) {
-        topFloatingStack
+        topFloatingStack.underBotHeader()
       }
       .overlay {
         // The thread fades behind the outline's card, so the card never mixes with its text.
@@ -2411,6 +2412,7 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
             land: { reveal($0, outline.pos(of: $0)) },
             openList: openOutlineList
           )
+          .underBotHeader(grows: true)
         }
       }
       .overlay {
@@ -2422,6 +2424,7 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
             reveal(id, outline.pos(of: id))
           }
         )
+        .underBotHeader(grows: true)
         .animation(
           reduceMotion ? .easeOut(duration: 0.15) : .spring(response: 0.36, dampingFraction: 0.86),
           value: outlineOpen

@@ -616,7 +616,7 @@ private struct QuotaButton: View {
 
 /// A window: its length, what it does next and its share over a bar as wide as the card, with
 /// where its time stands marked on it. A tap says when it resets and where it heads.
-private struct QuotaWindowRow: View {
+struct QuotaWindowRow: View {
   let window: QuotaWindow
   let scope: String?
   let now: Double

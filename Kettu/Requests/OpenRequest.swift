@@ -14,6 +14,8 @@ enum OpenRequest: Identifiable, Hashable {
   case projectMcp(ProjectMcpEntry)
   /// An agent's card that adds or switches a library MCP server.
   case mcpChange(McpChangeEntry)
+  /// An agent's card that installs a plugin, skill or theme, or switches installed ones.
+  case extensionChange(ExtensionChangeEntry)
   /// An agent's card that proposes creating, updating, deleting, or editing a Bot's role.
   case botChange(BotChangeEntry)
   /// Bot 就地放行项目、文件夹或整台电脑的授权申请。
@@ -54,6 +56,7 @@ enum OpenRequest: Identifiable, Hashable {
     case .device(let e): e.id
     case .projectMcp(let e): e.id
     case .mcpChange(let e): e.id
+    case .extensionChange(let e): e.id
     case .botChange(let e): e.id
     case .botTargetAccess(let e): e.id
     case .botSshAccess(let e): e.id
@@ -80,6 +83,7 @@ enum OpenRequest: Identifiable, Hashable {
     case .device(let e): e.expiresAt
     case .hostRequest(let e): e.expiresAt
     case .mcpChange(let e): e.expiresAt
+    case .extensionChange(let e): e.expiresAt
     case .botChange(let e): e.expiresAt > 0 ? e.expiresAt : nil
     case .botTargetAccess(let e): e.expiresAt > 0 ? e.expiresAt : nil
     case .botSshAccess(let e): e.expiresAt > 0 ? e.expiresAt : nil
@@ -116,6 +120,7 @@ enum OpenRequest: Identifiable, Hashable {
     case .deviceAccess(let e) where e.decision == nil: self = .device(e)
     case .projectMcp(let e) where e.waits: self = .projectMcp(e)
     case .mcpChange(let e) where e.outcome == nil: self = .mcpChange(e)
+    case .extensionChange(let e) where e.outcome == nil: self = .extensionChange(e)
     case .botChange(let e) where e.outcome == nil: self = .botChange(e)
     case .botTargetAccess(let e) where e.outcome == nil: self = .botTargetAccess(e)
     case .botSshAccess(let e) where e.outcome == nil: self = .botSshAccess(e)
