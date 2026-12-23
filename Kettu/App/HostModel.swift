@@ -1470,9 +1470,12 @@ final class HostModel: Identifiable {
 
   // MARK: Bot 交付、队列与只读工作会话操作
 
-  /// 对代码交付卡片执行用户动作（推分支开 PR / 合并 / 丢弃 / 暂停交付 / 继续交付）。
-  func botDeliveryAction(requestId: String, action: BotDeliveryAction) async throws -> BotRequest {
-    let updated = try await client.botDeliveryAction(requestId: requestId, action: action)
+  /// The user's answer on a delivery card. `inspected` is what they were shown before a discard,
+  /// only when that loses work.
+  func botDeliveryAction(
+    requestId: String, action: BotDeliveryAction, inspected: WorktreeInspection? = nil
+  ) async throws -> BotRequest {
+    let updated = try await client.botDeliveryAction(requestId: requestId, action: action, inspected: inspected)
     cache.apply(.botRequest(updated))
     saveLists()
     return updated
