@@ -52,7 +52,7 @@ python3 -m venv .venv && .venv/bin/pip install fonttools
 .venv/bin/python tools/island-beat/make-font.py
 ```
 
-The system keeps a Live Activity as an archive of its views and ends an activity whose archive is too large: the limit is about 2 MB. Each page costs up to two timers of about 5 KB for every appearance the system draws, so measure after adding pages, or places that move. On a simulator, `-KettuGallery system -KettuLive follow-bot -KettuIslandMotion smoothest` starts the largest one; the archives are in the widget extension's container under `SystemData/com.apple.chrono/activities`, and a refused one is logged by `chronod` as `archiveTooLarge`. To see the island move, record it with `xcrun simctl io <simulator> recordVideo`: `screenshot` leaves the island out.
+The system keeps a Live Activity as an archive of its views and ends an activity whose archive is too large: the limit is about 2 MB. Each page costs up to two timers of about 5 KB for every appearance the system draws, so measure after adding pages, or places that move. On a simulator, `-KettuGallery system -KettuLive follow-bot -KettuIslandMotion smoothest` starts the largest one; the archives are in the widget extension's container under `SystemData/com.apple.chrono/activities`, and a refused one is logged by `chronod` as `archiveTooLarge`. To see the island move, record it with `xcrun simctl io <simulator> recordVideo`; `screenshot` leaves the island out on some simulators.
 
 ## Agent marks
 
