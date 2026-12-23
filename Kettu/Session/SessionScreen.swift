@@ -2859,7 +2859,7 @@ private struct SessionToolsButton: View {
   var body: some View {
     if !(tabletWorkbench?.isOpen == true && tabletWorkbench?.isDocked == true) {
       Button(action: open) {
-        PanelButtonLabel(dot: panelSummary.hasNew)
+        PanelButtonLabel(dot: panelSummary.hasNew, column: tabletWorkbench != nil)
       }
       .simultaneousGesture(
         LongPressGesture(minimumDuration: 0.5).onEnded { _ in openLast() }
