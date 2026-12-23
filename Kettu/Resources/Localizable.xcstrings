@@ -87690,12 +87690,12 @@
         }
       }
     },
-    "Fill in the formats it speaks. Codex needs Responses, Claude Code Anthropic.": {
+    "Fill in the formats it speaks.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "填写它支持的格式。Codex 需要 Responses，Claude Code 需要 Anthropic。"
+            "value": "填写它支持的格式。"
           }
         }
       }
@@ -106434,6 +106434,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 条已打开"
+          }
+        }
+      }
+    },
+    "Turn on for all": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部打开"
+          }
+        }
+      }
+    },
+    "Turn off for all": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部关闭"
+          }
+        }
+      }
+    },
+    "Couldn't read which agents use it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能读到哪些智能体在用它。"
+          }
+        }
+      }
+    },
+    "Optional. You can change it any time on the provider's page.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以不选，之后随时能在它的页面上改。"
+          }
+        }
+      }
+    },
+    "Couldn't turn it on for %@: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能在 %1$@ 里打开：%2$@"
+          }
+        }
+      }
+    },
+    "Couldn't turn it off for %@: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能在 %1$@ 里关闭：%2$@"
           }
         }
       }

@@ -2211,9 +2211,10 @@ final class HostModel: Identifiable {
     let byId = Dictionary(providers.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     var out: [(provider: HostModelProvider, protocol: ProviderProtocol, mainModel: String)] = []
     for binding in agentProviderConfig(for: agentId).bindings {
-      guard let provider = byId[binding.providerId] else { continue }
+      guard var provider = byId[binding.providerId] else { continue }
       let route = AgentProviderRouting.resolveRoute(agentId: agentId, provider: provider, binding: binding)
       guard let proto = route.upstreamProtocol else { continue }
+      provider.models.removeAll { !AgentProviderRouting.takesModel($0.id, agentId: agentId) }
       out.append((provider, proto, binding.mainModel))
     }
     return out
