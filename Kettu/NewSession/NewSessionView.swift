@@ -26,8 +26,6 @@ struct NewSessionView: View {
   let target: NewSessionTarget
   @Environment(AppModel.self) private var app
   @Environment(\.horizontalSizeClass) private var sizeClass
-  @Environment(\.colorScheme) private var colorScheme
-  @Environment(\.kettuProtectedSurface) private var protectedSurface
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
 
   @State private var prompt = ""
@@ -278,7 +276,7 @@ struct NewSessionView: View {
           }
           composer
         }
-        .frame(maxWidth: wide ? 806 : .infinity)
+        .frame(maxWidth: wide ? 760 : .infinity)
         .frame(maxWidth: .infinity)
         .onGeometryChange(for: CGFloat.self) {
           GeometrySafety.nonNegativeFinite($0.size.height)
@@ -288,12 +286,13 @@ struct NewSessionView: View {
         .padding(.bottom, lift)
       }
     }
-    .ignoresSafeArea(.keyboard, edges: .bottom)
+    // Read inside the page that ignores the keyboard, so the keyboard never makes it look short.
     .onGeometryChange(for: CGFloat.self) {
       GeometrySafety.nonNegativeFinite($0.size.height)
     } action: { height in
       if GeometrySafety.valueChangedMeaningfully(from: pageHeight, to: height) { pageHeight = height }
     }
+    .ignoresSafeArea(.keyboard, edges: .bottom)
     .background { KeyboardInsetAnchor(observer: keyboard).ignoresSafeArea() }
     .animation(.easeOut(duration: 0.2), value: isEmpty)
     .animation(.easeOut(duration: 0.2), value: workflow?.entry.id)
@@ -488,8 +487,6 @@ struct NewSessionView: View {
 
   // MARK: The composer
 
-  private var keyboardUp: Bool { keyboard.isVisible }
-
   /// The commands or files matching the word at the caret, right over the composer.
   @ViewBuilder private var suggestions: some View {
     let slash = activeSlash
@@ -513,36 +510,25 @@ struct NewSessionView: View {
         prompt = text
         moveCaret = at
       }
-      .padding(.horizontal, 10)
+      .padding(.horizontal, 8)
       .padding(.bottom, 8)
     }
   }
 
+  /// The same box as in a session. Its row stays while the keyboard is up, because it holds the
+  /// project and working copy still to pick.
   private var composer: some View {
-    let radii = Palette.radii(dark: colorScheme == .dark, protected: protectedSurface)
-    let inner = RoundedRectangle(
-      cornerRadius: radii.hasCustomRadius ? radii.composerCard : 21, style: .continuous)
-    let outer = RoundedRectangle(
-      cornerRadius: radii.hasCustomRadius ? radii.composerTray : 25, style: .continuous)
-    return VStack(spacing: 0) {
-      VStack(alignment: .leading, spacing: 0) {
+    ComposerTray {
+      VStack(alignment: .leading, spacing: 10) {
         if let attachments, AttachmentTray.shows(attachments) {
-          AttachmentTray(attachments: attachments).padding(.horizontal, 12).padding(.top, 6)
+          AttachmentTray(attachments: attachments).padding(.horizontal, 8)
         }
-        field
+        field.padding(.horizontal, 8)
         controls
       }
-      .background {
-        inner.fill(Palette.composerCard)
-        ThemeBackgroundLayer(region: .composer).clipShape(inner)
-      }
-      .overlay(inner.strokeBorder(Palette.line, lineWidth: 0.5))
+    } row: {
       tray
     }
-    .padding([.horizontal, .top], 4)
-    .kettuGlass(in: outer, tint: Palette.composerTrayTint, fallback: .tray)
-    .padding(.horizontal, 10)
-    .padding(.bottom, keyboardUp ? 8 : 0)
     .keyboardAway(while: choosingAgent || choosingProject || choosingWorktree, focused: $focused)
   }
 
@@ -551,7 +537,7 @@ struct NewSessionView: View {
     let matches = slashMatches
     return PlainTextEditor(
       placeholder: workflow == nil ? "Describe a task…" : "What should it build?", text: $prompt,
-      lines: pageHeight > 0 && pageHeight < 720 ? 1...4 : 1...7, isFocused: $focused,
+      lines: pageHeight > 0 && pageHeight < 720 ? 1...4 : 2...6, isFocused: $focused,
       onKey: { key in
         let slash = activeSlash
         let matches = slashMatches
@@ -584,35 +570,28 @@ struct NewSessionView: View {
     .onChange(of: SlashTriggerInput(text: prompt, caret: caret)) { _, input in
       syncSlashPopover(text: input.text, caret: input.caret)
     }
-    .padding(.horizontal, 14)
-    .padding(.top, 12)
-    .padding(.bottom, 6)
   }
 
   /// Plus, the mode, the agent and model, and Send; a workflow stands in place of the mode and model.
   private var controls: some View {
-    HStack(spacing: 0) {
-      PopButton(items: { plusItems }) {
-        Image(icon: .plus).font(Typography.icon(19)).frame(width: 36, height: 36).contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .disabled(host == nil)
-      .accessibilityLabel("Add")
+    HStack(spacing: 6) {
+      PopButton(items: { plusItems }) { PlusLabel() }
+        .buttonStyle(.plain)
+        .disabled(host == nil)
+        .accessibilityLabel("Add")
       if workflow == nil, let mode {
         ModeButton(mode: mode) { ModeMenu.items(mode) { pick(mode.id, .string($0)) } }.layoutPriority(1)
       }
-      Spacer(minLength: 8)
+      Spacer(minLength: 0)
       if let workflow {
         PopButton(items: { workflowItems }) {
           HStack(spacing: 5) {
             Image(icon: .flow).font(Typography.icon(16))
             Text(verbatim: workflow.entry.shownName).fontWeight(.medium).lineLimit(1)
-            Image(icon: .chevronDown).font(Typography.icon(11)).foregroundStyle(Palette.faint)
+            Image(icon: .chevronDown).font(Typography.icon(14)).foregroundStyle(Palette.threadFaint)
           }
-          .frame(minHeight: 36)
-          .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(ComposerChipStyle(inset: 10))
         .layoutPriority(2)
       } else if let agent, let place {
         agentButton(agent, on: place)
@@ -621,25 +600,17 @@ struct NewSessionView: View {
       }
       Button(action: start) {
         if starting {
-          ProgressView().frame(width: 32, height: 32)
+          ProgressView().frame(width: 34, height: 34)
         } else {
-          Image(icon: .arrowUp).font(Typography.icon(17, .semibold))
-            .foregroundStyle(canStart ? Color.white : Palette.faint)
-            .frame(width: 32, height: 32)
-            .background(canStart ? Palette.control : Palette.selected, in: Circle())
-            .contentShape(Circle().inset(by: -6))
+          SendFace(face: canStart ? .send : .idle)
         }
       }
       .buttonStyle(.plain)
       .disabled(!canStart)
-      .padding(.leading, 10)
-      .padding(.trailing, 2)
       .accessibilityLabel(workflow == nil ? "Start session" : "Start task")
     }
     .font(Typography.scaled(15, relativeTo: .subheadline))
     .foregroundStyle(Palette.ink)
-    .padding(.horizontal, 5)
-    .padding(.bottom, 5)
   }
 
   private func agentButton(_ agent: String, on place: HostModel) -> some View {
@@ -654,10 +625,8 @@ struct NewSessionView: View {
         agentId: agent, options: options, fallback: place.agentName(agent), role: role?.title,
         providerName: providerName, modelOverride: providerModel, hideOfficialModel: hideOfficial
       )
-      .frame(minHeight: 36)
-      .contentShape(Rectangle())
     }
-    .buttonStyle(.plain)
+    .buttonStyle(ComposerChipStyle(open: choosingAgent, inset: 10))
     .layoutPriority(2)
     .accessibilityLabel(
       ComposerOptions.modelLabel(
@@ -677,8 +646,8 @@ struct NewSessionView: View {
   }
 
   /// Where it works: the project with its computer is one choice, the working copy the other.
-  private var tray: some View {
-    HStack(spacing: 0) {
+  @ViewBuilder private var tray: some View {
+    Group {
       if let place {
         Button {
           choosingProject = true
@@ -686,20 +655,18 @@ struct NewSessionView: View {
           HStack(spacing: 6) {
             projectMark(on: place)
             Text(verbatim: project.map(place.projectName) ?? String(localized: "No project"))
-              .foregroundStyle(Palette.ink)
               .lineLimit(1)
               .layoutPriority(1)
             if paired.count > 1 {
               HStack(spacing: 4) {
-                HostIcon(place.info, size: 12, relativeTo: .footnote)
+                HostIcon(place.info, size: 14, relativeTo: .footnote)
                 Text(verbatim: place.displayName).lineLimit(1)
               }
-              .foregroundStyle(Palette.ink3)
-              .padding(.leading, 2)
+              .padding(.leading, 4)
             }
-            Image(icon: .chevronDown).font(Typography.icon(10)).foregroundStyle(Palette.faint)
+            Image(icon: .chevronDown).font(Typography.icon(11)).foregroundStyle(Palette.faint)
           }
-          .frame(minHeight: 36)
+          .frame(minHeight: 34)
           .contentShape(Rectangle())
         }
         .disabled(hosts.isEmpty)
@@ -715,7 +682,7 @@ struct NewSessionView: View {
         Button {
           app.pairing = PairingStart()
         } label: {
-          Label("Add a computer", image: .plus).foregroundStyle(Palette.control).frame(minHeight: 36)
+          Label("Add a computer", image: .plus).foregroundStyle(Palette.control).frame(minHeight: 34)
             .contentShape(Rectangle())
         }
       }
@@ -736,8 +703,6 @@ struct NewSessionView: View {
       }
     }
     .buttonStyle(.plain)
-    .font(Typography.scaled(13, relativeTo: .footnote))
-    .padding(.horizontal, 11)
     .opacity(host == nil && place != nil ? 0.5 : 1)
   }
 
@@ -746,12 +711,12 @@ struct NewSessionView: View {
       if worktree, picks, worktreeHold == .invalid || worktreeHold == .failed {
         Image(icon: .alert).font(Typography.icon(14)).foregroundStyle(Palette.danger)
       } else {
-        Image(icon: .branch).font(Typography.icon(14)).foregroundStyle(Palette.ink2)
+        Image(icon: .branch).font(Typography.icon(14))
       }
-      Text(worktree ? "Worktree" : "Local").foregroundStyle(Palette.ink).fixedSize()
-      if picks { Image(icon: .chevronDown).font(Typography.icon(10)).foregroundStyle(Palette.faint) }
+      Text(worktree ? "Worktree" : "Local").fixedSize()
+      if picks { Image(icon: .chevronDown).font(Typography.icon(11)).foregroundStyle(Palette.faint) }
     }
-    .frame(minHeight: 36)
+    .frame(minHeight: 34)
     .contentShape(Rectangle())
   }
 
@@ -761,7 +726,7 @@ struct NewSessionView: View {
     if let project {
       let known = place.projects.first { $0.path == project }
       ProjectIconMark(
-        icon: known?.icon, size: 16, fallback: .folder(repo: known?.isRepository ?? (gitBase != nil)),
+        icon: known?.icon, size: 15, fallback: .folder(repo: known?.isRepository ?? (gitBase != nil)),
         relativeTo: .footnote)
     } else {
       Image(icon: .dashed).font(Typography.icon(15)).foregroundStyle(Palette.ink2)
@@ -1303,11 +1268,6 @@ extension AppModel {
     guard let (host, summary) = latest else { return nil }
     return (host, summary.scratch ? nil : summary.projectPath, summary.agentId)
   }
-}
-
-extension Palette {
-  /// What tints the composer's glass, so its white card stands out of it.
-  fileprivate static let composerTrayTint = Color(light: 0x808080, 0.09, dark: 0xFFFFFF, 0.04)
 }
 
 /// The computers that are away, in place of the latest sessions: since when, and that what is
