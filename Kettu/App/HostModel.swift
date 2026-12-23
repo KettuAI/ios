@@ -2218,6 +2218,24 @@ final class HostModel: Identifiable {
     )
   }
 
+  /// An agent's options as they show while `provider` serves its model.
+  func served(
+    _ options: [ConfigOption], by provider: SessionProviderView?, agentId: String, picks: [String: ConfigValue]
+  ) -> [ConfigOption] {
+    guard let provider else { return options }
+    return options.served(
+      by: provider, agentId: agentId, record: self.provider(id: provider.providerId),
+      levels: agentOptions.first { $0.agentId == agentId }?.levels, picks: picks)
+  }
+
+  /// What a session with the agent would start with, from `provider` when one serves its model.
+  func startOptions(
+    of agentId: String, picks: [String: ConfigValue], provider: SessionProviderView?
+  ) -> [ConfigOption] {
+    let own = agentOptions.first { $0.agentId == agentId }?.startConfig(picks: picks) ?? []
+    return served(own, by: provider, agentId: agentId, picks: picks)
+  }
+
   /// Persists the agent's default model/provider selection on the host (best-effort).
   func rememberAgentModelSelection(agentId: String, choice: AgentDefaultProviderChoice) {
     if choice.kind == .official, isOfficialDisabled(for: agentId) { return }

@@ -118,11 +118,14 @@ struct NewSessionView: View {
   }
   /// The agent's options at the values picked here.
   private var options: [ConfigOption] {
-    let known = place?.agentOptions.first { $0.agentId == agent }
-    if let config = preparedSession?.prepared?.config {
-      return config.showing(picks: values, levels: known?.levels ?? [:], noLevels: known?.noLevels ?? [])
+    guard let place, let agent else { return [] }
+    let provider = effectiveProviderArg(for: agent, on: place)?.view
+    guard let config = preparedSession?.prepared?.config else {
+      return place.startOptions(of: agent, picks: values, provider: provider)
     }
-    return known?.startConfig(picks: values) ?? []
+    let known = place.agentOptions.first { $0.agentId == agent }
+    let shown = config.showing(picks: values, levels: known?.levels ?? [:], noLevels: known?.noLevels ?? [])
+    return place.served(shown, by: provider, agentId: agent, picks: values)
   }
   private var mode: ConfigOption? { options.first { $0.category == .mode } }
 
@@ -1014,7 +1017,8 @@ struct NewSessionView: View {
   }
 
   private func applyRoleSuggests() {
-    guard role != nil, !options.isEmpty else { return }
+    // A provider's level shows before the agent's own options are known.
+    guard role != nil, options.contains(where: { $0.category != .thoughtLevel }) else { return }
     if let wanted = roleModel {
       roleModel = nil
       if let host, let agent, host.isOfficialDisabled(for: agent) {
@@ -1050,11 +1054,27 @@ struct NewSessionView: View {
   }
 
   private func set(_ id: String, _ value: ConfigValue, on sessionId: String, host: HostModel) {
-    setting.append(
-      Task {
-        try? await host.client.setConfigOption(sessionId, optionId: id, value: value)
-        if values[id] == value, preparedSession?.id == sessionId { values[id] = nil }
-      })
+    let sending = Task {
+      do {
+        try await host.client.setConfigOption(sessionId, optionId: id, value: value)
+        return true
+      } catch { return false }
+    }
+    setting.append(Task { _ = await sending.value })
+    Task {
+      // The prepared session with the value most often comes before the answer, but can wait behind
+      // it on the relay; until it is here the pick stays, or the old value would show in between.
+      if await sending.value {
+        for _ in 0..<30 where !holds(id, value, sessionId) { try? await Task.sleep(for: .milliseconds(100)) }
+      }
+      if values[id] == value, preparedSession?.id == sessionId { values[id] = nil }
+    }
+  }
+
+  /// Whether the prepared session shows the option at the value.
+  private func holds(_ id: String, _ value: ConfigValue, _ sessionId: String) -> Bool {
+    guard let session = preparedSession, session.id == sessionId else { return true }
+    return session.prepared?.config.first { $0.id == id }?.value == value
   }
 
   // MARK: Start
