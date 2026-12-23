@@ -38,6 +38,8 @@ struct PlanCard: Identifiable {
   /// The plan without the brand the agent's mark shows, such as Max or Plus; nil when unknown.
   var tier: String? = nil
   var email: String?
+  /// The account it stands for, to tell workspaces of one email apart.
+  var identity: AccountIdentity? = nil
   var limits: [PlanLimit]
   /// What it holds beyond its windows, each wallet in its own currency.
   var balances: [ProviderBalance] = []
@@ -92,7 +94,7 @@ struct PlanCard: Identifiable {
           if found.isEmpty, used.contains(agent.id) { unreported.append(agent) }
           continue
         }
-        let key = agent.accountKey
+        let key = readings.accountKey(of: agent)
         let reading = key.flatMap(readings.reading)
         let limits = reading?.limits ?? agent.limits
         let balances = agent.balances ?? []
@@ -107,6 +109,10 @@ struct PlanCard: Identifiable {
         let id = key.map { accountPrefix + $0 } ?? agent.id
         if key != nil, let index = cards.firstIndex(where: { $0.id == id }) {
           cards[index].places.append(place)
+          // An older computer reports no id, so the card takes it from the next one.
+          if cards[index].identity != agent.accountIdentity, agent.account?.id?.isEmpty == false {
+            cards[index].identity = agent.accountIdentity
+          }
           cards[index].resets = AccountResets.newer(cards[index].resets, AccountResets(agent, hostId: host.id))
           continue
         }
@@ -119,7 +125,8 @@ struct PlanCard: Identifiable {
           PlanCard(
             id: id, hostId: host.id, agentId: agent.id, name: agent.name,
             plan: agent.account?.planName, tier: agent.account?.planTier, email: agent.account?.email,
-            limits: limits, balances: balances, resets: AccountResets(agent, hostId: host.id), state: state,
+            identity: agent.accountIdentity, limits: limits, balances: balances,
+            resets: AccountResets(agent, hostId: host.id), state: state,
             readAt: limits.map(\.observedAt).max(),
             readOn: reading?.hostId ?? host.id, places: [place],
             failure: state == .failed ? failure ?? (host.state.isConnected ? .other : .network) : nil))
@@ -307,9 +314,14 @@ struct QuotaCard: Identifiable {
   var windows: [QuotaWindow] { groups.flatMap(\.windows) }
   var credits: ProviderBalance? { card.balances.first { $0.amount > 0 } }
 
-  init(_ card: PlanCard, among cards: [PlanCard], now: Double) {
+  init(_ card: PlanCard, among cards: [PlanCard], workspaces: [String: String], now: Double) {
     self.card = card
     name = PlanCard.heading(card, among: cards)
+    if let workspace = workspaces[card.key] {
+      name += " · \(workspace)"
+      // The name says it now.
+      self.card.tier = nil
+    }
     let credits = card.balances.contains { $0.amount > 0 }
     groups = card.limits.quotaGroups(credits: credits, now: now)
     rings = card.limits.quotaRings(now: now)
@@ -353,7 +365,14 @@ struct QuotaBoard {
     sort: QuotaSort, saved: [String], now: Double
   ) {
     let found = PlanCard.cards(hosts, readings: readings, used: used, reads: reads)
-    let all = found.cards.map { QuotaCard($0, among: found.cards, now: now) }
+    let workspaces = WorkspaceEntry.marks(
+      found.cards.compactMap { card in
+        card.identity.map {
+          WorkspaceEntry(
+            key: card.key, identity: $0, name: PlanCard.heading(card, among: found.cards), plan: card.tier)
+        }
+      })
+    let all = found.cards.map { QuotaCard($0, among: found.cards, workspaces: workspaces, now: now) }
     let plans = all.filter { !$0.card.balanceOnly }
     let order = sort.order(
       plans.map { card in
