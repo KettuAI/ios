@@ -37,8 +37,8 @@ public struct LateInputGuard: Equatable, Sendable {
     watch = taken.isEmpty ? nil : Watch(taken: Array(taken.prefix(Self.longestTaken)), until: now + Self.window)
   }
 
-  /// The box was filled from outside, so what comes next edits that.
-  public mutating func filled() { watch = nil }
+  /// The box is filled from outside or pasted into, so what comes next is no late copy.
+  public mutating func stop() { watch = nil }
 
   /// The app leaves the front, where a keyboard hands over what it has whenever it gets to it.
   public mutating func hold() { watch?.until = .infinity }
@@ -47,9 +47,9 @@ public struct LateInputGuard: Equatable, Sendable {
   public mutating func renew(at now: TimeInterval) { watch?.until = now + Self.window }
 
   /// Whether an edit that left the box with `text` was the keyboard's late copy, to empty again.
-  public mutating func drops(_ text: String, pasted: Bool = false, at now: TimeInterval) -> Bool {
+  public mutating func drops(_ text: String, at now: TimeInterval) -> Bool {
     guard var watch, !text.isEmpty else { return false }
-    guard !pasted, now <= watch.until else {
+    guard now <= watch.until else {
       self.watch = nil
       return false
     }

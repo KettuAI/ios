@@ -926,12 +926,15 @@ private struct PlainTextView: UIViewRepresentable {
       case .none: break
       case .replace(let next), .unmarkAndReplace(let next):
         if !next.isEmpty {
-          lateInput.filled()
+          lateInput.stop()
         } else if !text.isEmpty {
           lateInput.emptied(of: text, at: Self.now)
         }
       }
     }
+
+    /// What the user pastes is theirs, also when it is what was just sent.
+    func userPastes() { lateInput.stop() }
 
     /// Empties the box again when the edit was the keyboard writing back what was just taken out of
     /// it, before the binding hears of it.
@@ -939,7 +942,7 @@ private struct PlainTextView: UIViewRepresentable {
       // Taken out already, but the view has not been updated since: it still holds the message.
       let stale = bindingReadsBack && parent.text.isEmpty && !syncState.lastSyncedText.isEmpty
       if stale { lateInput.emptied(of: syncState.lastSyncedText, at: Self.now) }
-      guard lateInput.drops(text, pasted: view.isPasting, at: Self.now) || stale else { return false }
+      guard lateInput.drops(text, at: Self.now) || stale else { return false }
       syncState.noteViewTextChanged("")
       // The first letters of a copy that comes in pieces are too few to tell, and went through.
       if !parent.text.isEmpty { parent.text = "" }
@@ -1101,6 +1104,8 @@ private final class KeyTextView: UITextView {
 
   override func paste(_ sender: Any?) {
     if let onPaste, let text = UIPasteboard.general.string, onPaste(text) { return }
+    // Told before, since the text goes in after `super` returns.
+    (delegate as? PlainTextView.Coordinator)?.userPastes()
     isPasting = true
     defer { isPasting = false }
     super.paste(sender)

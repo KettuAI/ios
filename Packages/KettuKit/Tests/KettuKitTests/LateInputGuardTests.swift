@@ -11,8 +11,8 @@ struct LateInputGuardTests {
   private final class Box {
     var late = LateInputGuard()
 
-    func drops(_ text: String, pasted: Bool = false, at now: TimeInterval) -> Bool {
-      late.drops(text, pasted: pasted, at: now)
+    func drops(_ text: String, at now: TimeInterval) -> Bool {
+      late.drops(text, at: now)
     }
   }
 
@@ -53,16 +53,12 @@ struct LateInputGuardTests {
     #expect(!key.drops("1", at: 0.5))
   }
 
-  @Test("Keeps what the user types, pastes or says next")
+  @Test("Keeps what the user types or says next")
   func keepsTheUsersOwn() {
     // The same opening words, typed letter by letter faster than most.
     let typed = watching("Can you check the tests")
     let next = "Can you check the build"
     for end in 1...next.count { #expect(!typed.drops(String(next.prefix(end)), at: Double(end) * 0.1)) }
-
-    let pasted = watching(sent)
-    #expect(!pasted.drops(sent, pasted: true, at: 0.5))
-    #expect(!pasted.drops(sent, at: 0.6))
 
     let other = watching(sent)
     #expect(!other.drops("帮我看一下今天的构建为什么失败了", at: 0.5))
@@ -93,10 +89,10 @@ struct LateInputGuardTests {
     #expect(!later.drops(sent, at: 64))
   }
 
-  @Test("Stops once the box is filled from outside, as when a failed send puts its message back")
+  @Test("Stops once a failed send puts its message back, or the user pastes")
   func stopsWhenFilled() {
     let late = watching(sent)
-    late.late.filled()
+    late.late.stop()
     #expect(!late.drops(sent, at: 0.5))
     let never = Box()
     never.late.renew(at: 0)
