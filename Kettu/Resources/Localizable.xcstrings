@@ -35394,12 +35394,12 @@
         }
       }
     },
-    "It was made with a newer Kettu. Update this app to see it.": {
+    "It was made with a newer Kettu. Update this app to see it, or open it on your computer.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它是用更新的 Kettu 做的，更新这个 App 后就能看到。"
+            "value": "它是用更新的 Kettu 做的。更新这个 App 后就能看到，也可以在电脑上打开。"
           }
         }
       }
