@@ -1275,7 +1275,7 @@ public struct Streaks: Hashable, Sendable {
 }
 
 /// The page's arithmetic on local days, in one calendar.
-public struct UsageCalendar: Sendable {
+public struct UsageCalendar: Equatable, Sendable {
   public var calendar: Calendar
 
   public static let heatmapWeeks = 53

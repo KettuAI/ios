@@ -2,9 +2,9 @@ import CoreGraphics
 import Foundation
 
 /// Aggregated usage figures for one range and scope, along with the day boundaries they cover.
-public struct UsagePage: Sendable {
+public struct UsagePage: Equatable, Sendable {
   /// Hourly breakdown backing a one-day trend chart.
-  public struct HourlySummary: Sendable {
+  public struct HourlySummary: Equatable, Sendable {
     public var starts: [Double]
     public var summary: UsageSummary
 
