@@ -2220,12 +2220,13 @@ final class HostModel: Identifiable {
 
   /// An agent's options as they show while `provider` serves its model.
   func served(
-    _ options: [ConfigOption], by provider: SessionProviderView?, agentId: String, picks: [String: ConfigValue]
+    _ options: [ConfigOption], by provider: SessionProviderView?, agentId: String, picks: [String: ConfigValue],
+    reportedOn session: SessionProviderView? = nil
   ) -> [ConfigOption] {
     guard let provider else { return options }
     return options.served(
       by: provider, agentId: agentId, record: self.provider(id: provider.providerId),
-      levels: agentOptions.first { $0.agentId == agentId }?.levels, picks: picks)
+      levels: agentOptions.first { $0.agentId == agentId }?.levels, picks: picks, reportedOn: session)
   }
 
   /// What a session with the agent would start with, from `provider` when one serves its model.

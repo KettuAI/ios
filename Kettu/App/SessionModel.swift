@@ -351,7 +351,9 @@ final class SessionModel {
       }
     }
     guard let currentAgentId = session?.agentId ?? agentId else { return shown }
-    return host.served(shown, by: effectiveProvider, agentId: currentAgentId, picks: pendingOptions)
+    return host.served(
+      shown, by: effectiveProvider, agentId: currentAgentId, picks: pendingOptions,
+      reportedOn: switchingTo == nil ? baseProvider : nil)
   }
 
   /// The host's summary of this session changed.
