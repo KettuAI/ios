@@ -6580,6 +6580,16 @@
         }
       }
     },
+    "%lld more working": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另有 %lld 个执行中"
+          }
+        }
+      }
+    },
     "%lld more; type more to narrow it down.": {
       "localizations": {
         "zh-Hans": {
@@ -54952,16 +54962,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "等你处理的请求"
-          }
-        }
-      }
-    },
-    "Requests that wait, on the Lock Screen": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在锁屏上显示等你的请求"
           }
         }
       }
@@ -103852,6 +103852,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "周报"
+          }
+        }
+      }
+    },
+    "What runs and what needs you, on the Lock Screen": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在锁屏上显示正在跑的和等你处理的"
           }
         }
       }
