@@ -160,6 +160,7 @@ private struct PlainTextView: UIViewRepresentable {
       isComposing: isComposing
     )
     var textReplacedExternally = false
+    coordinator.noteExternalText(syncAction, over: view.text ?? "")
     switch syncAction {
     case .none:
       break
@@ -807,6 +808,10 @@ private struct PlainTextView: UIViewRepresentable {
 
     var parent: PlainTextView
     var syncState = PlainTextSyncState()
+    /// Watches for the keyboard writing a message back after it was taken out of the box.
+    private var lateInput = LateInputGuard()
+    /// Whether the binding gave back what was last typed, so an empty one means it was emptied.
+    private var bindingReadsBack = false
     /// Suppresses delegate echo while `updateUIView` programmatically unmarks or replaces text.
     var isApplyingExternalText = false
     var lastBaseStyle: PlainTextBaseStyle?
@@ -901,14 +906,63 @@ private struct PlainTextView: UIViewRepresentable {
 
     init(_ parent: PlainTextView) {
       self.parent = parent
+      super.init()
+      let center = NotificationCenter.default
+      center.addObserver(
+        self, selector: #selector(appLeavesFront), name: UIApplication.willResignActiveNotification, object: nil)
+      center.addObserver(
+        self, selector: #selector(appCameForward), name: UIApplication.didBecomeActiveNotification, object: nil)
+    }
+
+    private static var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
+
+    @objc private func appLeavesFront() { lateInput.hold() }
+
+    @objc private func appCameForward() { lateInput.renew(at: Self.now) }
+
+    /// Starts watching for a late copy when the binding empties the box, and stops when it fills it.
+    func noteExternalText(_ action: PlainTextSyncAction, over text: String) {
+      switch action {
+      case .none: break
+      case .replace(let next), .unmarkAndReplace(let next):
+        if !next.isEmpty {
+          lateInput.filled()
+        } else if !text.isEmpty {
+          lateInput.emptied(of: text, at: Self.now)
+        }
+      }
+    }
+
+    /// Empties the box again when the edit was the keyboard writing back what was just taken out of
+    /// it, before the binding hears of it.
+    private func dropsLateInput(_ text: String, in view: KeyTextView) -> Bool {
+      // Taken out already, but the view has not been updated since: it still holds the message.
+      let stale = bindingReadsBack && parent.text.isEmpty && !syncState.lastSyncedText.isEmpty
+      if stale { lateInput.emptied(of: syncState.lastSyncedText, at: Self.now) }
+      guard lateInput.drops(text, pasted: view.isPasting, at: Self.now) || stale else { return false }
+      syncState.noteViewTextChanged("")
+      // The first letters of a copy that comes in pieces are too few to tell, and went through.
+      if !parent.text.isEmpty { parent.text = "" }
+      if view.markedTextRange == nil {
+        applyExternalText("", to: view, endComposition: false)
+      } else {
+        // The keyboard is still setting its marked text, which ends once it is done.
+        DispatchQueue.main.async { [weak self, weak view] in
+          guard let self, let view, self.parent.text.isEmpty, view.text == text else { return }
+          self.applyExternalText("", to: view, endComposition: true)
+        }
+      }
+      return true
     }
 
     func textViewDidChange(_ textView: UITextView) {
       guard !isApplyingExternalText else { return }
-      hasRecentEdit = true
       let currentText = textView.text ?? ""
+      if let view = textView as? KeyTextView, dropsLateInput(currentText, in: view) { return }
+      hasRecentEdit = true
       syncState.noteViewTextChanged(currentText)
       parent.text = currentText
+      bindingReadsBack = parent.text == currentText
       (textView as? KeyTextView)?.scheduleEnsureCaretVisible()
     }
 
@@ -990,6 +1044,12 @@ private struct PlainTextView: UIViewRepresentable {
     func textViewDidBeginEditing(_ textView: UITextView) {
       (textView as? KeyTextView)?.focus.didBeginEditing()
       if !parent.isFocused { parent.isFocused = true }
+    }
+
+    func textViewShouldEndEditing(_ textView: UITextView) -> Bool {
+      // A keyboard hands over what it still has as it goes.
+      lateInput.renew(at: Self.now)
+      return true
     }
 
     func textViewDidEndEditing(_ textView: UITextView) {
