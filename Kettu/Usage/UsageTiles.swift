@@ -9,6 +9,11 @@ struct UsageTiles: View {
   let quota: QuotaBoard
   let displayMode: PlanLimitDisplayMode
   @Environment(\.dynamicTypeSize) private var typeSize
+  /// The day and the account a finger reads.
+  @State private var day: Int?
+  @State private var account: String?
+  @State private var width: CGFloat = 0
+  @State private var ringPlaces = RingPlaces()
 
   var body: some View {
     // Side by side as long as their words fit: without the icons in a narrow window, and one
@@ -28,8 +33,16 @@ struct UsageTiles: View {
 
   @ViewBuilder private func cards(icons: Bool, wraps: Bool) -> some View {
     card(.stats, icon: icons ? .chartLine : nil, name: "Usage statistics") { stats }
+      .onGeometryChange(for: CGFloat.self) {
+        $0.size.width
+      } action: {
+        width = $0
+      }
+      .usageReading($day, count: tile.map { $0.month > 0 ? $0.spark.count : 0 } ?? 0, width: width)
       .environment(\.tileWraps, wraps)
     card(.quota, icon: icons ? .speed : nil, name: "Plan quota") { plans }
+      .coordinateSpace(.named(RingPlaces.space))
+      .modifier(UsageReader(read: $account) { ringPlaces.nearest($0.x) })
       .environment(\.tileWraps, wraps)
   }
 
@@ -39,7 +52,8 @@ struct UsageTiles: View {
     let on = part == its
     let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
     return Button {
-      part = its
+      // Lifting the finger that read a bar is not a tap on the card.
+      if day == nil, account == nil { part = its }
     } label: {
       VStack(alignment: .leading, spacing: 0) {
         HStack(spacing: 6) {
@@ -66,7 +80,18 @@ struct UsageTiles: View {
   // MARK: Statistics
 
   @ViewBuilder private var stats: some View {
-    if let tile, tile.month > 0 || tile.today > 0 {
+    if let tile, let day, tile.spark.indices.contains(day) {
+      let bar = tile.spark[day]
+      HStack(spacing: 8) {
+        number(UsageFormat.figure(bar.value))
+        Text(verbatim: UsageFormat.dayInTwo(bar.from)).modifier(TileWords())
+      }
+      .frame(minHeight: 34)
+      .padding(.top, 8)
+      (bar.value > 0 ? Text(verbatim: bar.cost.map(UsageFormat.usd) ?? " ") : Text("No usage")).modifier(TileFoot())
+      Spacer(minLength: 8)
+      UsageSpark(values: tile.spark.map(\.value), read: day)
+    } else if let tile, tile.month > 0 || tile.today > 0 {
       ViewThatFits(in: .horizontal) {
         HStack(spacing: 8) { today(tile, words: String(localized: "today’s\ntokens")) }
         VStack(alignment: .leading, spacing: 0) {
@@ -85,7 +110,7 @@ struct UsageTiles: View {
       }
       .modifier(TileFoot())
       Spacer(minLength: 8)
-      UsageSpark(values: tile.spark)
+      UsageSpark(values: tile.spark.map(\.value))
     } else {
       (reading ? Text("Reading the logs…") : Text("No usage yet"))
         .font(Typography.scaled(15.5, relativeTo: .callout)).foregroundStyle(Palette.ink2)
@@ -116,6 +141,33 @@ struct UsageTiles: View {
   // MARK: Plan quota
 
   @ViewBuilder private var plans: some View {
+    if let account, let ring = quota.rings.first(where: { $0.id == account }) {
+      reading(ring)
+    } else {
+      summary
+    }
+    Spacer(minLength: 8)
+    rings
+  }
+
+  /// The account under the finger: its tightest window, and what comes next for it.
+  @ViewBuilder private func reading(_ ring: QuotaBoard.Ring) -> some View {
+    let window = ring.rings.max { $0.percent < $1.percent }
+    let color = window?.tone == .bad ? Palette.usageBad : window?.tone == .warn ? Palette.usageWarn : Palette.ink
+    HStack(spacing: 8) {
+      number(percent(ring), color: color)
+      Text(
+        verbatim: [ring.name, window.map { QuotaWindowRow.name($0.limit) }].compactMap(\.self).joined(separator: "\n")
+      )
+      .modifier(TileWords())
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(minHeight: 34)
+    .padding(.top, 8)
+    Text(verbatim: window.map { QuotaWindowRow.status($0, now: quota.now) } ?? " ").modifier(TileFoot())
+  }
+
+  @ViewBuilder private var summary: some View {
     Group {
       switch quota.summary {
       case .none:
@@ -155,8 +207,6 @@ struct UsageTiles: View {
       }
     }
     .modifier(TileFoot())
-    Spacer(minLength: 8)
-    rings
   }
 
   private var rings: some View {
@@ -182,7 +232,13 @@ struct UsageTiles: View {
           Text(verbatim: percent(ring)).font(Typography.scaled(11, relativeTo: .caption2)).monospacedDigit()
             .foregroundStyle(Palette.ink3).lineLimit(1).fixedSize()
         }
-        .opacity(ring.state == .failed ? 0.45 : 1)
+        .opacity(account != nil && account != ring.id ? 0.32 : ring.state == .failed ? 0.45 : 1)
+        .onGeometryChange(for: CGFloat.self) {
+          $0.frame(in: .named(RingPlaces.space)).midX
+        } action: {
+          ringPlaces.all[ring.id] = $0
+        }
+        .onDisappear { ringPlaces.all[ring.id] = nil }
       }
       if more > 0 {
         RingsMore(count: more)
@@ -196,6 +252,15 @@ struct UsageTiles: View {
     let most = ring.rings.map(\.percent).max() ?? 0
     return "\(displayMode.shownPercent(usedPercent: most))%"
   }
+}
+
+/// Where the shown rings are in their tile, for the finger that reads them.
+private final class RingPlaces {
+  static let space = "quota tile"
+  var all: [String: CGFloat] = [:]
+  nonisolated init() {}
+
+  func nearest(_ x: CGFloat) -> String? { all.min { abs($0.value - x) < abs($1.value - x) }?.key }
 }
 
 extension EnvironmentValues {

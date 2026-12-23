@@ -87,6 +87,12 @@ struct ConversationItemView: View, Equatable {
       } else {
         McpChangeLine(entry: entry, model: model)
       }
+    case .extensionChange(let entry):
+      if entry.outcome == nil {
+        ExtensionChangeCard(entry: entry, model: model)
+      } else {
+        ExtensionChangeLine(entry: entry, model: model)
+      }
     case .botDispatch(let entry):
       BotDispatchCard(entry: entry, model: model)
     case .botHandoff(let entry):
@@ -1849,6 +1855,7 @@ struct RunActivity: Equatable {
         return .answer
       case .deviceAccess(let access) where access.decision == nil: return .answer
       case .mcpChange(let change) where change.outcome == nil: return .approval
+      case .extensionChange(let change) where change.outcome == nil: return .approval
       case .botChange(let change) where change.outcome == nil: return .approval
       case .botTargetAccess(let ask) where ask.outcome == nil: return .approval
       case .botSshAccess(let ask) where ask.outcome == nil: return .approval

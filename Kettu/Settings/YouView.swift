@@ -62,7 +62,17 @@ struct YouView: View {
         Text("Help")
       }
     }
-    .heroPage()
+    .formPage(Text(verbatim: ""))
+    .shrinkingHead(
+      account.map { Text(verbatim: $0.profile.displayName) } ?? Text("Kettu without an account"), look: .you
+    ) {
+      if let account {
+        AccountAvatar(name: account.profile.displayName, url: account.profile.avatarURL, size: 76)
+      } else {
+        Image(.appIconPreviewKettu).resizable().frame(width: 76, height: 76)
+          .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+      }
+    }
     .animation(.easeInOut(duration: 0.3), value: app.star.shown(app))
     .task(id: app.hosts.filter(\.state.isConnected).map(\.id)) { await app.star.refresh(app) }
     .task { await app.account.refresh() }
@@ -84,10 +94,9 @@ struct YouView: View {
       Button {
         open(.you(.account))
       } label: {
-        YouHead(
-          name: Text(verbatim: account.profile.displayName),
-          line: account.profile.name == nil ? nil : Text(verbatim: account.profile.email)
-        ) { AccountAvatar(name: account.profile.displayName, url: account.profile.avatarURL, size: 76) }
+        head(
+          Text(verbatim: account.profile.displayName),
+          account.profile.name == nil ? nil : Text(verbatim: account.profile.email))
       }
       .buttonStyle(.plain)
       .formBareRow()
@@ -97,13 +106,25 @@ struct YouView: View {
     }
   }
 
+  /// The picture and the name lie over the page, which shrinks them into the bar.
+  private func head(_ name: Text, _ line: Text?) -> some View {
+    VStack(spacing: 2) {
+      ShrinkingHeadRoom(name: name, look: .you)
+      line?
+        .font(Typography.scaled(15, relativeTo: .subheadline))
+        .foregroundStyle(Palette.ink3)
+        .multilineTextAlignment(.center)
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.horizontal, 24)
+    .padding(.bottom, 6)
+    .contentShape(Rectangle())
+    .accessibilityElement(children: .combine)
+  }
+
   @ViewBuilder private var signedOut: some View {
     Section {
-      YouHead(name: Text("Kettu without an account"), line: Text("Works with the computers you pair")) {
-        Image(.appIconPreviewKettu).resizable().frame(width: 76, height: 76)
-          .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-      }
-      .formBareRow()
+      head(Text("Kettu without an account"), Text("Works with the computers you pair")).formBareRow()
     }
     Section {
       SetRow(Text("Find your computers by themselves"), lead: .icon(.link)) {}
