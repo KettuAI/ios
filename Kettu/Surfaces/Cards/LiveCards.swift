@@ -565,6 +565,8 @@ extension LiveAnswers {
   struct Buttons: View {
     let shown: LiveShown
     var height: CGFloat = 38
+    /// The island has room for one row of answers, or two low ones.
+    var inIsland = false
 
     var body: some View {
       let facts = shown.shown.facts
@@ -575,7 +577,7 @@ extension LiveAnswers {
           OptionButtons(
             options: quick.items.map { .init(id: $0.id, name: $0.label) },
             more: max(0, quick.total - quick.items.count),
-            notice: answer, url: url, height: height - 4)
+            notice: answer, url: url, height: height - 4, inIsland: inIsland)
         } else {
           HStack(spacing: 8) {
             if answer.deny != nil {
@@ -615,6 +617,15 @@ extension LiveAnswers {
 }
 
 // MARK: Dynamic Island
+
+/// What the opened island adds to the system's own 18 points at the sides and 13 at the bottom: 24
+/// all round, so what stands in its corners follows their curve.
+enum IslandRoom {
+  static let side: CGFloat = 6
+  static let bottom: CGFloat = 11
+  /// Two lines of text. With less the island is as low as its corners are round, and reads as a pill.
+  static let leastBody: CGFloat = 38
+}
 
 /// Who it is about, on the left of the island.
 struct IslandWho: View {
@@ -857,6 +868,25 @@ enum LiveNames {
   }
 }
 
+/// The folder and the computer beside a heading, as much of them as there is room for.
+private struct IslandPlace: View {
+  let shown: LiveShown
+
+  var body: some View {
+    let facts = shown.shown.facts
+    let folder = facts.projectName.map { FolderName(name: $0, repo: facts.projectIsRepo) }
+    let computer = shown.shown.hostName.map { ComputerName(name: $0, platform: shown.platform) }
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 8) {
+        folder
+        computer
+      }
+      if computer != nil { computer } else { folder }
+      Color.clear.frame(width: 0, height: 0)
+    }
+  }
+}
+
 /// What the opened island says under its corners.
 struct IslandBody: View {
   let shown: LiveShown
@@ -872,23 +902,30 @@ struct IslandBody: View {
           Text("\(shown.shown.count ?? 1) need you").liveTitle()
           Text("Unlock to see them").liveNote()
         } else {
-          Text(verbatim: shown.heading).liveTitle().lineLimit(1)
+          // The system shows 160 points: where it runs stands beside the heading, and only what to
+          // know before allowing takes a line of its own, over lower buttons.
+          let caution = shown.hasOptions ? nil : shown.caution
+          HStack(spacing: 10) {
+            Text(verbatim: shown.heading).liveTitle().lineLimit(1).layoutPriority(1)
+            if !shown.hasOptions && caution == nil {
+              Spacer(minLength: 0)
+              IslandPlace(shown: shown)
+            }
+          }
           if let command = shown.command {
             CodeLine(text: command, isCode: shown.isCode)
           }
-          if !shown.hasOptions {
+          if let caution {
             HStack(spacing: 8) {
               if let project = facts.projectName { FolderName(name: project, repo: facts.projectIsRepo) }
-              if let caution = shown.caution {
-                Text(verbatim: caution).font(.system(size: 13, weight: .medium)).lineLimit(1)
-                  .foregroundStyle(shown.isDestructive ? inks.danger : inks.caution)
-              } else if let computer = shown.shown.hostName {
-                ComputerName(name: computer, platform: shown.platform)
-              }
+              Text(verbatim: caution).font(.system(size: 13, weight: .medium)).lineLimit(1)
+                .foregroundStyle(shown.isDestructive ? inks.danger : inks.caution)
+                .layoutPriority(1)
             }
             .padding(.top, 2)
           }
-          LiveAnswers.Buttons(shown: shown, height: 36).padding(.top, 9)
+          LiveAnswers.Buttons(shown: shown, height: caution == nil ? 36 : 32, inIsland: true)
+            .padding(.top, caution == nil && !shown.hasOptions ? 10 : 8)
         }
       case .running:
         // A Bot is named above it, and what it does says more than the name of its chat.
@@ -926,7 +963,7 @@ struct IslandBody: View {
         Text("Nothing heard for half an hour").liveNote()
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(maxWidth: .infinity, minHeight: IslandRoom.leastBody, alignment: .leading)
     .foregroundStyle(inks.ink)
     .dynamicTypeSize(.large)
   }
@@ -981,7 +1018,7 @@ struct FollowCard: View {
     if state.phase == .done || state.lines.isEmpty {
       words?.font(.system(size: 14)).foregroundStyle(inks.second).lineLimit(2).padding(.top, 2)
     } else {
-      FollowLines(lines: state.lines).padding(.top, 2)
+      FollowLines(lines: Array(state.lines.prefix(3))).padding(.top, 2)
     }
   }
 
@@ -1202,12 +1239,12 @@ struct FollowIslandBody: View {
         if state.lines.isEmpty || state.phase == .done {
           state.words(for: what).font(.system(size: 15)).lineLimit(3)
         } else {
-          FollowLines(lines: state.lines)
+          FollowLines(lines: Array(state.lines.prefix(3)))
         }
       }
     }
     .foregroundStyle(inks.ink)
-    .frame(maxWidth: .infinity, alignment: .leading)
+    .frame(maxWidth: .infinity, minHeight: IslandRoom.leastBody, alignment: .leading)
     .dynamicTypeSize(.large)
   }
 }

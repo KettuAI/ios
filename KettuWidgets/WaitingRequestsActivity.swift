@@ -20,13 +20,14 @@ struct WaitingRequestsActivity: Widget {
       let shown = LiveShown(context.state, isStale: context.isStale)
       return DynamicIsland {
         DynamicIslandExpandedRegion(.leading) {
-          IslandCorner(shown: shown, trailing: false).liveSurface().padding(.leading, 6)
+          IslandCorner(shown: shown, trailing: false).liveSurface().padding(.leading, IslandRoom.side)
         }
         DynamicIslandExpandedRegion(.trailing) {
-          IslandCorner(shown: shown, trailing: true).liveSurface().padding(.trailing, 6)
+          IslandCorner(shown: shown, trailing: true).liveSurface().padding(.trailing, IslandRoom.side)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          IslandBody(shown: shown).liveSurface().padding(.horizontal, 6)
+          IslandBody(shown: shown).liveSurface()
+            .padding(.horizontal, IslandRoom.side).padding(.bottom, IslandRoom.bottom)
         }
       } compactLeading: {
         IslandWho(shown: shown).liveSurface()
@@ -63,7 +64,7 @@ struct FollowActivity: Widget {
           }
           .frame(height: 28)
           .liveSurface()
-          .padding(.leading, 6)
+          .padding(.leading, IslandRoom.side)
         }
         DynamicIslandExpandedRegion(.trailing) {
           Group {
@@ -77,10 +78,11 @@ struct FollowActivity: Widget {
           }
           .frame(height: 28)
           .liveSurface()
-          .padding(.trailing, 6)
+          .padding(.trailing, IslandRoom.side)
         }
         DynamicIslandExpandedRegion(.bottom) {
-          FollowIslandBody(what: what, state: state).liveSurface().padding(.horizontal, 6)
+          FollowIslandBody(what: what, state: state).liveSurface()
+            .padding(.horizontal, IslandRoom.side).padding(.bottom, IslandRoom.bottom)
         }
       } compactLeading: {
         FollowWho(what: what, state: state).liveSurface()

@@ -122,6 +122,28 @@
             "allow": ["optionId": "allow", "label": "Allow"], "deny": ["optionId": "deny", "label": "Deny"],
           ],
         ]) { _, b in b }
+      case "caution":
+        return session.merging([
+          "kind": "waiting", "count": 1, "since": .double(now - 45_000), "ask": "Push a branch to GitHub",
+          "body": "Run git push -u origin fix/streak-reset", "actionKind": "execute", "project": "habits-web",
+          "caution": "Everyone in the repository will see it", "requestId": "gallery-caution",
+          "actions": [
+            "allow": ["optionId": "allow", "label": "Allow"], "deny": ["optionId": "deny", "label": "Deny"],
+          ],
+        ]) { _, b in b }
+      case "q4":
+        return session.merging([
+          "kind": "waiting", "count": 1, "since": .double(now - 35_000),
+          "body": "What should happen to the old reports?", "actionKind": "question", "requestId": "gallery-q4",
+          "quickOptions": [
+            "target": "question", "total": 5, "questionCount": 1, "multiSelect": false,
+            "items": [
+              ["id": "0", "label": "Keep them all", "style": "recommended"],
+              ["id": "1", "label": "Delete after a month", "style": "normal"],
+              ["id": "2", "label": "Move to the archive", "style": "normal"],
+            ],
+          ],
+        ]) { _, b in b }
       case "faceid":
         return session.merging([
           "kind": "waiting", "count": 1, "since": .double(now - 45_000),

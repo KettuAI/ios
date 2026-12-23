@@ -579,28 +579,70 @@ struct OptionButtons: View {
   let notice: PushNotice
   let url: URL
   var height: CGFloat = 34
+  /// In the island: one row when every answer can be read in it, else two lower ones.
+  var inIsland = false
 
   var body: some View {
-    let shown = more > 0 ? Array(options.prefix(3)) : options
-    let left = more + options.count - shown.count
+    if inIsland {
+      ViewThatFits(in: .horizontal) {
+        EqualRow(spacing: 7) {
+          ForEach(0..<count, id: \.self) { button($0, height: height) }
+        }
+        rows(height: 28)
+      }
+    } else {
+      rows(height: height)
+    }
+  }
+
+  private var shown: [SessionsSnapshot.Row.Option] { more > 0 ? Array(options.prefix(3)) : options }
+  private var left: Int { more + options.count - shown.count }
+  private var count: Int { shown.count + (left > 0 ? 1 : 0) }
+
+  private func rows(height: CGFloat) -> some View {
     Grid(horizontalSpacing: 7, verticalSpacing: 6) {
-      ForEach(0..<((shown.count + (left > 0 ? 1 : 0) + 1) / 2), id: \.self) { line in
+      ForEach(0..<((count + 1) / 2), id: \.self) { line in
         GridRow {
           ForEach(0..<2, id: \.self) { column in
-            let index = line * 2 + column
-            if index < shown.count {
-              Button(intent: AnswerQuestionOptionIntent(notice, optionId: shown[index].id)) {
-                CardButtonLabel(verbatim: shown[index].name, role: .plain, height: height, font: 14.5)
-              }
-              .buttonStyle(.plain)
-            } else if index == shown.count, left > 0 {
-              Link(destination: url) {
-                CardButtonLabel("\(left) more", role: .outline, height: height, font: 14.5)
-              }
-            }
+            if line * 2 + column < count { button(line * 2 + column, height: height) }
           }
         }
       }
+    }
+  }
+
+  @ViewBuilder private func button(_ index: Int, height: CGFloat) -> some View {
+    if index < shown.count {
+      Button(intent: AnswerQuestionOptionIntent(notice, optionId: shown[index].id)) {
+        CardButtonLabel(verbatim: shown[index].name, role: .plain, height: height, font: 14.5)
+      }
+      .buttonStyle(.plain)
+    } else {
+      Link(destination: url) {
+        CardButtonLabel("\(left) more", role: .outline, height: height, font: 14.5)
+      }
+    }
+  }
+}
+
+/// A row whose parts are all as wide as the widest wants to be, or share the width there is.
+private struct EqualRow: Layout {
+  var spacing: CGFloat
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+    let gaps = spacing * CGFloat(max(0, subviews.count - 1))
+    let width = (sizes.map(\.width).max() ?? 0) * CGFloat(subviews.count) + gaps
+    return CGSize(width: proposal.width ?? width, height: sizes.map(\.height).max() ?? 0)
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    guard !subviews.isEmpty else { return }
+    let width = (bounds.width - spacing * CGFloat(subviews.count - 1)) / CGFloat(subviews.count)
+    for (index, subview) in subviews.enumerated() {
+      subview.place(
+        at: CGPoint(x: bounds.minX + CGFloat(index) * (width + spacing), y: bounds.minY),
+        proposal: ProposedViewSize(width: width, height: bounds.height))
     }
   }
 }
