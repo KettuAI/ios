@@ -11,9 +11,7 @@ extension AppModel {
   }
 
   /// How many things wait for you on each computer, as the bar over the tabs counts them.
-  var waitingByComputer: [String: Int] {
-    Dictionary(grouping: requests.items(in: self), by: \.host.id).mapValues(\.count)
-  }
+  var waitingByComputer: [String: Int] { requests.digest(in: self).byComputer }
 
   /// The chosen computer as the picker checks it, nil for All.
   var pickedComputer: String? {
