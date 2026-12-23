@@ -409,6 +409,7 @@ private struct QuotaHead<Mark: View>: View {
       }
       VStack(alignment: .leading, spacing: 2) {
         row(placed: false)
+        if typeSize.isAccessibilitySize, let tier { KindTag(Text(verbatim: tier)) }
         if !trail.isEmpty { place }
       }
       .padding(.vertical, 9)
@@ -427,7 +428,7 @@ private struct QuotaHead<Mark: View>: View {
       mark
       Text(verbatim: name).font(Typography.scaled(16, .semibold, relativeTo: .callout)).tracking(-0.32)
         .foregroundStyle(Palette.ink).lineLimit(placed ? 1 : nil).multilineTextAlignment(.leading).layoutPriority(1)
-      if let tier {
+      if let tier, !typeSize.isAccessibilitySize {
         KindTag(Text(verbatim: tier)).layoutPriority(placed ? 0 : 2)
       }
       Spacer(minLength: 0)
@@ -571,9 +572,13 @@ private struct QuotaLine<Trail: View>: View {
   let note: Text?
   var bare = false
   @ViewBuilder var trail: Trail
+  @Environment(\.dynamicTypeSize) private var typeSize
 
   var body: some View {
-    HStack(spacing: 12) {
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+    layout {
       VStack(alignment: .leading, spacing: 0) {
         title.font(Typography.scaled(15, .medium, relativeTo: .subheadline)).tracking(-0.22)
           .foregroundStyle(Palette.ink)
@@ -681,7 +686,7 @@ private struct QuotaWindowRow: View {
         }
         status
       }
-      .multilineTextAlignment(.leading)
+      .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
     }
     .font(Typography.scaled(15, relativeTo: .subheadline)).tracking(-0.22).monospacedDigit()
     .foregroundStyle(Palette.ink)
