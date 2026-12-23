@@ -94024,16 +94024,6 @@
         }
       }
     },
-    "Search projects or folders": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "搜索项目或文件夹"
-          }
-        }
-      }
-    },
     "See what’s on its plate": {
       "localizations": {
         "zh-Hans": {

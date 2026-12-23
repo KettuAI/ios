@@ -122,6 +122,14 @@
       case "bots.channelsList": return try JSONValue(encoding: channels)
       case "bots.listTargets": return ["targets": try JSONValue(encoding: Self.targets)]
       case "bots.readAvatar": return .null
+      case "bots.checkFolder":
+        // Folders under the home folder are there, any other is not.
+        let path = params["path"]?.stringValue ?? ""
+        guard path.hasPrefix("~/") else {
+          return ["ok": false, "path": .string(path), "reason": "There is no folder at this path."]
+        }
+        let name = path.split(separator: "/").last.map(String.init) ?? path
+        return ["ok": true, "path": .string("/Users/me/\(path.dropFirst(2))"), "name": .string(name)]
       case "bots.setPaused":
         guard let index else { return .null }
         let paused = params["paused"]?.boolValue ?? false

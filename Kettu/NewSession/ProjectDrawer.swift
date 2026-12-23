@@ -61,47 +61,21 @@ struct ProjectDrawer: View {
   // MARK: The column
 
   private var rail: some View {
-    ScrollViewReader { reader in
-      ScrollView {
-        VStack(spacing: 3) {
-          ForEach(hosts) { host in slot(host).id(host.id) }
+    ComputerRail(start: selectedHost) {
+      ForEach(hosts) { host in
+        ComputerSlot(
+          info: host.info, name: host.displayName, looked: !searching && host.id == viewed?.id,
+          using: host.id == selectedHost, away: host.state.isConnected ? nil : host.pickerConnection(), dot: short(host)
+        ) {
+          withAnimation(.snappy(duration: 0.24)) {
+            place = host.id
+            endSearch()
+          }
         }
-        .padding(.top, 16)
-        .padding(.bottom, 10)
+        .followsLoad(host)
+        .id(host.id)
       }
-      .scrollIndicators(.hidden)
-      .scrollBounceBehavior(.basedOnSize)
-      .onAppear { if let selectedHost { reader.scrollTo(selectedHost) } }
     }
-    .frame(width: RailSlot<EmptyView>.width(named: true))
-  }
-
-  private func slot(_ host: HostModel) -> some View {
-    let using = host.id == selectedHost
-    let looked = !searching && host.id == viewed?.id
-    let online = host.state.isConnected
-    return Button {
-      withAnimation(.snappy(duration: 0.24)) {
-        place = host.id
-        endSearch()
-      }
-    } label: {
-      // Several computers often run the same system, so the name goes under its mark.
-      RailSlot(name: host.displayName, looked: looked, using: using) {
-        HostIcon(host.info, size: 22, relativeTo: .callout).foregroundStyle(Palette.ink)
-          .railDot(short(host), at: .topTrailing, x: 2, y: -1)
-      }
-      .opacity(online ? 1 : 0.45)
-    }
-    .buttonStyle(.plain)
-    .followsLoad(host)
-    .accessibilityLabel(Text(verbatim: host.displayName))
-    .accessibilityValue(
-      Text(
-        verbatim: [using ? String(localized: "In use") : nil, online ? nil : host.pickerConnection()]
-          .compactMap(\.self).joined(separator: ", "))
-    )
-    .accessibilityAddTraits(looked ? .isSelected : [])
   }
 
   /// The color of the dot on a computer that runs short of memory.
@@ -188,7 +162,7 @@ struct ProjectDrawer: View {
             withAnimation(.snappy(duration: 0.24)) { searching = true }
             typing = true
           } label: {
-            headIcon(.search)
+            DrawerHeadIcon(.search)
           }
           .accessibilityLabel("Search projects")
         }
@@ -201,12 +175,6 @@ struct ProjectDrawer: View {
     .padding(.horizontal, inset)
     .padding(.bottom, 4)
     .followsLoad(host)
-  }
-
-  private func headIcon(_ icon: ImageResource) -> some View {
-    Image(icon: icon).font(Typography.icon(19)).foregroundStyle(Palette.ink2)
-      .frame(width: 42, height: 44)
-      .contentShape(Rectangle())
   }
 
   /// Opens a folder on the computer looked at. On the one in use the chosen project can also take
@@ -222,14 +190,14 @@ struct ProjectDrawer: View {
           },
         ]
       } label: {
-        headIcon(.folderAdd)
+        DrawerHeadIcon(.folderAdd)
       }
       .accessibilityLabel("Open a folder")
     } else {
       Button {
         open(on: host)
       } label: {
-        headIcon(.folderAdd)
+        DrawerHeadIcon(.folderAdd)
       }
       .accessibilityLabel("Open a folder")
     }
@@ -271,7 +239,7 @@ struct ProjectDrawer: View {
       Button {
         withAnimation(.snappy(duration: 0.24)) { endSearch() }
       } label: {
-        headIcon(.close)
+        DrawerHeadIcon(.close)
       }
       .buttonStyle(.plain)
       .accessibilityLabel("Close search")
@@ -288,17 +256,7 @@ struct ProjectDrawer: View {
         }
         ForEach(groups, id: \.host.id) { group in
           if several {
-            HStack(spacing: 6) {
-              HostIcon(group.host.info, size: 13, relativeTo: .caption)
-              Text(verbatim: group.host.displayName).lineLimit(1)
-            }
-            .font(Typography.scaled(12, .medium, relativeTo: .caption))
-            .foregroundStyle(Palette.ink3)
-            .padding(.horizontal, inset)
-            .padding(.top, 10)
-            .padding(.bottom, 2)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
+            ComputerGroupHead(info: group.host.info, name: group.host.displayName).padding(.horizontal, inset)
           }
           rows(group.projects, on: group.host)
         }
