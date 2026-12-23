@@ -843,5 +843,17 @@ private func markdown(_ state: ThreadState, _ id: String) -> String? {
     #expect(alone.map(\.stringValue) == ["medium"])
     #expect(!served("plain", picks: picks).contains { $0.category == .thoughtLevel })
     #expect(config.served(by: nil, agentId: "claude-code", record: nil, levels: nil, picks: picks) == config)
+
+    // A session that reported its options on the provider's model shows those.
+    func reported(on model: String, _ options: [ConfigOption]) -> [ConfigOption] {
+      options.served(
+        by: SessionProviderView(providerId: "gateway", model: "sol", protocol: .anthropic), agentId: "claude-code",
+        record: provider, levels: nil, picks: picks,
+        reportedOn: SessionProviderView(providerId: "gateway", model: model))
+    }
+    #expect(reported(on: "sol", config) == config)
+    #expect(reported(on: "sol", []).map(\.stringValue) == ["medium"])
+    // Another model was picked and the host has not answered yet.
+    #expect(reported(on: "plain", config).first { $0.id == "effort" }?.stringValue == "medium")
   }
 }

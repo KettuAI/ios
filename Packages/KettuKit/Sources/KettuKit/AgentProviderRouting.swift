@@ -456,12 +456,18 @@ public enum AgentProviderRouting {
 extension [ConfigOption] {
   /// The options as they show while a custom provider serves the model: the level is the one the
   /// provider's model offers, at the value picked, else the nearest to the one the options hold.
-  /// Without a provider they stay as they are.
+  /// Without a provider they stay as they are, and so do the ones a session reported on it: a
+  /// session takes no other level than its own.
   public func served(
     by view: SessionProviderView?, agentId: String, record: HostModelProvider?, levels: [String: ConfigOption]?,
-    picks: [String: ConfigValue]
+    picks: [String: ConfigValue], reportedOn session: SessionProviderView? = nil
   ) -> [ConfigOption] {
     guard let view else { return self }
+    if let session, session.providerId == view.providerId, session.model == view.model,
+      contains(where: { $0.category == .model || $0.category == .thoughtLevel })
+    {
+      return self
+    }
     let at = firstIndex { $0.category == .thoughtLevel && !$0.isBoolean }
     var picked: String?
     if let id = AgentProviderRouting.effortOptionId(for: agentId), case .string(let value)? = picks[id] {
