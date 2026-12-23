@@ -91532,12 +91532,12 @@
         }
       }
     },
-    "Open a folder on": {
+    "Open a folder…": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开文件夹，位于"
+            "value": "打开文件夹…"
           }
         }
       }
@@ -103884,6 +103884,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "有自己的文件夹和分支"
+          }
+        }
+      }
+    },
+    "Its projects show here once it is connected.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连上以后，这里会列出它的项目。"
           }
         }
       }
