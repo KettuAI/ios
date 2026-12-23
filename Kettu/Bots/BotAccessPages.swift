@@ -477,6 +477,7 @@ struct BotAddPlacesDrawer: View {
   private func row(_ title: Text, note: String, grant: BotGrant, inset: CGFloat) -> some View {
     let already = existing.contains { $0.id == grant.id }
     let on = already || picked.contains { $0.id == grant.id }
+    let whole = if case .computer = grant { true } else { false }
     return Button {
       if let index = picked.firstIndex(where: { $0.id == grant.id }) {
         picked.remove(at: index)
@@ -488,14 +489,18 @@ struct BotAddPlacesDrawer: View {
         mark(grant).frame(width: 22)
         VStack(alignment: .leading, spacing: 0) {
           title.font(Typography.scaled(16, .medium, relativeTo: .callout)).foregroundStyle(Palette.ink)
+          // A path keeps its end on one line; the words under the whole computer may wrap.
           Text(verbatim: note).font(Typography.scaled(12, relativeTo: .caption)).foregroundStyle(Palette.ink3)
-            .truncationMode(.middle)
+            .lineLimit(whole ? 2 : 1)
+            .truncationMode(whole ? .tail : .middle)
         }
         .lineLimit(1)
+        .multilineTextAlignment(.leading)
         Spacer(minLength: 6)
         BotPickMark(on: on)
       }
       .padding(.horizontal, inset)
+      .padding(.vertical, 6)
       .frame(minHeight: 50)
       .opacity(already ? 0.5 : 1)
       .contentShape(Rectangle())
@@ -518,28 +523,50 @@ struct BotAddPlacesDrawer: View {
   // MARK: The bottom
 
   private var bar: some View {
-    HStack(spacing: 10) {
-      Text("New ones get").font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink3)
-        .lineLimit(1)
-        .minimumScaleFactor(0.8)
-      BotAccessSwitch(level: level) { next in
-        level = next
-        picked = picked.map { $0.withLevel(next) }
+    // The words go over the switch where they do not fit beside it, since they say what it is for.
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 10) {
+        newOnesGet
+        levelSwitch
+        Spacer(minLength: 0)
+        addButton
       }
-      Spacer(minLength: 0)
-      Button {
-        add(picked)
-        putAway()
-      } label: {
-        Text(picked.isEmpty ? "Add" : "Add \(picked.count)").monospacedDigit()
+      VStack(alignment: .leading, spacing: 4) {
+        newOnesGet
+        HStack(spacing: 10) {
+          levelSwitch
+          Spacer(minLength: 0)
+          addButton
+        }
       }
-      .buttonStyle(.primary)
-      .disabled(picked.isEmpty)
-      .fixedSize()
     }
     .padding(.horizontal, 16)
     .padding(.vertical, 8)
     .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
+  }
+
+  private var newOnesGet: some View {
+    Text("New ones get").font(Typography.scaled(14, relativeTo: .subheadline)).foregroundStyle(Palette.ink3)
+      .lineLimit(1)
+  }
+
+  private var levelSwitch: some View {
+    BotAccessSwitch(level: level) { next in
+      level = next
+      picked = picked.map { $0.withLevel(next) }
+    }
+  }
+
+  private var addButton: some View {
+    Button {
+      add(picked)
+      putAway()
+    } label: {
+      Text(picked.isEmpty ? "Add" : "Add \(picked.count)").monospacedDigit()
+    }
+    .buttonStyle(.primary)
+    .disabled(picked.isEmpty)
+    .fixedSize()
   }
 
   private func check(_ target: BotHostTarget) {
