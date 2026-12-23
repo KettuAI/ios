@@ -100,15 +100,17 @@ struct FaceView: View {
   let size: CGFloat
   /// Leaves the badge to whoever draws the state beside it.
   var badge = true
+  /// The face's picture for whoever draws it many times and has read it already.
+  var picture: UIImage?
   @Environment(\.faces) private var faces
   @Environment(\.inks) private var inks
 
   var body: some View {
     let face = faces.face(key)
     let shape = face?.shape ?? .tile
-    let side = shape == .figure ? size : (size * 0.74).rounded()
+    let side = Self.side(size, shape)
     ZStack {
-      if let image = faces.image(key, mood, white: inks.isWhite, points: side) {
+      if let image = picture ?? faces.image(key, mood, white: inks.isWhite, points: side) {
         Image(uiImage: image)
           .resizable()
           .interpolation(.high)
@@ -137,6 +139,11 @@ struct FaceView: View {
     .compositingGroup()
     .frame(width: size, height: size)
     .accessibilityHidden(true)
+  }
+
+  /// The side of the picture in a face of `size`.
+  static func side(_ size: CGFloat, _ shape: BotFace.Shape) -> CGFloat {
+    shape == .figure ? size : (size * 0.74).rounded()
   }
 }
 
@@ -182,9 +189,11 @@ struct StateBadge: View {
 /// The running dots holding still, as a widget shows one moment.
 struct StillDots: View {
   var size: CGFloat = 13
+  /// How strong each dot is, row by row.
+  var shades: [Double] = [1, 0.32, 1, 0.32, 1, 0.32, 1, 0.32, 1]
+  /// Weaker dots are darker, as on black, and let nothing under them through.
+  var isSolid = false
   @Environment(\.inks) private var inks
-
-  private static let shades: [Double] = [1, 0.32, 1, 0.32, 1, 0.32, 1, 0.32, 1]
 
   var body: some View {
     let color = inks.running
@@ -195,7 +204,9 @@ struct StillDots: View {
         let rect = CGRect(
           x: CGFloat(index % 3) * step + (step - dot) / 2, y: CGFloat(index / 3) * step + (step - dot) / 2,
           width: dot, height: dot)
-        context.fill(Path(ellipseIn: rect), with: .color(color.opacity(Self.shades[index])))
+        let shade =
+          isSolid ? Color.black.mix(with: color, by: shades[index], in: .device) : color.opacity(shades[index])
+        context.fill(Path(ellipseIn: rect), with: .color(shade))
       }
     }
     .frame(width: size, height: size)

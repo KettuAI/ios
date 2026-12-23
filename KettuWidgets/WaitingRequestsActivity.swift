@@ -30,11 +30,11 @@ struct WaitingRequestsActivity: Widget {
             .padding(.horizontal, IslandRoom.side).padding(.bottom, IslandRoom.bottom)
         }
       } compactLeading: {
-        IslandWho(shown: shown).liveSurface()
+        IslandWho(shown: shown).closedIsland()
       } compactTrailing: {
-        IslandHow(shown: shown, counts: true).liveSurface()
+        IslandHow(shown: shown, counts: true).closedIsland()
       } minimal: {
-        IslandMinimal(shown: shown).liveSurface()
+        IslandMinimal(shown: shown).closedIsland(isShared: true)
       }
       .widgetURL(shown.url)
     }
@@ -85,11 +85,11 @@ struct FollowActivity: Widget {
             .padding(.horizontal, IslandRoom.side).padding(.bottom, IslandRoom.bottom)
         }
       } compactLeading: {
-        FollowWho(what: what, state: state).liveSurface()
+        FollowWho(what: what, state: state).closedIsland()
       } compactTrailing: {
-        FollowHow(state: state, isSession: what.isSession).liveSurface()
+        FollowHow(state: state, isSession: what.isSession).closedIsland()
       } minimal: {
-        FollowMinimal(what: what, state: state).liveSurface()
+        FollowMinimal(what: what, state: state).closedIsland(isShared: true)
       }
       .widgetURL(what.url)
     }
@@ -122,5 +122,13 @@ extension View {
   /// The Lock Screen's cards and the island are dark in both modes.
   fileprivate func liveSurface() -> some View {
     environment(\.faces, .open()).environment(\.colorScheme, .dark)
+  }
+
+  /// The closed island is small and always in sight, so what works in it moves as the user picked. The
+  /// circle left when another app shares the island takes no more than `smooth`, to keep the whole
+  /// activity well under the size the system refuses.
+  fileprivate func closedIsland(isShared: Bool = false) -> some View {
+    let picked = AppGroup.container.flatMap { AppGroupFile.islandMotion(in: $0).read() } ?? .standard
+    return liveSurface().environment(\.islandMotion, isShared && picked == .smoothest ? .smooth : picked)
   }
 }

@@ -43,6 +43,17 @@ node tools/icons/generate.mjs <path to the Kettu checkout>
 
 It writes every symbol at the small, medium and large scales, the names `Image(icon:)` looks them up by, `Kettu/Theme/IconNames.swift`, and the gallery's list of icons, `Kettu/Common/KitGalleryIcons.swift`.
 
+## Moving pictures in the island
+
+The system freezes SwiftUI's animations in a Live Activity, but a timer's text goes on by itself. `Kettu/Surfaces/Cards/Flipbook.swift` uses that: `KettuWidgets/Fonts/KettuBeat.ttf` writes a timer as a square that is there in even seconds and gone in odd ones, and such timers, each begun a little later, are the masks that turn the pages of a Bot's face and of the running dots in the closed island. How many pages a second is the user's choice in Settings › Notifications (`IslandMotion`); the opened island, the Lock Screen, a dimmed screen and Reduce Motion hold still. The font is written by
+
+```sh
+python3 -m venv .venv && .venv/bin/pip install fonttools
+.venv/bin/python tools/island-beat/make-font.py
+```
+
+The system keeps a Live Activity as an archive of its views and ends an activity whose archive is too large: the limit is about 2 MB. Each page costs up to two timers of about 5 KB for every appearance the system draws, so measure after adding pages, or places that move. On a simulator, `-KettuGallery system -KettuLive follow-bot -KettuIslandMotion smoothest` starts the largest one; the archives are in the widget extension's container under `SystemData/com.apple.chrono/activities`, and a refused one is logged by `chronod` as `archiveTooLarge`.
+
 ## Agent marks
 
 `AgentMark` draws each harness's mark as the desktop does, from `Kettu/Theme/AgentMarkArt.swift`: every mark of the desktop's set, in full color and in one color, as layers of SVG path data with their transforms, colors, gradients, strokes, blur and clip, each with the source and license of its artwork. A harness the desktop has no mark for shows its initial on a tile. After the desktop adds or changes a mark, write the file again from a checkout of the public repository with its dependencies installed:
