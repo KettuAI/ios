@@ -297,6 +297,16 @@
         }
       }
     },
+    "%@ is locked. Unlock it at the computer itself.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 已锁屏，请到那台电脑前解锁。"
+          }
+        }
+      }
+    },
     "%@ is not installed": {
       "localizations": {
         "zh-Hans": {
@@ -67508,6 +67518,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "结束时需求的分支没能合并"
+          }
+        }
+      }
+    },
+    "The text you copied is too long to carry over. The limit is a million characters.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制的文字太长，带不过去，最多一百万字。"
           }
         }
       }
