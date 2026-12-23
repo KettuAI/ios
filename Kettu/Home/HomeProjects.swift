@@ -78,14 +78,12 @@ struct HomeProject: Identifiable, Equatable {
 
   /// 当前项目下等待用户响应的请求数量（供折叠后的主机分组头聚合摘要）。
   var waitingCount: Int {
-    guard case .waiting(let waitingNodes) = line else { return 0 }
-    return waitingNodes.reduce(0) { $0 + max(1, $1.requests) }
+    nodes.reduce(0) { $1.needsYou ? $0 + max(1, $1.requests) : $0 }
   }
 
   /// 当前项目下正在运行的会话/任务数量（供折叠后的主机分组头聚合摘要）。
   var runningCount: Int {
-    guard case .running(let runningNodes) = line else { return 0 }
-    return runningNodes.count
+    nodes.contains(where: \.needsYou) ? 0 : treeRunningCount
   }
 
   /// 展开树模式下在 `HomeFolds` 中使用的项目折叠键。
@@ -100,7 +98,7 @@ struct HomeProject: Identifiable, Equatable {
 
   /// 展开树折叠态使用的独立待审批请求计数。
   var treeWaitingCount: Int {
-    nodes.filter(\.needsYou).reduce(0) { $0 + max(1, $1.requests) }
+    waitingCount
   }
 
   /// 展开树折叠态使用的独立运行中会话/任务计数（不受待审批优先级遮蔽）。
@@ -260,7 +258,11 @@ struct HomeProject: Identifiable, Equatable {
 
   var unreadTasks: [TaskSummary] { nodes.compactMap(\.task).filter(\.unread) }
 
-  var hasUnread: Bool { !unreadSessions.isEmpty || !unreadTasks.isEmpty }
+  var hasUnread: Bool {
+    nodes.contains { node in
+      node.unseen || node.children.contains { $0.session?.attention == .unread }
+    }
+  }
 
   /// The session whose panel opens its files, changes and artifacts: the latest that works in the
   /// project's own folder, else the latest.
