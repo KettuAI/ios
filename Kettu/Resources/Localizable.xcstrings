@@ -10250,6 +10250,22 @@
         }
       }
     },
+    "About Bot %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "About %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关于 %@"
+          }
+        }
+      }
+    },
     "About Kettu": {
       "localizations": {
         "zh-Hans": {
@@ -14858,6 +14874,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "第 %lld 次尝试"
+          }
+        }
+      }
+    },
+    "Audio file name": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sound"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "音频"
           }
         }
       }
@@ -30093,7 +30125,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跟随"
+            "value": "关注"
           }
         }
       }
@@ -62477,7 +62509,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "音频"
+            "value": "声音"
           }
         }
       }
@@ -89698,6 +89730,16 @@
         }
       }
     },
+    "Replaced by a new message": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提问已被新消息取代"
+          }
+        }
+      }
+    },
     "Return key": {
       "localizations": {
         "zh-Hans": {
@@ -102236,6 +102278,16 @@
         }
       }
     },
+    "Interrupted: the agent or Kettu stopped before an answer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提问已中断：智能体或服务在回答前停止或重启"
+          }
+        }
+      }
+    },
     "It could not be installed.": {
       "localizations": {
         "zh-Hans": {
@@ -103142,6 +103194,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "你取消了它"
+          }
+        }
+      }
+    },
+    "You cancelled this question": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用户已取消提问"
           }
         }
       }
