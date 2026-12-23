@@ -1040,6 +1040,10 @@ struct SessionScreen: View {
     let side = threadHorizontalInset
     switch item {
     case .work: return EdgeInsets(top: 3, leading: side, bottom: 3, trailing: side)
+    // The user's own bubble gets more room above and below, so a turn reads apart from the last reply
+    // and the bubble does not touch the answer under it.
+    case .user(let entry) where isOwnBubble(entry):
+      return EdgeInsets(top: 14, leading: side, bottom: 12, trailing: side)
     // The parts of a reply read as one: the space between them is the text's own.
     case .replyPart(let part):
       return EdgeInsets(
@@ -1047,6 +1051,11 @@ struct SessionScreen: View {
         trailing: side)
     default: return rowInsets
     }
+  }
+
+  /// A message drawn as the user's own bubble, not a sender's card, an event line or a sub-agent's brief.
+  private func isOwnBubble(_ entry: UserEntry) -> Bool {
+    entry.kettuEvent == nil && entry.from == nil && entry.kettu != true && model.origin != .subagent
   }
 
   private var hasStepSentBack: Bool {
