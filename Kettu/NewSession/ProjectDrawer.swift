@@ -391,17 +391,22 @@ private struct LoadWords: View {
   let load: HostLoad
 
   var body: some View {
-    HStack(spacing: 12) {
-      stat("CPU", LoadText.percent(load.cpu.percent), ink: nil)
-      stat(
-        LocalizedStringResource("Computer memory", defaultValue: "Memory"), LoadText.percent(load.memory.percent),
-        ink: load.memory.level.ink)
+    // One under the other at the largest text sizes.
+    ViewThatFits(in: .horizontal) {
+      HStack(spacing: 12) { stats }
+      VStack(alignment: .leading, spacing: 0) { stats }
     }
     .font(Typography.scaled(12, relativeTo: .caption))
     .monospacedDigit()
     .lineLimit(1)
-    .minimumScaleFactor(0.8)
     .accessibilityElement(children: .combine)
+  }
+
+  @ViewBuilder private var stats: some View {
+    stat("CPU", LoadText.percent(load.cpu.percent), ink: nil)
+    stat(
+      LocalizedStringResource("Computer memory", defaultValue: "Memory"), LoadText.percent(load.memory.percent),
+      ink: load.memory.level.ink)
   }
 
   private func stat(_ name: LocalizedStringResource, _ value: String, ink: Color?) -> some View {

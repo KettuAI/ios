@@ -22,9 +22,8 @@ struct RailSlot<Mark: View>: View {
           Text(verbatim: name).lineLimit(1)
           Text(verbatim: name).lineLimit(2).multilineTextAlignment(.center)
         }
-        .font(Typography.scaled(10, .medium, relativeTo: .caption2))
+        .font(Typography.scaled(10, .medium, relativeTo: .caption2, upTo: 13))
         .foregroundStyle(looked ? Palette.ink : Palette.ink3)
-        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .padding(.horizontal, 1)
       }
     }
