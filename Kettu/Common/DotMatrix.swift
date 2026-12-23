@@ -48,6 +48,13 @@ struct DotMatrix: View {
     }
   }
 
+  /// The nine dots of a chase, row by row, where `rounds` have gone by since it began.
+  static func chase(at rounds: Double) -> [Double] {
+    (0..<9).map { opacity(.chase, x: $0 % 3, y: $0 / 3, at: rounds * chasePeriod) }
+  }
+
+  private static let chasePeriod = 0.96
+
   private enum Keys { case trail, twinkle, swap, edge, mid, fill }
 
   private static let ring = [0, 1, 2, 7, -1, 3, 6, 5, 4]
@@ -60,7 +67,7 @@ struct DotMatrix: View {
     if phase == .chase && ring[index] < 0 { return 0.22 }
     let (period, eased, keys, start): (Double, Bool, Keys, Double) =
       switch phase {
-      case .chase: (0.96, false, .trail, Double(ring[index]) / 8)
+      case .chase: (chasePeriod, false, .trail, Double(ring[index]) / 8)
       case .think: (2, true, .twinkle, (1 - twinkle[index]).truncatingRemainder(dividingBy: 1))
       case .read: (1.5, false, .trail, (Double(y) * 1.2 + Double(x) * 0.3) / 3.6)
       case .search: x == 1 ? (1.6, false, .mid, 0) : (1.6, false, .edge, Double(x) / 4)

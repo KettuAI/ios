@@ -83990,6 +83990,66 @@
         }
       }
     },
+    "Dynamic Island motion": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "灵动岛动画"
+          }
+        }
+      }
+    },
+    "Still while Reduce Motion is on": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开启“减弱动态效果”，保持静止"
+          }
+        }
+      }
+    },
+    "Smoother uses more battery": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "越流畅越费电"
+          }
+        }
+      }
+    },
+    "Still": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "静止"
+          }
+        }
+      }
+    },
+    "Gentle": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "轻缓"
+          }
+        }
+      }
+    },
+    "Smoothest": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最流畅"
+          }
+        }
+      }
+    },
     "Smooth": {
       "localizations": {
         "zh-Hans": {

@@ -643,7 +643,7 @@ struct IslandWho: View {
     {
       FoxMark(size: size)
     } else if let id = shown.shown.sessionId, let bot = faces.index.face(forSession: id) {
-      FaceView(key: bot.key, mood: shown.mood, size: size * 1.5, badge: false).padding(-size * 0.16)
+      IslandFace(key: bot.key, mood: shown.mood, size: size * 1.5).padding(-size * 0.16)
     } else if let agent = shown.shown.facts.agentId {
       AgentIcon(agentId: agent, size: size * 0.9)
     } else {
@@ -670,7 +670,7 @@ struct IslandHow: View {
         }
       case .running:
         if let many = shown.manyRunning {
-          IslandCount(count: many) { StillDots(size: 14) }
+          IslandCount(count: many) { IslandDots(size: 14) }
         } else if let plan = shown.shown.facts.plan {
           IslandCount(text: "\(min(plan.done + 1, plan.total))/\(plan.total)") {
             PlanRing(done: plan.done, total: plan.total)
@@ -678,7 +678,7 @@ struct IslandHow: View {
         } else if counts, let since = shown.shown.facts.turnStartedAt {
           IslandClock(since: since)
         } else {
-          StillDots(size: 14)
+          IslandDots(size: 14)
         }
       case .ended: Image(icon: .check).font(.system(size: 17, weight: .bold)).foregroundStyle(inks.done)
       case .error: Image(icon: .alert).font(.system(size: 16, weight: .semibold)).foregroundStyle(inks.danger)
@@ -745,7 +745,7 @@ private struct IslandClock: View {
 
   var body: some View {
     IslandWidth { isNarrow in
-      if isNarrow { StillDots(size: 14) } else { LiveClock(since: since).foregroundStyle(inks.hot) }
+      if isNarrow { IslandDots(size: 14) } else { LiveClock(since: since).foregroundStyle(inks.hot) }
     }
   }
 }
@@ -803,7 +803,7 @@ struct IslandMinimal: View {
     } else if shown.effectiveKind == .limit {
       ShareRing(share: 1, color: Palette.limitBad, size: 20, width: 2.6)
     } else if shown.manyRunning != nil {
-      StillDots(size: 16)
+      IslandDots(size: 16)
     } else if shown.effectiveKind == .running, let plan = shown.shown.facts.plan {
       PlanRing(done: plan.done, total: plan.total, size: 20)
     } else {
@@ -1140,7 +1140,7 @@ struct FollowWho: View {
   var body: some View {
     switch what.subject {
     case .bot(let hostId, let botId):
-      FaceView(key: BotCard.key(hostId: hostId, botId: botId), mood: state.mood, size: size * 1.5, badge: false)
+      IslandFace(key: BotCard.key(hostId: hostId, botId: botId), mood: state.mood, size: size * 1.5)
         .padding(-size * 0.16)
     case .project: CardFolder(size: size, repo: what.isRepo == true)
     case .session, .task:
@@ -1174,11 +1174,11 @@ struct FollowHow: View {
         } else if let done = state.done, let total = state.total, total > 0 {
           IslandCount(text: "\(min(done + 1, total))/\(total)") { PlanRing(done: done, total: total) }
         } else if state.count > 1 {
-          IslandCount(count: state.count) { StillDots(size: 14) }
+          IslandCount(count: state.count) { IslandDots(size: 14) }
         } else if isSession, let since = state.since {
           IslandClock(since: since)
         } else {
-          StillDots(size: 14)
+          IslandDots(size: 14)
         }
       case .done: Image(icon: .check).font(.system(size: 17, weight: .bold)).foregroundStyle(inks.done)
       case .failed: Image(icon: .alert).font(.system(size: 16, weight: .semibold)).foregroundStyle(inks.danger)
@@ -1206,7 +1206,7 @@ struct FollowMinimal: View {
       } else if let done = state.done, let total = state.total, total > 0 {
         PlanRing(done: done, total: total, size: 20)
       } else {
-        StillDots(size: 16)
+        IslandDots(size: 16)
       }
     } else if state.phase == .needsYou {
       WaitMark()
