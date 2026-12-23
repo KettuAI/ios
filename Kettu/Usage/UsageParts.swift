@@ -67,6 +67,15 @@ extension Text {
   }
 }
 
+extension View {
+  /// Asks a `ViewThatFits` for `width` points at the default text size, more at a larger one, and
+  /// takes what there is. A narrow window or large text then goes on to the next layout.
+  func usageRoom(_ width: CGFloat) -> some View {
+    let grown = Typography.scale(.systemFont(ofSize: 100), like: .footnote).pointSize / 100
+    return frame(minWidth: 0, idealWidth: width * grown, maxWidth: .infinity)
+  }
+}
+
 /// Values as small bars on one line, the last in blue while it is still under way.
 struct UsageSpark: View {
   let values: [Double]

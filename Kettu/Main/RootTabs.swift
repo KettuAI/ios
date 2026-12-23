@@ -140,7 +140,10 @@ struct SideTabs: View {
   private func tab(_ section: AppSection, @ViewBuilder label: () -> some View) -> some View {
     let isChosen = app.section == section
     return Button {
-      withAnimation(.snappy(duration: 0.26)) { app.section = section }
+      withAnimation(.snappy(duration: 0.26)) {
+        app.section = section
+        app.youInList = false
+      }
     } label: {
       label()
         .frame(width: Self.width, height: Self.width)
