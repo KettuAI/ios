@@ -105694,12 +105694,12 @@
         }
       }
     },
-    "Count it on Home and in Plan quota": {
+    "Count it in Plan quota": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "计入首页和套餐额度里的圆环"
+            "value": "计入套餐额度里的圆环"
           }
         }
       }
