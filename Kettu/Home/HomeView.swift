@@ -190,7 +190,7 @@ struct HomeView: View {
     let shownBots = content.bots
     if !shownBots.isEmpty || (app.homeOnly == .all && !online.isEmpty) {
       Section {
-        if shownBots.isEmpty, let host = online.first { HomeFirstBotRow(host: host) }
+        if shownBots.isEmpty, let host = online.first { HomeFirstBotRow(host: host).plainRow() }
         bots(shownBots, among: shownBots)
       } header: {
         header {
@@ -204,7 +204,7 @@ struct HomeView: View {
     if !content.projects.isEmpty || app.homeOnly == .all {
       Section {
         projects(content.projects, open: open, across: hosts.count > 1)
-        if content.projects.isEmpty, let host = online.first { HomeFirstProjectRow(host: host) }
+        if content.projects.isEmpty, let host = online.first { HomeFirstProjectRow(host: host).plainRow() }
       } header: {
         header {
           HomePartHeader(title: Text("Projects"), hosts: online) { host in
