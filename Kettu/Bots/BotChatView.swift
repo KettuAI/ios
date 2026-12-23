@@ -1136,6 +1136,7 @@ struct BotChatView: View {
     } row: {
       EmptyView()
     }
+    .typing(connected ? $firstFocused : nil)
   }
 
   private func firstModeItems(for bot: BotView, header: BotChatHeaderContext) -> [PopItem] {
