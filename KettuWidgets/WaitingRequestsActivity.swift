@@ -34,7 +34,7 @@ struct WaitingRequestsActivity: Widget {
       } compactTrailing: {
         IslandHow(shown: shown, counts: true).closedIsland()
       } minimal: {
-        IslandMinimal(shown: shown).closedIsland(isShared: true)
+        IslandMinimal(shown: shown).closedIsland()
       }
       .widgetURL(shown.url)
     }
@@ -89,7 +89,7 @@ struct FollowActivity: Widget {
       } compactTrailing: {
         FollowHow(state: state, isSession: what.isSession).closedIsland()
       } minimal: {
-        FollowMinimal(what: what, state: state).closedIsland(isShared: true)
+        FollowMinimal(what: what, state: state).closedIsland()
       }
       .widgetURL(what.url)
     }
@@ -124,11 +124,9 @@ extension View {
     environment(\.faces, .open()).environment(\.colorScheme, .dark)
   }
 
-  /// The closed island is small and always in sight, so what works in it moves as the user picked. The
-  /// circle left when another app shares the island takes no more than `smooth`, to keep the whole
-  /// activity well under the size the system refuses.
-  fileprivate func closedIsland(isShared: Bool = false) -> some View {
-    let picked = AppGroup.container.flatMap { AppGroupFile.islandMotion(in: $0).read() } ?? .standard
-    return liveSurface().environment(\.islandMotion, isShared && picked == .smoothest ? .smooth : picked)
+  /// The closed island is small and always in sight, so what works in it moves as the user picked.
+  fileprivate func closedIsland() -> some View {
+    liveSurface().environment(
+      \.islandMotion, AppGroup.container.flatMap { AppGroupFile.islandMotion(in: $0).read() } ?? .standard)
   }
 }

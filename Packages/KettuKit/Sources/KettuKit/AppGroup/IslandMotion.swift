@@ -6,7 +6,8 @@ import Foundation
 public enum IslandMotion: String, Codable, CaseIterable, Hashable, Sendable {
   case still, gentle, balanced, smooth, smoothest
 
-  public static let standard = IslandMotion.balanced
+  /// What everyone starts with: the best it can look. Who minds the battery turns it down.
+  public static let standard = IslandMotion.smoothest
 
   /// The seconds one round of pictures takes, which the font that turns the pages sets.
   public static let round = 2
