@@ -2,9 +2,10 @@ import KettuKit
 import SwiftUI
 
 /// Everything the statistics draw for the filters, worked out once when an answer or a filter
-/// changes, so no view adds anything up.
-struct UsageBoard {
-  struct Figure {
+/// changes, so no view adds anything up. Equal boards draw the same, so the model publishing one
+/// again leaves the charts alone.
+struct UsageBoard: Equatable {
+  struct Figure: Equatable {
     var value: Double?
     /// Against the same number of days before, 0.42 for 42% more; nil when there is nothing to
     /// compare with.
@@ -13,7 +14,7 @@ struct UsageBoard {
     var spark: [SparkBar]
   }
 
-  struct Trend {
+  struct Trend: Equatable {
     struct Bar: Hashable {
       var from: Double
       var to: Double
@@ -40,7 +41,7 @@ struct UsageBoard {
     var usual: [[Double]]?
   }
 
-  struct Row: Identifiable {
+  struct Row: Equatable, Identifiable {
     var id: String
     /// Nil for no project or an unknown model.
     var name: String?
@@ -54,7 +55,12 @@ struct UsageBoard {
     var on = false
   }
 
-  struct Activity {
+  struct Activity: Equatable {
+    struct Weekday: Equatable {
+      var index: Int
+      var share: Double
+    }
+
     /// Whole weeks, the last one this week's.
     var days: [Double]
     var tokens: [Int]
@@ -62,16 +68,21 @@ struct UsageBoard {
     var inside: ClosedRange<Double>?
     var active: Int
     var average: Double
-    var weekday: (index: Int, share: Double)?
+    var weekday: Weekday?
     var streaks: Streaks
   }
 
-  struct Hours {
+  struct Hours: Equatable {
+    struct Busiest: Equatable {
+      var from: Int
+      var share: Double
+    }
+
     var values: [Double]
     var peak: Int
     var quietest: Int
     /// The nine hours in a row that hold the most; nil for a single day.
-    var busiest: (from: Int, share: Double)?
+    var busiest: Busiest?
   }
 
   static let activityDays = 365
@@ -232,7 +243,8 @@ struct UsageBoard {
     if let peak = clock.indices.max(by: { clock[$0] < clock[$1] }), clock[peak] > 0 {
       let lowest = clock.indices.filter { clock[$0] > 0 }.min { clock[$0] < clock[$1] } ?? peak
       hours = Hours(
-        values: clock, peak: peak, quietest: lowest, busiest: hourly ? nil : UsageCalendar.busiestHours(clock))
+        values: clock, peak: peak, quietest: lowest,
+        busiest: hourly ? nil : UsageCalendar.busiestHours(clock).map { Hours.Busiest(from: $0.from, share: $0.share) })
     } else {
       hours = nil
     }
@@ -311,7 +323,9 @@ struct UsageBoard {
       inside: whole
         ? nil : calendar.day(of: page.range.from)...max(calendar.day(of: page.range.from), page.range.to - 1),
       active: used.count, average: Double(used.reduce(0) { $0 + $1.total }) / Double(max(1, used.count)),
-      weekday: calendar.busiestWeekday(shown, range: year).map { ($0.weekday, $0.share) },
+      weekday: calendar.busiestWeekday(shown, range: year).map {
+        Activity.Weekday(index: $0.weekday, share: $0.share)
+      },
       streaks: calendar.streaks(shown, range: year, today: page.today))
   }
 }
@@ -325,7 +339,7 @@ struct SparkBar: Hashable {
 }
 
 /// The statistics tile: today and the last 30 days of every agent, whatever the filters.
-struct UsageTile {
+struct UsageTile: Equatable {
   var today: Int
   var month: Int
   var cost: Double?

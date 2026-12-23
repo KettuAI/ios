@@ -91,6 +91,9 @@ final class UsagePageModel {
   /// The answers `board` was made of, added up, for the export.
   @ObservationIgnored private(set) var page: UsagePage?
   private(set) var status: UsageStatus?
+  /// The first read of the agents' logs is under way. Kept apart from `status`, whose progress
+  /// moves on with every step of a scan, so only the progress bar follows that.
+  private(set) var importing = false
   private(set) var loading = false
   private(set) var syncing = false
   private(set) var error: String?
@@ -133,11 +136,6 @@ final class UsagePageModel {
   var busy: Bool { readingLimits || syncing }
   /// The figures still answer the filters of a moment ago.
   var behind: Bool { board.map { $0.ask != ask } ?? false }
-  /// The first read of the agents' logs is under way.
-  var importing: ScanProgress? {
-    guard let status, let progress = status.scanning, status.logs.allSatisfy({ $0.syncedAt == nil }) else { return nil }
-    return progress
-  }
 
   // MARK: Filters
 
@@ -246,7 +244,8 @@ final class UsagePageModel {
       case "usage.status":
         statuses[host.id] = try? (event["status"] ?? .null).decode()
         keep(host)
-        show()
+        // A step of a scan changes no figure; `usage.changed` tells when one did.
+        showStatus()
       case "usage.externalQuotasChanged": await QuotaSources.shared.read([host])
       default: break
       }
@@ -384,7 +383,6 @@ final class UsagePageModel {
       guard !Task.isCancelled else { return }
       readers[host.id] = nil
       loading = !readers.isEmpty
-      show()
       catchUp()
     }
   }
@@ -559,11 +557,23 @@ final class UsagePageModel {
     error =
       !live.isEmpty && live.allSatisfy { failures[$0.id] != nil }
       ? live.compactMap { failures[$0.id] }.first : nil
+    showStatus()
     draw()
   }
 
+  private var slots: [UsageHostSlot] {
+    hosts.map { UsageHostSlot(id: $0.id, isConnected: $0.state.isConnected) }
+  }
+
+  /// What the computers say of the logs they read, without working the figures out again.
+  private func showStatus() {
+    let next = UsagePageMerge.merge(hosts: slots, pages: [:], statuses: statuses, latest: nil).status
+    status = next
+    importing = next.map { $0.scanning != nil && $0.logs.allSatisfy { $0.syncedAt == nil } } ?? false
+  }
+
   private func draw() {
-    let slots = hosts.map { UsageHostSlot(id: $0.id, isConnected: $0.state.isConnected) }
+    let slots = slots
     let ask = ask
     let current = readings.filter { $0.value.ask == ask }
     // A change waits for every computer that answers in time, so the sums do not climb in steps.
@@ -576,7 +586,6 @@ final class UsagePageModel {
       return UsagePageMerge.merge(hosts: slots, pages: pages, statuses: statuses, latest: latest)
     }
     let all = merge { $1.base }
-    status = all.status
     if used != all.used, !current.isEmpty { used = all.used }
     guard board == nil || board?.ask == ask || !waiting else { return }
     let names = UsageNames(hosts: hosts)

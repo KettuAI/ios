@@ -2,18 +2,21 @@ import KettuKit
 import SwiftUI
 
 /// The statistics under the range bar: the four figures, the trend, the breakdown, the activity
-/// and the hours of the day.
-struct StatsView: View {
+/// and the hours of the day. The page around it is drawn again with every plan limit read, so it is
+/// compared by its model and computers and follows only what it reads of them.
+struct StatsView: View, Equatable {
   let model: UsagePageModel
   let hosts: [HostModel]
   @Environment(AppModel.self) private var app
 
+  static func == (a: StatsView, b: StatsView) -> Bool {
+    a.model === b.model && a.hosts.elementsEqual(b.hosts, by: ===)
+  }
+
   var body: some View {
     LazyVStack(alignment: .leading, spacing: 0) {
-      if let progress = model.importing {
-        UsageImporting(progress: progress, logs: model.status?.logs ?? [], names: UsageNames(hosts: hosts))
-      }
-      if let board = model.board, !(model.importing != nil && board.empty) {
+      if model.importing { UsageImportProgress(model: model, hosts: hosts) }
+      if let board = model.board, !(model.importing && board.empty) {
         if board.empty {
           empty(board)
         } else {
@@ -620,6 +623,18 @@ struct UsageMixBar: View {
 }
 
 // MARK: While it reads
+
+/// Follows the progress of the first read on its own, so the charts below do not.
+private struct UsageImportProgress: View {
+  let model: UsagePageModel
+  let hosts: [HostModel]
+
+  var body: some View {
+    if let status = model.status, let progress = status.scanning {
+      UsageImporting(progress: progress, logs: status.logs, names: UsageNames(hosts: hosts))
+    }
+  }
+}
 
 /// The first read of the agents' logs: how far it has come, and from when each agent's go back.
 struct UsageImporting: View {
