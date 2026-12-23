@@ -171,6 +171,8 @@ enum OpenRequest: Identifiable, Hashable {
 extension EnvironmentValues {
   /// The request cards in the thread leave their answers to the dock.
   @Entry var answersInDock = false
+  /// The requests a Bot's chat keeps to one line while the dock asks them, by their entry's id.
+  @Entry var dockedAsks: [String: OpenRequest] = [:]
   /// Optional override answerer used by `bot_work` sessions for direct approval with legacy `restricted` fallback.
   @Entry var requestAnswerer: RequestAnswerer? = nil
 }

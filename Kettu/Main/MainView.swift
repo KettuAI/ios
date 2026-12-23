@@ -130,6 +130,14 @@ enum AppRoute: Hashable {
   case you(YouPage)
   case language
 
+  /// A page a row of You opens.
+  var isUnderYou: Bool {
+    switch self {
+    case .you, .language, .phoneReport: true
+    default: false
+    }
+  }
+
   /// 转换为供 KettuKit 导航规划器检查的抽象路由节点。
   var externalRoute: ExternalNavRoute {
     switch self {
@@ -214,7 +222,7 @@ struct MainView: View {
         OrientationLock.refreshSupportedOrientations()
       } else {
         hasSyncedSizeClass = true
-        if app.regular != isRegular { app.regular = isRegular }
+        app.adaptNavigation(toRegular: isRegular)
         if !isRegular { app.adaptSplitSelection(enabled: false) }
       }
     }

@@ -7,12 +7,21 @@ struct ConversationItemView: View, Equatable {
   /// The last item of a thread whose turn still runs.
   var latest = false
   @Environment(AppModel.self) private var app
+  @Environment(\.dockedAsks) private var dockedAsks
 
   static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.item == rhs.item && lhs.model === rhs.model && lhs.latest == rhs.latest
   }
 
   var body: some View {
+    if let request = dockedAsks[item.id] {
+      DockedAskLine(request: request, model: model) { drawn }
+    } else {
+      drawn
+    }
+  }
+
+  @ViewBuilder private var drawn: some View {
     switch item {
     case .user(let entry):
       if let event = entry.kettuEvent, event.isKettuDivider {

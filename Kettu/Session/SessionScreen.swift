@@ -725,6 +725,7 @@ struct SessionScreen: View {
         hasSideChat: thread.session.sideChat != nil,
         replyRuns: replyRuns,
         answersInDock: docks(thread.session),
+        dockedAsks: dockedAsks(thread.session),
         userBubbleLeadingInset: userBubbleLeadingInset,
         userBubbleAvailableWidth: userBubbleAvailableWidth,
         topMargin: topMargin,
@@ -914,6 +915,25 @@ struct SessionScreen: View {
     return true
   }
 
+  /// What the dock of a Bot's chat asks at the moment, by entry. Its cards come back when the dock
+  /// gives way to the composer or to the bar of a computer that is away.
+  private func dockedAsks(_ session: SessionView) -> [String: OpenRequest] {
+    guard session.origin == .botMain, docks(session), !model.replyingInstead, session.heldOutside != true,
+      model.host.state.isConnected || model.host.signal != .offline
+    else { return [:] }
+    if model.dockRequest == nil {
+      return waitingDecision.map { [$0.id: .decision($0)] } ?? [:]
+    }
+    let docked = Set(model.dockRequests.map(\.id))
+    var asks: [String: OpenRequest] = [:]
+    for entry in model.entries {
+      for request in OpenRequest.waiting(in: [entry], cards: suggestions) where docked.contains(request.id) {
+        asks[entry.id] = request
+      }
+    }
+    return asks
+  }
+
   private func dock(
     _ request: OpenRequest, answerer: RequestAnswerer? = nil, allowReplyInstead: Bool = true
   ) -> some View {
@@ -927,6 +947,7 @@ struct SessionScreen: View {
       replyInstead: (allowReplyInstead && replyAnswers(request))
         ? { withAnimation(.easeOut(duration: 0.22)) { model.replyingInstead = true } } : nil,
       connected: (answerer ?? model.answerer).host.state.isConnected,
+      whole: model.origin == .botMain,
       own: { ownDock($0, answerer: answerer) }
     )
     .id(request.id)
@@ -2509,6 +2530,7 @@ private struct SessionListStyleModifier: ViewModifier {
   let hasSideChat: Bool
   let replyRuns: ReplyRuns?
   let answersInDock: Bool
+  let dockedAsks: [String: OpenRequest]
   let userBubbleLeadingInset: CGFloat
   let userBubbleAvailableWidth: CGFloat
   let topMargin: CGFloat
@@ -2533,6 +2555,7 @@ private struct SessionListStyleModifier: ViewModifier {
           : nil
       )
       .environment(\.answersInDock, answersInDock)
+      .environment(\.dockedAsks, dockedAsks)
       .environment(\.sessionUserBubbleLeadingInset, userBubbleLeadingInset)
       .environment(\.sessionUserBubbleAvailableWidth, userBubbleAvailableWidth)
       .buttonStyle(.borderless)

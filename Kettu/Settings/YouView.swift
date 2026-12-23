@@ -40,8 +40,6 @@ struct YouView: View {
   /// What this device keeps that its computers hold too, once measured.
   @State private var stored: Int64?
   @State private var themes = ThemeStore.shared
-  /// The page shown beside this one, which stays marked.
-  @State private var opened: AppRoute?
 
   var body: some View {
     let account = app.account.account
@@ -172,20 +170,20 @@ struct YouView: View {
 
   private func open(_ route: AppRoute) {
     if let onOpenRoute {
-      opened = route
       onOpenRoute(route)
     } else {
       app.open(route)
     }
   }
 
-  /// Beside its page a row is a plain button that stays marked, since nothing is pushed over it.
+  /// Beside its page a row is a plain button, marked while its page shows, since nothing is pushed
+  /// over it.
   @ViewBuilder private func row(_ route: AppRoute, _ title: Text, _ icon: ImageResource, _ value: Text? = nil)
     -> some View
   {
     let content = SetRow(title, lead: .icon(icon), value: value)
     if onOpenRoute != nil {
-      let on = opened == route
+      let on = app.selection == nil && app.paths[.home]?.first == route
       Button {
         open(route)
       } label: {
