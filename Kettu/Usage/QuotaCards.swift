@@ -207,7 +207,7 @@ extension PlanCard.Failure {
 // MARK: Other sources
 
 /// The plan windows and balances the computers read outside their agents, and which of them count
-/// in the main ring, a choice of this device.
+/// in Plan quota's rings, a choice of this device.
 @Observable
 final class QuotaSources {
   static let shared = QuotaSources()
@@ -215,7 +215,6 @@ final class QuotaSources {
 
   private(set) var byHost: [String: ExternalQuotas] = [:]
   private(set) var ring: Set<String>
-  @ObservationIgnored private var asked: Set<String> = []
 
   private init() {
     ring = Set(UserDefaults.standard.stringArray(forKey: Self.ringKey) ?? [])
@@ -240,24 +239,6 @@ final class QuotaSources {
   func setRing(_ key: String, _ on: Bool) {
     if on { ring.insert(key) } else { ring.remove(key) }
     UserDefaults.standard.set(ring.sorted(), forKey: Self.ringKey)
-  }
-
-  /// The windows that count in the main ring beside the agents' own.
-  func ringLimits(_ hosts: [HostModel]) -> [PlanLimit] {
-    guard !ring.isEmpty else { return [] }
-    return hosts.flatMap { host in
-      (byHost[host.id]?.cards ?? []).filter { ring.contains(Self.key(host.id, $0.sourceKey)) }.flatMap(\.limits)
-    }
-  }
-
-  /// Reads the computers' sources once, for a ring that counts one before Usage was opened.
-  func readForRing(_ hosts: [HostModel]) async {
-    guard !ring.isEmpty else { return }
-    let due = hosts.filter { host in
-      host.state.isConnected && !asked.contains(host.id) && ring.contains { $0.hasPrefix(host.id + "\n") }
-    }
-    asked.formUnion(due.map(\.id))
-    await read(due)
   }
 }
 
