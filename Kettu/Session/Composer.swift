@@ -97,7 +97,7 @@ struct ComposerArea: View {
   /// The options the controls show: the picked agent's as they will start, or the session's.
   private var options: [ConfigOption] {
     guard let picked = model.switchingTo, picked != session.agentId else { return model.config }
-    return model.host.agentOptions.first { $0.agentId == picked }?.startConfig(picks: model.switchOptions) ?? []
+    return model.host.startOptions(of: picked, picks: model.switchOptions, provider: activeProvider)
   }
 
   private func setOption(_ id: String, _ value: ConfigValue) {

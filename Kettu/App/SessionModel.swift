@@ -356,37 +356,8 @@ final class SessionModel {
         return copy
       }
     }
-    if let activeProvider = effectiveProvider, let currentAgentId = session?.agentId ?? agentId {
-      let providerRecord = host.provider(id: activeProvider.providerId)
-      let knownLevels = host.agentOptions.first { $0.agentId == currentAgentId }?.levels
-      let currentEffort = shown.first { $0.category == .thoughtLevel && !$0.isBoolean }
-      let effortId = AgentProviderRouting.effortOptionId(for: currentAgentId)
-      let pickedEffort: String? = effortId.flatMap { id in
-        if case .string(let value) = pendingOptions[id] { value } else { nil }
-      }
-      let resolvedEffort = AgentProviderRouting.resolveEffortOption(
-        agentId: currentAgentId,
-        providerView: activeProvider,
-        providerRecord: providerRecord,
-        knownLevels: knownLevels,
-        fallbackOption: currentEffort,
-        pickedValue: pickedEffort
-      )
-      if let resolvedEffort {
-        if let idx = shown.firstIndex(where: { $0.category == .thoughtLevel && !$0.isBoolean }) {
-          shown[idx] = resolvedEffort
-        } else {
-          let insertAt = (shown.firstIndex(where: { $0.category == .model }).map { $0 + 1 }) ?? shown.count
-          shown.insert(resolvedEffort, at: insertAt)
-        }
-      } else {
-        let modelMeta = providerRecord?.models.first { $0.id == activeProvider.model }
-        if modelMeta?.reasoning == false {
-          shown.removeAll { $0.category == .thoughtLevel && !$0.isBoolean }
-        }
-      }
-    }
-    return shown
+    guard let currentAgentId = session?.agentId ?? agentId else { return shown }
+    return host.served(shown, by: effectiveProvider, agentId: currentAgentId, picks: pendingOptions)
   }
 
   /// The host's summary of this session changed.
