@@ -93,6 +93,16 @@ actor TestHost {
   /// Optional custom responder for request methods not built into `TestHost`.
   var customAnswer:
     (@Sendable (_ method: String, _ params: JSONValue, _ connection: Int) -> Result<JSONValue, HostRequestError>?)?
+  /// Answers sent as the text given, for what no `JSONValue` can hold, such as half an emoji.
+  enum RawAnswer: Sendable {
+    /// A `response` in one message, its result this text.
+    case inline(String)
+    /// A `response.stream` of these bytes, with the encoding its header names.
+    case encoded(Data, String)
+    /// A `response.stream` in parts of these bytes, each a message of its own.
+    case streamed([Data], deflated: Bool = false)
+  }
+  var rawAnswer: (@Sendable (_ method: String) -> RawAnswer?)?
   /// The next welcome is not sent, and its connection ends, as when it was lost on the way.
   private var losingWelcome = false
 
@@ -246,6 +256,8 @@ actor TestHost {
   ) {
     customAnswer = handler
   }
+
+  func answerRaw(_ handler: (@Sendable (_ method: String) -> RawAnswer?)?) { rawAnswer = handler }
 
   func close(_ reason: ClosingReason) throws {
     try send(["type": "closing", "reason": .string(reason.rawValue)])
@@ -577,6 +589,9 @@ actor TestHost {
   private func answer(_ value: JSONValue, on transport: MemoryTransport) throws {
     let id = value["id"] ?? .null
     let params = value["params"] ?? .null
+    if let method = value["method"]?.stringValue, let raw = rawAnswer?(method) {
+      return try answer(raw, to: id, on: transport)
+    }
     switch value["method"]?.stringValue {
     case "echo": try send(["type": "response", "id": id, "result": params], on: transport)
     case "notifications.get", "notifications.set":
@@ -705,6 +720,36 @@ actor TestHost {
         }
       }
       break
+    }
+  }
+
+  private func answer(_ raw: RawAnswer, to id: JSONValue, on transport: MemoryTransport) throws {
+    switch raw {
+    case .inline(let result):
+      let json = Data(#"{"type":"response","id":\#(id.intValue ?? 0),"result":\#(result)}"#.utf8)
+      let connection = ObjectIdentifier(transport)
+      for frame in try channels[connection]!.seal(NoiseChannel.jsonKind, json) { try transport.send(frame) }
+      // As `record` counts it, so a resumed session does not get it again.
+      if let device = peers[connection]?.device { sessions[device]?.written += 1 }
+    case .encoded(let data, let encoding):
+      let stream = takeStream()
+      try send(
+        [
+          "type": "response.stream", "id": id, "stream": .int(Int(stream)), "size": .int(data.count),
+          "encoding": .string(encoding),
+        ], on: transport)
+      try sendStream(stream, data, on: transport)
+    case .streamed(let parts, let deflated):
+      let stream = takeStream()
+      let sent = deflated ? [try RawDeflate.deflate(parts.reduce(Data(), +))] : parts
+      var header: JSONObject = [
+        "type": "response.stream", "id": id, "stream": .int(Int(stream)),
+        "size": .int(sent.reduce(0) { $0 + $1.count }),
+      ]
+      if deflated { header["encoding"] = "deflate" }
+      try send(.object(header), on: transport)
+      for part in sent { try sendBytes(stream, part, on: transport) }
+      try send(["type": "stream.end", "stream": .int(Int(stream))], on: transport)
     }
   }
 

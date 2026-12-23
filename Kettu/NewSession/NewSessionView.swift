@@ -177,7 +177,9 @@ struct NewSessionView: View {
   }
 
   /// The chosen computer has no agent to start with, so the install guide shows.
-  private var noAgent: Bool { host?.loaded == true && agents.isEmpty }
+  private var noAgent: Bool { host?.known.contains(.agents) == true && agents.isEmpty && !agentsMissing }
+  /// Its agents could not be read, so whether it has one is not known.
+  private var agentsMissing: Bool { agents.isEmpty && host?.gaps[.agents] != nil }
 
   // MARK: Slash commands & @ Mentions
 
@@ -316,7 +318,7 @@ struct NewSessionView: View {
         TaskSteps(
           entry: workflow.entry, workflow: workflow.workflow, host: host, taskPins: taskPins, first: firstPick,
           notes: taskNotes, choose: { picking = $0 })
-      } else if isEmpty || wide || host == nil || noAgent {
+      } else if isEmpty || wide || host == nil || noAgent || agentsMissing {
         // A wide page keeps the greeting's room, so the composer stays where it is.
         Group {
           NewSessionHero()
@@ -333,6 +335,8 @@ struct NewSessionView: View {
         .accessibilityHidden(!isEmpty)
         if host == nil {
           AwayComputers(hosts: place.map { hosts.isEmpty ? paired : [$0] } ?? [])
+        } else if agentsMissing, let notice = host.flatMap({ ListGapNotice($0, of: [.agents]) }) {
+          notice
         } else if let host, noAgent {
           AgentGuide(host: host) { app.open($0) }
         } else {
