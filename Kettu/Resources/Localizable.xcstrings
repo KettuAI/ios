@@ -14054,6 +14054,16 @@
         }
       }
     },
+    "Archive %lld finished": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档做完的 %lld 段"
+          }
+        }
+      }
+    },
     "Archive all": {
       "localizations": {
         "zh-Hans": {
@@ -40402,6 +40412,16 @@
         }
       }
     },
+    "Move all back to Bot private": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部收回 Bot 私有"
+          }
+        }
+      }
+    },
     "Move computer": {
       "localizations": {
         "zh-Hans": {
@@ -40538,6 +40558,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "移动了"
+          }
+        }
+      }
+    },
+    "Moved %lld sessions back to Bot private": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Moved %lld session back to Bot private"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Moved %lld sessions back to Bot private"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已把 %lld 段会话收回 Bot 私有"
           }
         }
       }

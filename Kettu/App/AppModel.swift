@@ -798,11 +798,12 @@ final class AppModel {
 
   func host(_ id: String) -> HostModel? { hosts.first { $0.info.id == id } }
 
-  /// Bot IDs across all paired hosts whose project work sessions are hidden from project lists.
-  var hiddenProjectBotIds: Set<String> {
+  /// The Bots of all paired computers whose work sessions show in projects unless a session says
+  /// otherwise.
+  var shownProjectBotIds: Set<String> {
     var ids: Set<String> = []
     for host in hosts {
-      for bot in host.bots where !bot.showsWorkInProjects {
+      for bot in host.bots where bot.showsWorkInProjects {
         ids.insert(bot.id)
       }
     }

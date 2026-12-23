@@ -552,7 +552,7 @@ enum HomeViewMenu {
   /// Every project's and computer's fold, by key.
   @MainActor private static func keys(_ app: AppModel) -> [String] {
     let hosts = app.hostFilter.flatMap(app.host).map { [$0] } ?? app.hosts
-    return HomeProject.rows(hosts, hiddenBotIds: app.hiddenProjectBotIds).filter { !$0.nodes.isEmpty }.map(\.foldKey)
+    return HomeProject.rows(hosts, shownBotIds: app.shownProjectBotIds).filter { !$0.nodes.isEmpty }.map(\.foldKey)
   }
 
   @MainActor private static func allFolded(_ app: AppModel) -> Bool {
