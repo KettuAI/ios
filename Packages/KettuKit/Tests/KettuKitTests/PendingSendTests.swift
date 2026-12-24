@@ -186,4 +186,112 @@ private let refused = HostRequestError(code: "invalid_params", message: "No")
     try await send(once, host)
     #expect(host.state.withLock { $0.ran.count } == 2)
   }
+
+  @Test func workHandedOverAgainAfterALostAnswerGetsTheFirstWorktree() async throws {
+    let host = StartingHost()
+    let once = SendOnce(wait: { _ in })
+    let client = HostClient(channel: host)
+    func start(_ text: String = "Continue") async throws -> SessionSummary {
+      try await once.startSession(
+        from: "s1", on: "h1", agentId: "codex", projectPath: "/repo", prompt: [.text(text)],
+        worktree: NewWorktree(base: "HEAD", branch: nil), client: client)
+    }
+    host.state.withLock { $0.lost = 2 }
+    for _ in 0..<2 {
+      await #expect(throws: HostRequestError.self) { try await start() }
+      // Whatever the host was asked meanwhile has been answered.
+      for _ in 0..<100 { await Task.yield() }
+    }
+    let first = try await start()
+    #expect(first.id == "made-1")
+    #expect(host.state.withLock { $0.worktrees } == 1)
+    // Other work, or the same once the first was answered, is a start of its own.
+    #expect(try await start("Something else").id == "made-2")
+    #expect(try await start().id == "made-3")
+  }
+
+  @Test func aNewSessionPressedAgainAfterALostAnswerIsTheFirstOne() async throws {
+    let host = StartingHost()
+    let once = SendOnce(wait: { _ in })
+    let client = HostClient(channel: host)
+    func press(_ start: SessionStart) async throws -> String {
+      try await once.startSession(start, on: "h1", client: client).id
+    }
+    let picks = SessionStart.Picks(options: ["model": .string("large")])
+    let first = SessionStart(
+      agentId: "codex", projectPath: "/repo", prompt: [.text("Fix the test")],
+      options: ["model": .string("large"), "mode": .string("ask")], preparedId: "p1",
+      worktree: NewWorktree(base: "main", branch: nil), provider: .official, picks: picks)
+    host.state.withLock { $0.lost = 1 }
+    await #expect(throws: HostRequestError.self) { try await press(first) }
+    // The prepared session went with the connection, and what the page read from it.
+    var again = first
+    again.preparedId = "p2"
+    again.options = ["model": .string("large")]
+    again.worktree = NewWorktree(base: "HEAD", branch: nil)
+    again.provider = nil
+    #expect(try await press(again) == "made-1")
+    #expect(host.state.withLock { $0.worktrees } == 1)
+    // Answered: the next one is a session of its own.
+    #expect(try await press(first) == "made-2")
+  }
+
+  @Test func aNewSessionChangedAfterALostAnswerIsAnother() async throws {
+    let first = SessionStart(
+      agentId: "codex", projectPath: "/repo", prompt: [.text("Fix the test")], parentId: "s1",
+      worktree: NewWorktree(base: "main", branch: nil), picks: .init())
+    let changes: [(inout SessionStart) -> Void] = [
+      { $0.agentId = "claude-code" }, { $0.projectPath = nil }, { $0.prompt = [.text("Fix all tests")] },
+      { $0.parentId = "s2" }, { $0.parentId = nil }, { $0.role = "reviewer" }, { $0.worktree = nil },
+      { $0.worktree?.branch = "fix" }, { $0.picks.base = "dev" }, { $0.picks.options = ["mode": .string("ask")] },
+      { $0.picks.provider = .official },
+      { $0.picks.provider = .provider(SessionProviderView(providerId: "p", model: "m")) },
+    ]
+    for change in changes {
+      let host = StartingHost()
+      let once = SendOnce(wait: { _ in })
+      let client = HostClient(channel: host)
+      host.state.withLock { $0.lost = 1 }
+      await #expect(throws: HostRequestError.self) { try await once.startSession(first, on: "h1", client: client) }
+      var changed = first
+      change(&changed)
+      #expect(try await once.startSession(changed, on: "h1", client: client).id == "made-2")
+      #expect(try await once.startSession(first, on: "h1", client: client).id == "made-1")
+    }
+  }
+}
+
+/// A host that makes one session and worktree for each `requestId` and answers a repeat with them.
+private final class StartingHost: HostChannel {
+  struct State {
+    var made: [String: String] = [:]
+    var worktrees = 0
+    var lost = 0
+  }
+
+  let state = Mutex(State())
+
+  func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
+    try state.withLock { state in
+      if method == "sessions.checkSend" {
+        return ["sent": .bool(state.made[params["requestId"]?.stringValue ?? ""] != nil)]
+      }
+      let key = params["requestId"]?.stringValue ?? UUID().uuidString
+      if state.made[key] == nil {
+        if params["worktree"] != nil { state.worktrees += 1 }
+        state.made[key] = "made-\(state.made.count + 1)"
+      }
+      if state.lost > 0 {
+        state.lost -= 1
+        throw dropped
+      }
+      return [
+        "id": .string(state.made[key]!), "agentId": "codex", "projectPath": "/repo", "scratch": false,
+        "status": "idle", "attention": "none", "permissionCount": 0, "createdAt": 1, "updatedAt": 1, "origin": "user",
+        "missing": false,
+      ]
+    }
+  }
+
+  func messages() -> AsyncStream<ChannelMessage> { AsyncStream { $0.finish() } }
 }

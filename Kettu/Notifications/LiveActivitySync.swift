@@ -142,6 +142,8 @@ enum LiveActivityPicker {
           "kind": "waiting",
           "count": .int(max(hostCount, globalWaitingCount)),
         ]
+        // The body keeps its English verb, which the card takes off; an alert shows this instead.
+        var asked: String?
         if showDetails {
           fields["sessionId"] = .string(latest.id)
           fields["title"] = .string(latest.shownTitle)
@@ -155,6 +157,7 @@ enum LiveActivityPicker {
           }
 
           if let ask = asks.ask(host, latest.id) {
+            if case .permission(let tool) = ask { asked = tool.askedLine(folder: latest.folder) }
             if let line = requestLine(ask, folder: latest.folder) {
               fields["body"] = .string(line)
             }
@@ -177,7 +180,7 @@ enum LiveActivityPicker {
                     fields["denyOnly"] = deny
                   }
                 }
-              } else if let perm = tool.permission, fitsInlineApproval(tool) {
+              } else if let perm = tool.permission, fitsInlineApproval(tool, folder: latest.folder) {
                 fields["requestId"] = .string(perm.requestId)
                 if requireFaceIDToAllow {
                   // Face ID approval lock hides Allow while keeping Deny available without unlocking.
@@ -219,7 +222,7 @@ enum LiveActivityPicker {
           : (isQuestion ? String(localized: "Agent question") : String(localized: "Needs approval"))
         let alertBody =
           showDetails
-          ? (fields["body"]?.stringValue
+          ? (asked ?? fields["body"]?.stringValue
             ?? (isQuestion
               ? String(localized: "A question is waiting for your choice")
               : String(localized: "A request is waiting for your confirmation")))
@@ -315,7 +318,7 @@ enum LiveActivityPicker {
       var fields: [String: JSONValue] = [
         "kind": "running",
         "sessionId": .string(active.id),
-        "turnStartedAt": .double(started),
+        "turnStartedAt": .double(host.clock.local(started)),
         "runningCount": .int(max(running.count, globalRunningCount)),
       ]
       if showDetails {
@@ -564,15 +567,10 @@ enum LiveActivityPicker {
 
   /// Aligns local inline-approval eligibility with desktop `allowOnceOption` so buttons never
   /// appear locally and vanish when background APNs takes over.
-  private static func fitsInlineApproval(_ tool: ToolEntry) -> Bool {
+  private static func fitsInlineApproval(_ tool: ToolEntry, folder: String?) -> Bool {
     switch tool.toolKind {
-    case .execute:
-      let raw = (tool.rawInput ?? tool.title).trimmingCharacters(in: .whitespacesAndNewlines)
-      return !raw.isEmpty && !raw.contains("\n") && raw.count <= 100
-    case .edit, .delete, .move:
-      return true
-    default:
-      return false
+    case .execute, .edit, .delete, .move: AskedSubject(tool, folder: folder).isWholeInLine
+    default: false
     }
   }
 
@@ -586,8 +584,9 @@ enum LiveActivityPicker {
 
   private static func requestLine(_ ask: OpenRequest, folder: String?) -> String? {
     guard case .permission(let tool) = ask else { return nil }
-    let subject = PermissionSubject.of(tool, folder: folder)
-    if tool.toolKind != .execute ? tool.locations.isEmpty : tool.rawInput == nil { return tool.title }
+    let request = AskedSubject(tool, folder: folder)
+    if request.isMissing { return request.missingWords }
+    let subject = request.line
     switch tool.toolKind {
     case .execute: return "Run \(subject)"
     case .edit: return "Edit \(subject)"

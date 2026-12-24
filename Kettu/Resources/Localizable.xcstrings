@@ -10150,6 +10150,16 @@
         }
       }
     },
+    "Allow anyway": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍然允许"
+          }
+        }
+      }
+    },
     "Antigravity's session file": {
       "localizations": {
         "zh-Hans": {
@@ -13240,6 +13250,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已在此会话中始终允许"
+          }
+        }
+      }
+    },
+    "Always deny": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终拒绝"
           }
         }
       }
@@ -30095,7 +30115,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flowchart"
+            "value": "流程图"
           }
         }
       }
@@ -66516,6 +66536,16 @@
         }
       }
     },
+    "The computer sent a notice this version of the app doesn't know yet. Update the app to see it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑发来一条提示，这个版本的 App 还不认识，更新后可以看到。"
+          }
+        }
+      }
+    },
     "The conflicts are resolved. Continue it from the terminal.": {
       "localizations": {
         "zh-Hans": {
@@ -70247,7 +70277,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timeline"
+            "value": "时间线"
           }
         }
       }
@@ -74384,8 +74414,26 @@
         }
       }
     },
-    "Waiting for ^[%lld subagent](inflect: true)": {
+    "Waiting for %lld sub-agents": {
       "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Waiting for %lld sub-agent"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Waiting for %lld sub-agents"
+                }
+              }
+            }
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
@@ -74620,6 +74668,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在等待登录"
+          }
+        }
+      }
+    },
+    "Waiting for this display's picture…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等这块屏幕的画面…"
           }
         }
       }
@@ -77246,6 +77304,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "你仍然可以看它保存的会话。"
+          }
+        }
+      }
+    },
+    "You can't see what it will do.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看不到会执行什么。"
           }
         }
       }
@@ -84076,6 +84144,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的浏览器 %@"
+          }
+        }
+      }
+    },
+    "Remote control: Control": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制"
           }
         }
       }
@@ -91990,6 +92074,16 @@
         }
       }
     },
+    "Scroll to see all %lld.\n%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %1$lld 个，滑动看全部。\n%2$@"
+          }
+        }
+      }
+    },
     "Allow %lld safe requests once?": {
       "localizations": {
         "en": {
@@ -92660,6 +92754,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "用工作流运行 %@"
+          }
+        }
+      }
+    },
+    "Run a command": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行命令"
           }
         }
       }
@@ -106950,6 +107054,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "没能在 %1$@ 里关闭：%2$@"
+          }
+        }
+      }
+    },
+    "The agent says: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体说：%@"
+          }
+        }
+      }
+    },
+    "Shows all of it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示完整内容"
+          }
+        }
+      }
+    },
+    "Open request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开请求"
+          }
+        }
+      }
+    },
+    "Why it asks: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为什么询问：%@"
+          }
+        }
+      }
+    },
+    "This request was already answered or withdrawn.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个请求已在别处处理，或已撤回。"
+          }
+        }
+      }
+    },
+    "%lld requests were already answered or withdrawn.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个请求已在别处处理，或已撤回。"
           }
         }
       }

@@ -129,9 +129,11 @@ public final class SendOnce {
   /// Runs `send` with the message's `requestId`. `place` is the control it is sent from, `scope`
   /// the id of what it is to, and `sent` holds everything that decides what runs. `arrived` is
   /// called when the send failed for want of an answer and the host said later that it had come.
+  /// With `untilAnswered` the id stays until an answer comes, for a send whose answer the caller
+  /// needs, such as the session it made: the host gives it to the same send again.
   public func callAsFunction<T>(
     from place: String, on hostId: String, to scope: String, sent: some Encodable, client: HostClient,
-    arrived: @escaping @MainActor () -> Void = {},
+    untilAnswered: Bool = false, arrived: @escaping @MainActor () -> Void = {},
     send: @MainActor (_ requestId: String) async throws -> T
   ) async throws -> T {
     let message = PendingSend.fingerprint(sent)
@@ -143,9 +145,43 @@ public final class SendOnce {
       return result
     } catch {
       kept[key] = made.failed(with: error)
-      if let pending = kept[key], !made.unsure { ask(pending, key, client, arrived) }
+      if let pending = kept[key], !made.unsure, !untilAnswered { ask(pending, key, client, arrived) }
       throw error
     }
+  }
+
+  /// Hands work from the session `origin` to a new one on `hostId`, in a new worktree when one is
+  /// given. The same work handed over again after a lost answer gets the session and the worktree
+  /// the first try made.
+  public func startSession(
+    from origin: String, on hostId: String, agentId: String, projectPath: String?, prompt: [UserContent],
+    worktree: NewWorktree?, client: HostClient
+  ) async throws -> SessionSummary {
+    let sent: JSONValue = [
+      "origin": .string(origin), "agentId": .string(agentId), "projectPath": projectPath.map(JSONValue.string) ?? .null,
+      "prompt": try JSONValue(encoding: prompt), "worktree": worktree?.json ?? .null,
+    ]
+    return try await self(
+      from: "delegate", on: hostId, to: "sessions.create", sent: sent, client: client, untilAnswered: true,
+      send: {
+        try await client.createSession(
+          agentId: agentId, projectPath: projectPath, prompt: prompt, worktree: worktree, requestId: $0)
+      })
+  }
+
+  /// Starts the session `start` asks for on `hostId`. The same start sent again after a lost answer
+  /// gets the session the first try made, with its worktree.
+  public func startSession(_ start: SessionStart, on hostId: String, client: HostClient) async throws -> SessionSummary
+  {
+    try await self(
+      from: "new-session", on: hostId, to: "sessions.create", sent: try start.asked, client: client,
+      untilAnswered: true,
+      send: {
+        try await client.createSession(
+          agentId: start.agentId, projectPath: start.projectPath, options: start.options, prompt: start.prompt,
+          preparedId: start.preparedId, parentId: start.parentId, worktree: start.worktree, role: start.role,
+          provider: start.provider, requestId: $0)
+      })
   }
 
   private func ask(
@@ -157,6 +193,75 @@ public final class SendOnce {
       guard came else { return }
       kept[key] = nil
       arrived()
+    }
+  }
+}
+
+/// A session the user starts from a page of its own: what the host is sent, and what the user chose
+/// of it.
+public struct SessionStart: Sendable {
+  /// What the user picked. The page fills in the rest from what it last read of the host, which can
+  /// be something else after the drop that lost an answer: the host's prepared session goes with
+  /// the connection, and its options with it.
+  public struct Picks: Hashable, Sendable {
+    public var options: [String: ConfigValue]
+    public var provider: SessionProviderArg?
+    /// What a new worktree is cut from; nil is wherever the project stands.
+    public var base: String?
+
+    public init(options: [String: ConfigValue] = [:], provider: SessionProviderArg? = nil, base: String? = nil) {
+      self.options = options
+      self.provider = provider
+      self.base = base
+    }
+  }
+
+  public var agentId: String
+  public var projectPath: String?
+  public var prompt: [UserContent]
+  public var options: [String: ConfigValue]
+  public var preparedId: String?
+  public var parentId: String?
+  public var worktree: NewWorktree?
+  public var role: String?
+  public var provider: SessionProviderArg?
+  public var picks: Picks
+
+  public init(
+    agentId: String, projectPath: String?, prompt: [UserContent], options: [String: ConfigValue] = [:],
+    preparedId: String? = nil, parentId: String? = nil, worktree: NewWorktree? = nil, role: String? = nil,
+    provider: SessionProviderArg? = nil, picks: Picks
+  ) {
+    self.agentId = agentId
+    self.projectPath = projectPath
+    self.prompt = prompt
+    self.options = options
+    self.preparedId = preparedId
+    self.parentId = parentId
+    self.worktree = worktree
+    self.role = role
+    self.provider = provider
+    self.picks = picks
+  }
+
+  /// What makes two starts the same one: only what the user asked for.
+  var asked: JSONValue {
+    get throws {
+      var asked: JSONObject = [
+        "agentId": .string(agentId), "prompt": try JSONValue(encoding: prompt),
+        "options": .object(picks.options.mapValues(\.json)),
+      ]
+      asked["projectPath"] = projectPath.map(JSONValue.string)
+      asked["parentId"] = parentId.map(JSONValue.string)
+      asked["role"] = role.map(JSONValue.string)
+      // Kettu's own models go as null, which is not the same as no pick.
+      asked["provider"] = picks.provider.map { ["picked": $0.json] }
+      if let worktree {
+        asked["worktree"] = [
+          "base": picks.base.map(JSONValue.string) ?? .null, "branch": worktree.branch.map(JSONValue.string) ?? .null,
+        ]
+      }
+      return .object(asked)
     }
   }
 }
