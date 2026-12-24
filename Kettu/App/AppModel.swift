@@ -50,6 +50,7 @@ final class AppModel {
   var paths: [AppSection: [AppRoute]] = [:]
   /// The Bot chat last archived or deleted from its row on Home, for a page that shows it.
   var botChatGone: BotChatGone?
+  var botChatAsked: BotChatAsked?
   /// 冷启动外部入口因缺少本地缓存而暂以单层打开的会话标记，待拉回归属信息后静默补入父级页。
   private var pendingExternalBackfill: PendingExternalBackfill?
 
@@ -905,6 +906,11 @@ final class AppModel {
     } else {
       selection = nil
       paths[stack] = [route]
+    }
+    if let page = route.botPage {
+      let chatId = page.chatId ?? host(page.ref.hostId)?.bot(page.ref.botId)?.defaultChat?.id ?? "main"
+      botChatAsked = BotChatAsked(
+        chat: BotFirstMessageTarget(hostId: page.ref.hostId, botId: page.ref.botId, chatId: chatId))
     }
   }
 

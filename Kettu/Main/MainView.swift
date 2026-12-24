@@ -141,6 +141,23 @@ enum AppRoute: Hashable {
     }
   }
 
+  /// The Bot's chat page this route opens. No chat id means the main chat.
+  var botPage: (ref: BotRef, chatId: String?, draftQuote: String?)? {
+    switch self {
+    case .bot(let ref): (ref, nil, nil)
+    case .botChat(let route):
+      (BotRef(hostId: route.hostId, botId: route.botId), route.chatId, route.draftQuote)
+    default: nil
+    }
+  }
+
+  /// What keeps a page beside the list the same page: the chats of one Bot share one, which switches
+  /// between them. A quote to write under gets a page of its own.
+  var pageIdentity: AppRoute {
+    if let page = botPage, page.draftQuote == nil { return .bot(page.ref) }
+    return self
+  }
+
   /// 转换为供 KettuKit 导航规划器检查的抽象路由节点。
   var externalRoute: ExternalNavRoute {
     switch self {
@@ -343,9 +360,12 @@ struct RouteView: View {
       }
     case .task(let ref):
       if let host = app.host(ref.hostId) { TaskScreen(host: host, taskId: ref.taskId) }
-    case .bot(let ref):
-      if let host = app.host(ref.hostId) {
-        BotChatView(host: host, botId: ref.botId, chatId: host.bot(ref.botId)?.defaultChat?.id ?? "main")
+    // One case for both, so that a page told of another chat of its Bot is still the same page.
+    case .bot, .botChat:
+      if let page = route.botPage, let host = app.host(page.ref.hostId) {
+        BotChatView(
+          host: host, botId: page.ref.botId,
+          chatId: page.chatId ?? host.bot(page.ref.botId)?.defaultChat?.id ?? "main", draftQuote: page.draftQuote)
       }
     case .botAbout(let ref, let chatSessionId):
       if let host = app.host(ref.hostId) {
@@ -355,10 +375,6 @@ struct RouteView: View {
       if let host = app.host(ref.hostId) {
         SurfacesPage(session: host.session(ref.sessionId), initialFocus: .chatTerminals)
           .toolbarVisibility(.hidden, for: .tabBar)
-      }
-    case .botChat(let route):
-      if let host = app.host(route.hostId) {
-        BotChatView(host: host, botId: route.botId, chatId: route.chatId, draftQuote: route.draftQuote)
       }
     case .botPanel(let route):
       if let host = app.host(route.hostId) {

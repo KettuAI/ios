@@ -265,7 +265,7 @@ struct SplitMain: View {
       .navigationDestination(for: AppRoute.self) { RouteView(route: $0) }
     }
     .tint(Palette.control)
-    .id(app.selection.map(AppRoute.session) ?? first)
+    .id(app.selection.map(AppRoute.session) ?? first?.pageIdentity)
   }
 
   // MARK: Hardware keyboard
