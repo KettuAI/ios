@@ -86,6 +86,7 @@ extension AppModel {
     let asks = PendingAsks()
     var lastNeedsCount = -1
     while !Task.isCancelled {
+      let rounds = hosts.map(\.requestRounds)
       let initialHosts = hosts.filter { !$0.wasRemoved && $0.loaded }
       let initialNodes = initialHosts.flatMap(\.homeTree)
       let initialBotWaiting = waitingBotMainSessions(on: initialHosts)
@@ -215,6 +216,8 @@ extension AppModel {
       Following.shared.refresh(waitingRows)
       NotificationsModel.shared.syncLiveActivities(asks: asks)
       lastNeedsCount = needsCount
+      // Requests that changed while the above was read and written would go unnoticed below.
+      if hosts.map(\.requestRounds) != rounds { continue }
       await nextChange {
         for host in hosts {
           _ = host.summaries
@@ -225,8 +228,10 @@ extension AppModel {
           _ = host.loaded
           _ = host.cachedAt
           _ = host.wasRemoved
+          _ = host.requestRounds
         }
       }
+      if hosts.map(\.requestRounds) != rounds { continue }
       let nextHosts = hosts.filter { !$0.wasRemoved && $0.loaded }
       let nextNeedsCount = widgetNeedsCount(
         nodes: nextHosts.flatMap(\.homeTree), botWaiting: waitingBotMainSessions(on: nextHosts))
@@ -523,7 +528,8 @@ extension SessionsSnapshot.Row {
 
 /// A permission request in the few words a card has room for.
 struct RequestSummary {
-  /// The agent's own words for it, or what kind of change it is; nil for a bare command.
+  /// What the agent calls the command, said to be its words, or what kind of change it is; nil for a
+  /// bare command.
   var ask: String?
   /// The command or the file.
   var line: String?
@@ -534,7 +540,7 @@ struct RequestSummary {
     let subject = AskedSubject(tool, folder: folder)
     line = subject.line
     switch tool.toolKind {
-    case .execute: ask = subject.agentTitle
+    case .execute: ask = subject.agentTitle.map { String(localized: "The agent says: \($0)") }
     case .edit: ask = String(localized: "Change a file")
     case .delete: ask = String(localized: "Delete a file")
     case .move: ask = String(localized: "Move a file")
