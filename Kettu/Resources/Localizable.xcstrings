@@ -22700,6 +22700,26 @@
         }
       }
     },
+    "Follow language": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随语言"
+          }
+        }
+      }
+    },
+    "How large token counts are shortened.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "大的 token 数用什么单位缩写。"
+          }
+        }
+      }
+    },
     "sessions": {
       "localizations": {
         "zh-Hans": {
@@ -70460,6 +70480,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Token 构成"
+          }
+        }
+      }
+    },
+    "Token unit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token 计量单位"
           }
         }
       }

@@ -322,6 +322,13 @@ extension Int {
   /// Tokens in short: "105M", "4.9B".
   var tokenParts: (number: String, unit: String) {
     let value = Double(self)
+    let chosen = TokenUnitStore.shared.unit
+    if chosen == .kmb {
+      // The same text as everywhere else, its letter apart.
+      let text = chosen.text(value) { _ in "" }
+      let letter = text.last.flatMap { $0.isLetter ? String($0) : nil } ?? ""
+      return (String(text.dropLast(letter.count)), letter)
+    }
     let (scaled, unit): (Double, String) =
       value >= 1e9
       ? (value / 1e9, "B") : value >= 1e6 ? (value / 1e6, "M") : value >= 1e3 ? (value / 1e3, "K") : (value, "")

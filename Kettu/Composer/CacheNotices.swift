@@ -211,7 +211,7 @@ struct CacheNoticeRow: View {
   private func detail(short: Bool) -> Text {
     switch notice {
     case .expired(let tokens, let estimate):
-      let amount = Text(verbatim: UsageFormat.count(tokens)).fontWeight(.medium).foregroundStyle(Palette.ink)
+      let amount = Text(verbatim: UsageFormat.tokens(tokens)).fontWeight(.medium).foregroundStyle(Palette.ink)
       if short { return Text("Next message rereads ~\(amount)") }
       return estimate
         ? Text("If it has expired, the next message reads about \(amount) tokens again at full price")
@@ -228,10 +228,10 @@ struct CacheNoticeRow: View {
       String(localized: "Prompt cache probably expired") + ". "
         + String(
           localized:
-            "If it has expired, the next message reads about \(UsageFormat.count(tokens)) tokens again at full price.")
+            "If it has expired, the next message reads about \(UsageFormat.tokens(tokens)) tokens again at full price.")
     case .expired(let tokens, false):
       String(localized: "Prompt cache expired") + ". "
-        + String(localized: "The next message reads about \(UsageFormat.count(tokens)) tokens again at full price.")
+        + String(localized: "The next message reads about \(UsageFormat.tokens(tokens)) tokens again at full price.")
     case .dropped(let drop):
       String(localized: "Prompt cache hit dropped") + ". " + drop.words(short: false)
     }
@@ -245,7 +245,7 @@ extension PromptCacheDrop {
     let change = "\(percent(baselineShare))% \u{2192} \(percent(currentShare))%"
     var parts = [change]
     if !short, currentTotalInput > 0 {
-      let (cached, total) = (UsageFormat.count(currentCacheRead), UsageFormat.count(currentTotalInput))
+      let (cached, total) = (UsageFormat.tokens(currentCacheRead), UsageFormat.tokens(currentTotalInput))
       parts = [String(localized: "\(change) (\(cached) of \(total) input tokens cached)")]
     }
     switch reason {

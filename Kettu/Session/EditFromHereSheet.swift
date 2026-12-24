@@ -117,7 +117,7 @@ struct EditFromHereSheet: View {
           fact(
             .timer,
             warn: true,
-            Text("Prompt cache expired · \(UsageFormat.count(kept)) tokens sent again")
+            Text("Prompt cache expired · \(UsageFormat.tokens(kept)) tokens sent again")
           )
         } else {
           fact(.timer, warn: true, Text("Prompt cache expired"))
