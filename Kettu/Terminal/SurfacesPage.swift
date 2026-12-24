@@ -35,6 +35,8 @@ struct SurfacesPage: View {
   @State private var devices: MobileDevicesModel
   @State private var choice: SessionSurface?
   @State private var lock = TerminalLock()
+  /// This page among those that show the computer's terminals.
+  @State private var pageId = UUID()
   @State private var adding = false
   @State private var renaming: TerminalInfo?
   @State private var newName = ""
@@ -243,11 +245,11 @@ struct SurfacesPage: View {
     .onChange(of: shown, initial: true) { _, surface in
       if let surface { lastShown[sessionId] = surface }
       switch surface {
-      case .terminal(let id): terminals?.show(id, in: sessionId)
+      case .terminal(let id): terminals?.show(id, in: sessionId, by: pageId)
       case .device(let id):
-        terminals?.show(nil, in: sessionId)
+        terminals?.show(nil, in: sessionId, by: pageId)
         devices.select(id, in: sessionId)
-      case .browser, nil: terminals?.show(nil, in: sessionId)
+      case .browser, nil: terminals?.show(nil, in: sessionId, by: pageId)
       }
     }
     .onChange(of: streaming?.id, initial: true) { _, id in
@@ -297,7 +299,7 @@ struct SurfacesPage: View {
       isOnScreen = false
       devices.listWatcher.release(deviceListWatchToken)
       lock.leave()
-      terminals?.show(nil, in: sessionId)
+      terminals?.show(nil, in: sessionId, by: pageId)
       if recordingSince != nil { stopRecording() }
       devices.endStream()
     }

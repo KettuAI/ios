@@ -72,7 +72,8 @@ final class TerminalHolder: UIView {
       if gained, let shown { _ = shown.becomeFirstResponder() }
       return
     }
-    if let shown {
+    // On a page rebuilt for a turned device the new holder has taken it before the old one lets go.
+    if let shown, shown.superview === self {
       _ = shown.resignFirstResponder()
       shown.removeFromSuperview()
     }

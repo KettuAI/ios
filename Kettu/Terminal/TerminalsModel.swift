@@ -53,6 +53,8 @@ final class TerminalsModel {
   @ObservationIgnored private var task: Task<Void, Never>?
   /// The terminal on screen, which gets the resizes; output to any other marks its tab.
   @ObservationIgnored private(set) var shownId: String?
+  /// The page it is on.
+  @ObservationIgnored private var shownBy: UUID?
   /// Whether typing reaches the host: an offline host is read-only.
   @ObservationIgnored var canType = true
   /// The device's port to the terminal host ended; the next action opens a new one.
@@ -185,9 +187,12 @@ final class TerminalsModel {
   func name(_ info: TerminalInfo) -> String { names[info.id] ?? info.name }
 
   /// Shows a tab: its output counts as seen and it takes the screen's size. `place` is the session
-  /// or the project folder whose tab it is.
-  func show(_ id: String?, in place: String?) {
+  /// or the project folder whose tab it is, and `page` the view it is on. A page rebuilt for a turned
+  /// device comes before the old one goes, whose going then takes nothing off the screen.
+  func show(_ id: String?, in place: String?, by page: UUID? = nil) {
     if let id { selection[place ?? ""] = id }
+    if id == nil, let page, let shownBy, page != shownBy { return }
+    if let page { shownBy = page }
     shownId = id
     guard let id else { return }
     activity.remove(id)
