@@ -29,11 +29,11 @@ A Debug build launched with `-KettuGallery YES` (`xcrun simctl launch <simulator
 
 `-KettuGallery cards -KettuCards <page>` draws the widgets, Live Activities, islands and Siri's snippets from the same views and samples as the extension, since a simulator's Home Screen is slow to set up: `bot`, `project`, `sessions`, `limits`, `overview`, `lock`, `live`, `live-background`, `follow`, `island`, `siri` and the rest in `Kettu/Surfaces/CardGallery.swift`, with `-KettuCardLook tinted` or `clear` for the Home Screen's other looks. `-KettuGallery system` writes the samples where the real widgets and the share sheet read them, and `-KettuLive request,follow-bot` starts real Live Activities.
 
-`-KettuGallery panel` opens one computer whose main session has every tool in use; `-KettuPanelThread done`, `running`, `queue`, `stopped`, `failed` or `mentions` gives it that thread (`Kettu/Session/SessionGallery.swift`).
+`-KettuGallery panel` opens one computer whose main session has every tool in use; `-KettuPanelThread done`, `running`, `queue`, `stopped`, `failed`, `mentions` or `asks` gives it that thread (`Kettu/Session/SessionGallery.swift`).
 
 `-KettuGallery refs` opens a thread on made-up computers that names sessions and Bot requests, with every status mark; `-KettuRefPage edges`, `sent`, `long`, `live` or `bot` opens the other cases (`Kettu/Session/ReferenceGallery.swift`). On a new simulator add `-localNetworkNoteShown YES`, or the computers wait for the first launch's note.
 
-`-KettuGallery home-gaps` opens Home on two connected computers of which one sends sessions that cannot be read until Retry, and the other agents that cannot until Retry and a project that never can (`Kettu/Home/HomeGallery.swift`).
+`-KettuGallery home-gaps` opens Home on two connected computers of which one sends sessions that cannot be read until Retry, and the other agents that cannot until Retry and a project that never can (`Kettu/Home/HomeGallery.swift`). `-KettuGallery home-offline` opens it on two computers that cannot be reached and whose lists this device never had; a try takes two seconds.
 
 ## Icons
 
@@ -47,7 +47,7 @@ It writes every symbol at the small, medium and large scales, the names `Image(i
 
 ## Moving pictures in the island
 
-Whether a session works, waits on background tasks or has ended is `SessionSummary.work` in KettuKit, from its status and the `stillRunning` its host sends. A session that replied and left commands, sub-agents, monitors or workflows running is neither running nor done: its Live Activity says how many tasks remain until the last one ends. Scheduled wake-ups do not count, and a host that sends no `stillRunning` leaves only the status. One reply alerts once.
+Whether a session works, waits on background tasks or has ended is `SessionSummary.work` in KettuKit, from its status and the `stillRunning` its host sends. A session that replied and left commands, sub-agents, monitors or workflows running is neither running nor done: its Live Activity says how many tasks remain until the last one ends. Scheduled wake-ups do not count, and a host that sends no `stillRunning` leaves only the status. While the app is closed the computer pushes the same state, but only to an app that registers with Live Activity version 3 or later (`PushTarget.liveActivityVersion`); an older computer takes the higher number as it takes 2. One reply alerts once.
 
 The system freezes SwiftUI's animations in a Live Activity, but a timer's text goes on by itself. `Kettu/Surfaces/Cards/Flipbook.swift` uses that: `KettuWidgets/Fonts/KettuBeat.ttf` writes a timer as a square that is there in even seconds and gone in odd ones, and such timers, each begun a little later, are the masks that turn the pages of a Bot's face and of the running dots in the closed island. How many pages a second is the user's choice in Settings › Notifications (`IslandMotion`); the opened island, the Lock Screen, a dimmed screen and Reduce Motion hold still. The font is written by
 
