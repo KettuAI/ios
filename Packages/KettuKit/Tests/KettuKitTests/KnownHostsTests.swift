@@ -230,6 +230,97 @@ final class MemorySecrets: SecretStore {
     #expect(KnownHostStore(file: file).hosts.map(\.name) == ["Studio 2", "New"])
   }
 
+  private func permit(_ mode: Int, _ url: URL) throws {
+    try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path)
+  }
+
+  @Test func startsOverOnceACopyIsKeptAndSavesNewPairings() throws {
+    let file = file()
+    try write("{cut", to: file)
+    let store = KnownHostStore(file: file)
+    #expect(store.issue == .file(copyKept: true))
+    try store.startOver()
+    #expect(store.issue == nil)
+    #expect(store.hosts.isEmpty)
+    #expect(try records(in: file).isEmpty)
+    #expect(try copies(of: file) == [Data("{cut".utf8)])
+    try store.save(KnownHost(name: "New", publicKey: studioKey, addresses: []))
+    #expect(KnownHostStore(file: file).hosts.map(\.name) == ["New"])
+  }
+
+  @Test func doesNotStartOverWithoutACopy() throws {
+    let file = file()
+    try write("{cut", to: file)
+    let folder = file.deletingLastPathComponent()
+    try permit(0o500, folder)
+    defer { try? permit(0o700, folder) }
+    let store = KnownHostStore(file: file)
+    #expect(store.issue == .file(copyKept: false))
+    #expect(throws: KnownHostStore.NoCopy.self) { try store.startOver() }
+    #expect(try Data(contentsOf: file) == Data("{cut".utf8))
+    #expect(store.issue == .file(copyKept: false))
+  }
+
+  @Test func keepsACopyOfWhatIsThereNowBeforeStartingOver() throws {
+    let file = file()
+    try write("{cut", to: file)
+    let store = KnownHostStore(file: file)
+    try write("{changed", to: file)
+    try store.startOver()
+    #expect(try Set(copies(of: file)) == [Data("{cut".utf8), Data("{changed".utf8)])
+    #expect(try records(in: file).isEmpty)
+  }
+
+  @Test func leavesTheFileWhenItsLostCopyCannotBeKeptAgain() throws {
+    let file = file()
+    try write("{cut", to: file)
+    let store = KnownHostStore(file: file)
+    let folder = file.deletingLastPathComponent()
+    for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) where name != file.lastPathComponent {
+      try FileManager.default.removeItem(at: folder.appending(path: name))
+    }
+    try permit(0o500, folder)
+    defer { try? permit(0o700, folder) }
+    #expect(throws: KnownHostStore.NoCopy.self) { try store.startOver() }
+    #expect(try Data(contentsOf: file) == Data("{cut".utf8))
+    #expect(store.issue == .file(copyKept: false))
+  }
+
+  @Test func keepsTheFileAndTheNoticeWhenStartingOverCannotBeSaved() throws {
+    let file = file()
+    try write("{cut", to: file)
+    let store = KnownHostStore(file: file)
+    let folder = file.deletingLastPathComponent()
+    try permit(0o500, folder)
+    defer { try? permit(0o700, folder) }
+    #expect(throws: (any Error).self) { try store.startOver() }
+    #expect(try Data(contentsOf: file) == Data("{cut".utf8))
+    #expect(store.issue == .file(copyKept: true))
+  }
+
+  @Test func readsAFilePutRightInsteadOfStartingOver() throws {
+    let file = file()
+    try write("{cut", to: file)
+    let store = KnownHostStore(file: file)
+    let right = #"{"version":1,"hosts":[\#(record("Studio", studioKey))]}"#
+    try write(right, to: file)
+    try store.startOver()
+    #expect(store.issue == nil)
+    #expect(store.hosts.map(\.name) == ["Studio"])
+    #expect(try Data(contentsOf: file) == Data(right.utf8))
+  }
+
+  @Test func doesNotStartOverAFileThatCannotBeReadNow() throws {
+    let file = file()
+    try write("{cut", to: file)
+    let store = KnownHostStore(file: file)
+    try permit(0o000, file)
+    defer { try? permit(0o600, file) }
+    #expect(throws: (any Error).self) { try store.startOver() }
+    try permit(0o600, file)
+    #expect(try Data(contentsOf: file) == Data("{cut".utf8))
+  }
+
   @Test func persistsRelayRoutePreferenceAndDefaultsLegacyEntriesToFollow() throws {
     let file = file()
     let store = KnownHostStore(file: file)

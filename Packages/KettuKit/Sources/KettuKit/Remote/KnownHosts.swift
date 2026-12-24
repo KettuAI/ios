@@ -236,6 +236,9 @@ public final class KnownHostStore: Sendable {
   /// A change was refused because the file has not been read.
   public struct Unread: Error {}
 
+  /// Starting over was refused because no copy of the file is kept.
+  public struct NoCopy: Error {}
+
   public let file: URL
   private let state: Mutex<State>
 
@@ -294,6 +297,34 @@ public final class KnownHostStore: Sendable {
   /// Drops the records that could not be read.
   public func removeUnreadable() throws {
     try update { $0.removeAll { $0.host == nil } }
+  }
+
+  /// Gives up a file that does not decode and begins an empty one, once a copy of it is kept.
+  /// The file is read again first: one that decodes now is taken as it is, and one that cannot be
+  /// read just now is left alone.
+  public func startOver() throws {
+    try state.withLock { state in
+      guard case .unread(let copyKept) = state else { return }
+      let data: Data
+      do {
+        data = try Data(contentsOf: file)
+      } catch CocoaError.fileReadNoSuchFile {
+        state = .read([])
+        return
+      }
+      if let kept = try? JSONDecoder().decode(File.self, from: data) {
+        state = .read(kept.hosts)
+        return
+      }
+      guard copyKept else { throw NoCopy() }
+      // The file may have changed, or the copy gone, since it was kept.
+      guard Self.keepCopy(of: data, beside: file) else {
+        state = .unread(copyKept: false)
+        throw NoCopy()
+      }
+      try Self.write(JSONEncoder().encode(File(hosts: [])), to: file)
+      state = .read([])
+    }
   }
 
   private func update(_ change: (inout [Record]) -> Void) throws {
