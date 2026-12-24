@@ -648,7 +648,8 @@ struct NewSessionView: View {
     )
     .drawer(isPresented: $choosingAgent) {
       AgentPanel(
-        host: place, agentId: agent, options: options, activeProvider: provider, baseProvider: provider, set: pick,
+        host: place, agentId: agent, options: options, activeProvider: provider, baseProvider: provider,
+        set: { pick($0, $1) },
         pickProvider: { pickProvider($0, agent: agent, host: place) },
         choose: { picked, chosen, selection in
           choose(agent: picked, values: chosen)
