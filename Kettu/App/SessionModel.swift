@@ -172,7 +172,7 @@ final class SessionModel {
   var replyingInstead = false {
     didSet { if replyingInstead { dockChosen = nil } }
   }
-  /// The request the user turned the dock to, or came back to from the composer.
+  /// The request the user turned the dock to.
   private(set) var dockChosen: String?
   /// What the user did with the dock of a waiting step, in a step's session.
   var stepDock = StepDockChoice()
@@ -262,7 +262,6 @@ final class SessionModel {
   /// Takes the user back from the composer to the request that waits.
   func returnToDock() {
     replyingInstead = false
-    dockChosen = dockRequest?.id
   }
 
   /// The requests of the dock answered on this device a moment ago.

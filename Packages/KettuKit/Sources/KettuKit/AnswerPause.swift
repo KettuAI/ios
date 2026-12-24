@@ -1,8 +1,11 @@
 import Foundation
 
-/// Holds a request's answers back for a moment when a page moved to it by itself, because the one
-/// it showed was handled elsewhere or because it took the composer's place: a tap or a key meant
-/// for what stood there must not answer it.
+/// Holds a request's answers back for a moment when they have only just come up: a tap or a key meant
+/// for what stood there, or the second tap on what opened them, must not answer.
+///
+/// They work at once only from one request to the next, when the user turned to it or answered the
+/// one before it here. Everything else waits: a page or a drawer that opens, a request that takes the
+/// composer's place, and one shown because the one before it was handled elsewhere.
 ///
 /// A page holds the answers while `holds` says so, waits `wait` and then calls `settle`. What was
 /// tapped meanwhile is gone.
@@ -15,7 +18,7 @@ public struct AnswerPause: Equatable, Sendable {
 
   /// What the user last had time to look at.
   private enum Before: Equatable {
-    /// The page has just opened, or shows no requests as a rule: the first one does not wait.
+    /// The page has just opened, or shows no requests as a rule.
     case unknown
     /// The page stood without a request, with something else to tap or write in.
     case nothing
@@ -34,21 +37,21 @@ public struct AnswerPause: Equatable, Sendable {
     if case .request(let id) = before { id } else { nil }
   }
 
+  /// Nothing was shown before on this page, so what comes up is what the user opened it for.
+  public var isOpening: Bool { before == .unknown }
+
   /// Whether the answers of the request shown wait. `chosen` is the one the user last turned to, and
   /// `answeredHere` whether the settled one went because it was answered on this page.
   public func holds(_ shown: String?, chosen: String? = nil, answeredHere: (String) -> Bool = { _ in false }) -> Bool {
-    guard let shown, shown != chosen else { return false }
-    switch before {
-    case .unknown: return false
-    case .nothing: return true
-    case .request(let settled): return shown != settled && (passed || !answeredHere(settled))
-    }
+    guard let shown else { return false }
+    guard case .request(let settled) = before else { return true }
+    return shown != settled && shown != chosen && (passed || !answeredHere(settled))
   }
 
   /// How long the answers wait, `writing` when a message was being written as the request came. The
   /// page first waits for the keyboard to start going away then.
   public func wait(writing: Bool) -> Duration {
-    guard before == .nothing else { return Self.length }
+    if case .request = before { return Self.length }
     return Self.slide + (writing ? Self.writingLength : Self.length)
   }
 
@@ -61,7 +64,7 @@ public struct AnswerPause: Equatable, Sendable {
   /// The page stands without a request, so the next one takes the place of something in use.
   public mutating func standEmpty() { set(.nothing) }
 
-  /// The user left the page. What waits when they open it again is what they came for.
+  /// The user left the page, or it is another one now.
   public mutating func leave() { set(.unknown) }
 
   private mutating func set(_ before: Before) {

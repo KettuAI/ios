@@ -38,16 +38,20 @@ struct AnswerPauseTests {
     #expect(pause.holds("b") { own.has($0, at: 101) })
   }
 
-  @Test func theFirstRequestDoesNotWait() {
+  @Test func theFirstRequestWaits() {
+    // The second tap on what opened the page or the drawer lands on it.
     var pause = AnswerPause()
+    #expect(pause.isOpening)
+    #expect(pause.holds("a"))
+    #expect(!pause.holds(nil))
+    pause.settle("a")
+    #expect(!pause.isOpening)
     #expect(!pause.holds("a"))
     #expect(!pause.holds(nil))
-    // One that comes right as the last one goes does, until the page has stood without any.
-    pause.settle("a")
-    #expect(!pause.holds(nil))
     #expect(pause.holds("b"))
+    // The page has stood without any for a while.
     pause.settle(nil)
-    #expect(!pause.holds("b"))
+    #expect(pause.holds("b"))
   }
 
   @Test func aRequestInTheComposersPlaceWaits() {
@@ -85,24 +89,24 @@ struct AnswerPauseTests {
     #expect(!pause.holds("c") { $0 == "b" })
   }
 
-  @Test func whatWaitsAsThePageOpensDoesNotWait() {
-    var pause = AnswerPause()
-    #expect(!pause.holds("a"))
-    pause.standEmpty()
+  @Test func comingBackToAPageWaits() {
+    var pause = looking(at: "a")
     pause.leave()
-    #expect(!pause.holds("a"))
+    #expect(pause.holds("a"))
+    #expect(pause.holds("a", chosen: "a"))
+    #expect(pause.holds("b") { $0 == "a" })
   }
 
-  @Test func comingBackFromTheComposerDoesNotWait() {
+  @Test func openingTheAnswersFromTheComposerWaits() {
     var pause = AnswerPause()
     pause.standEmpty()
-    #expect(!pause.holds("a", chosen: "a"))
-    #expect(pause.holds("b", chosen: "a"))
+    #expect(pause.holds("a", chosen: "a"))
   }
 
   @Test func theWaitIsLongerAfterWriting() {
     var pause = looking(at: "a")
     #expect(pause.wait(writing: false) == .milliseconds(600))
+    #expect(AnswerPause().wait(writing: false) == .milliseconds(850))
     pause.standEmpty()
     // From when the answers stand still, and from when the keyboard is away.
     #expect(pause.wait(writing: false) == .milliseconds(850))

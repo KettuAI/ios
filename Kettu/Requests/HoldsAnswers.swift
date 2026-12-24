@@ -15,11 +15,11 @@ struct AnswersPlace {
 }
 
 extension View {
-  /// Holds the answers in this view back for a moment when it moved to a request by itself.
+  /// Holds the answers in this view back for a moment when they have only just come up, unless the
+  /// user turned to them or answered the request before them here.
   /// `id` is the request shown, `chosen` the one the user last turned to, `answeredHere` tells
   /// whether a request that went was answered on this device, and `says` is read out once the
-  /// answers work. With a `place`, a request that comes while none is shown waits as well, longer
-  /// when a message was being written; one that waited as the page opened does not.
+  /// answers work. With a `place`, they wait longer when a message was being written.
   func holdsAnswers(
     _ id: String?, chosen: String? = nil, place: AnswersPlace? = nil, answeredHere: @escaping (String) -> Bool,
     says: @escaping () -> String?
@@ -48,7 +48,7 @@ private struct HoldsAnswersWhileOpening: ViewModifier {
 }
 
 /// Disabled, a button drops a tap or a key instead of keeping it; scrolling and swiping go on.
-private struct HoldsAnswers: ViewModifier {
+struct HoldsAnswers: ViewModifier {
   let id: String?
   let chosen: String?
   let place: AnswersPlace?
@@ -67,6 +67,13 @@ private struct HoldsAnswers: ViewModifier {
     let inUse: Bool
   }
 
+  /// What the wait belongs to: it starts anew when one of these changes.
+  private struct Wait: Equatable {
+    let id: String?
+    let page: String?
+    let onScreen: Bool
+  }
+
   private var shown: Shown {
     Shown(
       id: id, page: place?.page, onScreen: place.map { $0.onScreen && scenePhase != .background } ?? true,
@@ -74,7 +81,8 @@ private struct HoldsAnswers: ViewModifier {
   }
 
   func body(content: Content) -> some View {
-    let held = page == place?.page && pause.holds(id, chosen: chosen, answeredHere: answeredHere)
+    let shown = shown
+    let held = (page == shown.page ? pause : AnswerPause()).holds(id, chosen: chosen, answeredHere: answeredHere)
     content
       .disabled(held)
       .onChange(of: shown, initial: true) { old, new in
@@ -97,8 +105,8 @@ private struct HoldsAnswers: ViewModifier {
         }
         // With nothing shown and no place it is settled below, since the next one may come right after.
       }
-      .task(id: id) {
-        guard place == nil || id != nil, pause.settled != id else { return }
+      .task(id: Wait(id: id, page: shown.page, onScreen: shown.onScreen)) {
+        guard shown.onScreen, place == nil || id != nil, pause.settled != id else { return }
         let writing = wasWriting || place?.writing == true
         if writing, let keyboard = place?.keyboard {
           // Up to a point, so that the answers never stay held.
@@ -108,10 +116,12 @@ private struct HoldsAnswers: ViewModifier {
         }
         try? await Task.sleep(for: pause.wait(writing: writing))
         guard !Task.isCancelled, pause.settled != id, place == nil || pause.holds(id) else { return }
+        let opening = pause.isOpening
         // Only this fades: the turn to the new request keeps the page's own animation.
         withAnimation(.easeOut(duration: 0.15)) { pause.settle(id) }
         wasWriting = false
-        if id != nil, let words = says() { AccessibilityNotification.Announcement(words).post() }
+        // A page that opens is read out by itself.
+        if id != nil, !opening, let words = says() { AccessibilityNotification.Announcement(words).post() }
       }
   }
 }
