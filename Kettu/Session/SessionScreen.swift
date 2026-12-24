@@ -2647,6 +2647,7 @@ private struct ThreadRows: View {
           .modifier(ReadingMark(item: item, track: track))
           .padding(insets(item))
       }
+      .background { RowHeightKeeper().accessibilityHidden(true) }
       .listRowInsets(EdgeInsets())
     }
   }
