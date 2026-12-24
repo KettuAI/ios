@@ -184,13 +184,11 @@ extension NeedItem {
     batchPermission(asks) != nil
   }
 
-  /// What a task waits for that a person does: a review, a step of theirs, or a stuck step.
+  /// What a task waits for that a person does: a review, a step of theirs, or a stuck step; else
+  /// what a step's session asks, which is answered there.
   func taskNeed(_ view: TaskView?) -> TaskNeed? {
-    view?.needs.last { need in
-      if case .asking = need { return false }
-      if case .unknown = need { return false }
-      return true
-    }
+    let needs = view.map(TaskDock.needs) ?? []
+    return needs.last { if case .asking = $0 { false } else { true } } ?? needs.last
   }
 
   /// The mark of what it asks, in front of `line`.
