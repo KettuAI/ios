@@ -182,7 +182,7 @@ public struct KnownHost: Codable, Hashable, Sendable, Identifiable {
 
 /// The hosts this device knows, kept in a file in the app's container that the system protects
 /// until the device is first unlocked. Nothing it cannot read is written over: a record stays as
-/// it is, and a file that was not read is not saved to.
+/// it is, and a file that was not read is not saved to until it can be.
 public final class KnownHostStore: Sendable {
   private struct File: Codable {
     var version = 1
@@ -222,7 +222,8 @@ public final class KnownHostStore: Sendable {
 
   private enum State {
     case read([Record])
-    case unread(copyKept: Bool)
+    /// `held` are the hosts saved meanwhile, which are written once the file can be.
+    case unread(copyKept: Bool, held: [KnownHost] = [])
   }
 
   /// What of the file could not be read.
@@ -233,7 +234,7 @@ public final class KnownHostStore: Sendable {
     case file(copyKept: Bool)
   }
 
-  /// A change was refused because the file has not been read.
+  /// A change was not written because the file has not been read. A host to save is held until it is.
   public struct Unread: Error {}
 
   /// Starting over was refused because no copy of the file is kept.
@@ -262,7 +263,7 @@ public final class KnownHostStore: Sendable {
   public var issue: Issue? {
     state.withLock { state in
       switch state {
-      case .unread(let copyKept):
+      case .unread(let copyKept, _):
         return .file(copyKept: copyKept)
       case .read(let records):
         let unreadable = records.count { $0.host == nil }
@@ -273,25 +274,24 @@ public final class KnownHostStore: Sendable {
 
   /// Reads the file again if it has not been read.
   public func reload() {
-    state.withLock { state in
-      if case .unread = state { state = Self.read(file) }
-    }
+    state.withLock { readAgain(&$0) }
   }
 
   /// Adds the host, or replaces the one with its key, along with an unreadable record of it.
   public func save(_ host: KnownHost) throws {
-    try update { records in
-      records.removeAll { $0.isUnreadable(of: host.publicKey) }
-      if let index = records.firstIndex(where: { $0.host?.id == host.id }) {
-        records[index] = .host(host)
-      } else {
-        records.append(.host(host))
-      }
+    try update {
+      Self.put(host, in: &$0)
+    } held: { held in
+      if let index = held.firstIndex(where: { $0.id == host.id }) { held[index] = host } else { held.append(host) }
     }
   }
 
   public func remove(_ id: String) throws {
-    try update { $0.removeAll { $0.host?.id == id } }
+    try update {
+      $0.removeAll { $0.host?.id == id }
+    } held: {
+      $0.removeAll { $0.id == id }
+    }
   }
 
   /// Drops the records that could not be read.
@@ -299,41 +299,83 @@ public final class KnownHostStore: Sendable {
     try update { $0.removeAll { $0.host == nil } }
   }
 
-  /// Gives up a file that does not decode and begins an empty one, once a copy of it is kept.
+  /// Gives up a file that does not decode and begins one with only the hosts saved meanwhile, once
+  /// a copy of it is kept.
   /// The file is read again first: one that decodes now is taken as it is, and one that cannot be
   /// read just now is left alone.
   public func startOver() throws {
     try state.withLock { state in
-      guard case .unread(let copyKept) = state else { return }
+      guard case .unread(let copyKept, let held) = state else { return }
       let data: Data
       do {
         data = try Data(contentsOf: file)
       } catch CocoaError.fileReadNoSuchFile {
-        state = .read([])
+        takeUp([], adding: held, in: &state)
         return
       }
       if let kept = try? JSONDecoder().decode(File.self, from: data) {
-        state = .read(kept.hosts)
+        takeUp(kept.hosts, adding: held, in: &state)
         return
       }
       guard copyKept else { throw NoCopy() }
       // The file may have changed, or the copy gone, since it was kept.
       guard Self.keepCopy(of: data, beside: file) else {
-        state = .unread(copyKept: false)
+        state = .unread(copyKept: false, held: held)
         throw NoCopy()
       }
-      try Self.write(JSONEncoder().encode(File(hosts: [])), to: file)
-      state = .read([])
+      let records = held.map(Record.host)
+      try Self.write(JSONEncoder().encode(File(hosts: records)), to: file)
+      state = .read(records)
     }
   }
 
-  private func update(_ change: (inout [Record]) -> Void) throws {
+  /// Makes a change and writes it, or makes it to the hosts held while the file cannot be read.
+  private func update(
+    _ change: (inout [Record]) -> Void, held changeHeld: (inout [KnownHost]) -> Void = { _ in }
+  ) throws {
     try state.withLock { state in
-      if case .unread = state { state = Self.read(file) }
-      guard case .read(var records) = state else { throw Unread() }
-      change(&records)
+      readAgain(&state)
+      switch state {
+      case .unread(let copyKept, var held):
+        changeHeld(&held)
+        state = .unread(copyKept: copyKept, held: held)
+        throw Unread()
+      case .read(var records):
+        change(&records)
+        try Self.write(JSONEncoder().encode(File(hosts: records)), to: file)
+        state = .read(records)
+      }
+    }
+  }
+
+  private func readAgain(_ state: inout State) {
+    guard case .unread(_, let held) = state else { return }
+    switch Self.read(file) {
+    case .unread(let copyKept, _): state = .unread(copyKept: copyKept, held: held)
+    case .read(let records): takeUp(records, adding: held, in: &state)
+    }
+  }
+
+  /// Goes on with records that can be read now, and writes the hosts held until then with them.
+  private func takeUp(_ records: [Record], adding held: [KnownHost], in state: inout State) {
+    var records = records
+    for host in held { Self.put(host, in: &records) }
+    state = .read(records)
+    guard !held.isEmpty else { return }
+    do {
       try Self.write(JSONEncoder().encode(File(hosts: records)), to: file)
-      state = .read(records)
+    } catch {
+      // The next change writes them too.
+      Logger.remote.error("Could not write the hosts held: \(error.localizedDescription)")
+    }
+  }
+
+  private static func put(_ host: KnownHost, in records: inout [Record]) {
+    records.removeAll { $0.isUnreadable(of: host.publicKey) }
+    if let index = records.firstIndex(where: { $0.host?.id == host.id }) {
+      records[index] = .host(host)
+    } else {
+      records.append(.host(host))
     }
   }
 

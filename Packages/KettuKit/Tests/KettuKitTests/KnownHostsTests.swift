@@ -196,11 +196,12 @@ final class MemorySecrets: SecretStore {
     #expect(try Data(contentsOf: file) == Data(cut.utf8))
     #expect(try copies(of: file) == [Data(cut.utf8)])
 
-    // Put right, it is read by trying again.
+    // Put right, it is read by trying again, and what was paired meanwhile is added.
     try write(#"{"version":1,"hosts":[\#(record("Studio", studioKey))]}"#, to: file)
     store.reload()
     #expect(store.issue == nil)
-    #expect(store.hosts.map(\.name) == ["Studio"])
+    #expect(store.hosts.map(\.name) == ["Studio", "New"])
+    #expect(KnownHostStore(file: file).hosts.map(\.name) == ["Studio", "New"])
   }
 
   @Test func readsAFileItCouldNotReadAtFirstBeforeSaving() throws {
@@ -246,6 +247,26 @@ final class MemorySecrets: SecretStore {
     #expect(try copies(of: file) == [Data("{cut".utf8)])
     try store.save(KnownHost(name: "New", publicKey: studioKey, addresses: []))
     #expect(KnownHostStore(file: file).hosts.map(\.name) == ["New"])
+  }
+
+  @Test func startsOverWithWhatWasPairedWhileTheFileCouldNotBeRead() throws {
+    let file = file()
+    try write("{cut", to: file)
+    let store = KnownHostStore(file: file)
+    var studio = KnownHost(name: "Studio", publicKey: studioKey, addresses: [])
+    let gone = KnownHost(name: "Old box", publicKey: oldBoxKey, addresses: [])
+    #expect(throws: KnownHostStore.Unread.self) { try store.save(studio) }
+    #expect(throws: KnownHostStore.Unread.self) { try store.save(gone) }
+    studio.name = "Studio 2"
+    #expect(throws: KnownHostStore.Unread.self) { try store.save(studio) }
+    #expect(throws: KnownHostStore.Unread.self) { try store.remove(gone.id) }
+    #expect(try Data(contentsOf: file) == Data("{cut".utf8))
+
+    try store.startOver()
+    #expect(store.issue == nil)
+    #expect(store.hosts.map(\.name) == ["Studio 2"])
+    #expect(KnownHostStore(file: file).hosts.map(\.name) == ["Studio 2"])
+    #expect(try copies(of: file) == [Data("{cut".utf8)])
   }
 
   @Test func doesNotStartOverWithoutACopy() throws {
