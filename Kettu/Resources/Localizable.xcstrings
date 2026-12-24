@@ -4571,6 +4571,16 @@
         }
       }
     },
+    "%@ · Download it to share or open in another app.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 下载后可以分享或用其他 App 打开。"
+          }
+        }
+      }
+    },
     "%@ · Each waits for your approval before it starts a task": {
       "localizations": {
         "zh-Hans": {
@@ -4797,6 +4807,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ · 联网"
+          }
+        }
+      }
+    },
+    "%@ · You can still share it or open it on the computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · 仍然可以分享，或在电脑上打开。"
           }
         }
       }
@@ -17474,12 +17494,32 @@
         }
       }
     },
+    "Browse folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浏览文件夹"
+          }
+        }
+      }
+    },
     "Browse host files": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "浏览主机文件"
+          }
+        }
+      }
+    },
+    "Browse it, or save it as a ZIP to share.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "可以浏览它，或存为 ZIP 分享。"
           }
         }
       }
@@ -17770,6 +17810,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "绕过审批"
+          }
+        }
+      }
+    },
+    "Can't show this file on your phone": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "手机上显示不了这个文件"
           }
         }
       }
@@ -23754,6 +23804,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "没能从 %2$@ 加载%1$@"
+          }
+        }
+      }
+    },
+    "File not found": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "找不到这个文件"
+          }
+        }
+      }
+    },
+    "It may have been deleted, removed with its task's worktree, or made on another computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它可能已被删除、随任务的工作树一起移除，或是在另一台电脑上生成的。"
+          }
+        }
+      }
+    },
+    "No permission to read this file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有权限读取这个文件"
           }
         }
       }
@@ -67734,6 +67814,16 @@
         }
       }
     },
+    "The computer didn't allow this device to read it. Open it on the computer instead.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑不允许这台设备读取它。请在电脑上打开。"
+          }
+        }
+      }
+    },
     "The file is unchanged and a copy was kept. New pairings can't be saved until it can be read.": {
       "localizations": {
         "zh-Hans": {
@@ -70310,6 +70400,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "这个文件夹里的文件超出了列表显示上限。"
+          }
+        }
+      }
+    },
+    "This is a folder": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是一个文件夹"
           }
         }
       }
