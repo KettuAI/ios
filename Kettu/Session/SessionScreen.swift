@@ -879,8 +879,9 @@ struct SessionScreen: View {
       .holdsAnswers(
         held?.id, chosen: held?.isStep == true ? model.stepDock.chosen : model.dockChosen,
         place: answersPlace,
-        // A step's dock waits even after an answer given here: its Approve stands where that one did.
-        answeredHere: { held?.isStep != true && model.answeredHere($0) }
+        // Answering one here only opens the way to the next of the session's own requests. What a step,
+        // a decision or a Bot's work asks was not in sight, and its Approve stands where that one did.
+        answeredHere: { held?.id == model.dockRequest?.id && model.answeredHere($0) }
       ) {
         held?.isStep == true ? held?.words : model.dockRequest?.spoken(folder: model.folder)
       }
