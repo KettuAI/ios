@@ -249,14 +249,13 @@ struct BotChatView: View {
             )
             .id("\(host.id)/\(sessionId)")
             .onAppear { applyQuoteIfNeeded(sessionId: sessionId) }
-            .onScrollGeometryChange(for: [Bool].self) { scroll in
-              // Up from the end by more than a glance; a thread that fits is always at its end.
-              [
-                scroll.contentSize.height + scroll.contentInsets.bottom - scroll.visibleRect.maxY > 120,
-                scroll.contentOffset.y + scroll.contentInsets.top < 24,
-              ]
-            } action: { _, now in
-              header.setAway(now[0], atTop: now[1])
+            .onScrollGeometryChange(for: Bool.self) { scroll in
+              // A thread that fits stays at its top, however far a finger pulls it.
+              let insets = scroll.contentInsets.top + scroll.contentInsets.bottom
+              let room = scroll.contentSize.height + insets - scroll.containerSize.height
+              return min(scroll.contentOffset.y + scroll.contentInsets.top, room) < 24
+            } action: { _, atTop in
+              header.setAtTop(atTop)
             }
           } else {
             emptyChatView(bot)
@@ -270,6 +269,7 @@ struct BotChatView: View {
           }
         }
         .environment(\.botHeader, header)
+        .onChange(of: resolvedSessionId) { header.startOver() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
           header.setTyping(true)
         }
@@ -565,6 +565,7 @@ struct BotChatView: View {
     BotChatHeaderContext(
       bot: bot,
       host: host,
+      head: header,
       chatCeiling: bot.chatCeiling(for: chat),
       isOutsideGroup: chat?.isOutsideGroup == true,
       hasNewElsewhere: hasNewElsewhere(bot),
@@ -1413,6 +1414,7 @@ private struct FirstDraftKeeper: ViewModifier {
 struct BotChatHeaderContext {
   let bot: BotView
   let host: HostModel
+  let head: BotHeaderState
   var chatCeiling: BotGrantLevel = .full
   var isOutsideGroup = false
   var hasNewElsewhere = false

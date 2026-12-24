@@ -2705,8 +2705,13 @@ private struct SessionListScrollModifier: ViewModifier {
   let reachUp: () -> Void
   let rested: () -> Void
 
+  @Environment(\.botHeader) private var botHeader
+
   func body(content: Content) -> some View {
     content
+      .onChange(of: botHeader.map(ObjectIdentifier.init), initial: true) {
+        listScroller.drag.moved = botHeader.map { header in { header.dragged($0, began: $1) } }
+      }
       // One rounded reading for both the distance to the end and the outline: to 2 pt within 160 pt of
       // the end, to 12 pt further up, so most scrolling changes nothing.
       .onScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
