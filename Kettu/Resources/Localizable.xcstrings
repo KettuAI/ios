@@ -287,6 +287,26 @@
         }
       }
     },
+    "%@ has not answered yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 还没有回应。"
+          }
+        }
+      }
+    },
+    "%@ has not answered yet. It may be asking for permission on its screen; if so, click Allow on that computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 还没有回应。它的屏幕上可能有授权框；如果有，需要在电脑上点「允许」。"
+          }
+        }
+      }
+    },
     "%@ is asking you": {
       "localizations": {
         "zh-Hans": {
@@ -10114,6 +10134,16 @@
         }
       }
     },
+    "Keep waiting": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续等"
+          }
+        }
+      }
+    },
     "Runs once after %@.": {
       "localizations": {
         "zh-Hans": {
@@ -10160,6 +10190,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次运行结束后补跑一次。"
+          }
+        }
+      }
+    },
+    "Still waiting for the computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还在等这台电脑"
+          }
+        }
+      }
+    },
+    "Stopped waiting for this folder.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止等待这个文件夹。"
           }
         }
       }
