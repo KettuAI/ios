@@ -64,32 +64,48 @@ private struct TabRootBottom: ViewModifier {
   }
 }
 
-/// Has the list of a tab's root take its bottom inset again when the bars under it change height.
+/// Has the list of a tab's root take its bottom inset again when the bars under it may have moved.
 /// As the tab bar folds and takes the request bar into its row, this view's safe area is right at
 /// once, but the scroll view inside is left one row short until the next touch, so a list flung to
 /// its end came to rest with its last row under the folded bar. Unfolding leaves it one row over.
+/// A root out of sight is not laid out, so a change that comes then, as when the iPad turns while
+/// another tab shows, reaches its scroll view only when it is asked again on coming back.
 private struct FoldedBarInset: ViewModifier {
+  private struct Room: Equatable {
+    var size: CGSize
+    var bottom: CGFloat
+  }
+
+  /// This root is the tab on screen.
+  let isShown: Bool
   @State private var nudged = false
 
   func body(content: Content) -> some View {
     content
       .safeAreaPadding(.bottom, nudged ? 1 : 0)
-      .onGeometryChange(for: CGFloat.self) {
-        $0.safeAreaInsets.bottom
+      .onGeometryChange(for: Room.self) {
+        Room(size: $0.size, bottom: $0.safeAreaInsets.bottom)
       } action: { old, new in
-        guard #available(iOS 26.0, *), new != old else { return }
-        // Any change of the safe area makes the scroll view read it again; this one is gone by the
-        // next turn.
-        nudged = true
-        DispatchQueue.main.async { nudged = false }
+        if new != old { nudge() }
       }
+      .onAppear(perform: nudge)
+      .onChange(of: isShown) { if isShown { nudge() } }
+  }
+
+  /// Any change of the safe area makes the scroll view read it again; this one is gone by the next
+  /// turn.
+  private func nudge() {
+    guard #available(iOS 26.0, *), !nudged else { return }
+    nudged = true
+    DispatchQueue.main.async { nudged = false }
   }
 }
 
 extension View {
-  /// Keeps the end of this tab root's list right over the tab bar as it folds and unfolds.
-  func clearsFoldedTabBar() -> some View {
-    modifier(FoldedBarInset())
+  /// Keeps the end of this tab root's list right over the tab bar as it folds and unfolds, and when
+  /// the window turned while another tab showed.
+  func clearsFoldedTabBar(isShown: Bool) -> some View {
+    modifier(FoldedBarInset(isShown: isShown))
   }
 
   /// Keeps this, at the bottom of the window, right above the tab bar and the request bar while a
