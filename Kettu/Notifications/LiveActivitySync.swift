@@ -582,7 +582,8 @@ enum LiveActivityPicker {
   private static func requestLine(_ ask: OpenRequest, folder: String?) -> String? {
     guard case .permission(let tool) = ask else { return nil }
     let request = AskedSubject(tool, folder: folder)
-    guard let subject = request.preview else { return request.missingWords }
+    if request.isMissing { return request.missingWords }
+    let subject = request.line
     switch tool.toolKind {
     case .execute: return "Run \(subject)"
     case .edit: return "Edit \(subject)"
