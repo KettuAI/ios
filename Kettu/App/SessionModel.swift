@@ -236,6 +236,13 @@ final class SessionModel {
     dockPage = open[((at + by) % open.count + open.count) % open.count].id
   }
 
+  /// The requests of the dock answered on this device a moment ago.
+  @ObservationIgnored private var ownAnswers = OwnAnswers()
+
+  func answeredInDock(_ id: String) { ownAnswers.note(id, at: Date.now.timeIntervalSinceReferenceDate) }
+
+  func answeredHere(_ id: String) -> Bool { ownAnswers.has(id, at: Date.now.timeIntervalSinceReferenceDate) }
+
   /// Sends the answers to this session's requests; failures show on the session's page.
   var answerer: RequestAnswerer {
     RequestAnswerer(host: host, sessionId: id) { [weak self] in self?.fail($0) }

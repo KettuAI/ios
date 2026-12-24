@@ -107037,6 +107037,26 @@
           }
         }
       }
+    },
+    "This request was already answered or withdrawn.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个请求已在别处处理，或已撤回。"
+          }
+        }
+      }
+    },
+    "%lld requests were already answered or withdrawn.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个请求已在别处处理，或已撤回。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

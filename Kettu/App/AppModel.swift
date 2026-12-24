@@ -7,7 +7,7 @@ import UIKit
 import os
 
 /// A session on one of the hosts, as the list and the navigation name it.
-struct SessionRef: Hashable, Codable {
+nonisolated struct SessionRef: Hashable, Codable {
   var hostId: String
   var sessionId: String
 }
@@ -784,6 +784,7 @@ final class AppModel {
     allHosts.forEach { $0.setForeground(foreground) }
     Task { [regions = account.regions] in await regions.setForeground(foreground) }
     if foreground {
+      allHosts.forEach { $0.requestsMayDiffer() }
       startHosts()
       receiveShares()
       if account.isSignedIn { Task { await account.refresh() } }
