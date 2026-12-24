@@ -2302,7 +2302,7 @@ private struct SessionTasksModifier: ViewModifier {
           let (model, app) = (model, app)
           let ref = SessionRef(hostId: model.host.id, sessionId: model.id)
           runs.openTerminal = { id in
-            TerminalsModel.of(model.host)?.show(id, in: model.id)
+            TerminalsModel.of(model.host)?.turn(to: id, of: model.id)
             app.open(.sessionPanel(ref, .surfaces))
           }
           replyRuns = runs
