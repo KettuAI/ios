@@ -326,8 +326,11 @@ struct RemoteDesktopView: View {
           if stream.isTakingOver {
             ProgressView().controlSize(.mini).tint(.white)
           }
-          Text(stream.controlledByAnotherDevice ? "Take over" : "Control")
-            .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
+          Text(
+            stream.controlledByAnotherDevice
+              ? "Take over" : LocalizedStringResource("Remote control: Control", defaultValue: "Control")
+          )
+          .font(Typography.scaled(12.5, .semibold, relativeTo: .caption))
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
