@@ -121,6 +121,20 @@ struct AskedSubjectTests {
     #expect(sized.missingWords != AskedSubject(try tool(json(raw: nil))).missingWords)
   }
 
+  @Test func everyChangeIsUnderItsOwnFile() throws {
+    var entry = json(title: "Tidy up", kind: "edit", raw: nil)
+    func diff(_ path: String, _ text: String) -> JSONValue {
+      ["type": "diff", "path": .string(path), "oldText": "old", "newText": .string(text)]
+    }
+    entry["content"] = [
+      diff("/p/src/a.swift", "one"), diff("/q/b.swift", "two"), diff("/private/p/src/a.swift", "three"),
+    ]
+    let files = try tool(entry).fileDiffs(folder: "/p")
+    #expect(files.map(\.name) == ["src/a.swift", "/q/b.swift"])
+    #expect(files.map { $0.segments.map(\.newText) } == [["one", "three"], ["two"]])
+    #expect(AskedSubject(try tool(entry), folder: "/p").text == files.map(\.name).joined(separator: "\n"))
+  }
+
   @Test func otherKindsShowTheirOwnSubject() throws {
     let edit = AskedSubject(
       try tool(json(title: "Tidy up", kind: "edit", raw: nil, paths: ["/p/a.swift", "/p/a.swift"])), folder: "/p")
@@ -150,7 +164,7 @@ struct AskedSubjectTests {
     let approval = try #require(approval(entry))
     #expect(approval.entryId == "w" && approval.title == "npm test …" && approval.approveOptionId == nil)
     #expect(approval.subject?.text == "npm test\nnode scripts/reset.mjs")
-    #expect(approval.subject?.agentWords == ["Runs the tests"])
+    #expect(approval.subject?.reason == "Runs the tests" && approval.subject?.agentWords == [])
   }
 
   @Test func listsAndBatchesFollowTheSameRule() throws {

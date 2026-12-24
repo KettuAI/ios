@@ -127,6 +127,9 @@ final class AppModel {
   var usesSplitSelection = false
   /// The pairing page over the tabs, when it is open.
   var pairing: PairingStart?
+  /// Counts the computers added, as Done on the page that says so is tapped, so the page the scanner
+  /// was opened from can close too.
+  var addedComputers = 0
   /// The full-screen Remote Desktop viewer over the tabs, when it is open.
   var remoteDesktop: RemoteDesktopTarget?
   /// A pairing link another app opened Kettu with, until the welcome page or the tabs open it.
