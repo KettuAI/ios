@@ -200,7 +200,7 @@ struct TaskNeedBody: View {
         if let next { AskFact(icon: .arrowRight, text: Text("Next is \(next), once you approve")) }
       }
       Group {
-        if writing || (need.isReview && !note.isEmpty) { sendBack } else { answers }
+        if writing { sendBack } else { answers }
       }
       .padding(.top, 14)
       if let failure {
@@ -349,11 +349,10 @@ struct TaskNeedBody: View {
         .focused($focused)
         .padding(12)
         .background(Palette.askFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .onAppear { focused = writing }
+        .onAppear { focused = true }
       AnswerRow {
         Button("Cancel") {
           focused = false
-          if let key { host.taskDrafts[key] = nil }
           withAnimation(.easeOut(duration: 0.2)) { writing = false }
         }
         .buttonStyle(AnswerCapsule(tone: .plain))
@@ -391,8 +390,4 @@ struct TaskNeedBody: View {
       }
     }
   }
-}
-
-extension TaskNeed? {
-  fileprivate var isReview: Bool { if case .review? = self { true } else { false } }
 }

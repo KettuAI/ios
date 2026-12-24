@@ -171,11 +171,9 @@ private struct TaskNeedDock: View {
     } content: {
       VStack(alignment: .leading, spacing: 10) {
         // A long question or report scrolls, so the answers stay on screen.
-        ViewThatFits(in: .vertical) {
-          VStack(alignment: .leading, spacing: 10) { content }
-          ScrollView { VStack(alignment: .leading, spacing: 10) { content } }
+        DockScroll {
+          VStack(alignment: .leading, spacing: 10) { content }.frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxHeight: 280)
         if !connected {
           paragraph(Text("Its computer isn't connected. Your note stays here until it is."))
         }
