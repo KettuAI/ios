@@ -106,9 +106,8 @@ enum InboxCopy {
     }
     switch ask {
     case .permission(let tool):
-      let subject = AskedSubject(tool, folder: item.folder)
-      if tool.toolKind == .execute { return subject.line }
-      return tool.title.isEmpty ? subject.line : tool.title
+      if tool.toolKind == .execute { return AskedSubject(tool, folder: item.folder).line }
+      return tool.askedLine(folder: item.folder)
     case .decision(let entry):
       return entry.title.isEmpty ? String(localized: "Decision") : entry.title
     case .questions(let tool):

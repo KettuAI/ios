@@ -91970,6 +91970,16 @@
         }
       }
     },
+    "Scroll to see all %lld.\n%@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "共 %1$lld 个，滑动看全部。\n%2$@"
+          }
+        }
+      }
+    },
     "Allow %lld safe requests once?": {
       "localizations": {
         "en": {

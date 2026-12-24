@@ -403,7 +403,7 @@ struct SshAccessCard: View {
       SshAccessHeaderView(entry: entry, agentName: model.agentName, hostName: model.host.displayName)
 
       if !entry.reason.isEmpty {
-        Text(verbatim: entry.reason)
+        Text("The agent says: \(entry.reason)")
           .font(Typography.scaled(13.5, relativeTo: .footnote))
           .foregroundStyle(Palette.ink)
           .padding(.horizontal, 10)
@@ -1346,7 +1346,7 @@ struct SshAccessDock<Trail: View>: View {
           }
 
           if !entry.reason.isEmpty {
-            Text(verbatim: entry.reason)
+            Text("The agent says: \(entry.reason)")
               .font(Typography.scaled(13, relativeTo: .footnote))
               .foregroundStyle(Palette.ink2)
               .fixedSize(horizontal: false, vertical: true)

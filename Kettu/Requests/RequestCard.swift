@@ -115,21 +115,29 @@ struct RequestAsk: View {
 
   private struct WholeDiff: Identifiable {
     let id: String
-    let path: String
-    let edits: [FileChange.Edit]
+    let title: Text
+    let files: [ToolEntry.FileDiff]
   }
 
   var body: some View {
     AskCard(icon: icon, title: title, risk: request.risk) { content }
       .drawer(item: $wholeDiff) { diff in
         VStack(spacing: 0) {
-          DrawerBar(title: Text(verbatim: FilePath.name(diff.path)))
+          DrawerBar(title: diff.title)
           ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-              ForEach(Array(diff.edits.enumerated()), id: \.offset) { _, edit in
-                CompactDiff(
-                  oldText: edit.oldText, newText: edit.newText, oldStart: edit.oldStart, newStart: edit.newStart,
-                  inset: 12)
+              ForEach(diff.files) { file in
+                if diff.files.count > 1 {
+                  Text(verbatim: VisibleText.marked(file.name))
+                    .font(Typography.mono(13, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
+                    .accessibilityAddTraits(.isHeader)
+                }
+                ForEach(Array(file.segments.enumerated()), id: \.offset) { _, segment in
+                  CompactDiff(segments: [segment], inset: 12)
+                }
               }
             }
             .padding(.vertical, 8)
@@ -298,7 +306,10 @@ struct RequestAsk: View {
       let path = VisibleText.marked(subject.line)
       let counts = tool.diffCounts
       Button {
-        wholeDiff = WholeDiff(id: tool.id, path: path, edits: tool.edits)
+        let files = tool.fileDiffs(folder: folder)
+        wholeDiff = WholeDiff(
+          id: tool.id,
+          title: files.count > 1 ? Text("\(files.count) files") : Text(verbatim: FilePath.name(path)), files: files)
       } label: {
         VStack(alignment: .leading, spacing: 8) {
           HStack(spacing: 7) {
@@ -335,7 +346,7 @@ struct RequestAsk: View {
 
   /// The agent's own reason, never in the color of the risk.
   @ViewBuilder private func reason(_ text: String) -> some View {
-    if !text.isEmpty { AskFact(icon: .message, text: Text(verbatim: text), lines: 4, quiet: true) }
+    if !text.isEmpty { AgentWords(words: [text]) }
   }
 
   @ViewBuilder private func botTarget(_ e: BotTargetAccessEntry) -> some View {
@@ -745,15 +756,5 @@ extension ToolEntry {
       if case .diff(let diff) = item { return diff }
     }
     return nil
-  }
-
-  /// Every change the call would make, for the whole diff.
-  var edits: [FileChange.Edit] {
-    content.flatMap { content -> [FileChange.Edit] in
-      guard case .diff(let diff) = content else { return [] }
-      return diff.segments.map {
-        FileChange.Edit(oldText: $0.oldText, newText: $0.newText, oldStart: $0.oldStart, newStart: $0.newStart)
-      }
-    }
   }
 }
