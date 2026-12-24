@@ -22,6 +22,8 @@ final class HostModel: Identifiable {
   private(set) var reach: HostReach?
   /// The next round after one that reached the host by no route, until it connects.
   private(set) var nextTry: (attempt: Int, until: Date)?
+  /// Whether Home still waits for its first lists.
+  private(set) var arrival = HostArrival()
   /// What the host offers beyond the base protocol, from its latest welcome.
   private(set) var features: Set<String> = []
   /// Whether the host lets this device use its terminal, as its owner set it.
@@ -805,6 +807,8 @@ final class HostModel: Identifiable {
       return
     case .retryTransport:
       guard let remote else { return }
+      // A channel the host closed for good makes no more rounds.
+      if closing?.reconnects ?? true { arrival.retried() }
       Task { await remote.retry() }
     case .reconnectTransport:
       guard let remote else { return }
@@ -1965,6 +1969,7 @@ final class HostModel: Identifiable {
         daemonBackfillTask = nil
       }
       self.state = connectionRecovery.displayedState
+      arrival.stateChanged(state)
       createdAdmin?.connectionChanged(connected: state == .connected)
       terminalFeed?.yield(.state(state))
       deviceFeed?.yield(.state(state))
@@ -2017,6 +2022,7 @@ final class HostModel: Identifiable {
       self.reach = reach
     case .waiting(let attempt, let until):
       nextTry = (attempt, until)
+      arrival.roundMissed()
     case .resumed:
       resumed()
       terminalFeed?.yield(.resumed)
@@ -2037,6 +2043,7 @@ final class HostModel: Identifiable {
       terminalFeed?.yield(.terminalsRestarted(ids))
     case .closing(let reason):
       closing = reason
+      arrival.roundMissed()
       cache.closed(reason)
       if reason == .otherAccount {
         cache.resetSessionsRevision()

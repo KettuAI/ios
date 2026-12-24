@@ -872,6 +872,9 @@ struct SessionScreen: View {
       }
       .frame(maxWidth: viewportMeasurement.width > 760 ? 760 : .infinity)
       .frame(maxWidth: .infinity)
+      .holdsAnswers(heldId, chosen: model.dockPage, answeredHere: model.answeredHere) {
+        model.dockRequest?.spoken(folder: model.folder)
+      }
       .animation(.easeOut(duration: 0.22), value: model.dockRequest?.id)
       .animation(.easeOut(duration: 0.22), value: waitingDecision?.id)
       .animation(.easeOut(duration: 0.22), value: model.botWorkDirectRestricted)
@@ -899,6 +902,12 @@ struct SessionScreen: View {
     case .permission, .questions, .plan, .mcpAsk: return request
     default: return nil
     }
+  }
+
+  /// The request whose answers stand at the bottom, nil while the composer does.
+  private var heldId: String? {
+    guard !model.replyingInstead else { return nil }
+    return model.dockRequest?.id ?? waitingDecision?.id ?? (botApprovalDock == nil ? nil : "work")
   }
 
   /// Whether the session's requests are answered in the dock: not for a sub-agent, whose requests
@@ -947,6 +956,7 @@ struct SessionScreen: View {
       computer: model.host.displayName, folder: model.folder, drafts: model.requestDrafts,
       page: (index, open.count),
       turnPage: { by in withAnimation(.easeOut(duration: 0.2)) { model.turnDock(by) } },
+      onAnswered: { model.answeredInDock(request.id) },
       replyInstead: (allowReplyInstead && replyAnswers(request))
         ? { withAnimation(.easeOut(duration: 0.22)) { model.replyingInstead = true } } : nil,
       connected: (answerer ?? model.answerer).host.state.isConnected,
@@ -2295,7 +2305,7 @@ private struct SessionTasksModifier: ViewModifier {
           let (model, app) = (model, app)
           let ref = SessionRef(hostId: model.host.id, sessionId: model.id)
           runs.openTerminal = { id in
-            TerminalsModel.of(model.host)?.show(id, in: model.id)
+            TerminalsModel.of(model.host)?.turn(to: id, of: model.id)
             app.open(.sessionPanel(ref, .surfaces))
           }
           replyRuns = runs
@@ -2740,6 +2750,11 @@ private struct SessionListScrollModifier: ViewModifier {
         if (new > 120) != scrollState.farFromEnd { scrollState.farFromEnd = new > 120 }
         // Following stops on the user's own drag up, never on new output.
         if scrollState.dragging && new > oldToEnd + 2 && scrollState.following {
+          scrollState.follow(false)
+        } else if scrollState.following && !scrollState.dragging && scrollState.landed && new > oldToEnd + 2
+          && listScroller.isTakenElsewhere && scroll.movedUp(since: old)
+        {
+          // A tap on the status bar, or VoiceOver, takes the thread up without a drag.
           scrollState.follow(false)
         } else if scrollState.following && !scrollState.dragging && scrollState.phase == .idle && new > oldToEnd + 2 {
           // A row that grew once drawn, as a card that reads its state, keeps the end in view.
