@@ -15,29 +15,63 @@ struct TerminalScreen: UIViewRepresentable {
   func makeUIView(context: Context) -> TerminalHolder { TerminalHolder() }
 
   func updateUIView(_ holder: TerminalHolder, context: Context) {
-    session.view.isLocked = locked
-    holder.show(session.view, focus: focus)
+    holder.show(session.view, focus: focus, locked: locked)
   }
 
   static func dismantleUIView(_ holder: TerminalHolder, coordinator: ()) {
-    holder.show(nil, focus: false)
+    holder.show(nil, focus: false, locked: false)
   }
 }
 
 /// A terminal's view. While it is locked it cannot take the keyboard, whoever asks for it, since what
 /// is typed goes to the computer's shell.
+///
+/// There is one for each terminal, and more than one page can hold it for a moment: when an iPad is
+/// turned or its window gets another width, the next page comes before the old one goes, and a page
+/// may come only to go again. It is on the one that came last of those on the screen, and goes back
+/// to the one before when that one goes.
 final class LockableTerminalView: TerminalView {
+  private struct Place {
+    weak var holder: TerminalHolder?
+  }
+
   var isLocked = false
+  private var places: [Place] = []
 
   override var canBecomeFirstResponder: Bool { !isLocked && super.canBecomeFirstResponder }
+
+  fileprivate func come(to holder: TerminalHolder) {
+    places.removeAll { $0.holder == nil || $0.holder === holder }
+    places.append(Place(holder: holder))
+    settle()
+  }
+
+  fileprivate func leave(_ holder: TerminalHolder) {
+    places.removeAll { $0.holder == nil || $0.holder === holder }
+    if superview === holder {
+      holder.letGo()
+      _ = resignFirstResponder()
+      removeFromSuperview()
+    }
+    settle()
+  }
+
+  /// Moves to the page it belongs on now.
+  fileprivate func settle() {
+    let holders = places.compactMap(\.holder)
+    guard let next = holders.last(where: { $0.window != nil }) ?? holders.last, superview !== next else { return }
+    (superview as? TerminalHolder)?.letGo()
+    next.take(self)
+  }
 }
 
 /// Holds the terminal above the keyboard and its key bar, whose top the keyboard layout guide
 /// knows exactly. The terminal is a whole number of rows tall: with a part row left over,
 /// SwiftTerm 1.18 draws the caret off its row.
 final class TerminalHolder: UIView {
-  private weak var shown: TerminalView?
+  private weak var shown: LockableTerminalView?
   private var wantsKeyboard = false
+  private var locked = false
   private var height: NSLayoutConstraint?
   private let space = KeyboardSpace()
 
@@ -63,25 +97,34 @@ final class TerminalHolder: UIView {
 
   required init?(coder: NSCoder) { nil }
 
-  func show(_ view: TerminalView?, focus: Bool) {
+  func show(_ view: LockableTerminalView?, focus: Bool, locked: Bool) {
     let gained = focus && !wantsKeyboard
     wantsKeyboard = focus
-    guard view !== shown else {
-      if !focus, shown?.isFirstResponder == true { _ = shown?.resignFirstResponder() }
-      // A restarted terminal takes typing again; one the user put the keyboard away from stays so.
-      if gained, let shown { _ = shown.becomeFirstResponder() }
+    self.locked = locked
+    guard view === shown else {
+      let old = shown
+      shown = view
+      old?.leave(self)
+      view?.come(to: self)
       return
     }
-    // On a page rebuilt for a turned device the new holder has taken it before the old one lets go.
-    if let shown, shown.superview === self {
-      _ = shown.resignFirstResponder()
-      shown.removeFromSuperview()
-    }
-    // It sits on the terminal's own view, which keeps it when it leaves the holder.
-    height?.isActive = false
-    shown = view
-    height = nil
-    guard let view else { return }
+    // While another page has it, that page says whether it is locked and takes the keyboard.
+    guard let shown, shown.superview === self else { return }
+    shown.isLocked = locked
+    if !focus, shown.isFirstResponder { _ = shown.resignFirstResponder() }
+    // A restarted terminal takes typing again; one the user put the keyboard away from stays so.
+    if gained { _ = shown.becomeFirstResponder() }
+  }
+
+  override func didMoveToWindow() {
+    super.didMoveToWindow()
+    shown?.settle()
+  }
+
+  /// Puts the terminal on this page.
+  fileprivate func take(_ view: LockableTerminalView) {
+    view.isLocked = locked
+    if !wantsKeyboard, view.isFirstResponder { _ = view.resignFirstResponder() }
     view.translatesAutoresizingMaskIntoConstraints = false
     view.contentInsetAdjustmentBehavior = .never
     addSubview(view)
@@ -93,14 +136,20 @@ final class TerminalHolder: UIView {
       view.trailingAnchor.constraint(equalTo: trailingAnchor),
       height,
     ])
-    if focus {
+    if wantsKeyboard {
       // After the view is in the window, or it cannot take the keyboard. By then the page may have been
-      // locked, or show another terminal.
+      // locked, show another terminal, or have given this one to another page.
       DispatchQueue.main.async { [weak self, weak view] in
-        guard let self, let view, wantsKeyboard, shown === view else { return }
+        guard let self, let view, wantsKeyboard, shown === view, view.superview === self else { return }
         _ = view.becomeFirstResponder()
       }
     }
+  }
+
+  /// The terminal goes to another page. The height sits on the terminal's own view, which would keep it.
+  fileprivate func letGo() {
+    height?.isActive = false
+    height = nil
   }
 
   override func layoutSubviews() {

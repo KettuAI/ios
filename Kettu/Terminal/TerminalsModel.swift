@@ -53,8 +53,8 @@ final class TerminalsModel {
   @ObservationIgnored private var task: Task<Void, Never>?
   /// The terminal on screen, which gets the resizes; output to any other marks its tab.
   @ObservationIgnored private(set) var shownId: String?
-  /// The page it is on.
-  @ObservationIgnored private var shownBy: UUID?
+  /// The pages that show a terminal and which, the one that came last at the end.
+  @ObservationIgnored private var pages: [(page: UUID, id: String)] = []
   /// Whether typing reaches the host: an offline host is read-only.
   @ObservationIgnored var canType = true
   /// The device's port to the terminal host ended; the next action opens a new one.
@@ -125,6 +125,7 @@ final class TerminalsModel {
     activity = []
     selection = [:]
     shownId = nil
+    pages = []
     loaded = false
     portEnded = false
     error = nil
@@ -187,16 +188,19 @@ final class TerminalsModel {
   func name(_ info: TerminalInfo) -> String { names[info.id] ?? info.name }
 
   /// Shows a tab: its output counts as seen and it takes the screen's size. `place` is the session
-  /// or the project folder whose tab it is, and `page` the view it is on. A page rebuilt for a turned
-  /// device comes before the old one goes, whose going then takes nothing off the screen.
+  /// or the project folder whose tab it is, and `page` the view it is on. A page built again for a
+  /// turned iPad or a window of another width comes before the old one goes, and what is on the screen
+  /// is then what the page that stays shows.
   func show(_ id: String?, in place: String?, by page: UUID? = nil) {
     if let id { selection[place ?? ""] = id }
-    if id == nil, let page, let shownBy, page != shownBy { return }
-    if let page { shownBy = page }
-    shownId = id
-    guard let id else { return }
-    activity.remove(id)
-    sessions[id]?.shown()
+    if let page {
+      pages.removeAll { $0.page == page }
+      if let id { pages.append((page, id)) }
+    }
+    shownId = id ?? (page == nil ? nil : pages.last?.id)
+    guard let shownId else { return }
+    activity.remove(shownId)
+    sessions[shownId]?.shown()
   }
 
   /// Has the session's page turn to a terminal, whichever it showed last, open already or not.
@@ -297,6 +301,7 @@ final class TerminalsModel {
     activity.remove(id)
     names[id] = nil
     for (project, selected) in selection where selected == id { selection[project] = nil }
+    pages.removeAll { $0.id == id }
     if shownId == id { shownId = nil }
   }
 
