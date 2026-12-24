@@ -113,6 +113,12 @@ final class AppModel {
   {
     didSet { defaults.set(homeFlatProjectOrder, forKey: HomeDisplayStorageKeys.flatProjectOrder) }
   }
+  /// Local drag order for cross-computer projects inside Home's Pinned section (keys are `hostId/projectPath`).
+  var homePinnedProjectOrder: [String] =
+    UserDefaults.standard.stringArray(forKey: "homePinnedProjectOrder") ?? []
+  {
+    didSet { defaults.set(homePinnedProjectOrder, forKey: "homePinnedProjectOrder") }
+  }
   /// Which parents on Home are folded, as the user left them.
   let folds = HomeFolds()
   /// The iPad's layout, where every page is pushed on the detail column.
@@ -154,6 +160,13 @@ final class AppModel {
   let fleetUpdates = FleetUpdateModel()
   /// The note at the bottom of the screen, such as an archive the user can still undo.
   var toast: Toast?
+  /// The item whose pin place picker is open from a swipe or button.
+  var pinning: PinPickerTarget?
+  /// Whether Home's list is currently visible on screen (not covered by a pushed page).
+  @ObservationIgnored var homeOnScreen = false
+  /// Section headers and project rows currently visible in Home's list, used to decide whether a
+  /// pin's new place is out of view and needs a toast with Undo.
+  @ObservationIgnored var homeVisibleAnchors: Set<String> = []
   /// Where something shared from another app went, for the navigation to open and then clear.
   var shared: SharedDestination?
 
@@ -918,6 +931,13 @@ final class AppModel {
     )
   }
 
+  /// Reorders cross-computer projects within Home's Pinned section and persists the local order.
+  func movePinnedProjects(_ shownIds: [String], from source: IndexSet, to destination: Int) {
+    homePinnedProjectOrder = HomeSequenceOrder.move(
+      from: source, to: destination, shownIds: shownIds, savedOrder: homePinnedProjectOrder
+    )
+  }
+
   /// This device's id on every host, which the hosts derive from its key.
   var deviceId: String? { (try? deviceKeys.key()).map { KnownHost.deviceId($0.publicKey) } }
 
@@ -1468,6 +1488,9 @@ final class AppModel {
     if homeFlatProjectOrder.contains(where: { $0.hasPrefix(prefix) }) {
       homeFlatProjectOrder.removeAll { $0.hasPrefix(prefix) }
     }
+    if homePinnedProjectOrder.contains(where: { $0.hasPrefix(prefix) }) {
+      homePinnedProjectOrder.removeAll { $0.hasPrefix(prefix) }
+    }
     let beforeFocus = focusedSession
     sessionFocusStack.removeAll { $0.ref.hostId == host.id }
     if focusedSession != beforeFocus, foreground {
@@ -1489,10 +1512,12 @@ final class AppModel {
   }
 
   /// Archives a session, closes it if it is open, and offers to undo for a few seconds; with
-  /// `subSessions` false what hangs under it stays in the list.
+  /// `subSessions` false what hangs under it stays in the list. Archiving clears any pin and
+  /// Undo restores the pin with the place it had.
   func archive(_ host: HostModel, _ summary: SessionSummary, subSessions: Bool = true) {
+    let previousPin = summary.effectivePinScope
     let note = Toast(message: String(localized: "Archived \u{201C}\(summary.shownTitle)\u{201D}")) {
-      host.unarchive(summary.id)
+      host.unarchive(summary.id, restorePin: previousPin)
     }
     host.archive(summary.id, subSessions: subSessions) { [weak self] in
       if self?.toast?.id == note.id { self?.toast = nil }

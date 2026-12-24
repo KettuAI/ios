@@ -161,6 +161,21 @@ public struct HomeTreeNode: Identifiable, Equatable, Sendable {
     }
   }
 
+  /// Pin scope for grouping and placement, inheriting from the originating session when a task
+  /// inherits its pin.
+  public var pinScope: PinScope? {
+    switch kind {
+    case .session(let summary): summary.pinScope
+    case .task(let task): task.pinnedAt != nil ? task.pinScope : startedHereSession?.pinScope
+    }
+  }
+
+  /// Effective pin place when pinned (`nil` when unpinned; absent `pinScope` reads as `.global`).
+  public var effectivePinScope: PinScope? {
+    guard pinnedAt != nil else { return nil }
+    return pinScope ?? .global
+  }
+
   public var projectPath: String {
     switch kind {
     case .session(let summary): summary.projectPath
@@ -679,7 +694,7 @@ public enum HomeProjectGrouping {
     }
 
     var out: [HomeProjectBucket] = []
-    if !scratch.isEmpty {
+    if !scratch.isEmpty || noProject?.pinnedAt != nil {
       out.append(HomeProjectBucket(project: nil, nodes: scratch.sorted(by: latestFirst)))
     }
 

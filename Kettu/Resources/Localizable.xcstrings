@@ -51739,7 +51739,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已置顶"
+            "value": "置顶"
           }
         }
       }
@@ -110256,6 +110256,96 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld 个请求已在别处处理，或已撤回。"
+          }
+        }
+      }
+    },
+    "Pin in project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "项目内置顶"
+          }
+        }
+      }
+    },
+    "Pin on this computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑内置顶"
+          }
+        }
+      }
+    },
+    "Pin globally": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全局置顶"
+          }
+        }
+      }
+    },
+    "Update %@ first": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要先更新 %@"
+          }
+        }
+      }
+    },
+    "Pinned in project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已项目内置顶"
+          }
+        }
+      }
+    },
+    "Pinned on this computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已电脑内置顶"
+          }
+        }
+      }
+    },
+    "Pinned globally": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已全局置顶"
+          }
+        }
+      }
+    },
+    "Unpinned": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消置顶"
+          }
+        }
+      }
+    },
+    "Everything here is in Pinned above.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "都在上面的「置顶」里。"
           }
         }
       }
