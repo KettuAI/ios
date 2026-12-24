@@ -25,9 +25,6 @@ struct HomeProjectRow: View {
       HStack(spacing: 10) {
         icon.frame(width: HomeSize.mark, height: HomeSize.mark)
         item.name.font(Typography.scaled(17, relativeTo: .body)).foregroundStyle(Palette.ink)
-        if item.isPinned {
-          Image(icon: .pin).font(Typography.icon(12)).foregroundStyle(Palette.faint).accessibilityLabel("Pinned")
-        }
         if let place {
           Text(verbatim: place).font(Typography.scaled(15, relativeTo: .subheadline)).foregroundStyle(Palette.faint)
         }
@@ -172,6 +169,10 @@ struct HomeNodeLabel: View {
         }
       }
       Spacer(minLength: 8)
+      if place == .project && node.effectivePinScope == .project {
+        Image(icon: .pin).font(Typography.icon(12)).foregroundStyle(Palette.faint)
+          .accessibilityLabel("Pinned")
+      }
       HomeRowEndView(HomeRowEnd.of(node, run: run))
     }
   }

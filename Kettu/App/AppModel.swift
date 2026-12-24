@@ -154,6 +154,13 @@ final class AppModel {
   let fleetUpdates = FleetUpdateModel()
   /// The note at the bottom of the screen, such as an archive the user can still undo.
   var toast: Toast?
+  /// The item whose pin place picker is open from a swipe or button.
+  var pinning: PinPickerTarget?
+  /// Whether Home's list is currently visible on screen (not covered by a pushed page).
+  @ObservationIgnored var homeOnScreen = false
+  /// Section headers and project rows currently visible in Home's list, used to decide whether a
+  /// pin's new place is out of view and needs a toast with Undo.
+  @ObservationIgnored var homeVisibleAnchors: Set<String> = []
   /// Where something shared from another app went, for the navigation to open and then clear.
   var shared: SharedDestination?
 
@@ -1482,10 +1489,12 @@ final class AppModel {
   }
 
   /// Archives a session, closes it if it is open, and offers to undo for a few seconds; with
-  /// `subSessions` false what hangs under it stays in the list.
+  /// `subSessions` false what hangs under it stays in the list. Archiving clears any pin and
+  /// Undo restores the pin with the place it had.
   func archive(_ host: HostModel, _ summary: SessionSummary, subSessions: Bool = true) {
+    let previousPin = summary.effectivePinScope
     let note = Toast(message: String(localized: "Archived \u{201C}\(summary.shownTitle)\u{201D}")) {
-      host.unarchive(summary.id)
+      host.unarchive(summary.id, restorePin: previousPin)
     }
     host.archive(summary.id, subSessions: subSessions) { [weak self] in
       if self?.toast?.id == note.id { self?.toast = nil }

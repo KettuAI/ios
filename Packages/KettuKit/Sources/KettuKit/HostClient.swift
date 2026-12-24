@@ -288,8 +288,15 @@ public struct HostClient: Sendable {
     try await send("sessions.rename", ["sessionId": .string(sessionId), "title": title.map(JSONValue.string) ?? .null])
   }
 
-  public func pin(_ sessionId: String, pinned: Bool) async throws {
-    try await send("sessions.pin", ["sessionId": .string(sessionId), "pinned": .bool(pinned)])
+  public func pin(
+    _ sessionId: String,
+    pinned: Bool,
+    scope: PinScope? = nil,
+    sidebarPins: Bool = false
+  ) async throws {
+    let params = try PinWireParams.sessionPin(
+      sessionId: sessionId, pinned: pinned, scope: scope, sidebarPins: sidebarPins)
+    try await send("sessions.pin", .object(params))
   }
 
   /// Archives the session with its sub-sessions, or with `subSessions` false only it and its

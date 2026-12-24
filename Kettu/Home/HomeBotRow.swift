@@ -326,10 +326,26 @@ struct HomeBotMenu: View {
       }
     }
     Section {
-      Button {
-        HomeBotOrder.lead(item, among: app.hosts)
-      } label: {
-        Label("Move to top", image: .pin)
+      PinSystemMenuItem(
+        model: PinMenuModel.build(
+          PinMenuInput(
+            kind: .bot,
+            current: host.botPins[bot.id]?.effectiveScope,
+            showsComputerLevel: app.showsComputerLevel,
+            supportsSidebarPins: host.supportsSidebarPins,
+            computerName: host.displayName
+          )
+        ),
+        disabled: !live,
+        onPick: { app.pinBot(host, bot, to: $0) },
+        onUnpin: { app.pinBot(host, bot, to: nil) }
+      )
+      if !host.supportsSidebarPins {
+        Button {
+          HomeBotOrder.lead(item, among: app.hosts)
+        } label: {
+          Label("Move to top", image: .arrowUp)
+        }
       }
       FollowMenuItem(subject: .bot(hostId: host.id, botId: bot.id))
       if bot.unread {
