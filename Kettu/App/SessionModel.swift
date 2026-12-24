@@ -166,6 +166,8 @@ final class SessionModel {
   }
   /// The request the user turned the dock to, or came back to from the composer.
   private(set) var dockChosen: String?
+  /// What the user did with the dock of a waiting step, in a step's session.
+  var stepDock = StepDockChoice()
   /// The composer has the keyboard.
   var composing = false
   /// Asks the composer to take the keyboard, with the caret at the end; it clears it once done.

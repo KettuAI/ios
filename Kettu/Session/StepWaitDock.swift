@@ -9,26 +9,23 @@ struct StepWaitDock<Composer: View>: View {
   let step: StepSessionModel?
   @ViewBuilder let composer: Composer
   @Environment(AppModel.self) private var app
-  /// Nil until the person folds or opens it: a reply being written in place of a request starts
-  /// folded, so the composer it was asked for is there.
-  @State private var folded: Bool?
-  @State private var shown: String?
-
   var body: some View {
-    if let step, let view = step.view.map(withoutOwnAsk), let model = step.task {
-      let needs = TaskDock.needs(view)
+    if let waits = Waits(session: session, step: step) {
+      let needs = waits.needs
+      let view = waits.view
+      let model = waits.model
       VStack(spacing: 8) {
         TaskLeftNotes(view: view, host: session.host)
         if needs.isEmpty {
           composer
-        } else if folded ?? session.replyingInstead {
+        } else if session.stepDock.isFolded(replying: session.replyingInstead) {
           TaskWaitPill(title: TaskDockWords.title(needs[0], view: view, host: session.host)) {
-            withAnimation(.snappy(duration: 0.3)) { folded = false }
+            withAnimation(.snappy(duration: 0.3)) { session.stepDock.open(waits.shownKey) }
           }
           composer
         } else {
-          TaskDock(view: view, model: model, actions: actions, shown: selection(needs)) {
-            withAnimation(.snappy(duration: 0.3)) { folded = true }
+          TaskDock(view: view, model: model, actions: actions, shown: selection(waits)) {
+            withAnimation(.snappy(duration: 0.3)) { session.stepDock.fold() }
           }
           .padding(.bottom, 4)
         }
@@ -46,17 +43,8 @@ struct StepWaitDock<Composer: View>: View {
     }
   }
 
-  /// Without what this session itself asks: it is answered here, on its card or from the composer.
-  private func withoutOwnAsk(_ view: TaskView) -> TaskView {
-    var view = view
-    view.needs.removeAll { if case .asking(_, _, session.id) = $0 { true } else { false } }
-    return view
-  }
-
-  /// What the person turned to, else what this session's own step waits for.
-  private func selection(_ needs: [TaskNeed]) -> Binding<String?> {
-    let own = needs.first { $0.stepId == step?.ref?.stepId }.map(TaskDockWords.key)
-    return Binding(get: { shown ?? own }, set: { shown = $0 })
+  private func selection(_ waits: Waits) -> Binding<String?> {
+    Binding(get: { waits.shownKey }, set: { session.stepDock.turn(to: $0) })
   }
 
   private var actions: TaskActions {
@@ -64,7 +52,7 @@ struct StepWaitDock<Composer: View>: View {
     return TaskActions(
       openSession: { id in
         if id == session.id {
-          folded = true
+          session.stepDock.fold()
         } else {
           app.open(SessionRef(hostId: session.host.id, sessionId: id), regular: app.usesSplitSelection)
         }
@@ -73,5 +61,42 @@ struct StepWaitDock<Composer: View>: View {
       openReview: { app.openDocument(of: task, roundId: $0) },
       pick: { _ in app.open(task) },
       removeWorktree: { _ in })
+  }
+}
+
+/// What a step session's task waits for the person to do, as the dock over its composer has it.
+private struct Waits {
+  let view: TaskView
+  let model: TaskPageModel
+  let needs: [TaskNeed]
+  /// The need the dock shows, or would when opened.
+  let shownKey: String?
+
+  @MainActor init?(session: SessionModel, step: StepSessionModel?) {
+    guard let step, var view = step.view, let model = step.task else { return nil }
+    // What this session itself asks is answered here, on its card or from the composer.
+    view.needs.removeAll { if case .asking(_, _, session.id) = $0 { true } else { false } }
+    self.view = view
+    self.model = model
+    needs = TaskDock.needs(view)
+    let own = needs.first { $0.stepId == step.ref?.stepId }.map(TaskDockWords.key)
+    shownKey = session.stepDock.shown(of: needs.map(TaskDockWords.key), own: own)
+  }
+}
+
+/// The answers the dock over the composer shows, for the page to hold as it holds a request's.
+struct StepWaitAnswers {
+  let id: String
+  /// Read out once they work.
+  let title: String
+
+  /// Nil while the composer is there: nothing waits, or the dock is folded to its pill.
+  @MainActor init?(session: SessionModel, step: StepSessionModel?) {
+    guard let waits = Waits(session: session, step: step), let key = waits.shownKey,
+      !session.stepDock.isFolded(replying: session.replyingInstead),
+      let need = waits.needs.first(where: { TaskDockWords.key($0) == key })
+    else { return nil }
+    id = key
+    title = TaskDockWords.title(need, view: waits.view, host: session.host)
   }
 }
