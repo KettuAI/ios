@@ -26,6 +26,25 @@ extension View {
   ) -> some View {
     modifier(HoldsAnswers(id: id, chosen: chosen, place: place, answeredHere: answeredHere, says: says))
   }
+
+  /// Holds the answers in a drawer back while it comes up: it slides under the finger that opened
+  /// it, and a second tap there must not answer.
+  func holdsAnswersWhileOpening() -> some View { modifier(HoldsAnswersWhileOpening()) }
+}
+
+private struct HoldsAnswersWhileOpening: ViewModifier {
+  @State private var isOpen = false
+
+  func body(content: Content) -> some View {
+    content
+      .disabled(!isOpen)
+      .task {
+        guard !isOpen else { return }
+        try? await Task.sleep(for: AnswerPause.slide + AnswerPause.length)
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: 0.15)) { isOpen = true }
+      }
+  }
 }
 
 /// Disabled, a button drops a tap or a key instead of keeping it; scrolling and swiping go on.
