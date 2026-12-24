@@ -38,7 +38,9 @@ private struct AboveTabBar: ViewModifier {
   @Environment(BottomBars.self) private var bars: BottomBars?
 
   func body(content: Content) -> some View {
-    let room = app.tabRootInFront ? (bars?.height(app.section) ?? 0) + 12 : otherwise
+    let overBars = (bars?.height(app.section) ?? 0) + 12
+    // Beside a page it stands over both the list's bars and the page.
+    let room = !app.tabRootShows ? otherwise : app.nothingOpen ? overBars : max(overBars, otherwise)
     // The springs the system folds and unfolds the tab bar with, so the two move as one.
     let spring: Animation =
       bars?.folding == true
@@ -64,7 +66,7 @@ private struct TabRootBottom: ViewModifier {
 
 extension View {
   /// Keeps this, at the bottom of the window, right above the tab bar and the request bar while a
-  /// tab's root is in front, and `otherwise` above the bottom edge on every other page.
+  /// tab's root shows, and at least `otherwise` above the bottom edge while a page is open.
   func aboveTabBar(otherwise: CGFloat) -> some View {
     modifier(AboveTabBar(otherwise: otherwise))
   }
