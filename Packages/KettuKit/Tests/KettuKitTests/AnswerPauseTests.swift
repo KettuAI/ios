@@ -72,6 +72,19 @@ struct AnswerPauseTests {
     #expect(pause.holds("b") { $0 == "a" })
   }
 
+  @Test func anAnswerGivenBeforeAnotherOneCameUpDoesNotLetTheNextOneThrough() {
+    var pause = looking(at: "a")
+    // Answered here. A step that waits comes up in its place, and its answers wait.
+    #expect(pause.holds("step"))
+    pause.pass()
+    #expect(pause.holds("b") { $0 == "a" })
+    // The answer did not go: this one the user has seen.
+    #expect(!pause.holds("a") { $0 == "a" })
+    // Once there was time to look, answering one after another does not wait again.
+    pause.settle("b")
+    #expect(!pause.holds("c") { $0 == "b" })
+  }
+
   @Test func whatWaitsAsThePageOpensDoesNotWait() {
     var pause = AnswerPause()
     #expect(!pause.holds("a"))

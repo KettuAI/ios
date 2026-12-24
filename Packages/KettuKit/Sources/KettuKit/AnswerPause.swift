@@ -23,6 +23,9 @@ public struct AnswerPause: Equatable, Sendable {
   }
 
   private var before = Before.unknown
+  /// Another one has come up since, whose answers waited: having answered the settled one here says
+  /// nothing about what comes after that.
+  private var passed = false
 
   public init() {}
 
@@ -38,7 +41,7 @@ public struct AnswerPause: Equatable, Sendable {
     switch before {
     case .unknown: return false
     case .nothing: return true
-    case .request(let settled): return shown != settled && !answeredHere(settled)
+    case .request(let settled): return shown != settled && (passed || !answeredHere(settled))
     }
   }
 
@@ -50,13 +53,21 @@ public struct AnswerPause: Equatable, Sendable {
   }
 
   /// The user has had time to see that this one is shown, or turned to it.
-  public mutating func settle(_ shown: String?) { before = shown.map { .request($0) } ?? .unknown }
+  public mutating func settle(_ shown: String?) { set(shown.map { .request($0) } ?? .unknown) }
+
+  /// One came up whose answers wait.
+  public mutating func pass() { passed = true }
 
   /// The page stands without a request, so the next one takes the place of something in use.
-  public mutating func standEmpty() { before = .nothing }
+  public mutating func standEmpty() { set(.nothing) }
 
   /// The user left the page. What waits when they open it again is what they came for.
-  public mutating func leave() { before = .unknown }
+  public mutating func leave() { set(.unknown) }
+
+  private mutating func set(_ before: Before) {
+    self.before = before
+    passed = false
+  }
 }
 
 /// The requests answered on this device a moment ago. One counts for a short time only, since an

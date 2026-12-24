@@ -68,8 +68,9 @@ private struct HoldsAnswers: ViewModifier {
           if !held {
             pause.settle(new.id)
             wasWriting = false
-          } else if old.id != new.id, place?.writing == true {
-            wasWriting = true
+          } else if new.id != pause.settled {
+            pause.pass()
+            if old.id != new.id, place?.writing == true { wasWriting = true }
           }
         } else if new.inUse {
           pause.standEmpty()
