@@ -171,7 +171,6 @@ private struct TaskNeedDock: View {
       }
     } content: {
       VStack(alignment: .leading, spacing: 10) {
-        // A long question or report scrolls, so the answers stay on screen.
         // What there is to read scrolls, so the choices, the note and the answers stay on screen.
         DockScroll(limit: typing ? 90 : 220) {
           VStack(alignment: .leading, spacing: 10) { content }.frame(maxWidth: .infinity, alignment: .leading)
