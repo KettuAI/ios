@@ -416,7 +416,7 @@ struct SshAccessCard: View {
 
       if !answersInDock {
         if entry.expiresAt > 0 {
-          AutoDenyNote(expiresAt: entry.expiresAt)
+          AutoDenyNote(expiresAt: entry.expiresAt, clock: model.host.clock)
         }
 
         VStack(alignment: .leading, spacing: 6) {
@@ -734,7 +734,7 @@ struct SshExecApprovalCard: View {
 
       if !answersInDock {
         if let expiresAt = entry.expiresAt, expiresAt > 0 {
-          AutoDenyNote(expiresAt: expiresAt)
+          AutoDenyNote(expiresAt: expiresAt, clock: model.host.clock)
         }
 
         if entry.supportsCanary {
@@ -960,7 +960,7 @@ struct SshCanaryReviewCard: View {
 
       if !answersInDock {
         if let expiresAt = entry.expiresAt, expiresAt > 0 {
-          AutoDenyNote(expiresAt: expiresAt)
+          AutoDenyNote(expiresAt: expiresAt, clock: model.host.clock)
         }
 
         if failed {

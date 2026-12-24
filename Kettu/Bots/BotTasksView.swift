@@ -267,7 +267,7 @@ struct BotTasksView: View {
   /// A request lets go of its place after half an hour without an answer.
   private func minutesLeft(_ request: BotRequest) -> Int? {
     guard request.status == .waitingUser, let since = request.askedAt ?? request.waitingUserSince else { return nil }
-    let left = 30 - (Date.now.timeIntervalSince1970 - since / 1000) / 60
+    let left = 30 - (host.clock.hostMs() - since) / 1000 / 60
     return left > 0 ? Int(left.rounded(.up)) : nil
   }
 
@@ -328,7 +328,7 @@ struct BotTasksView: View {
   private func workingLine(_ request: BotRequest) -> String {
     var parts = [String(localized: "Working")]
     if let since = request.startedAt {
-      let minutes = Int((Date.now.timeIntervalSince1970 - since / 1000) / 60)
+      let minutes = Int((host.clock.hostMs() - since) / 1000 / 60)
       if minutes > 0 { parts = [String(localized: "Working · \(BotV2Labels.durationText(Double(minutes) * 60_000))")] }
     }
     parts.append(request.place(bot: bot, home: host))
@@ -437,7 +437,7 @@ struct BotTasksView: View {
     let away = String(localized: "\(request.targetHostName) is offline")
     guard let since = request.waitingSince else { return away }
     // Waiting work is let go of after a day.
-    let hours = 24 - (Date.now.timeIntervalSince1970 - since / 1000) / 3600
+    let hours = 24 - (host.clock.hostMs() - since) / 1000 / 3600
     return hours > 0 ? "\(away) · \(String(localized: "\(Int(hours.rounded(.up))) h left"))" : away
   }
 
