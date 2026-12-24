@@ -137,4 +137,16 @@ node tools/testflight.mjs --notes en-US=<file> --notes zh-Hans=<file>
 
 - It signs in with an App Store Connect API key, the newest key file in `~/.appstoreconnect/private_keys`. An individual key (Generate API Key on your profile in App Store Connect, saved as `ApiKey_<key id>.p8`) needs nothing else; a team key (`AuthKey_<key id>.p8`) also needs `ASC_ISSUER_ID`.
 - It takes the newest build of the project's `MARKETING_VERSION` that the group does not have yet; `--build`, `--version` and `--group` pick another, and `--dry-run` only reports what it would change.
+- Before anything else it checks the notes: at most 4000 characters, and none App Store Connect refuses (`<`, `>`, `⟨`, `⟩` and control characters; line breaks are fine). It names each character and its lines. `tools/testflight-notes.mjs` holds the list, for this and for the workflow; add to `REFUSED` when App Store Connect refuses another.
+- `--distribute-only --build <number>` gives out a build that is already uploaded and processed. When App Store Connect does not have it or has not processed it, the command says so and stops; it never waits or takes another build.
 - A build of a version Beta App Review approved reaches testers within minutes; the first build of a new version waits for the review.
+
+The TestFlight workflow (`.github/workflows/testflight.yml`, run by hand) does all of this: its first step checks the notes and the inputs, then it archives, uploads, tags the commit and runs `tools/testflight.mjs`.
+
+When a run fails after the upload, do not run it again as it was, since App Store Connect takes a build number once. Run it with `distribute_only` on, that build's number in `build`, its version in `version` when the project has moved on, and the corrected notes. It builds, uploads and tags nothing. When the failed run did not push the tag `v<version>+<build>`, push it by hand, on the commit that run built.
+
+Test both scripts, without App Store Connect or a key, with:
+
+```sh
+node --test tools/testflight.test.mjs
+```
