@@ -307,6 +307,17 @@ struct HomeNoComputer: View {
   @Environment(AppModel.self) private var app
 
   var body: some View {
+    // At the largest text sizes, under the notice, the page is taller than the screen.
+    GeometryReader { proxy in
+      ScrollView {
+        page.frame(maxWidth: .infinity, minHeight: proxy.size.height)
+      }
+      .scrollBounceBehavior(.basedOnSize)
+    }
+    .background(Palette.app)
+  }
+
+  private var page: some View {
     VStack(spacing: 0) {
       if let issue = app.knownHostsIssue {
         KnownHostsNotice(issue: issue).padding(.horizontal, -28).padding(.bottom, 24)
@@ -329,8 +340,6 @@ struct HomeNoComputer: View {
         .buttonStyle(.plain).frame(minHeight: 44).padding(.top, 6)
     }
     .padding(.horizontal, 44)
-    .frame(maxWidth: 480, maxHeight: .infinity)
-    .frame(maxWidth: .infinity)
-    .background(Palette.app)
+    .frame(maxWidth: 480)
   }
 }
