@@ -126,6 +126,9 @@ struct HomeView: View {
   // MARK: What stands above the list
 
   @ViewBuilder private var notices: some View {
+    if let issue = app.knownHostsIssue {
+      KnownHostsNotice(issue: issue).padding(.horizontal, 16).padding(.vertical, 6).plainRow()
+    }
     if !app.pairingRequests.dismissedCards.isEmpty {
       PendingPairingBanner().padding(.horizontal, 16).padding(.vertical, 6).plainRow()
     }
