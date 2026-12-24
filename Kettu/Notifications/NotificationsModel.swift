@@ -771,17 +771,28 @@ extension HostModel {
 
 struct TimedOut: Error {}
 
-/// The work's result, or `TimedOut` once `limit` passes first.
+/// The work's result, or `TimedOut` once `limit` passes first. The work is cancelled then and not
+/// waited for, since a request to a host may go on for as long as it has no answer.
 func withTimeout<T: Sendable>(_ limit: Duration, _ work: @escaping @Sendable () async throws -> T) async throws -> T {
-  try await withThrowingTaskGroup(of: T.self) { group in
-    group.addTask { try await work() }
-    group.addTask {
-      try await Task.sleep(for: limit)
-      throw TimedOut()
+  let (results, first) = AsyncThrowingStream<T, any Error>.makeStream()
+  let working = Task {
+    do {
+      first.yield(try await work())
+      first.finish()
+    } catch {
+      first.finish(throwing: error)
     }
-    defer { group.cancelAll() }
-    return try await group.next()!
   }
+  let timer = Task {
+    try await Task.sleep(for: limit)
+    first.finish(throwing: TimedOut())
+  }
+  defer {
+    working.cancel()
+    timer.cancel()
+  }
+  for try await result in results { return result }
+  throw CancellationError()
 }
 
 extension Logger {

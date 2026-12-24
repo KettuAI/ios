@@ -200,7 +200,9 @@ extension NotificationsModel {
     guard let sessionId = notice.sessionId else { return }
     let background = UIApplication.shared.beginBackgroundTask(withName: "Mute session")
     defer { UIApplication.shared.endBackgroundTask(background) }
-    if let liveHost = host(signedAs: notice.host), liveHost.state == .connected, states[liveHost.id] != nil {
+    if app?.foreground == true, let liveHost = host(signedAs: notice.host), liveHost.state == .connected,
+      states[liveHost.id] != nil
+    {
       do {
         try await setMuted(true, session: sessionId, on: liveHost)
         await removeDelivered(host: notice.host, sessionId: sessionId)
@@ -264,11 +266,12 @@ extension NotificationsModel {
       try? await Task.sleep(for: Self.feedbackHold - elapsed)
     }
 
-    if app != nil {
+    if app?.foreground == true {
       syncLiveActivitiesNow(force: true)
     } else if previousWaitingCount <= 1 {
-      // Cold background wake for the last pending request: dismiss the island cleanly instead of
-      // leaving the optimistic confirmation card hanging until APNs arrives.
+      // In the background the app's own lists may still have the request, whose card would come back.
+      // For the last pending request, dismiss the island cleanly instead of leaving the optimistic
+      // confirmation card hanging until APNs arrives.
       await activities.dismissCurrent(dismissKey: nil)
     }
   }

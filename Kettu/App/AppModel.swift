@@ -213,7 +213,7 @@ final class AppModel {
   @ObservationIgnored private var cellularOnly = false
   /// Off until the scene first says the app is in front, so a launch in the background, as for a
   /// push or a notification's action, reaches no host of its own accord.
-  @ObservationIgnored private var foreground = false
+  @ObservationIgnored private(set) var foreground = false
   /// The time iOS gives the app after it leaves the foreground, held until it runs out or the app is back.
   @ObservationIgnored private var backgroundTask = UIBackgroundTaskIdentifier.invalid
   /// Visible `SessionScreen` instances ordered by most recent appearance so Live Activities follow
