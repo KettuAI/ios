@@ -147,7 +147,9 @@ struct LiveShown {
   /// The command or the file under the heading.
   var command: String? {
     guard let text = shown.text, text != heading else { return nil }
-    for lead in ["Run ", "Edit "] where text.hasPrefix(lead) { return String(text.dropFirst(lead.count)) }
+    // The heading says what is done to it, in the app's language.
+    let leads = shown.facts.ask == nil ? ["Run ", "Edit "] : ["Run ", "Edit ", "Delete ", "Move ", "Read ", "Fetch "]
+    for lead in leads where text.hasPrefix(lead) { return String(text.dropFirst(lead.count)) }
     return text
   }
 

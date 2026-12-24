@@ -144,6 +144,8 @@ enum LiveActivityPicker {
           "kind": "waiting",
           "count": .int(max(hostCount, globalWaitingCount)),
         ]
+        // The body keeps its English verb, which the card takes off; an alert shows this instead.
+        var asked: String?
         if showDetails {
           fields["sessionId"] = .string(latest.id)
           fields["title"] = .string(latest.shownTitle)
@@ -157,6 +159,7 @@ enum LiveActivityPicker {
           }
 
           if let ask = asks.ask(host, latest.id) {
+            if case .permission(let tool) = ask { asked = tool.askedLine(folder: latest.folder) }
             if let line = requestLine(ask, folder: latest.folder) {
               fields["body"] = .string(line)
             }
@@ -221,7 +224,7 @@ enum LiveActivityPicker {
           : (isQuestion ? String(localized: "Agent question") : String(localized: "Needs approval"))
         let alertBody =
           showDetails
-          ? (fields["body"]?.stringValue
+          ? (asked ?? fields["body"]?.stringValue
             ?? (isQuestion
               ? String(localized: "A question is waiting for your choice")
               : String(localized: "A request is waiting for your confirmation")))
