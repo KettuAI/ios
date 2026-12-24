@@ -28,9 +28,15 @@ struct RequestDock: View {
   /// The dock of a request that brings its own, such as an MCP server's form; the screen draws it.
   var own: ((OpenRequest) -> AnyView?)?
   @State private var answered = 0
-  @State private var shownSubject: AskedSubject?
-  /// All of it was opened by Allow, so its answers are there too.
-  @State private var allowing = false
+  @State private var shown: Shown?
+
+  /// All of a request, opened over the dock. Whether it is answered there goes with it, since the
+  /// drawer would draw a state of its own as it was before.
+  private struct Shown: Identifiable {
+    let subject: AskedSubject
+    var answered = false
+    var id: AskedSubject { subject }
+  }
   /// The room for the line, and what it takes uncut.
   @State private var lineRoom: CGFloat = 0
   @State private var lineWidth: CGFloat = 0
@@ -61,8 +67,7 @@ struct RequestDock: View {
           DockHead(icon: icon) {
             if case .permission(let tool) = request {
               Button {
-                allowing = false
-                shownSubject = AskedSubject(tool, folder: folder)
+                shown = Shown(subject: AskedSubject(tool, folder: folder))
               } label: {
                 headline.frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(Rectangle())
                   .onGeometryChange(for: CGFloat.self, of: \.size.width) { lineRoom = $0 }
@@ -89,11 +94,12 @@ struct RequestDock: View {
       }
     }
     .disabled(!connected)
-    .drawer(item: $shownSubject) { subject in
+    .drawer(item: $shown) { shown in
       SubjectDrawer(
-        subject: subject, answers: subject.isMissing || allowing ? request.answers(answerer, drafts: drafts) : []
+        subject: shown.subject,
+        answers: shown.subject.isMissing || shown.answered ? request.answers(answerer, drafts: drafts) : []
       ) {
-        shownSubject = nil
+        self.shown = nil
         answered += 1
       }
     }
@@ -192,7 +198,7 @@ struct RequestDock: View {
   /// Shows all of a request that is not allowed on the line itself.
   private var openMissing: (() -> Void)? {
     guard request.isMissing, case .permission(let tool) = request else { return nil }
-    return { shownSubject = AskedSubject(tool, folder: folder) }
+    return { shown = Shown(subject: AskedSubject(tool, folder: folder)) }
   }
 
   /// Opens all of a request in place of allowing it, when neither the line nor its card shows it.
@@ -203,8 +209,7 @@ struct RequestDock: View {
     if subject.allowsInOneStep(lineFits: fits, cardShown: AskedSpot.isShown(tool.permission?.requestId)) {
       return false
     }
-    allowing = true
-    shownSubject = subject
+    shown = Shown(subject: subject, answered: true)
     return true
   }
 
