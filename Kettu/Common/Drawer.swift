@@ -141,6 +141,7 @@ private struct DrawerStage<C: View>: View {
       .frame(width: width, height: whole, alignment: source == nil ? .bottom : .topLeading)
       .ignoresSafeArea()
     }
+    .revealsFocusedInputOnKeyboardChange()
     .environment(\.putAway, away)
     .popHost()
     .accessibilityAddTraits(.isModal)
