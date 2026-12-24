@@ -8,6 +8,8 @@ A client asks for a terminal's screen with `terminals.attach`. The answer carrie
 
 A client also gets `terminal.data` without attaching: the one that created the terminal gets its output from the start. So output can come before the answer to its first attach, and that output is in the replay too.
 
+The computer keeps this order: an answer about a terminal does not pass output of that terminal it queued before ([KettuAI/Kettu#10936](https://github.com/KettuAI/Kettu/issues/10936)). A computer with an older Kettu can let the answer pass while the connection is far behind. Then a few lines are drawn twice, and nothing is lost. A client does nothing about it: the answer has no position field and needs none.
+
 ## The rule
 
 For each attach:
