@@ -56834,6 +56834,16 @@
         }
       }
     },
+    "Reply size": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复字号"
+          }
+        }
+      }
+    },
     "Reply before it runs out and the cached part costs about a tenth as much.": {
       "localizations": {
         "zh-Hans": {
@@ -67750,6 +67760,16 @@
         }
       }
     },
+    "Terminal size": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终端字号"
+          }
+        }
+      }
+    },
     "Terminal and apps": {
       "localizations": {
         "zh-Hans": {
@@ -75150,6 +75170,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已更新 %@ 的职责"
+          }
+        }
+      }
+    },
+    "Updated `formatDate()` to keep the time zone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新 `formatDate()`，保留了原有时区。"
           }
         }
       }
@@ -84718,6 +84748,16 @@
         }
       }
     },
+    "Code size": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码字号"
+          }
+        }
+      }
+    },
     "Colors": {
       "localizations": {
         "zh-Hans": {
@@ -90814,6 +90854,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "跟随 iOS"
+          }
+        }
+      }
+    },
+    "Follow interface": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随界面"
           }
         }
       }
