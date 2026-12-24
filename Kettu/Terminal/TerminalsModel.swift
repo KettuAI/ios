@@ -311,7 +311,7 @@ final class TerminalsModel {
 /// acknowledgements for what it has drawn, and the keys it sends going to the host in order.
 final class TerminalSession: NSObject, TerminalViewDelegate {
   let id: String
-  let view: TerminalView
+  let view: LockableTerminalView
   private let client: TerminalClient
   private weak var model: TerminalsModel?
   private let inputs: AsyncStream<String>.Continuation
@@ -347,7 +347,8 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     let options = TerminalOptions(
       cursorStyle: UIAccessibility.isReduceMotionEnabled ? .steadyBlock : .blinkBlock,
       scrollback: TerminalFlow.scrollback)
-    view = TerminalView(frame: CGRect(x: 0, y: 0, width: 360, height: 480), font: Self.font(), options: options)
+    view = LockableTerminalView(
+      frame: CGRect(x: 0, y: 0, width: 360, height: 480), font: Self.font(), options: options)
     super.init()
     Self.applyFonts(to: view)
     view.terminalDelegate = self
@@ -356,7 +357,7 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     view.inputAssistantItem.trailingBarButtonGroups = []
     TerminalPalette.apply(to: view)
     view.registerForTraitChanges([UITraitUserInterfaceStyle.self, KettuThemeGenerationTrait.self]) {
-      (view: TerminalView, _: UITraitCollection) in
+      (view: LockableTerminalView, _: UITraitCollection) in
       TerminalPalette.apply(to: view)
     }
     observers.append(
