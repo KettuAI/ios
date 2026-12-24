@@ -100,8 +100,9 @@ final class ReplyRuns {
   /// Types the block into a new terminal without Enter, and opens it for the user to check.
   func put(_ command: String) async {
     guard let terminals, let folder = model.folder else { return }
-    await terminals.create(in: folder, cols: 80, rows: 24, command: TerminalCommand(text: command, run: false))
-    if let id = terminals.selected(in: folder)?.id { openTerminal(id) }
+    let made = await terminals.create(
+      in: folder, sessionId: model.id, cols: 80, rows: 24, command: TerminalCommand(text: command, run: false))
+    if let made { openTerminal(made.id) }
   }
 
   /// A run ends when its command leaves the terminal's foreground, it exits or it closes; watched

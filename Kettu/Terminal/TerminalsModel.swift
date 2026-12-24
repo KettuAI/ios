@@ -201,10 +201,11 @@ final class TerminalsModel {
 
   /// A new terminal in `project`, shown; with `command`, typed into it as its first input. A
   /// session's terminal starts in `folder` and belongs to `sessionId`.
+  @discardableResult
   func create(
     in project: String, folder: String? = nil, sessionId: String? = nil, cols: Int, rows: Int,
     command: TerminalCommand? = nil
-  ) async {
+  ) async -> TerminalInfo? {
     creating = true
     defer { creating = false }
     await reopenIfNeeded()
@@ -214,8 +215,10 @@ final class TerminalsModel {
       upsert(info)
       show(info.id, in: sessionId ?? project)
       error = nil
+      return info
     } catch {
       failed(error)
+      return nil
     }
   }
 
