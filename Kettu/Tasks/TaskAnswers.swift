@@ -8,7 +8,7 @@ enum StepSend {
   case ignored
   /// The step no longer waits: it was answered elsewhere, or the task moved on or ended.
   case handled(TaskView)
-  case failed(String)
+  case failed(String?)
 }
 
 extension HostModel {
