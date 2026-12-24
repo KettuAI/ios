@@ -17,20 +17,6 @@ enum ShellBlock {
     return posix.contains(language) || (onWindows && windows.contains(language))
   }
 
-  /// Runs as shown or not at all: not empty, not too long, and no character one cannot see.
-  static func runnable(_ command: String) -> Bool {
-    guard !command.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, command.utf16.count <= 16 * 1024 else {
-      return false
-    }
-    return command.unicodeScalars.allSatisfy { scalar in
-      let value = scalar.value
-      if value == 0x09 || value == 0x0A { return true }
-      if value < 0x20 || (0x7F...0x9F).contains(value) { return false }
-      return ![0x00AD, 0x061C, 0x180E, 0xFEFF].contains(value) && !(0x200B...0x200F).contains(value)
-        && !(0x2028...0x202E).contains(value) && !(0x2060...0x206F).contains(value)
-    }
-  }
-
   private static let notice = try? NSRegularExpression(
     pattern:
       "^I ran this from your reply in terminal `([^`\\n]+)`, beside our conversation:\\n\\n(`{3,})sh\\n([\\s\\S]*?)\\n\\2\\n"
@@ -204,21 +190,17 @@ private struct CommandBlockView: View {
   var body: some View {
     let block = BlockCommand(code, language: language)
     let command = block.run ?? ""
-    let transcript = BlockCommand.isTranscript(language)
-    let shown = code.hasSuffix("\n") || code.hasSuffix("\r\n") ? code.dropLast() : code[...]
-    let lines = shown.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" }
+    let lines = BlockCommand.lines(code, language: language)
     let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
     let run = runs.runs[command]
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .top, spacing: 10) {
         VStack(alignment: .leading, spacing: 3) {
           ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
-            // A transcript writes its own prompts, and its output has none.
-            let prompted = !transcript || line == "$" || line.hasPrefix("$ ")
             // A wrapped line goes on under the command, not under its `$`.
             HStack(alignment: .firstTextBaseline, spacing: 9) {
-              if prompted { Text(verbatim: "$").foregroundStyle(.quaternary) }
-              Text(verbatim: String(transcript && prompted ? line.dropFirst(2) : line))
+              if line.isPrompted { Text(verbatim: "$").foregroundStyle(.quaternary) }
+              Text(verbatim: line.text)
                 .fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
             }
           }
@@ -239,7 +221,7 @@ private struct CommandBlockView: View {
         .buttonStyle(.plain)
         .accessibilityLabel(copied ? "Copied" : "Copy the command")
         .sensoryFeedback(.selection, trigger: copied)
-        if run == nil, runs.canRun, !incomplete, ShellBlock.runnable(command) { runButton(command) }
+        if run == nil, runs.canRun, !incomplete, block.run != nil { runButton(command) }
       }
       .padding(.leading, 13)
       .padding(.trailing, 8)

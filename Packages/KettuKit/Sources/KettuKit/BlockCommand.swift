@@ -13,18 +13,54 @@ public struct BlockCommand: Hashable, Sendable {
     self.run = run
   }
 
+  /// A line as the block draws it, with a mark for each character one could not see.
+  public struct Line: Hashable, Sendable {
+    /// The `$` before it is a prompt, and no part of what runs.
+    public let isPrompted: Bool
+    public let text: String
+  }
+
+  /// The block's lines, all of them. A transcript writes its own prompts, and its output has none; any
+  /// other block is a command on each line.
+  public static func lines(_ code: String, language: String) -> [Line] {
+    let transcript = isTranscript(language)
+    var lines = code.split(omittingEmptySubsequences: false) { $0 == "\n" || $0 == "\r\n" }
+    if lines.count > 1, lines.last?.isEmpty == true { lines.removeLast() }
+    return lines.map { line in
+      let units = ShellText(String(line))
+      let prompted = transcript && TranscriptCommands.hasPrompt(units, "$")
+      let text = prompted ? units.dropFirst(2).string : String(line)
+      return Line(isPrompted: prompted || !transcript, text: VisibleText.marked(text, strict: true))
+    }
+  }
+
+  /// Whether `command` may run: it is not empty or too long, and the block that has it draws all of
+  /// it. A character that shows as nothing or as another, or a space that keeps a backslash from
+  /// carrying its line on, would run something else than what was read.
+  private static func isAsDrawn(_ command: String, in block: String, transcript: Bool) -> Bool {
+    guard !command.utf16.allSatisfy(\.isShellSpace), command.utf16.count <= 16 * 1024 else { return false }
+    // A transcript's commands leave out the `\r` of its lines' ends; any other block runs with them.
+    let drawn = transcript ? block.replacing("\r\n", with: "\n") : block
+    guard VisibleText.marked(drawn, strict: true).utf16.elementsEqual(drawn.utf16) else { return false }
+    return !command.split(separator: "\n").contains { line in
+      let end = line.utf16.last { !$0.isOne(of: " \t") }
+      return end == UInt16(ascii: "\\") && line.utf16.last?.isOne(of: " \t") == true
+    }
+  }
+
   public init(_ code: String, language: String) {
     // `\r\n` is one character.
     let text = code.hasSuffix("\n") || code.hasSuffix("\r\n") ? String(code.dropLast()) : code
     guard Self.isTranscript(language) else {
-      self.init(copy: text, run: text)
+      self.init(copy: text, run: Self.isAsDrawn(text, in: text, transcript: false) ? text : nil)
       return
     }
     guard let commands = TranscriptCommands(text), !commands.text.utf16.allSatisfy(\.isShellSpace) else {
       self.init(copy: text, run: nil)
       return
     }
-    self.init(copy: commands.text, run: commands.complete ? commands.text : nil)
+    let runs = commands.complete && Self.isAsDrawn(commands.text, in: text, transcript: true)
+    self.init(copy: commands.text, run: runs ? commands.text : nil)
   }
 
   /// Whether a fence of this language is a transcript, whose `$ ` lines are the commands and the rest
@@ -93,7 +129,7 @@ struct TranscriptCommands: Hashable {
     }
   }
 
-  private static func hasPrompt(_ line: ShellText, _ sign: Unicode.Scalar) -> Bool {
+  static func hasPrompt(_ line: ShellText, _ sign: Unicode.Scalar) -> Bool {
     line.first == UInt16(ascii: sign) && (line.count == 1 || line[1] == UInt16(ascii: " "))
   }
 

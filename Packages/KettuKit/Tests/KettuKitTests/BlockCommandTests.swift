@@ -34,7 +34,67 @@ struct BlockCommandTests {
 
   @Test func anyOtherShellBlockIsACommandAsAWhole() {
     #expect(BlockCommand("$ a\nb\n", language: "sh") == BlockCommand(copy: "$ a\nb", run: "$ a\nb"))
-    #expect(BlockCommand("a\r\nb\r\n", language: "bash").run == "a\r\nb")
+    #expect(BlockCommand("a\r\nb\r\n", language: "bash") == BlockCommand(copy: "a\r\nb", run: nil))
+  }
+
+  /// What the block draws for the lines it runs, without the prompts.
+  private func drawn(_ code: String, _ language: String) -> [String] {
+    BlockCommand.lines(code, language: language).filter(\.isPrompted).map(\.text)
+  }
+
+  @Test(arguments: [
+    "npm test", "git log \\\n  --oneline \\\n  -5\n", "$ a\n> b\n", "cat <<EOF\n\ttext  \n\nEOF\n",
+    "echo '\u{26A0}\u{FE0F} caf\u{E9} \u{4E2D}\u{6587} \u{1F44D}\u{1F3FD}'", " ls  -l\n\n",
+  ])
+  func aBlockRunsJustWhatItDraws(code: String) {
+    #expect(BlockCommand(code, language: "sh").run == drawn(code, "sh").joined(separator: "\n"))
+  }
+
+  @Test func aTranscriptRunsJustWhatItDraws() {
+    let code = "$ git log \\\r\n>   --oneline\r\nabc123 $ no\r\n$  ls\r\n"
+    let lines = BlockCommand.lines(code, language: "console")
+    #expect(lines.map(\.text) == ["git log \\", ">   --oneline", "abc123 $ no", " ls"])
+    #expect(lines.map(\.isPrompted) == [true, false, false, true])
+    #expect(BlockCommand(code, language: "console").run == "git log \\\n  --oneline\n ls")
+    // A line that goes on without a prompt of its own is drawn, and runs, as it is.
+    #expect(BlockCommand("$ a \\\n  -b\nout\n", language: "console").run == "a \\\n  -b")
+  }
+
+  @Test(arguments: [
+    ("rm a\u{A0}b", "rm a\u{27E8}U+00A0\u{27E9}b"),
+    ("rm a\u{3000}b", "rm a\u{27E8}U+3000\u{27E9}b"),
+    ("rm a\u{200B}b", "rm a\u{27E8}U+200B\u{27E9}b"),
+    ("rm \u{202E}b", "rm \u{27E8}U+202E\u{27E9}b"),
+    ("rm a\u{3164}", "rm a\u{27E8}U+3164\u{27E9}"),
+    ("rm a\u{FEFF}", "rm a\u{27E8}U+FEFF\u{27E9}"),
+    ("rm 1\u{FE0F}", "rm 1\u{27E8}U+FE0F\u{27E9}"),
+    ("rm a\u{1B}[8mb", "rm a\u{27E8}U+001B\u{27E9}[8mb"),
+    ("rm a\rls", "rm a\u{27E8}U+000D\u{27E9}ls"),
+    ("rm \u{1F468}\u{200D}\u{1F469}", "rm \u{1F468}\u{27E8}U+200D\u{27E9}\u{1F469}"),
+  ])
+  func whatOneCannotSeeIsMarkedAndDoesNotRun(command: String, marked: String) {
+    #expect(drawn(command, "sh") == [marked])
+    #expect(BlockCommand(command, language: "sh").run == nil)
+    #expect(drawn("$ \(command)\n", "console") == [marked])
+    #expect(BlockCommand("$ \(command)\n", language: "console").run == nil)
+    // Nor when it is in the output, which may hide where a command begins.
+    #expect(BlockCommand("$ ls\n\(command)\n", language: "console").run == nil)
+    // What is copied stays as it was written.
+    #expect(BlockCommand(command, language: "sh").copy == command)
+  }
+
+  @Test func aBackslashWithASpaceAfterItDoesNotRun() {
+    for code in ["rm a \\ \n  b", "rm a \\\t\n  b"] {
+      #expect(BlockCommand(code, language: "sh").run == nil)
+      #expect(BlockCommand("$ ls\n$ \(code.replacing("\n  b", with: "\n$ b"))", language: "console").run == nil)
+    }
+    #expect(BlockCommand("rm a\\ b", language: "sh").run == "rm a\\ b")
+  }
+
+  @Test func nothingAndTooMuchDoNotRun() {
+    #expect(BlockCommand(" \n", language: "sh").run == nil)
+    #expect(BlockCommand(String(repeating: "a", count: 16 * 1024), language: "sh").run != nil)
+    #expect(BlockCommand(String(repeating: "a", count: 16 * 1024 + 1), language: "sh").run == nil)
   }
 
   @Test func takesACommandWithTheLinesThatCarryItOnTheirIndentKept() {
