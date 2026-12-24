@@ -14,6 +14,8 @@ Xcode 26 or later, for iOS 18 or later (with native Liquid Glass on iOS 26+ and 
 
 The app is SwiftUI. `Packages/KettuKit` holds what does not draw: the session model and its patches, the typed host client over the `HostChannel` interface, the owner's host-level calls among it (settings, remote access and devices, updates, problem reports), `RemoteChannel`, which pairs with a host from its code and reaches it over its direct addresses and through the Kettu relay with the hosts' encrypted channel (`Remote/`), the Kettu account, which signs in through the website, keeps its refresh token in the keychain and lists and signs out the account's clients (`Account/`), the notifications hosts seal to this device and the Live Activity's attributes (`Push/`), and what the app and its extensions pass through the App Group's container (`AppGroup/`): the widgets' snapshots of sessions, projects, Bots, plan limits and usage, the Bots' faces as pictures the app draws once for every expression, what you follow, the Bots muted for an hour, the share extension's choices, the shares waiting for a draft, and the hosts' signing keys, which the extensions check notifications with. The app writes all but the shares as its hosts change, and the extensions never reach a host.
 
+How a terminal's screen joins the host's replay with live output, the same on every client, is in [Terminals](terminals.md).
+
 ## Shared parts
 
 Every screen draws with the same parts, which take the desktop's values; a screen keeps no colors, sizes or controls of its own.
