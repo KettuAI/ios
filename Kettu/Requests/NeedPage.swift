@@ -61,6 +61,16 @@ struct NeedPage: View {
         }
       }
       .frame(maxWidth: 640)
+      // Once a card goes, the next one stands where its answers were.
+      .holdsAnswers(
+        inSplitLayout && !items.isEmpty ? items.map(\.id).joined(separator: "\n") : nil,
+        answeredHere: { old in
+          let now = items.map(\.id)
+          return old.split(separator: "\n").map(String.init).allSatisfy {
+            now.contains($0) || app.requests.asks.answeredHere(itemId: $0, now: now)
+          }
+        }, says: { nil }
+      )
       .padding(.horizontal, 16)
       .padding(.top, inSplitLayout ? 20 : 4)
       .padding(.bottom, 40)
@@ -104,8 +114,12 @@ struct NeedPage: View {
       }
       Button("Cancel", role: .cancel) {}
     } message: { batch in
-      // Every request by what it asks for, which its session's name does not say.
-      Text(verbatim: batch.items.map { $0.batchLine(app.requests.asks) }.joined(separator: "\n"))
+      // Every request by what it asks for, which its session's name does not say. The numbers tell
+      // that more follow where the list is cut.
+      let lines = batch.items.enumerated().map { "\($0.offset + 1). \($0.element.batchLine(app.requests.asks))" }
+        .joined(separator: "\n")
+      batch.items.count > 5
+        ? Text("Scroll to see all \(batch.items.count).\n\(lines)") : Text(verbatim: lines)
     }
     .task(id: app.hosts.map { "\($0.id):\($0.state.isConnected)" }.joined(separator: ",")) {
       await app.agentInbox.refresh(hosts: app.hosts)

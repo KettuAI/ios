@@ -67,6 +67,9 @@ final class PendingAsks {
   /// Why the last answer on a session's card or Inbox row failed, keyed by session and entry id.
   private var failures: [SessionRef: [String: String]] = [:]
 
+  /// The requests answered on this device a moment ago, by their own ids, or their session's.
+  @ObservationIgnored private var own = OwnAnswers()
+
   /// What is picked and written so far for the questions and plans on the card.
   @ObservationIgnored let drafts = RequestDrafts()
 
@@ -187,8 +190,20 @@ final class PendingAsks {
     return hidden[ref] != nil
   }
 
+  /// Whether an item that just went from a list was answered on this device, or only gave way to the
+  /// requests read for its session, which are listed as `now`.
+  func answeredHere(itemId: String, now items: [String] = []) -> Bool {
+    if items.contains(where: { $0.hasPrefix(itemId + "/") }) { return true }
+    let now = Date.now.timeIntervalSinceReferenceDate
+    return itemId.split(separator: "/").contains { own.has(String($0), at: now) }
+  }
+
+  /// A task's step was answered on this device.
+  func answeredTask(_ taskId: String) { own.note(taskId, at: Date.now.timeIntervalSinceReferenceDate) }
+
   /// Hides the request at once; the session's next summary says what is still waiting.
   func answered(_ host: HostModel, _ sessionId: String, entryId: String? = nil) {
+    own.note(entryId ?? sessionId, at: Date.now.timeIntervalSinceReferenceDate)
     let ref = SessionRef(hostId: host.id, sessionId: sessionId)
     reader.answered(ref)
     if let entryId {
@@ -211,6 +226,7 @@ final class PendingAsks {
 
   /// The answer did not go: the request it hid comes back at once, with why on its card or row.
   func answerFailed(_ host: HostModel, _ sessionId: String, entryId: String? = nil, _ words: String?) {
+    own.forget(entryId ?? sessionId)
     // A read that ended while the answer was under way was not taken.
     host.requestsMayDiffer(sessionId)
     let ref = SessionRef(hostId: host.id, sessionId: sessionId)
@@ -265,7 +281,11 @@ final class PendingAsks {
         self?.answered(host, sessionId, entryId: entryId)
         sent()
       },
-      gone: { host.app?.sayRequestsGone() })
+      gone: { [weak self] in
+        // It was handled elsewhere, so what comes up in its place gets its pause.
+        self?.own.forget(entryId ?? sessionId)
+        host.app?.sayRequestsGone()
+      })
   }
 
   private typealias Waiting = (

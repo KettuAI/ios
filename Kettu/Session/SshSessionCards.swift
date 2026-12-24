@@ -393,7 +393,7 @@ struct SshAccessCard: View {
       SshAccessHeaderView(entry: entry, agentName: model.agentName, hostName: model.host.displayName)
 
       if !entry.reason.isEmpty {
-        Text(verbatim: entry.reason)
+        Text("The agent says: \(entry.reason)")
           .font(Typography.scaled(13.5, relativeTo: .footnote))
           .foregroundStyle(Palette.ink)
           .padding(.horizontal, 10)
@@ -416,7 +416,7 @@ struct SshAccessCard: View {
 
       if !answersInDock {
         if entry.expiresAt > 0 {
-          AutoDenyNote(expiresAt: entry.expiresAt)
+          AutoDenyNote(expiresAt: entry.expiresAt, clock: model.host.clock)
         }
 
         VStack(alignment: .leading, spacing: 6) {
@@ -734,7 +734,7 @@ struct SshExecApprovalCard: View {
 
       if !answersInDock {
         if let expiresAt = entry.expiresAt, expiresAt > 0 {
-          AutoDenyNote(expiresAt: expiresAt)
+          AutoDenyNote(expiresAt: expiresAt, clock: model.host.clock)
         }
 
         if entry.supportsCanary {
@@ -960,7 +960,7 @@ struct SshCanaryReviewCard: View {
 
       if !answersInDock {
         if let expiresAt = entry.expiresAt, expiresAt > 0 {
-          AutoDenyNote(expiresAt: expiresAt)
+          AutoDenyNote(expiresAt: expiresAt, clock: model.host.clock)
         }
 
         if failed {
@@ -1336,7 +1336,7 @@ struct SshAccessDock<Trail: View>: View {
           }
 
           if !entry.reason.isEmpty {
-            Text(verbatim: entry.reason)
+            Text("The agent says: \(entry.reason)")
               .font(Typography.scaled(13, relativeTo: .footnote))
               .foregroundStyle(Palette.ink2)
               .fixedSize(horizontal: false, vertical: true)
