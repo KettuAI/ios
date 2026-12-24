@@ -772,7 +772,7 @@ struct IslandWidth<Content: View>: View {
   @ViewBuilder let content: (_ isNarrow: Bool) -> Content
 
   var body: some View {
-    if #available(iOS 27.0, *) { Reader(content: content) } else { fitted(content(false)) }
+    if #available(iOS 27.0, *) { Reader(content: content) } else { Self.fitted(content(false)) }
   }
 
   @available(iOS 27.0, *)
@@ -786,8 +786,6 @@ struct IslandWidth<Content: View>: View {
   private static func fitted(_ choices: Content) -> some View {
     IslandSlot { ViewThatFits(in: .horizontal) { choices } }
   }
-
-  private func fitted(_ choices: Content) -> some View { Self.fitted(choices) }
 }
 
 /// The island first asks for the least width its content can take, which would get the narrowest
