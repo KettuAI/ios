@@ -104,6 +104,35 @@ struct AskedSubjectTests {
     #expect(!AskedSubject.fitsLine(String(repeating: "👩‍👩‍👧", count: 31)))
   }
 
+  /// Drawn many columns wide, these would push the end of the command out of the line.
+  @Test(arguments: [("\u{2E3B}", 22), ("\u{FDFD}", 12), ("\u{1242B}", 20)])
+  func aVeryWideCharacterTakesTheRoomItIsDrawnIn(_ character: String, _ count: Int) {
+    let command = String(repeating: character, count: count) + "& rm -rf old"
+    #expect(command.count <= AskedSubject.lineLength)
+    #expect(!AskedSubject(command: command).isWholeInLine)
+    #expect(!AskedSubject.fitsLine(command))
+  }
+
+  @Test(arguments: ["é", "ж", "λ", "—", "…", "“", "→", "\u{FF76}"])
+  func anOrdinaryCharacterStillTakesOneColumn(_ character: String) {
+    #expect(AskedSubject(command: String(repeating: character, count: 60)).isWholeInLine)
+  }
+
+  @Test(arguments: [
+    ("git sta\u{200D}tus", "git sta⟨U+200D⟩tus"),
+    ("git status\u{200B}", "git status⟨U+200B⟩"),
+    ("\u{2060}git status", "⟨U+2060⟩git status"),
+    ("git sta\u{202E}tus --short", "git sta⟨U+202E⟩tus …"),
+  ])
+  func aLineMarksWhatDrawsNothing(sent: String, name: String) {
+    let subject = AskedSubject(command: sent)
+    #expect(subject.name == name)
+    #expect(subject.preview == VisibleText.marked(sent))
+    #expect(subject.text == sent)
+    #expect(!subject.isWholeInLine)
+    #expect(!subject.allowsInOneStep(lineFits: true, cardShown: false))
+  }
+
   @Test func aCommandThatWasNotSentIsSaidToBeMissing() throws {
     for raw in [nil, "", " \n"] as [String?] {
       let entry = json(raw: raw, description: "Runs them all")

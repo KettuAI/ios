@@ -282,10 +282,11 @@ struct RequestNote: View {
 struct AutoDenyNote: View {
   /// The host's milliseconds since 1970.
   let expiresAt: Double
+  let clock: HostClock
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 1)) { context in
-      let left = max(0, Int((expiresAt / 1000 - context.date.timeIntervalSince1970).rounded(.up)))
+      let left = Int(clock.secondsLeft(until: expiresAt, at: context.date).rounded(.up))
       RequestNote(
         icon: .timer,
         text: Text("Auto-deny in \(Text(verbatim: String(format: "%d:%02d", left / 60, left % 60)).monospacedDigit())"))

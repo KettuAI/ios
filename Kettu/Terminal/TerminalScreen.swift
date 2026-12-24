@@ -28,6 +28,29 @@ final class TerminalHolder: UIView {
   private weak var shown: TerminalView?
   private var wantsKeyboard = false
   private var height: NSLayoutConstraint?
+  private let space = KeyboardSpace()
+
+  override init(frame: CGRect) {
+    super.init(frame: frame)
+    // The keyboard's guide moves without a layout of this view, and after the one a turned device
+    // brings. This view ends at the guide, so it is laid out whenever the guide moves.
+    space.isUserInteractionEnabled = false
+    space.translatesAutoresizingMaskIntoConstraints = false
+    space.onLayout = { [weak self] in self?.fitRows() }
+    addSubview(space)
+    let end = space.bottomAnchor.constraint(equalTo: keyboardLayoutGuide.topAnchor)
+    // Gives way when the guide is above this view.
+    end.priority = .defaultHigh
+    NSLayoutConstraint.activate([
+      space.topAnchor.constraint(equalTo: topAnchor),
+      space.leadingAnchor.constraint(equalTo: leadingAnchor),
+      space.widthAnchor.constraint(equalToConstant: 1),
+      space.heightAnchor.constraint(greaterThanOrEqualToConstant: 0),
+      end,
+    ])
+  }
+
+  required init?(coder: NSCoder) { nil }
 
   func show(_ view: TerminalView?, focus: Bool) {
     let gained = focus && !wantsKeyboard
@@ -65,11 +88,14 @@ final class TerminalHolder: UIView {
   }
 
   override func layoutSubviews() {
-    if let shown, let height {
-      let rows = rowsHeight(for: shown)
-      if abs(height.constant - rows) > 0.5 { height.constant = rows }
-    }
+    fitRows()
     super.layoutSubviews()
+  }
+
+  private func fitRows() {
+    guard let shown, let height else { return }
+    let rows = rowsHeight(for: shown)
+    if abs(height.constant - rows) > 0.5 { height.constant = rows }
   }
 
   /// The space above the keyboard, less a margin the key bar's band reaches into, in whole rows.
@@ -90,5 +116,15 @@ final class TerminalHolder: UIView {
     let row = CGFloat(cell.height) / scale
     guard row.isFinite, row > 0 else { return available }
     return floor(available / row) * row
+  }
+}
+
+/// Tells when it was laid out.
+private final class KeyboardSpace: UIView {
+  var onLayout: (() -> Void)?
+
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    onLayout?()
   }
 }
