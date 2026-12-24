@@ -15,6 +15,8 @@ struct RequestAnswer: Identifiable {
   var neutral = false
   /// Lets something destructive happen: green without its fill.
   var outlined = false
+  /// What it would allow without the computer having sent it, which is asked once more.
+  var missing: AskedSubject?
   let action: () -> Void
 
   var tone: AnswerCapsule.Tone { neutral ? .plain : role == .decline ? .deny : .allow }
@@ -36,9 +38,10 @@ extension OpenRequest {
   func answers(_ answerer: RequestAnswerer, drafts: RequestDrafts? = nil) -> [RequestAnswer] {
     func main(
       _ id: String, _ title: Text, icon: ImageResource = .check, outlined: Bool = false,
-      _ action: @escaping () -> Void
+      missing: AskedSubject? = nil, _ action: @escaping () -> Void
     ) -> RequestAnswer {
-      RequestAnswer(id: id, title: title, icon: icon, role: .main, outlined: outlined, action: action)
+      RequestAnswer(
+        id: id, title: title, icon: icon, role: .main, outlined: outlined, missing: missing, action: action)
     }
     func decline(_ id: String, _ title: Text, _ action: @escaping () -> Void) -> RequestAnswer {
       RequestAnswer(id: id, title: title, icon: .close, role: .decline, action: action)
@@ -52,6 +55,8 @@ extension OpenRequest {
       let options = tool.permission?.options ?? []
       let requestId = tool.permission?.requestId ?? ""
       let deny = options.first { $0.kind == .rejectOnce } ?? options.first { !$0.kind.allows }
+      let subject = AskedSubject(tool)
+      let missing = subject.isMissing ? subject : nil
       // Without an answer for this one time, the first that allows says itself what it covers.
       let once = options.first { $0.kind == .allowOnce } ?? options.first { $0.kind.allows }
       var out: [RequestAnswer] = []
@@ -60,7 +65,7 @@ extension OpenRequest {
         out.append(
           main(
             once.id, once.kind == .allowOnce ? Text("Allow once") : once.alwaysWords(),
-            outlined: destroys
+            outlined: destroys, missing: missing
           ) { answerer.permission(requestId, once) })
       }
       for option in options where option.id != deny?.id && option.id != once?.id {
@@ -71,7 +76,7 @@ extension OpenRequest {
             id: option.id, title: wide ? option.alwaysWords() : Text(verbatim: option.name),
             icon: option.id == kettuAllowBotMcpOptionId
               ? .bot : wide ? .checkDouble : option.kind.allows ? .check : .close,
-            role: wide ? .more : .extra
+            role: wide ? .more : .extra, missing: option.kind.allows ? missing : nil
           ) { answerer.permission(requestId, option) })
       }
       return out

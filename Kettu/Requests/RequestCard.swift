@@ -57,7 +57,8 @@ struct RequestCard: View {
       VStack(spacing: 14) {
         RequestAsk(request: request, host: answerer.host, computer: computer, folder: folder, drafts: drafts)
         RequestAnswers(
-          answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime
+          answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime,
+          open: request.isMissing ? open : nil
         ) { answered += 1 }
       }
     }
@@ -87,6 +88,12 @@ extension OpenRequest {
     case .routineChange(let e): e.action == .delete ? .destructive : .safe
     default: .safe
     }
+  }
+
+  /// The computer did not send what it asks for, so it is allowed only on its own card.
+  var isMissing: Bool {
+    if case .permission(let tool) = self { return AskedSubject(tool).isMissing }
+    return false
   }
 
   /// A permission that offers nothing wider than this one time, because of what it destroys.
@@ -288,7 +295,7 @@ struct RequestAsk: View {
     let subject = AskedSubject(tool, folder: folder)
     let risk = request.risk
     if let diff = tool.firstDiff {
-      let path = subject.line
+      let path = VisibleText.marked(subject.line)
       let counts = tool.diffCounts
       Button {
         wholeDiff = WholeDiff(id: tool.id, path: path, edits: tool.edits)
@@ -367,7 +374,7 @@ struct RequestAsk: View {
       icon: e.canaryFailed ? .alert : .checkCircle,
       text: Text("exit \(code) · \(time) ms · \(e.remainingAfterCanary) remaining"))
     let output = canary?.error.flatMap { $0.isEmpty ? nil : $0 } ?? SshSessionCopy.nodeOutputPreview(canary)
-    if !output.isEmpty { AskCode(text: output, lines: 4) }
+    if !output.isEmpty { AskCode(text: output, marks: false, lines: 4) }
   }
 
   @ViewBuilder private func routine(_ e: RoutineChangeEntry) -> some View {

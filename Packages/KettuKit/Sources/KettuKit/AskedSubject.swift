@@ -9,10 +9,12 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
     case command, file, address, input
   }
 
-  /// The most characters a place with one line offers to allow, as the desktop's notifications do.
+  /// The widest text a place with one line offers to allow, in columns of a terminal.
   public static let lineLength = 60
   /// Where a preview ends at the latest; its line cuts it sooner.
   static let previewLength = 240
+  /// So many spaces in a row push the rest of a line out of sight, so a line ends before them.
+  private static let gap = String(repeating: " ", count: 16)
 
   public let kind: Kind
   /// The text as the computer sent it, several files on a line each; nil when it sent none.
@@ -71,8 +73,12 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
 
   public var id: Self { self }
 
-  /// The computer sent nothing to show, which the app says instead of showing something else.
-  public var isMissing: Bool { text == nil }
+  /// The computer did not send the command, the file or the address, which the app says instead of
+  /// showing something else. A tool that takes no input is told by its name.
+  public var isMissing: Bool { text == nil && kind != .input }
+
+  /// The text, or the name of a tool that takes no input.
+  private var told: String? { text ?? (kind == .input ? agentTitle : nil) }
 
   /// One line of it, with "…" wherever something is left out. Comments and empty lines before the
   /// first line that does something are left out first.
@@ -102,11 +108,41 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
     return whole || name.hasSuffix("…") ? name : name + " …"
   }
 
+  /// Whether a line has room for all of the text: a full-width character or an emoji takes two
+  /// columns, a mark on the character before it none.
+  public static func fitsLine(_ text: String) -> Bool {
+    // The narrowest text there is has a column to a character.
+    text.count <= lineLength && text.reduce(0) { $0 + columns($1) } <= lineLength
+  }
+
+  private static func columns(_ character: Character) -> Int {
+    let scalars = character.unicodeScalars
+    // An emoji of several parts is drawn as one. Digits are emoji too, unless a selector says so.
+    if scalars.contains(where: { $0.value == 0xFE0F || $0.properties.isEmoji && $0.value > 0xFF }) { return 2 }
+    return scalars.reduce(0) { sum, scalar in
+      switch scalar.properties.generalCategory {
+      case .nonspacingMark, .enclosingMark, .format: return sum
+      default: break
+      }
+      switch scalar.value {
+      // The vowels and finals of a syllable spelled out in Hangul letters.
+      case 0x1160...0x11FF, 0xD7B0...0xD7FF: return sum
+      case 0x1100...0x115F, 0x2E80...0xA4CF, 0xA960...0xA97F, 0xAC00...0xD7A3, 0xF900...0xFAFF,
+        0xFE10...0xFE19, 0xFE30...0xFE6F, 0xFF01...0xFF60, 0xFFE0...0xFFE6, 0x16FE0...0x18DFF,
+        0x1AFF0...0x1B2FF, 0x1F200...0x1F2FF, 0x20000...0x3FFFD:
+        return sum + 2
+      default: return sum + 1
+      }
+    }
+  }
+
   /// Whether one line shows all of it, so a place with no more room may offer to allow it. The rule
   /// is the desktop's for its notifications: a command of one step, no longer than the line.
   public var isWholeInLine: Bool {
-    guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return false }
-    guard text.count <= Self.lineLength, !text.contains(where: \.isNewline) else { return false }
+    guard let text = told?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return false }
+    guard Self.fitsLine(text), !text.contains(where: \.isNewline), !text.contains(Self.gap) else {
+      return false
+    }
     // Characters that draw nothing, or turn the direction of what follows, do not show.
     let hidden = text.unicodeScalars.contains {
       $0.properties.generalCategory == .control || $0.properties.generalCategory == .format
@@ -130,8 +166,8 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
     }
   }
 
-  /// One line for a list: the preview, or that there is nothing to preview.
-  public var line: String { preview ?? missingWords }
+  /// One line for a list: the preview, a tool's name, or that there is nothing to preview.
+  public var line: String { preview ?? told ?? missingWords }
 
   /// What the agent says, never in the subject's place. Its title is among it when the computer
   /// sent nothing else to tell the request by.
@@ -147,7 +183,8 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
   }
 
   private static func cut(_ line: String) -> String {
-    line.count > previewLength ? line.prefix(previewLength) + " …" : line
+    if let gap = line.range(of: gap) { return cut(String(line[..<gap.lowerBound])) + " …" }
+    return line.count > previewLength ? line.prefix(previewLength) + " …" : line
   }
 
   /// The files it touches, each once, named within the project.
