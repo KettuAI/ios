@@ -78,6 +78,10 @@ final class ThreadListScroller {
     return list.contentOffset.y + list.adjustedContentInset.top < list.bounds.height * screens
   }
 
+  /// UIKit is taking the list somewhere, as after a tap on the status bar. A list that SwiftUI lays out
+  /// anew can stand at its top for a moment too, without this.
+  var isAnimating: Bool { collectionView?.isScrollAnimating ?? false }
+
   /// Cancels any pending scroll request, such as when the user begins dragging, the screen leaves
   /// the window, or the displayed session changes.
   func cancel() {

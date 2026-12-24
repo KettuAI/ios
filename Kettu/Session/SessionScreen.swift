@@ -2739,7 +2739,7 @@ private struct SessionListScrollModifier: ViewModifier {
         if scrollState.dragging && new > oldToEnd + 2 && scrollState.following {
           scrollState.follow(false)
         } else if scrollState.following && !scrollState.dragging && scrollState.landed && new > oldToEnd + 2
-          && scroll.movedUp(since: old)
+          && listScroller.isAnimating && scroll.movedUp(since: old)
         {
           // A tap on the status bar, or VoiceOver, takes the thread up without a drag.
           scrollState.follow(false)
