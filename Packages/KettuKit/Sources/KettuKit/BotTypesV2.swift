@@ -478,6 +478,22 @@ public struct BotChat: Codable, Hashable, Sendable, Identifiable {
   }
 }
 
+/// What the menus offer for one of a Bot's chats.
+public struct BotChatChoices: Equatable, Sendable {
+  public var rename: Bool
+  /// Make it the Bot's main chat.
+  public var makeMain: Bool
+  public var archive: Bool
+  public var delete: Bool
+
+  public init(rename: Bool = false, makeMain: Bool = false, archive: Bool = false, delete: Bool = false) {
+    self.rename = rename
+    self.makeMain = makeMain
+    self.archive = archive
+    self.delete = delete
+  }
+}
+
 /// 新对话或外部入口启动时指定的 Agent、模型、推理强度与原生权限模式。
 public struct BotChatStart: Codable, Hashable, Sendable {
   public var agentId: String?
