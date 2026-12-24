@@ -383,8 +383,8 @@ struct TaskNeedBody: View {
       case .sent:
         answered += 1
         writing = false
-      case .handled:
-        app.toast = Toast(message: HostModel.stepHandled, action: String(localized: "Open task"), undo: open)
+      // Said on the card: a toast would lie under the drawer that shows it.
+      case .handled: failure = HostModel.stepHandled
       case .failed(let words): failure = words
       case .ignored: break
       }
