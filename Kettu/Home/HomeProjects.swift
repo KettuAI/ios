@@ -334,20 +334,7 @@ struct HomeProjectContextMenu: View {
     }
 
     Section {
-      PinSystemMenuItem(
-        model: PinMenuModel.build(
-          PinMenuInput(
-            kind: .project,
-            current: item.effectivePinScope,
-            showsComputerLevel: app.showsComputerLevel,
-            supportsSidebarPins: host.supportsSidebarPins,
-            computerName: host.displayName
-          )
-        ),
-        disabled: !live,
-        onPick: { app.pinProject(host, path: item.project?.path, to: $0) },
-        onUnpin: { app.pinProject(host, path: item.project?.path, to: nil) }
-      )
+      PinSystemMenuItem(target: PinPickerTarget(subject: .project(host, item.project)), disabled: !live)
       if let project = item.project {
         FollowMenuItem(subject: .project(hostId: host.id, path: project.path))
       }

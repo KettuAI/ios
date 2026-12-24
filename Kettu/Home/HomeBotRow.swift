@@ -326,20 +326,7 @@ struct HomeBotMenu: View {
       }
     }
     Section {
-      PinSystemMenuItem(
-        model: PinMenuModel.build(
-          PinMenuInput(
-            kind: .bot,
-            current: host.botPins[bot.id]?.effectiveScope,
-            showsComputerLevel: app.showsComputerLevel,
-            supportsSidebarPins: host.supportsSidebarPins,
-            computerName: host.displayName
-          )
-        ),
-        disabled: !live,
-        onPick: { app.pinBot(host, bot, to: $0) },
-        onUnpin: { app.pinBot(host, bot, to: nil) }
-      )
+      PinSystemMenuItem(target: PinPickerTarget(subject: .bot(host, bot)), disabled: !live)
       if !host.supportsSidebarPins {
         Button {
           HomeBotOrder.lead(item, among: app.hosts)

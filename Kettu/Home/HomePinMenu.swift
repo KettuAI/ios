@@ -1,27 +1,27 @@
 import KettuKit
 import SwiftUI
 
-/// Pin menu item for system-drawn context menus (`.contextMenu`), following iOS's native menu
-/// presentation: a `Menu` submenu when multiple places exist, or a plain `Pin` / `Unpin` button
-/// when only one place is left.
+/// Pin item for system-drawn context menus (`.contextMenu`): it opens the same drawer of places as
+/// the swipe, where the tick stands at the row's end, or is a plain `Pin` / `Unpin` button when only
+/// one place is left. The places are no submenu here: the system draws a choice's tick in front, and
+/// beside the disabled two-line row it drew the other choices greyed and doubled (iOS 27.3).
 struct PinSystemMenuItem: View {
-  let model: PinMenuModel
+  let target: PinPickerTarget
   var disabled = false
-  let onPick: @MainActor (PinScope) -> Void
-  let onUnpin: @MainActor () -> Void
+  @Environment(AppModel.self) private var app
 
   var body: some View {
-    switch model.style {
+    switch PinMenuModel.build(target.menuInput(showsComputerLevel: app.showsComputerLevel)).style {
     case .plain(.pin(let scope)):
       Button {
-        onPick(scope)
+        app.applyPinChoice(target, scope: scope)
       } label: {
         Label("Pin", image: .pin)
       }
       .disabled(disabled)
     case .plain(.unpin):
       Button {
-        onUnpin()
+        app.applyPinChoice(target, scope: nil)
       } label: {
         Label("Unpin", image: .unpin)
       }
@@ -33,41 +33,9 @@ struct PinSystemMenuItem: View {
         Text("Update \(computer) first")
       }
       .disabled(true)
-    case .submenu(let choices, let canUnpin):
-      Menu {
-        Section {
-          ForEach(choices) { choice in
-            if let computer = choice.updateComputerName {
-              Button {
-              } label: {
-                Text(verbatim: choice.scope.menuTitle)
-                Text("Update \(computer) first")
-              }
-              .disabled(true)
-            } else {
-              Toggle(
-                isOn: Binding(
-                  get: { choice.selected },
-                  set: { _ in
-                    if let scope = choice.actionScope { onPick(scope) }
-                  }
-                )
-              ) {
-                Text(verbatim: choice.scope.menuTitle)
-              }
-              .disabled(!choice.enabled)
-            }
-          }
-        }
-        if canUnpin {
-          Section {
-            Button {
-              onUnpin()
-            } label: {
-              Text("Unpin")
-            }
-          }
-        }
+    case .submenu:
+      Button {
+        app.pinning = target
       } label: {
         Label("Pin", image: .pin)
       }

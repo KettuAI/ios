@@ -87,21 +87,7 @@ struct HomeTaskRow<Label: View>: View {
   }
 
   private var pinButton: some View {
-    let scratch = host.homeTree.first(where: { $0.task?.id == task.id })?.scratch ?? false
-    return PinSystemMenuItem(
-      model: PinMenuModel.build(
-        PinMenuInput(
-          kind: .task(scratch: scratch),
-          current: task.effectivePinScope,
-          showsComputerLevel: app.showsComputerLevel,
-          supportsSidebarPins: host.supportsSidebarPins,
-          computerName: host.displayName
-        )
-      ),
-      disabled: !host.state.isConnected,
-      onPick: { app.pinTask(host, task, to: $0) },
-      onUnpin: { app.pinTask(host, task, to: nil) }
-    )
+    PinSystemMenuItem(target: PinPickerTarget(subject: .task(host, task)), disabled: !host.state.isConnected)
   }
 
   private var unreadButton: some View {
