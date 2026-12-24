@@ -2738,6 +2738,11 @@ private struct SessionListScrollModifier: ViewModifier {
         // Following stops on the user's own drag up, never on new output.
         if scrollState.dragging && new > oldToEnd + 2 && scrollState.following {
           scrollState.follow(false)
+        } else if scrollState.following && !scrollState.dragging && scrollState.landed && new > oldToEnd + 2
+          && listScroller.isTakenElsewhere && scroll.movedUp(since: old)
+        {
+          // A tap on the status bar, or VoiceOver, takes the thread up without a drag.
+          scrollState.follow(false)
         } else if scrollState.following && !scrollState.dragging && scrollState.phase == .idle && new > oldToEnd + 2 {
           // A row that grew once drawn, as a card that reads its state, keeps the end in view.
           scrollToEnd(false, true)
