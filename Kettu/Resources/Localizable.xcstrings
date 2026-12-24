@@ -9180,6 +9180,112 @@
         }
       }
     },
+    "Runs once after %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 额度恢复后补跑一次。"
+          }
+        }
+      }
+    },
+    "Runs once when its Bot has a free slot.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它的 Bot 有空闲名额后补跑一次。"
+          }
+        }
+      }
+    },
+    "Runs once when its Bot's daily limit starts over.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它的 Bot 每日上限重新计算后补跑一次。"
+          }
+        }
+      }
+    },
+    "Runs once when the plan has room again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "额度恢复后补跑一次。"
+          }
+        }
+      }
+    },
+    "Runs once when the run before it ends.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次运行结束后补跑一次。"
+          }
+        }
+      }
+    },
+    "The %@ limit is %lld%% used.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "new",
+            "value": "The %1$@ limit is %2$lld%% used."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限额已用 %2$lld%%（%1$@）。"
+          }
+        }
+      }
+    },
+    "The %@ limit is reached.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "限额已用完（%@）。"
+          }
+        }
+      }
+    },
+    "Waiting for its Bot": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待 Bot 名额"
+          }
+        }
+      }
+    },
+    "Waiting for last run": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待上次运行结束"
+          }
+        }
+      }
+    },
+    "Waiting for limit": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待套餐额度"
+          }
+        }
+      }
+    },
     "^[%lld extension](inflect: true)": {
       "localizations": {
         "zh-Hans": {
