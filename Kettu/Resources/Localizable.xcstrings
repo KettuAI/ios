@@ -68044,6 +68044,16 @@
         }
       }
     },
+    "The computer sent a notice this version of the app doesn't know yet. Update the app to see it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑发来一条提示，这个版本的 App 还不认识，更新后可以看到。"
+          }
+        }
+      }
+    },
     "The conflicts are resolved. Continue it from the terminal.": {
       "localizations": {
         "zh-Hans": {
@@ -76306,6 +76316,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在等待登录"
+          }
+        }
+      }
+    },
+    "Waiting for this display's picture…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在等这块屏幕的画面…"
           }
         }
       }

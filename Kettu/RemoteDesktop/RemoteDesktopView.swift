@@ -357,7 +357,7 @@ struct RemoteDesktopView: View {
       Text(verbatim: noticeText(notice))
         .font(Typography.scaled(12.5, .medium, relativeTo: .footnote))
         .foregroundStyle(.white.opacity(0.95))
-        .lineLimit(5)
+        .lineLimit(8)
         .frame(maxWidth: .infinity, alignment: .leading)
 
       Button {
@@ -661,7 +661,12 @@ struct RemoteDesktopView: View {
       )
     case .screenLocked:
       return String(localized: "\(host.displayName) is locked. Unlock it at the computer itself.")
-    case .uipiCleared, .screenSaverCleared, .screenUnlocked, .unknown:
+    case .displayWaiting:
+      return String(localized: "Waiting for this display's picture…")
+    case .unknown where !notice.isOwn:
+      return String(
+        localized: "The computer sent a notice this version of the app doesn't know yet. Update the app to see it.")
+    case .uipiCleared, .screenSaverCleared, .screenUnlocked, .displayReady, .unknown:
       return notice.message
     }
   }
