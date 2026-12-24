@@ -335,6 +335,7 @@ struct TaskNeedBody: View {
         answered += 1
         writing = false
       } catch let error as HostRequestError where error.answeredAlready || error.code == "not_found" {
+        app.sayRequestsGone()
       } catch {
         failure = host.words(for: error)
       }
