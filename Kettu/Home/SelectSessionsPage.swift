@@ -138,7 +138,7 @@ struct SelectSessionsPage: View {
           }
         }
         .frame(width: 22, height: 22)
-        HomeNodeLabel(node: node, run: nil)
+        HomeNodeLabel(node: node, run: nil, counts: false)
       }
       .homeRow()
     }

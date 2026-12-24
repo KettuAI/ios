@@ -23,8 +23,8 @@ struct NewSubSessionPage: View {
   @State private var choosingPhotos = false
   @State private var takingPhoto = false
   @State private var choosingFiles = false
-  @State private var details = SubSessionDetails()
 
+  private var details: SubSessionDetails { host.subSessionDetails }
   private var parent: SessionSummary? { host.summary(parentId) }
   private var agents: [AgentStatus] { host.agents.menuAgents }
   /// The agent picked, else the parent's, else the menu's first.
@@ -126,7 +126,7 @@ struct NewSubSessionPage: View {
     .accessibilityElement(children: .combine)
   }
 
-  private func kind(_ summary: SessionSummary) -> Text? {
+  private func kind(_ summary: SessionSummary) -> [String] {
     host.subSessionKind(
       summary, detail: details[summary.id], parentEntries: host.session(parentId).thread?.entries, mode: false)
   }

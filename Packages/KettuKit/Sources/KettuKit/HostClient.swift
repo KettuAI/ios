@@ -167,6 +167,14 @@ public struct HostClient: Sendable {
       call("sessions.snapshot", ["sessionId": .string(sessionId), "from": end]))
   }
 
+  /// A session's options alone, read without its entries: from a position past its last one.
+  public func config(_ sessionId: String) async throws -> [ConfigOption] {
+    let end: JSONValue = .int(Int(Int32.max))
+    let read: SessionSnapshot = try await timed(
+      call("sessions.snapshot", ["sessionId": .string(sessionId), "from": end]))
+    return try (read.session["config"] ?? []).decode()
+  }
+
   private func timed(_ snapshot: SessionSnapshot) async -> SessionSnapshot {
     await clock.read(hostNow: snapshot.hostNow, at: .now)
     return snapshot
