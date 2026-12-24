@@ -50,6 +50,8 @@ struct BotChatView: View {
   @State private var firstChoosingFiles = false
   @State private var firstSendState: BotFirstMessageState
   @State private var firstFocused = false
+  /// The empty chat is the page in front of the user.
+  @State private var emptyOnScreen = false
   @State private var firstCaret = 0
   @State private var firstMoveCaret: Int?
   @State private var firstSlashHighlighted = 0
@@ -807,9 +809,18 @@ struct BotChatView: View {
           }
         }
         .frame(maxWidth: .infinity)
+        // The dock holds its own answers as it moves from one job to the next, and reads them out.
+        .holdsAnswers(
+          shouldShowApprovalDock ? "work" : nil,
+          place: AnswersPlace(
+            page: "\(host.id)/\(botId)/\(currentChatId)", onScreen: emptyOnScreen, live: host.state.isConnected,
+            writing: firstFocused, keyboard: firstKeyboard),
+          answeredHere: { _ in false }, says: { nil })
       }
       .frame(maxWidth: .infinity)
     }
+    .onAppear { emptyOnScreen = true }
+    .onDisappear { emptyOnScreen = false }
     .ignoresSafeArea(.keyboard, edges: .bottom)
     .background { KeyboardInsetAnchor(observer: firstKeyboard).ignoresSafeArea() }
     .navigationBarTitleDisplayMode(.inline)
@@ -1512,7 +1523,9 @@ struct BotWorkApprovalDock: View {
         asks.failure(item.homeHost, $0, entryId: item.approvalEntryId)
       }
       let answers = (ask != nil && answerer != nil) ? (ask?.answers(answerer!) ?? []) : []
-      let approve = answers.first { $0.role == .main }
+      // Without room for all it would allow, the chat's own card is where it is allowed.
+      let whole = ask?.isWholeInHeadline(folder: item.summary?.projectPath) == true
+      let approve = whole ? answers.first { $0.role == .main } : nil
       let reject = answers.first { $0.role == .decline }
       let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
 
@@ -1542,7 +1555,7 @@ struct BotWorkApprovalDock: View {
             ask.headline(computer: item.hostName, folder: item.summary?.projectPath, mono: 13)
               .font(Typography.scaled(13.5, .medium, relativeTo: .footnote))
               .foregroundStyle(Palette.ink)
-              .lineLimit(2)
+              .lineLimit(whole ? nil : 2)
             if !item.title.isEmpty {
               Text(verbatim: item.title)
                 .font(Typography.scaled(12, relativeTo: .caption))
@@ -1618,6 +1631,9 @@ struct BotWorkApprovalDock: View {
       .kettuGlass(in: shape, fallback: .tray)
       .overlay(shape.strokeBorder(Palette.attRing, lineWidth: 1))
       .animation(.easeOut(duration: 0.2), value: failure)
+      .holdsAnswers(item.id, chosen: selectedId, answeredHere: { asks.answeredHere(itemId: $0) }) {
+        ask?.spoken(folder: item.summary?.projectPath) ?? item.title
+      }
     }
   }
 

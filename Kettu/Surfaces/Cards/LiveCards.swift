@@ -36,6 +36,8 @@ struct LiveShown {
     host = content.flatMap { content in
       AppGroup.container.flatMap { AppGroupFile.pushHosts(in: $0).read()?.host(content.host) }
     }
+    // The host sealed its own time; the app's own cards, above, have this device's already.
+    shown.facts.turnStartedAt = shown.facts.turnStartedAt.map { host?.local($0) ?? $0 }
     localPlatform = nil
     url = Self.link(shown, appId: host?.appId, isStale: isStale)
   }
@@ -145,9 +147,14 @@ struct LiveShown {
   /// The command or the file under the heading.
   var command: String? {
     guard let text = shown.text, text != heading else { return nil }
-    for lead in ["Run ", "Edit "] where text.hasPrefix(lead) { return String(text.dropFirst(lead.count)) }
+    // The heading says what is done to it, in the app's language.
+    let leads = shown.facts.ask == nil ? ["Run ", "Edit "] : ["Run ", "Edit ", "Delete ", "Move ", "Read ", "Fetch "]
+    for lead in leads where text.hasPrefix(lead) { return String(text.dropFirst(lead.count)) }
     return text
   }
+
+  /// Whether all of a command or a file is drawn, so it may be allowed from here.
+  var isShownWhole: Bool { !isCode || command.map(AskedSubject.fitsLine) == true }
 
   var isDestructive: Bool { shown.facts.risk == .destructive }
 
@@ -197,16 +204,13 @@ struct LiveCard: View {
         WaitMark()
       }
     } else if let bot {
-      LiveWho(
-        title: Text(verbatim: shown.heading),
-        line: shown.command.map { Text(verbatim: $0) } ?? Text(verbatim: bot.face.name)
-      ) {
-        FaceView(key: bot.key, mood: .needs, size: 58)
+      // A command takes a line of its own under a smaller face, within the system's 160 points.
+      LiveWho(title: Text(verbatim: shown.heading), line: Text(verbatim: bot.face.name)) {
+        FaceView(key: bot.key, mood: .needs, size: shown.command == nil ? 58 : 42)
       } end: {
         NeedCount(count: count)
       }
-      place.padding(.top, 5)
-      LiveAnswers.Buttons(shown: shown).padding(.top, 10)
+      asked
     } else {
       // With nothing said about the request the title stands below, so the agent's name stands here.
       LiveHead(
@@ -219,22 +223,27 @@ struct LiveCard: View {
         facts.actionKind == "question" && facts.quickOptions == nil ? 2 : 1
       )
       .padding(.top, 7)
-      if let command = shown.command {
-        HStack(spacing: 8) {
-          CodeLine(text: command, isCode: shown.isCode)
-          CardLineCounts(added: facts.diffAdded, removed: facts.diffRemoved)
-        }
-        .padding(.top, 1)
-      }
-      if let caution = shown.caution {
-        Text(verbatim: caution).font(.system(size: 13, weight: .medium)).lineLimit(1)
-          .foregroundStyle(shown.isDestructive ? inks.danger : inks.caution)
-          .padding(.top, 1)
-      } else if !shown.hasOptions {
-        place.padding(.top, 3)
-      }
-      LiveAnswers.Buttons(shown: shown).padding(.top, 10)
+      asked
     }
+  }
+
+  /// What a request would do, what to know before allowing it, and its answers.
+  @ViewBuilder private var asked: some View {
+    if let command = shown.command {
+      HStack(spacing: 8) {
+        CodeLine(text: command, isCode: shown.isCode)
+        CardLineCounts(added: shown.shown.facts.diffAdded, removed: shown.shown.facts.diffRemoved)
+      }
+      .padding(.top, 1)
+    }
+    if let caution = shown.caution {
+      Text(verbatim: caution).font(.system(size: 13, weight: .medium)).lineLimit(1)
+        .foregroundStyle(shown.isDestructive ? inks.danger : inks.caution)
+        .padding(.top, 1)
+    } else if !shown.hasOptions {
+      place.padding(.top, 3)
+    }
+    LiveAnswers.Buttons(shown: shown).padding(.top, 10)
   }
 
   private var place: some View {
@@ -457,6 +466,8 @@ private struct CodeLine: View {
       .tracking(isCode ? -0.25 : 0)
       .foregroundStyle(inks.second)
       .lineLimit(1)
+      // A command short enough to allow from here is drawn whole.
+      .minimumScaleFactor(isCode && AskedSubject.fitsLine(text) ? 0.6 : 1)
   }
 }
 
@@ -614,13 +625,13 @@ extension LiveAnswers {
                 CardButtonLabel("Deny", icon: .close, role: .deny, height: height)
               }
             }
-            if answer.allow != nil {
+            if answer.allow != nil, shown.isShownWhole {
               Button(intent: AllowRequestIntent(answer)) {
                 CardButtonLabel("Allow once", icon: .check, role: .allow, height: height)
               }
             } else if let url = shown.url {
               Link(destination: url) {
-                if facts.requireFaceIDToAllow {
+                if facts.requireFaceIDToAllow, shown.isShownWhole {
                   CardButtonLabel("Allow once", icon: .face, role: .allow, height: height)
                 } else {
                   open

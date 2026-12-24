@@ -28,8 +28,9 @@ struct PermissionCard: View {
         request: request, host: model.host, computer: model.host.displayName, folder: model.folder, drafts: drafts)
       if !answersInDock {
         RequestAnswers(
-          answers: request.answers(envAnswerer ?? model.answerer), askedEveryTime: request.asksEveryTime
-        ) { answered += 1 }
+          answers: request.answers(envAnswerer ?? model.answerer), askedEveryTime: request.asksEveryTime,
+          given: { answered += 1 }
+        )
         // A saved copy shown offline can't answer; the request may be gone by now.
         .disabled(!connected)
       }
@@ -234,7 +235,7 @@ struct AnsweredLine: View {
 
   private var monoRest: Bool {
     answer?.details?.questions == nil && tool.planVersion == nil && subject?.isEmpty == false
-      && answer?.details?.note == nil
+      && answer?.details?.note == nil && unsent == nil
   }
 
   /// The row's verb: the step's own, or what was answered.
@@ -285,10 +286,16 @@ struct AnsweredLine: View {
     }
   }
 
+  /// Says that the computer did not send what was answered, rather than naming the agent's title.
+  private var unsent: String? {
+    let asked = AskedSubject(tool)
+    return asked.isMissing ? asked.missingWords : nil
+  }
+
   private var subject: String? {
     let details = answer?.details
     if details?.questions != nil || tool.planVersion != nil { return nil }
     if let note = details?.note { return note }
-    return tool.target
+    return unsent ?? tool.target
   }
 }

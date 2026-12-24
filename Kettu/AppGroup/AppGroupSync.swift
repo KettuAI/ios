@@ -86,6 +86,7 @@ extension AppModel {
     let asks = PendingAsks()
     var lastNeedsCount = -1
     while !Task.isCancelled {
+      let rounds = hosts.map(\.requestRounds)
       let initialHosts = hosts.filter { !$0.wasRemoved && $0.loaded }
       let initialNodes = initialHosts.flatMap(\.homeTree)
       let initialBotWaiting = waitingBotMainSessions(on: initialHosts)
@@ -215,6 +216,8 @@ extension AppModel {
       Following.shared.refresh(waitingRows)
       NotificationsModel.shared.syncLiveActivities(asks: asks)
       lastNeedsCount = needsCount
+      // Requests that changed while the above was read and written would go unnoticed below.
+      if hosts.map(\.requestRounds) != rounds { continue }
       await nextChange {
         for host in hosts {
           _ = host.summaries
@@ -225,8 +228,11 @@ extension AppModel {
           _ = host.loaded
           _ = host.cachedAt
           _ = host.wasRemoved
+          _ = host.clock.measured
+          _ = host.requestRounds
         }
       }
+      if hosts.map(\.requestRounds) != rounds { continue }
       let nextHosts = hosts.filter { !$0.wasRemoved && $0.loaded }
       let nextNeedsCount = widgetNeedsCount(
         nodes: nextHosts.flatMap(\.homeTree), botWaiting: waitingBotMainSessions(on: nextHosts))
@@ -443,7 +449,8 @@ extension SessionsSnapshot.Row {
       isCommand = tool.toolKind == .execute
       caution = words.caution
       destructive = words.destructive ? true : nil
-      guard !words.destructive, !requireFaceIDToAllow, let permission = tool.permission, Self.fitsInlineApproval(tool),
+      guard !words.destructive, !requireFaceIDToAllow, let permission = tool.permission,
+        tool.toolKind != .delete, AskedSubject(tool, folder: folder).isWholeInLine,
         let allow = permission.options.first(where: { $0.kind == .allowOnce })
           ?? permission.options.first(where: { $0.kind.allows })
       else { return }
@@ -462,17 +469,6 @@ extension SessionsSnapshot.Row {
         Option(id: String($0.offset), name: $0.element.label)
       }
     default: break
-    }
-  }
-
-  /// Whether a card can show all of what it would allow: a short command on one line, or a file.
-  private static func fitsInlineApproval(_ tool: ToolEntry) -> Bool {
-    switch tool.toolKind {
-    case .execute:
-      let raw = (tool.rawInput ?? tool.title).trimmingCharacters(in: .whitespacesAndNewlines)
-      return !raw.isEmpty && !raw.contains("\n") && raw.count <= 100
-    case .delete: return false
-    default: return true
     }
   }
 
@@ -506,7 +502,7 @@ extension SessionsSnapshot.Row {
       (planStep == nil || planStep?.isEmpty == true) && summary.activity?.toolKind == .execute && activityText != nil
     self.init(
       hostId: host.id, itemId: summary.id, title: title ?? summary.shownTitle, agentId: summary.agentId, waits: false,
-      line: line, since: summary.turnStartedAt ?? summary.updatedAt,
+      line: line, since: host.clock.local(summary.turnStartedAt ?? summary.updatedAt),
       hostName: host.displayName, platform: host.info.system, isCommand: isCommand ? true : nil,
       planDone: summary.plan?.done, planTotal: summary.plan?.total,
       isBot: isBot, botName: botName)
@@ -522,7 +518,7 @@ extension SessionsSnapshot.Row {
       let step = task.steps.first { $0.state == .running }
       self.init(
         hostId: node.host.id, itemId: task.id, isTask: true, title: task.title, steps: task.steps.map(\.state),
-        waits: false, line: step?.name, since: step?.startedAt ?? task.updatedAt,
+        waits: false, line: step?.name, since: node.host.clock.local(step?.startedAt ?? task.updatedAt),
         hostName: node.host.displayName, platform: node.host.info.system)
       projectPath = task.projectPath
       projectName = node.host.projectName(task.projectPath)
@@ -533,7 +529,8 @@ extension SessionsSnapshot.Row {
 
 /// A permission request in the few words a card has room for.
 struct RequestSummary {
-  /// The agent's own words for it, or what kind of change it is; nil for a bare command.
+  /// What the agent calls the command, said to be its words, or what kind of change it is; nil for a
+  /// bare command.
   var ask: String?
   /// The command or the file.
   var line: String?
@@ -541,20 +538,16 @@ struct RequestSummary {
   var destructive = false
 
   init(_ tool: ToolEntry, folder: String?) {
-    let subject = PermissionSubject.of(tool, folder: folder)
-    let title = tool.title.trimmingCharacters(in: .whitespacesAndNewlines)
-    line = subject.split(whereSeparator: \.isNewline).first.map(String.init)
+    let subject = AskedSubject(tool, folder: folder)
+    line = subject.line
     switch tool.toolKind {
-    case .execute:
-      let command = tool.rawInput?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-      // Some agents name a command with the command itself.
-      if !title.isEmpty, !command.isEmpty, title != command, !title.contains(command.prefix(24)) { ask = title }
+    case .execute: ask = subject.agentTitle.map { String(localized: "The agent says: \($0)") }
     case .edit: ask = String(localized: "Change a file")
     case .delete: ask = String(localized: "Delete a file")
     case .move: ask = String(localized: "Move a file")
     case .read: ask = String(localized: "Read a file")
     case .fetch: ask = String(localized: "Open a web page")
-    default: ask = title.isEmpty ? nil : title
+    default: ask = subject.agentTitle
     }
     destructive = tool.effectivePermissionRisk == .destructive || tool.toolKind == .delete
     if destructive {

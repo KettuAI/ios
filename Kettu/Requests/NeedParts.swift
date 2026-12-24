@@ -378,6 +378,8 @@ struct TaskNeedBody: View {
     Task {
       if allows, !(await AppLock.mayAllow()) { return }
       failure = nil
+      // So that the task leaving the list is not said to have been answered elsewhere.
+      app.requests.asks.answeredTask(task.id)
       // A second tap while the first is on its way, or through Face ID, is dropped there.
       switch await host.send(task.id, key, call) {
       case .sent:
