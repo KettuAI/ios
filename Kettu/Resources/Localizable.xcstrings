@@ -14760,16 +14760,6 @@
         }
       }
     },
-    "Answer a request": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "回应请求"
-          }
-        }
-      }
-    },
     "Answer in Bot chat": {
       "localizations": {
         "zh-Hans": {

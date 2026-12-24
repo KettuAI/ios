@@ -2267,6 +2267,28 @@ private struct SessionLinksModifier: ViewModifier {
   }
 }
 
+/// Tells when UIKit dims what lies under a presented sheet, popover or alert.
+private struct DimWatch: UIViewRepresentable {
+  @Binding var isDimmed: Bool
+
+  func makeUIView(context: Context) -> Watch { Watch() }
+
+  func updateUIView(_ view: Watch, context: Context) {
+    view.changed = { isDimmed = $0 }
+  }
+
+  final class Watch: UIView {
+    var changed: (Bool) -> Void = { _ in }
+
+    override func tintColorDidChange() {
+      super.tintColorDidChange()
+      let dimmed = tintAdjustmentMode == .dimmed
+      // Not while SwiftUI updates the view, where state cannot be set.
+      DispatchQueue.main.async { self.changed(dimmed) }
+    }
+  }
+}
+
 /// Wires iPadOS/iOS hardware keyboard shortcut notifications to the active `SessionScreen`.
 private struct SessionKeyboardShortcutsModifier: ViewModifier {
   let model: SessionModel
@@ -2275,9 +2297,45 @@ private struct SessionKeyboardShortcutsModifier: ViewModifier {
   @Binding var drawer: SessionDrawer?
   let closeFind: () -> Void
   let openWorkbench: (WorkbenchPanel) -> Void
+  @Environment(\.popState) private var pop
+  /// A sheet or dialog dims the page: `esc` is its to take.
+  @State private var isDimmed = false
+
+  /// Puts away what lies over the thread first, and only then stops the running turn.
+  private func escape() {
+    if pop?.open == true {
+      pop?.close()
+    } else if model.historyOpen {
+      model.historyOpen = false
+    } else if model.finding {
+      closeFind()
+    } else if drawer != nil {
+      drawer = nil
+    } else if !isCovered {
+      model.stop()
+    }
+  }
+
+  /// A sheet, drawer, dialog or full-screen page lies over the window.
+  private var isCovered: Bool {
+    UIApplication.shared.connectedScenes.contains {
+      ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController != nil
+    }
+  }
 
   func body(content: Content) -> some View {
     content
+      // Registered only while there is a turn to stop, so `esc` is otherwise left to the system.
+      .background {
+        Button("Stop active session", action: escape)
+          .keyboardShortcut(.escape, modifiers: [])
+          .disabled(!(isActiveScreen && !isDimmed && model.session?.status.isRunning == true))
+          .opacity(0.001)
+          .frame(width: 0, height: 0)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+      .background { DimWatch(isDimmed: $isDimmed).frame(width: 0, height: 0).accessibilityHidden(true) }
       .onReceive(NotificationCenter.default.publisher(for: .kettuFocusComposer)) { _ in
         guard isActiveScreen else { return }
         model.focusComposer = true
@@ -2289,10 +2347,6 @@ private struct SessionKeyboardShortcutsModifier: ViewModifier {
         } else {
           withAnimation(.easeOut(duration: 0.18)) { model.finding = true }
         }
-      }
-      .onReceive(NotificationCenter.default.publisher(for: .kettuStopSession)) { _ in
-        guard isActiveScreen, model.session?.status.isRunning == true else { return }
-        model.stop()
       }
       .onReceive(NotificationCenter.default.publisher(for: .kettuToggleSideChat)) { _ in
         guard isActiveScreen, model.session?.sideChat != nil else { return }

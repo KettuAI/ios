@@ -43,7 +43,8 @@ struct ComposerArea: View {
   /// the next one expires, and the drop its own notice was closed for.
   @State private var closedExpiryNotice: Double?
   @State private var closedDropNotice: Double?
-  @State private var historyOpen = false
+  /// The draft and caret `esc` closed the slash or mention list at, which stays closed until either moves.
+  @State private var dismissedList: SlashTriggerInput?
   @AppStorage(RunningSendMode.storageKey) private var runningSendMode = RunningSendMode.queue
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
   @AppStorage(ComposerPreferences.cacheExpiryNoticeKey) private var tellsExpiredCache = true
@@ -145,7 +146,7 @@ struct ComposerArea: View {
 
   /// Active `/word` slash completion query at the caret while focused.
   private var activeSlash: SlashQuery? {
-    guard focused, !commands.isEmpty else { return nil }
+    guard focused, !commands.isEmpty, !isListDismissed else { return nil }
     return SlashQuery.nextPopoverState(
       from: slashPopover,
       text: model.draft,
@@ -177,8 +178,22 @@ struct ComposerArea: View {
 
   /// The `@` word being typed, while files or session surfaces can be mentioned.
   private var mention: MentionQuery? {
-    guard focused, canOpenMention else { return nil }
+    guard focused, canOpenMention, !isListDismissed else { return nil }
     return MentionQuery.at(model.draft, caret: caret)
+  }
+
+  private var isListDismissed: Bool { dismissedList == SlashTriggerInput(text: model.draft, caret: caret) }
+
+  /// `esc` in the box puts away the list or the history first, so it does not stop the turn.
+  private func dismissForEscape() -> Bool {
+    if !slashMatches.isEmpty || mention != nil {
+      dismissedList = SlashTriggerInput(text: model.draft, caret: caret)
+    } else if history != nil {
+      leaveHistory()
+    } else {
+      return false
+    }
+    return true
   }
 
   /// The folder whose files the active `@` mention lists, or nil when no `@` file mention is open.
@@ -354,7 +369,7 @@ struct ComposerArea: View {
         HeldMessages(model: model).transition(.move(edge: .bottom).combined(with: .opacity))
       }
       ComposerTray(dimmed: !connected && !reconnecting, folded: isKeyboardDocked) {
-        if historyOpen {
+        if model.historyOpen {
           HistoryList(
             project: isBotMainComposer
               ? (currentBot?.name ?? model.host.displayName)
@@ -365,9 +380,9 @@ struct ComposerArea: View {
               model.draft = text
               moveCaret = (text as NSString).length
               focused = true
-              historyOpen = false
+              model.historyOpen = false
             },
-            close: { historyOpen = false }
+            close: { model.historyOpen = false }
           )
         } else {
           field
@@ -379,7 +394,7 @@ struct ComposerArea: View {
           cacheNoticeRow(cacheNotice).transition(.opacity)
         }
       }
-      .typing(!historyOpen && (connected || reconnecting) ? $focused : nil)
+      .typing(!model.historyOpen && (connected || reconnecting) ? $focused : nil)
       .onGeometryChange(for: CGFloat?.self) {
         let frame = $0.frame(in: .global)
         return GeometrySafety.isValidRect(frame) ? frame.minY : nil
@@ -395,7 +410,7 @@ struct ComposerArea: View {
       completedSlash = nil
     }
     .animation(.easeOut(duration: 0.22), value: model.switchingTo)
-    .animation(.easeOut(duration: 0.22), value: historyOpen)
+    .animation(.easeOut(duration: 0.22), value: model.historyOpen)
     .animation(.easeOut(duration: 0.22), value: session.computer)
     .animation(reduceMotion ? nil : .easeOut(duration: 0.22), value: session.rewound)
     .task(id: mentionFolder) {
@@ -439,7 +454,10 @@ struct ComposerArea: View {
     .task(id: CacheWait(expiry: cacheSnapshot.expiry, offset: model.host.clock.offset)) { await followCacheExpiry() }
     .keyboardAway(while: modelSheetOpen, focused: $focused)
     .onChange(of: focused, initial: true) { model.composing = focused }
-    .onDisappear { model.composing = false }
+    .onDisappear {
+      model.composing = false
+      model.historyOpen = false
+    }
   }
 
   // MARK: The card
@@ -473,6 +491,7 @@ struct ComposerArea: View {
           PlainTextEditor(
             placeholder: placeholder, text: $model.draft, lines: compactHeight ? 1...4 : 2...6, isFocused: $focused,
             onKey: { key in
+              if key == .keyboardEscape { return dismissForEscape() }
               let currentSlash = activeSlash
               let currentMatches = currentSlash.map { SlashQuery.matching(commands, query: $0.query) } ?? []
               if !currentMatches.isEmpty {
@@ -504,7 +523,8 @@ struct ComposerArea: View {
             },
             returnToSend: returnToSend,
             canSubmit: canReturnSubmit,
-            onSubmit: submitFromReturn,
+            onSubmit: { submitFromReturn() },
+            onCommandSubmit: { submitFromReturn(now: true) },
             suggestion: activeSuggestion,
             onAcceptSuggestion: { acceptSuggestion(focus: focused) },
             onEditSuggestion: { acceptSuggestion(focus: true) },
@@ -514,7 +534,10 @@ struct ComposerArea: View {
               model.dismissSuggestion()
             }
           )
-          .onChange(of: model.draft) { highlighted = 0 }
+          .onChange(of: model.draft) {
+            highlighted = 0
+            dismissedList = nil
+          }
         } else {
           // Nothing can be typed while the computer is away; the line says when it can.
           Text(placeholder)
@@ -599,15 +622,16 @@ struct ComposerArea: View {
     return model.canSend
   }
 
-  /// Submits the current draft using the exact same delivery action as the Send button.
-  private func submitFromReturn() {
+  /// Submits the current draft using the exact same delivery action as the Send button, or with
+  /// `now` as its Send now does: into the running turn where the agent can steer, else queued.
+  private func submitFromReturn(now: Bool = false) {
     guard connected || reconnecting else { return }
     if let waiting, model.canSend {
       model.deny(waiting)
       return
     }
     if model.canSend {
-      sendCurrentDraft()
+      if now { model.send(runningMode: .steer) } else { sendCurrentDraft() }
     }
   }
 
@@ -984,7 +1008,7 @@ struct ComposerArea: View {
 
   private var historyAction: (() -> Void)? {
     guard model.older != nil || model.hasSentMessages else { return nil }
-    return { historyOpen = true }
+    return { model.historyOpen = true }
   }
 
   private var commandAction: (() -> Void)? {
@@ -1058,7 +1082,7 @@ struct ComposerArea: View {
   /// one, else that the last turn's hits fell sharply. It never stands in the way of Send, and makes
   /// room for a switch of agent or provider, which writes the cache anew anyway.
   private var cacheNotice: CacheNotice? {
-    guard !running, session.status != .starting, !historyOpen, model.switchingTo == nil,
+    guard !running, session.status != .starting, !model.historyOpen, model.switchingTo == nil,
       model.providerSwitchNotice == nil
     else { return nil }
     let cache = cacheSnapshot
@@ -1119,7 +1143,7 @@ struct ComposerArea: View {
         hasDraftText: !model.draft.isEmpty,
         hasAttachments: AttachmentTray.shows(model.attachments),
         hasComments: !model.comments.isEmpty,
-        isHistoryOpen: historyOpen,
+        isHistoryOpen: model.historyOpen,
         isBrowsingHistory: history != nil,
         isPickerOpen: !slashMatches.isEmpty || mention != nil
       )
