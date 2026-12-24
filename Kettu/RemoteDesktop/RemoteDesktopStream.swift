@@ -526,6 +526,11 @@ final class RemoteDesktopStream {
     return true
   }
 
+  /// Takes away what a picture ends, should the computer never say that it is over.
+  private func pictureShown() {
+    if notice?.code.endsWithPicture == true { notice = nil }
+  }
+
   /// Shows what the host says, or takes away what is over.
   private func take(_ code: RemoteDesktopNoticeCode, _ rawCode: String, _ message: String) {
     switch code.effect(on: notice?.code, message: message) {
@@ -1232,6 +1237,7 @@ final class RemoteDesktopStream {
         let decodeMs = (ContinuousClock.now - startedAt) / .milliseconds(1)
         // Render only the latest JPEG frame when bursts queue up.
         if let image, seq == self.latestJpegSeq {
+          self.pictureShown()
           self.fallbackImage = image
           self.usingJpegFallback = true
           self.codec = .jpeg
@@ -1268,6 +1274,7 @@ final class RemoteDesktopStream {
         let decodeMs = (ContinuousClock.now - startedAt) / .milliseconds(1)
         switch outcome {
         case .shown(let size):
+          self.pictureShown()
           self.updateAverageDecodeMs(decodeMs)
           if !self.hasRenderedFrame {
             self.hasRenderedFrame = true
