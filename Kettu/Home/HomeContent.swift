@@ -39,10 +39,11 @@ enum HomeOnly: Hashable, CaseIterable {
 struct HomeContent: Equatable {
   struct Group: Identifiable, Equatable {
     let host: HostModel
-    /// Computer-pinned Bots first (by `pinnedAt` asc, then id), then unpinned Bots in `HomeBotOrder`.
-    let bots: [HostBot]
-    /// How many leading entries in `bots` are computer-pinned (excluded from unpinned drag reorder).
-    let computerPinnedBotCount: Int
+    /// Computer-pinned Bots on this host (by local drag order when dragged, else `pinnedAt` asc, then id).
+    let pinnedBots: [HostBot]
+    /// Remaining unpinned Bots on this host in `HomeBotOrder`.
+    let unpinnedBots: [HostBot]
+    var bots: [HostBot] { pinnedBots + unpinnedBots }
     /// Projects and No project pinned on this computer (after its Bots, before its unpinned projects).
     let pinnedProjects: [HomeProject]
     /// Sessions and tasks pinned on this computer (after computer-pinned projects, before unpinned projects).
@@ -56,7 +57,7 @@ struct HomeContent: Equatable {
     var id: String { host.id }
 
     static func == (a: Self, b: Self) -> Bool {
-      a.host === b.host && a.bots == b.bots && a.computerPinnedBotCount == b.computerPinnedBotCount
+      a.host === b.host && a.pinnedBots == b.pinnedBots && a.unpinnedBots == b.unpinnedBots
         && a.pinnedProjects == b.pinnedProjects && a.pinnedNodes == b.pinnedNodes
         && a.projects == b.projects && a.hiddenEmpty == b.hiddenEmpty && a.hasTopPinned == b.hasTopPinned
     }
@@ -76,8 +77,14 @@ struct HomeContent: Equatable {
   }
 
   /// Items in Home's top Pinned section: Bots -> projects -> sessions and tasks.
-  var pinnedBots: [HostBot] = []
-  var pinnedProjects: [HomeProject] = []
+  /// Global (`.sidebar`) and computer-pinned (`.global`, in flat/single-computer mode) sub-groups
+  /// stay distinct so drag-to-reorder stays within one place and never crosses pin scopes.
+  var pinnedGlobalBots: [HostBot] = []
+  var pinnedComputerBots: [HostBot] = []
+  var pinnedBots: [HostBot] { pinnedGlobalBots + pinnedComputerBots }
+  var pinnedGlobalProjects: [HomeProject] = []
+  var pinnedComputerProjects: [HomeProject] = []
+  var pinnedProjects: [HomeProject] { pinnedGlobalProjects + pinnedComputerProjects }
   var pinnedNodes: [HomeNode] = []
   var groups: [Group] = []
   /// Drawn as one list of Bots and one of projects: a single computer, or the flat list of all.
@@ -115,7 +122,9 @@ struct HomeContent: Equatable {
       + pinnedNodes.count { HomeGroup($0) == .running }
   }
 
-  @MainActor static func build(_ app: AppModel, hosts: [HostModel], botOrder: String) -> HomeContent {
+  @MainActor static func build(
+    _ app: AppModel, hosts: [HostModel], botOrder: String, pinnedBotOrder: String = ""
+  ) -> HomeContent {
     let several = app.hosts.count > 1 && hosts.count > 1
     let byComputer = several && app.homeProjectLayout == .computer
     let snapshot = HomeProjectsSnapshot.build(
@@ -125,6 +134,7 @@ struct HomeContent: Equatable {
     let only = app.homeOnly
 
     // 1. Partition Bots: global -> top Pinned; computer-pinned -> host's top Bots (or top Pinned in parts mode).
+    let pinnedBotRank = Dictionary(BotOrder.parse(pinnedBotOrder).enumerated().map { ($1, $0) }) { first, _ in first }
     let orderedBots = HomeBotOrder.ordered(
       hosts.flatMap { host in host.bots.map { HostBot(host: host, bot: $0) } }, saved: botOrder
     )
@@ -132,7 +142,8 @@ struct HomeContent: Equatable {
     let botPartition = HomePinPlacement.partitionBots(
       orderedBots.map { item in
         HomePinPlacement.BotEntry(
-          id: item.id, hostId: item.host.id, pin: item.host.botPins[item.bot.id], item: item)
+          id: item.id, hostId: item.host.id, pin: item.host.botPins[item.bot.id],
+          orderRank: pinnedBotRank[item.id], item: item)
       },
       byComputer: byComputer
     )
@@ -161,26 +172,32 @@ struct HomeContent: Equatable {
       return shown.filter { $0.project != nil } + shown.filter { $0.project == nil }
     }
 
+    let pinnedProjectRank = Dictionary(app.homePinnedProjectOrder.enumerated().map { ($1, $0) }) { first, _ in first }
+    let useCustomRank = app.homeProjectSort == .custom
+
     func projectEntry(_ item: HomeProject) -> HomePinPlacement.ProjectEntry<HomeProject> {
-      let rank: Int? =
+      let hostRank: Int? =
         if let path = item.project?.path, let order = item.host.noProject?.pinnedProjectOrder {
           order.firstIndex(of: path)
         } else {
           nil
         }
+      let topRank: Int? = useCustomRank ? (several ? pinnedProjectRank[item.id] : hostRank) : nil
       return HomePinPlacement.ProjectEntry(
         id: item.id,
         hostId: item.host.id,
         pinnedAt: item.pinnedAt,
         pinScope: item.pinScope,
-        computerPinRank: rank,
+        topPinRank: topRank,
+        computerPinRank: useCustomRank ? hostRank : nil,
         item: item
       )
     }
 
     var content = HomeContent()
     content.parts = !byComputer
-    content.pinnedBots = botPartition.topPinned
+    content.pinnedGlobalBots = botPartition.topGlobal
+    content.pinnedComputerBots = botPartition.topComputer
     content.pinnedNodes = nodePartition.topPinned
 
     if content.parts {
@@ -189,12 +206,13 @@ struct HomeContent: Equatable {
         flatRows.map(projectEntry),
         byComputer: false
       )
-      content.pinnedProjects = projectPartition.topPinned
+      content.pinnedGlobalProjects = projectPartition.topGlobal
+      content.pinnedComputerProjects = projectPartition.topComputer
       content.projects = projectPartition.unpinned
       content.flatBots = botPartition.unpinned
       content.groups = hosts.map { host in
         Group(
-          host: host, bots: [], computerPinnedBotCount: 0, pinnedProjects: [], pinnedNodes: [], projects: [],
+          host: host, pinnedBots: [], unpinnedBots: [], pinnedProjects: [], pinnedNodes: [], projects: [],
           hiddenEmpty: 0, hasTopPinned: false)
       }
     } else {
@@ -203,7 +221,8 @@ struct HomeContent: Equatable {
         allGroupRows.map(projectEntry),
         byComputer: true
       )
-      content.pinnedProjects = projectPartition.topPinned
+      content.pinnedGlobalProjects = projectPartition.topGlobal
+      content.pinnedComputerProjects = projectPartition.topComputer
       let topHosts = botPartition.hostsWithTopPinned
         .union(projectPartition.hostsWithTopPinned)
         .union(nodePartition.hostsWithTopPinned)
@@ -218,8 +237,8 @@ struct HomeContent: Equatable {
         let hostProjects = unpinnedByHost[hostId] ?? []
         let made = Group(
           host: group.host,
-          bots: computerBots + freeBots,
-          computerPinnedBotCount: computerBots.count,
+          pinnedBots: computerBots,
+          unpinnedBots: freeBots,
           pinnedProjects: hostPinnedProjects,
           pinnedNodes: hostPinnedNodes,
           projects: hostProjects,

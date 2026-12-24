@@ -560,6 +560,28 @@ public struct HostCache: Sendable {
     return true
   }
 
+  /// Optimistically updates the pinned project order so dragging pinned projects reflects
+  /// immediately before `projects.setPinnedOrder` settles.
+  @discardableResult
+  public mutating func setPinnedProjectOrder(_ order: [String]) -> Bool {
+    guard noProject?.pinnedProjectOrder != order else { return false }
+    if var current = noProject {
+      current.pinnedProjectOrder = order
+      noProject = current
+    } else {
+      noProject = NoProject(pinnedProjectOrder: order)
+    }
+    return true
+  }
+
+  /// Restores `noProject.pinnedProjectOrder` after a refused `projects.setPinnedOrder`, without
+  /// overwriting concurrent pin-scope or `sidebarPins` updates on `noProject`.
+  public mutating func restorePinnedProjectOrder(_ previous: [String]?, ifOrder applied: [String]) {
+    guard var current = noProject, current.pinnedProjectOrder == applied else { return }
+    current.pinnedProjectOrder = previous
+    noProject = current
+  }
+
   public mutating func upsert(project: Project) {
     if let index = projects.firstIndex(where: { $0.path == project.path }) {
       projects[index] = project

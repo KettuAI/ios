@@ -401,12 +401,15 @@ public enum HomePinPlacement {
     public let id: String
     public let hostId: String
     public let pin: BotPin?
+    /// Optional local drag rank among pinned Bots; nil keeps default `(pinnedAt, id)` order.
+    public let orderRank: Int?
     public let item: Item
 
-    public init(id: String, hostId: String, pin: BotPin?, item: Item) {
+    public init(id: String, hostId: String, pin: BotPin?, orderRank: Int? = nil, item: Item) {
       self.id = id
       self.hostId = hostId
       self.pin = pin
+      self.orderRank = orderRank
       self.item = item
     }
   }
@@ -437,6 +440,8 @@ public enum HomePinPlacement {
     public let hostId: String
     public let pinnedAt: Double?
     public let pinScope: PinScope?
+    /// Optional saved rank among projects shown in top Pinned; nil keeps default `(pinnedAt, id)` order.
+    public let topPinRank: Int?
     /// Optional host-saved rank among computer-pinned projects (`NoProject.pinnedProjectOrder`).
     public let computerPinRank: Int?
     public let item: Item
@@ -446,6 +451,7 @@ public enum HomePinPlacement {
       hostId: String,
       pinnedAt: Double?,
       pinScope: PinScope?,
+      topPinRank: Int? = nil,
       computerPinRank: Int? = nil,
       item: Item
     ) {
@@ -453,6 +459,7 @@ public enum HomePinPlacement {
       self.hostId = hostId
       self.pinnedAt = pinnedAt
       self.pinScope = pinScope
+      self.topPinRank = topPinRank
       self.computerPinRank = computerPinRank
       self.item = item
     }
@@ -464,9 +471,13 @@ public enum HomePinPlacement {
   }
 
   public struct BotPartition<Item> {
+    /// Globally pinned Bots shown first in top Pinned.
+    public let topGlobal: [Item]
+    /// Computer-pinned Bots shown in top Pinned after global ones when `!byComputer`.
+    public let topComputer: [Item]
     /// Bots shown in top Pinned (global first, then computer-pinned when `!byComputer`).
-    public let topPinned: [Item]
-    /// Computer-pinned Bots keyed by `hostId` (only populated when `byComputer == true`), sorted by `pinnedAt` asc, then id.
+    public var topPinned: [Item] { topGlobal + topComputer }
+    /// Computer-pinned Bots keyed by `hostId` (only populated when `byComputer == true`).
     public let computerPinnedByHost: [String: [Item]]
     /// Remaining unpinned Bots in their original order.
     public let unpinned: [Item]
@@ -475,8 +486,12 @@ public enum HomePinPlacement {
   }
 
   public struct ProjectPartition<Item> {
+    /// Globally pinned projects and No project shown first in top Pinned.
+    public let topGlobal: [Item]
+    /// Computer-pinned projects and No project shown in top Pinned after global ones when `!byComputer`.
+    public let topComputer: [Item]
     /// Projects and No project shown in top Pinned (global first, then computer-pinned when `!byComputer`).
-    public let topPinned: [Item]
+    public var topPinned: [Item] { topGlobal + topComputer }
     /// Computer-pinned projects keyed by `hostId` (only populated when `byComputer == true`), preserving computer pin order.
     public let computerPinnedByHost: [String: [Item]]
     /// Remaining unpinned projects in their original order.
@@ -497,9 +512,9 @@ public enum HomePinPlacement {
   }
 
   public static func partitionBots<Item>(_ entries: [BotEntry<Item>], byComputer: Bool) -> BotPartition<Item> {
-    var global: [(pinnedAt: Double, id: String, item: Item)] = []
-    var computerTop: [(pinnedAt: Double, id: String, item: Item)] = []
-    var computerByHost: [String: [(pinnedAt: Double, id: String, item: Item)]] = [:]
+    var global: [(rank: Int?, pinnedAt: Double, id: String, item: Item)] = []
+    var computerTop: [(rank: Int?, pinnedAt: Double, id: String, item: Item)] = []
+    var computerByHost: [String: [(rank: Int?, pinnedAt: Double, id: String, item: Item)]] = [:]
     var unpinned: [Item] = []
     var topHosts: Set<String> = []
 
@@ -509,28 +524,30 @@ public enum HomePinPlacement {
         continue
       }
       if pin.effectiveScope == .sidebar {
-        global.append((pin.pinnedAt, entry.id, entry.item))
+        global.append((entry.orderRank, pin.pinnedAt, entry.id, entry.item))
         topHosts.insert(entry.hostId)
       } else if byComputer {
-        computerByHost[entry.hostId, default: []].append((pin.pinnedAt, entry.id, entry.item))
+        computerByHost[entry.hostId, default: []].append((entry.orderRank, pin.pinnedAt, entry.id, entry.item))
       } else {
-        computerTop.append((pin.pinnedAt, entry.id, entry.item))
+        computerTop.append((entry.orderRank, pin.pinnedAt, entry.id, entry.item))
         topHosts.insert(entry.hostId)
       }
     }
 
-    let top = (sortByPin(global) + sortByPin(computerTop)).map(\.item)
-    let byHost = computerByHost.mapValues { sortByPin($0).map(\.item) }
+    let topGlobal = sortByRankOrPin(global).map(\.item)
+    let topComputer = sortByRankOrPin(computerTop).map(\.item)
+    let byHost = computerByHost.mapValues { sortByRankOrPin($0).map(\.item) }
     return BotPartition(
-      topPinned: top, computerPinnedByHost: byHost, unpinned: unpinned, hostsWithTopPinned: topHosts)
+      topGlobal: topGlobal, topComputer: topComputer, computerPinnedByHost: byHost, unpinned: unpinned,
+      hostsWithTopPinned: topHosts)
   }
 
   public static func partitionProjects<Item>(
     _ entries: [ProjectEntry<Item>],
     byComputer: Bool
   ) -> ProjectPartition<Item> {
-    var global: [(pinnedAt: Double, id: String, item: Item)] = []
-    var computerTop: [(pinnedAt: Double, id: String, item: Item)] = []
+    var global: [(rank: Int?, pinnedAt: Double, id: String, item: Item)] = []
+    var computerTop: [(rank: Int?, pinnedAt: Double, id: String, item: Item)] = []
     var computerByHost: [String: [(rank: Int?, pinnedAt: Double, id: String, item: Item)]] = [:]
     var unpinned: [Item] = []
     var topHosts: Set<String> = []
@@ -541,29 +558,22 @@ public enum HomePinPlacement {
         continue
       }
       if scope == .sidebar {
-        global.append((pinnedAt, entry.id, entry.item))
+        global.append((entry.topPinRank, pinnedAt, entry.id, entry.item))
         topHosts.insert(entry.hostId)
       } else if byComputer {
         computerByHost[entry.hostId, default: []].append((entry.computerPinRank, pinnedAt, entry.id, entry.item))
       } else {
-        computerTop.append((pinnedAt, entry.id, entry.item))
+        computerTop.append((entry.topPinRank, pinnedAt, entry.id, entry.item))
         topHosts.insert(entry.hostId)
       }
     }
 
-    let top = (sortByPin(global) + sortByPin(computerTop)).map(\.item)
-    let byHost = computerByHost.mapValues { list in
-      list.sorted { a, b in
-        switch (a.rank, b.rank) {
-        case (let x?, let y?): return x != y ? x < y : a.id < b.id
-        case (_?, nil): return true
-        case (nil, _?): return false
-        case (nil, nil): return a.pinnedAt != b.pinnedAt ? a.pinnedAt < b.pinnedAt : a.id < b.id
-        }
-      }.map(\.item)
-    }
+    let topGlobal = sortByRankOrPin(global).map(\.item)
+    let topComputer = sortByRankOrPin(computerTop).map(\.item)
+    let byHost = computerByHost.mapValues { sortByRankOrPin($0).map(\.item) }
     return ProjectPartition(
-      topPinned: top, computerPinnedByHost: byHost, unpinned: unpinned, hostsWithTopPinned: topHosts)
+      topGlobal: topGlobal, topComputer: topComputer, computerPinnedByHost: byHost, unpinned: unpinned,
+      hostsWithTopPinned: topHosts)
   }
 
   public static func partitionNodes<Item>(_ entries: [NodeEntry<Item>], byComputer: Bool) -> NodePartition<Item> {
@@ -598,6 +608,19 @@ public enum HomePinPlacement {
     let byHost = computerByHost.mapValues { sortByPin($0).map(\.item) }
     return NodePartition(
       topPinned: top, computerPinnedByHost: byHost, inProject: inProject, hostsWithTopPinned: topHosts)
+  }
+
+  private static func sortByRankOrPin<Item>(_ items: [(rank: Int?, pinnedAt: Double, id: String, item: Item)])
+    -> [(rank: Int?, pinnedAt: Double, id: String, item: Item)]
+  {
+    items.sorted { a, b in
+      switch (a.rank, b.rank) {
+      case (let x?, let y?): return x != y ? x < y : a.id < b.id
+      case (_?, nil): return true
+      case (nil, _?): return false
+      case (nil, nil): return a.pinnedAt != b.pinnedAt ? a.pinnedAt < b.pinnedAt : a.id < b.id
+      }
+    }
   }
 
   private static func sortByPin<Item>(_ items: [(pinnedAt: Double, id: String, item: Item)])

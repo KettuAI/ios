@@ -113,6 +113,12 @@ final class AppModel {
   {
     didSet { defaults.set(homeFlatProjectOrder, forKey: HomeDisplayStorageKeys.flatProjectOrder) }
   }
+  /// Local drag order for cross-computer projects inside Home's Pinned section (keys are `hostId/projectPath`).
+  var homePinnedProjectOrder: [String] =
+    UserDefaults.standard.stringArray(forKey: "homePinnedProjectOrder") ?? []
+  {
+    didSet { defaults.set(homePinnedProjectOrder, forKey: "homePinnedProjectOrder") }
+  }
   /// Which parents on Home are folded, as the user left them.
   let folds = HomeFolds()
   /// The iPad's layout, where every page is pushed on the detail column.
@@ -911,10 +917,24 @@ final class AppModel {
     hostOrder = HomeSequenceOrder.move(from: source, to: destination, shownIds: shownIds, savedOrder: hostOrder)
   }
 
+  /// Moves one computer to another's slot in `hostOrder`.
+  func moveHost(_ sourceId: String, to targetId: String) {
+    let ids = hosts.map(\.id)
+    guard let from = ids.firstIndex(of: sourceId), let to = ids.firstIndex(of: targetId), from != to else { return }
+    moveHosts(from: IndexSet(integer: from), to: to > from ? to + 1 : to)
+  }
+
   /// 在首页平铺模式编辑顺序时跨主机重排项目并写入本机持久化顺序。
   func moveFlatProjects(_ shownIds: [String], from source: IndexSet, to destination: Int) {
     homeFlatProjectOrder = HomeSequenceOrder.move(
       from: source, to: destination, shownIds: shownIds, savedOrder: homeFlatProjectOrder
+    )
+  }
+
+  /// Reorders cross-computer projects within Home's Pinned section and persists the local order.
+  func movePinnedProjects(_ shownIds: [String], from source: IndexSet, to destination: Int) {
+    homePinnedProjectOrder = HomeSequenceOrder.move(
+      from: source, to: destination, shownIds: shownIds, savedOrder: homePinnedProjectOrder
     )
   }
 
@@ -1467,6 +1487,9 @@ final class AppModel {
     let prefix = "\(host.id)/"
     if homeFlatProjectOrder.contains(where: { $0.hasPrefix(prefix) }) {
       homeFlatProjectOrder.removeAll { $0.hasPrefix(prefix) }
+    }
+    if homePinnedProjectOrder.contains(where: { $0.hasPrefix(prefix) }) {
+      homePinnedProjectOrder.removeAll { $0.hasPrefix(prefix) }
     }
     let beforeFocus = focusedSession
     sessionFocusStack.removeAll { $0.ref.hostId == host.id }

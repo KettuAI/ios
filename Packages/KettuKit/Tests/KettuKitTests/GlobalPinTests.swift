@@ -444,5 +444,58 @@ private func makeTaskViewJSON(id: String, pinnedAt: Double? = nil, pinScope: JSO
     var restored = HostCache()
     restored.load(decoded)
     #expect(restored.botPins["b1"] == BotPin(pinnedAt: 77, pinScope: .sidebar))
+
+    // Optimistic pinned project reorder and refusal rollback preserve noProject pinScope and sidebarPins
+    cache.load(
+      noProject: NoProject(
+        pinnedAt: 100, pinScope: .sidebar, sidebarPins: true, pinnedProjectOrder: ["/a", "/b"]
+      )
+    )
+    let reorderedPinned = cache.setPinnedProjectOrder(["/b", "/a"])
+    #expect(reorderedPinned)
+    #expect(cache.noProject?.pinnedProjectOrder == ["/b", "/a"])
+    #expect(cache.noProject?.pinScope == .sidebar)
+    #expect(cache.noProject?.supportsSidebarPins == true)
+    // Concurrent pin update on No project survives rollback of a failed pinned-order RPC
+    _ = cache.setProjectPin(nil, pinnedAt: nil, pinScope: nil)
+    cache.restorePinnedProjectOrder(["/a", "/b"], ifOrder: ["/b", "/a"])
+    #expect(cache.noProject?.pinnedProjectOrder == ["/a", "/b"])
+    #expect(cache.noProject?.pinnedAt == nil)
+    #expect(cache.noProject?.supportsSidebarPins == true)
+  }
+
+  @Test func customDragRanksOrderWithinEachPinPlaceWithoutCrossingBoundaries() {
+    let projects: [HomePinPlacement.ProjectEntry<String>] = [
+      .init(id: "g1", hostId: "h1", pinnedAt: 10, pinScope: .sidebar, topPinRank: 1, item: "g1"),
+      .init(id: "g2", hostId: "h2", pinnedAt: 20, pinScope: .sidebar, topPinRank: 0, item: "g2"),
+      .init(id: "g3", hostId: "h1", pinnedAt: 30, pinScope: .sidebar, topPinRank: nil, item: "g3"),
+      .init(id: "c1", hostId: "h1", pinnedAt: 5, pinScope: nil, topPinRank: 1, computerPinRank: 1, item: "c1"),
+      .init(id: "c2", hostId: "h1", pinnedAt: 15, pinScope: nil, topPinRank: 0, computerPinRank: 0, item: "c2"),
+      .init(id: "plain", hostId: "h1", pinnedAt: nil, pinScope: nil, item: "plain"),
+    ]
+    let byComputer = HomePinPlacement.partitionProjects(projects, byComputer: true)
+    #expect(byComputer.topGlobal == ["g2", "g1", "g3"])
+    #expect(byComputer.topComputer.isEmpty)
+    #expect(byComputer.computerPinnedByHost["h1"] == ["c2", "c1"])
+    #expect(byComputer.unpinned == ["plain"])
+
+    let flat = HomePinPlacement.partitionProjects(projects, byComputer: false)
+    #expect(flat.topGlobal == ["g2", "g1", "g3"])
+    #expect(flat.topComputer == ["c2", "c1"])
+    #expect(flat.topPinned == ["g2", "g1", "g3", "c2", "c1"])
+
+    let bots: [HomePinPlacement.BotEntry<String>] = [
+      .init(id: "bg1", hostId: "h1", pin: BotPin(pinnedAt: 10, pinScope: .sidebar), orderRank: 1, item: "bg1"),
+      .init(id: "bg2", hostId: "h2", pin: BotPin(pinnedAt: 20, pinScope: .sidebar), orderRank: 0, item: "bg2"),
+      .init(id: "bc1", hostId: "h1", pin: BotPin(pinnedAt: 5), orderRank: 1, item: "bc1"),
+      .init(id: "bc2", hostId: "h1", pin: BotPin(pinnedAt: 15), orderRank: 0, item: "bc2"),
+    ]
+    let flatBots = HomePinPlacement.partitionBots(bots, byComputer: false)
+    #expect(flatBots.topGlobal == ["bg2", "bg1"])
+    #expect(flatBots.topComputer == ["bc2", "bc1"])
+    #expect(flatBots.topPinned == ["bg2", "bg1", "bc2", "bc1"])
+    let compBots = HomePinPlacement.partitionBots(bots, byComputer: true)
+    #expect(compBots.topGlobal == ["bg2", "bg1"])
+    #expect(compBots.computerPinnedByHost["h1"] == ["bc2", "bc1"])
   }
 }

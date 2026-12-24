@@ -319,11 +319,15 @@
 
       // 1. MacBook Pro (macOS, connected, sidebarPins: true)
       var mac = commonAnswers()
+      let macDocs = "/Users/me/Dev/docs-site"
       let macDesign = "/Users/me/Dev/design-notes"
       let macLanding = "/Users/me/Dev/landing-page"
+      let macMobile = "/Users/me/Dev/mobile-kit"
       mac["projects.list"] = .array([
-        projectJSON(macDesign, name: "design-notes", order: 0, pinnedAt: now - 4_000_000),
-        projectJSON(macLanding, name: "landing-page", order: 1),
+        projectJSON(macDocs, name: "docs-site", order: 0, pinnedAt: now - 3_000_000, pinScope: "sidebar"),
+        projectJSON(macDesign, name: "design-notes", order: 1, pinnedAt: now - 4_000_000),
+        projectJSON(macLanding, name: "landing-page", order: 2),
+        projectJSON(macMobile, name: "mobile-kit", order: 3),
       ])
       mac["projects.noProject"] = [
         "pinnedAt": nil, "sidebarPins": true, "sessionSort": "activity", "sessionOrder": [],
@@ -858,7 +862,8 @@
       "routines.answerChange",
       "sessions.answerProjectHooks", "sessions.answerMemory", "control.answerAsk", "computer.answerApp",
       "browser.answerOrigin", "computer.declineSetup", "sessions.setBotWorkVisibility", "sessions.archive",
-      "sessions.unarchive", "sessions.markUnread", "sessions.pin", "projects.pin", "bots.pin",
+      "sessions.unarchive", "sessions.markUnread", "sessions.pin", "projects.pin", "projects.move",
+      "projects.setPinnedOrder", "bots.pin",
     ]
 
     /// The finished session with a pull request, a document and two sub-sessions.
