@@ -904,6 +904,13 @@ final class AppModel {
     hostOrder = HomeSequenceOrder.move(from: source, to: destination, shownIds: shownIds, savedOrder: hostOrder)
   }
 
+  /// Moves one computer to another's slot in `hostOrder`.
+  func moveHost(_ sourceId: String, to targetId: String) {
+    let ids = hosts.map(\.id)
+    guard let from = ids.firstIndex(of: sourceId), let to = ids.firstIndex(of: targetId), from != to else { return }
+    moveHosts(from: IndexSet(integer: from), to: to > from ? to + 1 : to)
+  }
+
   /// 在首页平铺模式编辑顺序时跨主机重排项目并写入本机持久化顺序。
   func moveFlatProjects(_ shownIds: [String], from source: IndexSet, to destination: Int) {
     homeFlatProjectOrder = HomeSequenceOrder.move(

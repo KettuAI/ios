@@ -955,6 +955,22 @@ final class HostModel: Identifiable {
     }
   }
 
+  /// Reorders pinned projects at once here and then on the host; a refusal puts back the previous
+  /// order.
+  func setPinnedProjectOrder(_ order: [String]) {
+    let previous = cache.noProject
+    guard cache.setPinnedProjectOrder(order) else { return }
+    Task {
+      do {
+        try await client.setPinnedProjectOrder(order)
+      } catch {
+        actionError = words(for: error)
+        cache.load(noProject: previous)
+      }
+      saveLists()
+    }
+  }
+
   /// Updates a project's custom icon (or resets it to the default folder when `icon` is `nil`) on
   /// the host and refreshes the local cache immediately.
   @discardableResult
