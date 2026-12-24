@@ -619,20 +619,13 @@ struct MediaFileCacheTests {
     //    waiter A receives CancellationError while waiter B completes successfully.
     cache.invalidateSession(hostId: "h1", sessionId: "s1")
     let gate = Mutex<CheckedContinuation<Void, Never>?>(nil)
-    let started = Mutex<CheckedContinuation<Void, Never>?>(nil)
     let probeEntered = Mutex(false)
 
     let sharedProbe: @Sendable () async throws -> MediaRead = {
       counters.withLock { $0.probes += 1 }
       await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-        let notify = started.withLock { s -> CheckedContinuation<Void, Never>? in
-          probeEntered.withLock { $0 = true }
-          let c = s
-          s = nil
-          return c
-        }
         gate.withLock { $0 = cont }
-        notify?.resume()
+        probeEntered.withLock { $0 = true }
       }
       return Self.fileRead(bytes: payloadV2, mtimeMs: 200, version: "v2", probeOnly: true)
     }
@@ -644,15 +637,9 @@ struct MediaFileCacheTests {
     let waiterA = Task {
       try await cache.loadFileBytes(for: key, maxBytes: 1024, probe: sharedProbe, readFull: sharedFull)
     }
-    // Wait until waiterA's shared probe is in flight.
-    await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in
-      let already = started.withLock { s -> Bool in
-        if probeEntered.withLock({ $0 }) { return true }
-        s = cont
-        return false
-      }
-      if already { cont.resume() }
-    }
+    // Wait until waiterA's shared probe is in flight. When the system is short of memory it empties
+    // the cache, and then nothing is probed: that fails here rather than waits for ever.
+    try await waitFor { probeEntered.withLock { $0 } }
     let waiterB = Task {
       try await cache.loadFileBytes(for: key, maxBytes: 1024, probe: sharedProbe, readFull: sharedFull)
     }
