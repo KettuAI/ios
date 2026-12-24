@@ -485,7 +485,8 @@ struct RemoteDesktopView: View {
           .font(Typography.scaled(12, .semibold, relativeTo: .caption))
           .foregroundStyle(.white.opacity(0.9))
         guidanceRow("Join the same Wi-Fi, or a VPN to it.")
-        guidanceRow("Turn on the official relay on the computer. It comes with Pro.")
+        guidanceRow(
+          "Turn on the Quality Relay Pool on the computer. Unlock it with points, quality sponsor nodes or Kettu Pro.")
         guidanceRow("Add a relay of your own.")
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -557,7 +558,7 @@ struct RemoteDesktopView: View {
     case .direct: String(localized: "Direct")
     case .p2p: String(localized: "Direct")
     case .ownRelay: String(localized: "Own relay")
-    case .officialRelay: String(localized: "Official relay")
+    case .officialRelay: String(localized: "Quality Relay Pool")
     case .ssh: "SSH"
     case .local: String(localized: "Local")
     case .relay: String(localized: "Relay")

@@ -86,9 +86,9 @@ struct ConfirmOnComputerView: View {
       if let origin = relay.urls.first(where: { officialOrigins.contains($0) || $0 == main }),
         let region = model.app.account.regionStatus.regionLabel(origin, main: main)
       {
-        return String(localized: "Official relay · \(region)")
+        return String(localized: "Kettu relay · \(region)")
       }
-      return String(localized: "Official relay")
+      return String(localized: "Kettu relay")
     }()
     if let own = relay.ownEndpoint(main: main, officialOrigins: officialOrigins), code.addresses.isEmpty {
       return Text("\(officialLabel) and \(OwnRelay.name(own.url))")
@@ -215,7 +215,7 @@ struct PairingFailureView: View {
     case .dropped: Text("It ended before your computer answered. Try again while Add device is still open.")
     case .signedOut:
       Text(
-        "This code reaches your computer only through the Official relay. Sign in with the account your computer uses.")
+        "This code reaches your computer only through the Kettu relay. Sign in with the account your computer uses.")
     case .wrongAccount:
       Text("The relay connects this \(device) only while it is signed in to the same Kettu account as the computer.")
     case .deviceLimit(let devices, let maxDevices):

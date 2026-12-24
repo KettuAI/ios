@@ -239,9 +239,9 @@ struct RemoteControlPage: View {
       let best = relays.filter({ $0.connection.state == "connected" && $0.id != "main" })
         .min(by: { ($0.rtt ?? .max) < ($1.rtt ?? .max) })
     {
-      return Text("Official · \(app.account.regionStatus.name(for: best, main: app.account.services.relay))")
+      return Text("Kettu relay · \(app.account.regionStatus.name(for: best, main: app.account.services.relay))")
     }
-    return Text("Official")
+    return Text("Kettu relay")
   }
 
   // MARK: What devices may do

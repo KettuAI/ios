@@ -2,7 +2,7 @@ import KettuKit
 import SwiftUI
 
 /// The relays a computer is reached through when a device cannot reach it directly: in the order
-/// it tries them, with the one in use, and the official regions it connects to. The computer keeps
+/// it tries them, with the one in use, and the Kettu relay regions it connects to. The computer keeps
 /// its relays to itself; the regions, and how fast each is, are its owner's to choose from here.
 struct RelaySettingsPage: View {
   let host: HostModel
@@ -120,7 +120,7 @@ struct RelaySettingsPage: View {
       let failed = ["failed", "conflict"].contains(status.relay?.summary ?? "")
       rows.append(
         Row(
-          id: "kettu", name: String(localized: "Official relay"), icon: .cloud,
+          id: "kettu", name: String(localized: "Kettu relay"), icon: .cloud,
           note: status.relay == .signedOut
             ? String(localized: "\(host.displayName) is signed out of Kettu") : fastest(connected(status)),
           end: used ? Text("In use") : failed ? Text("Can’t reach") : Text("Standing by"),
@@ -150,8 +150,8 @@ struct RelaySettingsPage: View {
 
   private func name(_ entry: RelayUIModel.ChainEntry) -> String {
     switch entry.kind {
-    case .official: String(localized: "Official relay")
-    case .community: String(localized: "Community pool")
+    case .official: String(localized: "Quality Relay Pool")
+    case .community: String(localized: "Sponsor Relay Pool")
     case .own:
       [entry.ownConfig?.name, entry.ownReport?.name].compactMap(\.self).first { !$0.isEmpty }
         ?? entry.ownConfig.map { OwnRelay.name($0.url) } ?? String(localized: "Own relay")
@@ -163,7 +163,8 @@ struct RelaySettingsPage: View {
     switch entry.lockedReason {
     case .localMode: return String(localized: "Cloud services are off on \(host.displayName)")
     case .signedOut: return String(localized: "\(host.displayName) is signed out of Kettu")
-    case .proRequired: return String(localized: "Needs Kettu Pro")
+    case .proRequired:
+      return String(localized: "Locked · unlock via points, quality sponsor nodes or Kettu Pro")
     case nil: break
     }
     if entry.state == .failed {
@@ -275,7 +276,7 @@ struct RelaySettingsPage: View {
           }
         }
       } header: {
-        Text("Official regions")
+        Text("Kettu relay regions")
       }
       .disabled(!host.isMine || !host.state.isConnected)
     }
@@ -331,7 +332,7 @@ struct RelaySettingsPage: View {
     let kept = settings.remote.ownRelay
     Section {
       SettingRow(
-        title: Text("Use the official relay"), on: settings.remote.kettuRelayEnabled, editable: true
+        title: Text("Use the Kettu relay"), on: settings.remote.kettuRelayEnabled, editable: true
       ) { on in
         let patch =
           both

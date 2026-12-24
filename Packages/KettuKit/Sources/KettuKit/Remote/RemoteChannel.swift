@@ -91,16 +91,16 @@ public actor RemoteChannel: HostChannel {
     public let ownRelay: RelayEndpoint?
     /// All enabled self-hosted relays for this host in priority order (`sendsToken: false`).
     public let ownRelays: [RelayEndpoint]
-    /// Relays permitted for Remote Desktop Data Lanes (self-hosted and paid Official Relay Pro
-    /// ONLY; strictly excludes Community Sponsored Pool and primary fallback main relay).
+    /// Relays permitted for Remote Desktop Data Lanes (self-hosted and Quality Relay Pool
+    /// ONLY; strictly excludes Sponsor Relay Pool and primary fallback main relay).
     public let allowedRdRelays: [RelayEndpoint]
     /// Effective relay dialing mode for permitted Remote Desktop relays.
     public let rdRelayMode: RelayRoutingMode
     public let currentReach: HostReach?
     public let isOnOfficialRelay: Bool
     /// Whether the Control Lane is currently on a relay tier blocked for Remote Desktop
-    /// (Community Sponsored Pool or primary fallback main relay). False on direct, self-hosted,
-    /// and paid Official Relay (Pro).
+    /// (Sponsor Relay Pool or primary fallback main relay). False on direct, self-hosted,
+    /// and Quality Relay Pool.
     public let isOnBlockedRdRelay: Bool
     public let hostFeatures: Set<String>
     public let hasLocalPeers: Bool

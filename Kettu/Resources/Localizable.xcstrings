@@ -4246,7 +4246,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 将退出你的 Kettu 账号，重新登录前无法使用官方中继。"
+            "value": "%@ 将退出你的 Kettu 账号，重新登录前无法使用 Kettu 中继。"
           }
         }
       }
@@ -4517,12 +4517,12 @@
         }
       }
     },
-    "%@ · Official relay": {
+    "%@ · Kettu relay": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · 官方中继"
+            "value": "%@ · Kettu 中继"
           }
         }
       }
@@ -22945,17 +22945,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "经 Kettu 中继连不上 %@。确认它开着并已登录，再试一次。"
-          }
-        }
-      }
-    },
-    "Couldn't reach %@ through the Official relay. Check that it is on and signed in, then try again.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无法通过官方中继连接 %@。请检查电脑是否在线且已登录，然后重试。"
+            "value": "无法通过 Kettu 中继连接 %@。请检查电脑是否在线且已登录，然后重试。"
           }
         }
       }
@@ -44050,12 +44040,12 @@
         }
       }
     },
-    "No. You can pair directly on your local network or through your own self-hosted relay without signing in. A Kettu account adds the official relay, push notifications and E2EE Cloud sync.": {
+    "No. You can pair directly on your local network or through your own self-hosted relay without signing in. A Kettu account adds the Kettu relay, push notifications and E2EE Cloud sync.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不必。你可以在不登录的情况下通过本地网络或自建中继直接配对。登录 Kettu 账号可额外使用官方中继、推送通知与端到端加密云同步。"
+            "value": "不必。你可以在不登录的情况下通过本地网络或自建中继直接配对。登录 Kettu 账号可额外使用 Kettu 中继、推送通知与端到端加密云同步。"
           }
         }
       }
@@ -45748,12 +45738,12 @@
         }
       }
     },
-    "Official relay": {
+    "Quality Relay Pool": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方中继"
+            "value": "优质中继池"
           }
         }
       }
@@ -45778,42 +45768,42 @@
         }
       }
     },
-    "Official relay is off. Official regional connections are disconnected, while your own relay connections for %@ remain active and unaffected.": {
+    "Kettu relay is off. Kettu regional connections are disconnected, while your own relay connections for %@ remain active and unaffected.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已关闭官方中继：仅断开所有官方区域连接，%@ 的自建中继仍保持独立在线不受影响。"
+            "value": "已关闭 Kettu 中继：仅断开所有 Kettu 区域连接，%@ 的自建中继仍保持独立在线不受影响。"
           }
         }
       }
     },
-    "Official relay is off. Official regional connections are disconnected; local network, VPN, and any owner-hosted relay connections remain unaffected.": {
+    "Kettu relay is off. Kettu regional connections are disconnected; local network, VPN, and any owner-hosted relay connections remain unaffected.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已关闭官方中继：仅断开所有官方区域连接，局域网直连、VPN 及自建中继连接不受影响。"
+            "value": "已关闭 Kettu 中继：仅断开所有 Kettu 区域连接，局域网直连、VPN 及自建中继连接不受影响。"
           }
         }
       }
     },
-    "Official relay off (direct only)": {
+    "Kettu relay off (direct only)": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方中继已关（仅直连可达）"
+            "value": "Kettu 中继已关（仅直连可达）"
           }
         }
       }
     },
-    "Official relay region": {
+    "Kettu relay region": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方节点偏好"
+            "value": "Kettu 中继节点偏好"
           }
         }
       }
@@ -45828,22 +45818,12 @@
         }
       }
     },
-    "Official relay · %@": {
+    "Quality Relay Pool · %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方中继 · %@"
-          }
-        }
-      }
-    },
-    "Official relay · %@ (%@)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方中继 · %1$@（%2$@）"
+            "value": "优质中继池 · %@"
           }
         }
       }
@@ -46538,26 +46518,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "在线 · 本地网络"
-          }
-        }
-      }
-    },
-    "Online · Official relay": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在线 · 官方中继"
-          }
-        }
-      }
-    },
-    "Online · Official relay · %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在线 · 官方中继 · %@"
           }
         }
       }
@@ -68657,17 +68617,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个代码只能通过 Kettu 中继连接到你的电脑。请登录电脑使用的账号。"
-          }
-        }
-      }
-    },
-    "This code reaches your computer only through the Official relay. Sign in with the account your computer uses.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "此配对码仅通过官方中继连接电脑。请登录电脑所使用的账号。"
+            "value": "此配对码仅通过 Kettu 中继连接电脑。请登录电脑所使用的账号。"
           }
         }
       }
@@ -73329,7 +73279,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "使用官方中继"
+            "value": "使用官方 Kettu 中继"
           }
         }
       }
@@ -85064,16 +85014,6 @@
         }
       }
     },
-    "Official relay servers do not carry Remote Desktop video traffic.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方中继不承载远程桌面视频流，请使用直连、P2P 或自建中继。"
-          }
-        }
-      }
-    },
     "Own Relay": {
       "localizations": {
         "zh-Hans": {
@@ -85090,16 +85030,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "P2P 直连"
-          }
-        }
-      }
-    },
-    "Remote Desktop is not available over official relays. Connect on the same network, via VPN, a self-hosted relay, or peer-to-peer.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方中继不承载远程桌面视频流。请连接至同一局域网、VPN、自建中继或使用 P2P 直连。"
           }
         }
       }
@@ -85334,72 +85264,22 @@
         }
       }
     },
-    "Community Pool": {
+    "Sponsor Relay Pool": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "社区赞助池"
+            "value": "赞助中继池"
           }
         }
       }
     },
-    "Community Pool (%@)": {
+    "Sponsor Relay Pool · %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "社区赞助池（%@）"
-          }
-        }
-      }
-    },
-    "Community Sponsored Pool": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "社区赞助池"
-          }
-        }
-      }
-    },
-    "Community Sponsored Pool does not carry Remote Desktop video.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "社区赞助池不转发远程桌面视频流。"
-          }
-        }
-      }
-    },
-    "Community Sponsored Pool regions": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "社区赞助池区域"
-          }
-        }
-      }
-    },
-    "Community pool": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "社区赞助池"
-          }
-        }
-      }
-    },
-    "Community pool · %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "社区赞助池 · %@"
+            "value": "赞助中继池 · %@"
           }
         }
       }
@@ -85429,7 +85309,37 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "专属低延迟官方节点，支持远程桌面流媒体。"
+            "value": "专属低延迟节点，支持远程桌面流媒体。"
+          }
+        }
+      }
+    },
+    "Free for signed-in accounts. Does not carry Remote Desktop video.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录账号即可免费使用，不承载远程桌面视频流。"
+          }
+        }
+      }
+    },
+    "Guaranteed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "品质保障"
+          }
+        }
+      }
+    },
+    "Sponsor Pool": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "赞助池"
           }
         }
       }
@@ -85574,16 +85484,6 @@
         }
       }
     },
-    "Enable Official Relay (Pro) on the host for cross-network streaming.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在主机端开启官方中继（Pro）以支持跨网远程桌面串流。"
-          }
-        }
-      }
-    },
     "Enabled relays": {
       "localizations": {
         "zh-Hans": {
@@ -85650,16 +85550,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "免费 · 不限节点"
-          }
-        }
-      }
-    },
-    "Kettu Pro required · supports Remote Desktop": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需要 Kettu Pro · 支持远程桌面"
           }
         }
       }
@@ -85824,72 +85714,12 @@
         }
       }
     },
-    "Official Relay": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方中继"
-          }
-        }
-      }
-    },
-    "Official Relay (%@)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方中继（%@）"
-          }
-        }
-      }
-    },
-    "Official Relay (Pro)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方中继（Pro）"
-          }
-        }
-      }
-    },
-    "Official Relay regions": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方中继区域"
-          }
-        }
-      }
-    },
     "On your self-hosted relays": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "自建中继上的电脑"
-          }
-        }
-      }
-    },
-    "Online · Community pool": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在线 · 社区赞助池"
-          }
-        }
-      }
-    },
-    "Online · Community pool · %@": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在线 · 社区赞助池 · %@"
           }
         }
       }
@@ -85954,32 +85784,12 @@
         }
       }
     },
-    "Prefers Community Sponsored Pool on this %@ and falls back automatically if unavailable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本 %@ 优先使用社区赞助池，不可用时自动切换至备用路线。"
-          }
-        }
-      }
-    },
     "Prefers Kettu cloud relays on this %@ and follows your global region selection.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "本 %@ 优先使用 Kettu 云中继并遵循全局区域设置。"
-          }
-        }
-      }
-    },
-    "Prefers Official Relay (Pro) on this %@ and falls back automatically if unavailable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本 %@ 优先使用官方中继（Pro），不可用时自动切换至备用路线。"
           }
         }
       }
@@ -86044,12 +85854,12 @@
         }
       }
     },
-    "Remote Desktop is not available over the Community Sponsored Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Official Relay (Pro), or a self-hosted relay.": {
+    "Remote Desktop is not available over the Sponsor Relay Pool or main relay. Connect on the same network, via VPN, peer-to-peer, the Quality Relay Pool, or a self-hosted relay.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "远程桌面无法通过社区赞助池或主中继传输。请在同一局域网、VPN、P2P、官方中继（Pro）或自建中继下连接。"
+            "value": "远程桌面无法通过赞助中继池或主中继传输。请在同一局域网、VPN、P2P、优质中继池或自建中继下连接。"
           }
         }
       }
@@ -86104,12 +85914,12 @@
         }
       }
     },
-    "Requires Kettu Pro. Supports Remote Desktop video streaming.": {
+    "Unlock with points redemption, promoted quality sponsor nodes, or Kettu Pro. Supports Remote Desktop video streaming.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要 Kettu Pro 订阅，支持远程桌面视频流。"
+            "value": "可通过积分兑换、优质赞助节点晋级或 Kettu Pro 解锁，支持远程桌面视频流。"
           }
         }
       }
@@ -86224,22 +86034,12 @@
         }
       }
     },
-    "That's the Kettu relay. Enable Official Relay or Community Pool instead.": {
+    "That's the Kettu relay. Enable the Quality Relay Pool or Sponsor Relay Pool instead.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是 Kettu 云中继地址，请改为启用官方中继或社区赞助池。"
-          }
-        }
-      }
-    },
-    "The Community Sponsored Pool and main relay do not carry Remote Desktop video traffic.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "社区赞助池与主中继不承载远程桌面视频流。"
+            "value": "这是 Kettu 云中继地址，请改为启用优质中继池或赞助中继池。"
           }
         }
       }
@@ -86340,26 +86140,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "按列表从上到下依次尝试已启用的中继；故障时自动切至下一档，主档恢复 60 秒后自动回切。"
-          }
-        }
-      }
-    },
-    "Turn off Community Sponsored Pool?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭社区赞助池？"
-          }
-        }
-      }
-    },
-    "Turn off Official Relay?": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "关闭官方中继？"
           }
         }
       }
@@ -97020,12 +96800,12 @@
         }
       }
     },
-    "Needs Kettu Pro": {
+    "Locked · unlock via points, quality sponsor nodes or Kettu Pro": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要 Kettu Pro"
+            "value": "未解锁 · 可通过积分、优质赞助节点或 Kettu Pro 解锁"
           }
         }
       }
@@ -97160,32 +96940,22 @@
         }
       }
     },
-    "Official regions": {
+    "Kettu relay regions": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方区域"
+            "value": "Kettu 中继区域"
           }
         }
       }
     },
-    "Official · %@": {
+    "Kettu relay, %lld of your own": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "官方 · %@"
-          }
-        }
-      }
-    },
-    "Official, %lld of your own": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方，另有 %lld 个自己的"
+            "value": "Kettu 中继，另有 %lld 个自己的"
           }
         }
       }
@@ -98210,12 +97980,12 @@
         }
       }
     },
-    "Turn on the official relay on the computer. It comes with Pro.": {
+    "Turn on the Quality Relay Pool on the computer. Unlock it with points, quality sponsor nodes or Kettu Pro.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在电脑上开启官方中继（Pro 包含）。"
+            "value": "在电脑上开启优质中继池，可通过积分、优质赞助节点或 Kettu Pro 解锁。"
           }
         }
       }
@@ -98306,16 +98076,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "用量记录"
-          }
-        }
-      }
-    },
-    "Use the official relay": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用官方中继"
           }
         }
       }

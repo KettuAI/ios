@@ -84,12 +84,12 @@ public enum LaneTarget: Hashable, Sendable {
 
 /// Relay restriction policy enforced when dialing or reusing a Data Lane connection.
 public enum DataLaneRelayPolicy: String, Hashable, Sendable {
-  /// Allow any relay (official Pro, community pool, primary, or self-hosted).
+  /// Allow any relay (Quality Relay Pool, Sponsor Relay Pool, primary, or self-hosted).
   case any
   /// Disallow the primary fallback relay; allow regional and self-hosted relays.
   case noMain = "no-main"
-  /// Disallow Community Sponsored Pool and primary fallback relays; allow direct/LAN, P2P,
-  /// self-hosted relays, and paid Official Relay (Pro). Used by Remote Desktop.
+  /// Disallow Sponsor Relay Pool and primary fallback relays; allow direct/LAN, P2P,
+  /// self-hosted relays, and Quality Relay Pool. Used by Remote Desktop.
   case noCommunity = "no-community"
   /// Disallow ALL cloud relays (official Pro, community, and main); only LAN/VPN direct,
   /// self-hosted own relay, or P2P allowed.
@@ -111,9 +111,9 @@ public enum DataLaneRouteKind: String, Codable, Hashable, Sendable {
   case ssh
   case p2p
   case ownRelay = "own-relay"
-  /// Paid Pro Official Relay tier (eligible for Remote Desktop traffic).
+  /// Quality Relay Pool tier (eligible for Remote Desktop traffic).
   case officialRelay = "official-relay"
-  /// Free Community Sponsored Pool relay (blocked for Remote Desktop video).
+  /// Sponsor Relay Pool relay (blocked for Remote Desktop video).
   case communityRelay = "community-relay"
   /// Primary fallback main relay (blocked for Remote Desktop video).
   case mainRelay = "main-relay"
