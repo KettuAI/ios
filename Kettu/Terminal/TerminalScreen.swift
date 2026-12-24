@@ -37,6 +37,9 @@ final class LockableTerminalView: TerminalView {
 
   var isLocked = false
   private var places: [Place] = []
+  /// Its rows together. There is one, which is the terminal's own: a page can be gone before it could
+  /// take its height off, and the terminal would keep it.
+  fileprivate lazy var rowsHeight = heightAnchor.constraint(equalToConstant: 0)
 
   override var canBecomeFirstResponder: Bool { !isLocked && super.canBecomeFirstResponder }
 
@@ -49,7 +52,6 @@ final class LockableTerminalView: TerminalView {
   fileprivate func leave(_ holder: TerminalHolder) {
     places.removeAll { $0.holder == nil || $0.holder === holder }
     if superview === holder {
-      holder.letGo()
       _ = resignFirstResponder()
       removeFromSuperview()
     }
@@ -60,7 +62,6 @@ final class LockableTerminalView: TerminalView {
   fileprivate func settle() {
     let holders = places.compactMap(\.holder)
     guard let next = holders.last(where: { $0.window != nil }) ?? holders.last, superview !== next else { return }
-    (superview as? TerminalHolder)?.letGo()
     next.take(self)
   }
 }
@@ -72,7 +73,6 @@ final class TerminalHolder: UIView {
   private weak var shown: LockableTerminalView?
   private var wantsKeyboard = false
   private var locked = false
-  private var height: NSLayoutConstraint?
   private let space = KeyboardSpace()
 
   override init(frame: CGRect) {
@@ -128,13 +128,12 @@ final class TerminalHolder: UIView {
     view.translatesAutoresizingMaskIntoConstraints = false
     view.contentInsetAdjustmentBehavior = .never
     addSubview(view)
-    let height = view.heightAnchor.constraint(equalToConstant: rowsHeight(for: view))
-    self.height = height
+    view.rowsHeight.constant = rowsHeight(for: view)
     NSLayoutConstraint.activate([
       view.topAnchor.constraint(equalTo: topAnchor),
       view.leadingAnchor.constraint(equalTo: leadingAnchor),
       view.trailingAnchor.constraint(equalTo: trailingAnchor),
-      height,
+      view.rowsHeight,
     ])
     if wantsKeyboard {
       // After the view is in the window, or it cannot take the keyboard. By then the page may have been
@@ -146,21 +145,15 @@ final class TerminalHolder: UIView {
     }
   }
 
-  /// The terminal goes to another page. The height sits on the terminal's own view, which would keep it.
-  fileprivate func letGo() {
-    height?.isActive = false
-    height = nil
-  }
-
   override func layoutSubviews() {
     fitRows()
     super.layoutSubviews()
   }
 
   private func fitRows() {
-    guard let shown, let height else { return }
+    guard let shown, shown.superview === self else { return }
     let rows = rowsHeight(for: shown)
-    if abs(height.constant - rows) > 0.5 { height.constant = rows }
+    if abs(shown.rowsHeight.constant - rows) > 0.5 { shown.rowsHeight.constant = rows }
   }
 
   /// The space above the keyboard, less a margin the key bar's band reaches into, in whole rows.
