@@ -9,6 +9,11 @@ final class HostModel: Identifiable {
   /// The host as the lists show it, its name, system and version as it last said.
   private(set) var info: HostInfo
   let client: HostClient
+  /// How far this device's clock is from the host's, for the times that run since one it sent.
+  var clock: HostClock { client.clock }
+  /// The sessions the host's clock was asked of since it connected.
+  @ObservationIgnored private var clockAsked: Set<String> = []
+  @ObservationIgnored private var clockReading: Task<Void, Never>?
   /// The connection to a real host, which follows the app into the background and back.
   let remote: RemoteChannel?
   private(set) var state: ConnectionState = .connecting
@@ -251,6 +256,20 @@ final class HostModel: Identifiable {
     for id in Set(before.keys).union(next.keys) where before[id] != next[id] { slots[id] = next[id] }
   }
 
+  /// Reads the host's clock from a running session when nothing opened since it connected said it,
+  /// as while only the lists show. A host whose lists do not say how sessions run has its running
+  /// ones read anyway, by `RunLines`.
+  private func readClock() {
+    guard clockReading == nil, state.isConnected, reportsRunState, !clock.isFresh,
+      let running = summaries.values.first(where: { $0.status.isRunning && !clockAsked.contains($0.id) })
+    else { return }
+    clockAsked.insert(running.id)
+    clockReading = Task {
+      try? await client.readClock(running.id)
+      clockReading = nil
+    }
+  }
+
   /// Copies each list that changed out of the cache, and hands each open session its own summary.
   private func publish() {
     var moved = false
@@ -269,6 +288,7 @@ final class HostModel: Identifiable {
       if !touched.isEmpty {
         for model in sessionModels.values { model.summaryChanged(summaries[model.id]) }
         countPermissions(touched, before: before, whole: moved)
+        readClock()
       }
     }
     if tasks != cache.tasks {
@@ -1946,6 +1966,8 @@ final class HostModel: Identifiable {
       if state == .connected {
         closing = nil
         nextTry = nil
+        clock.reconnected()
+        clockAsked = []
         daemonBackfillLimitHit = false
         followers.values.forEach { $0.yield(resuming ? .resumed : .connected) }
         references.connected()
@@ -2350,6 +2372,7 @@ final class HostModel: Identifiable {
     if sessionsRead { cachedAt = nil }
     listsDropped = false
     saveLists()
+    readClock()
   }
 
   /// What a read of the `lists` left missing, in place of what was missing of them.

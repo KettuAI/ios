@@ -225,6 +225,7 @@ extension AppModel {
           _ = host.loaded
           _ = host.cachedAt
           _ = host.wasRemoved
+          _ = host.clock.measured
         }
       }
       let nextHosts = hosts.filter { !$0.wasRemoved && $0.loaded }
@@ -496,7 +497,7 @@ extension SessionsSnapshot.Row {
       (planStep == nil || planStep?.isEmpty == true) && summary.activity?.toolKind == .execute && activityText != nil
     self.init(
       hostId: host.id, itemId: summary.id, title: title ?? summary.shownTitle, agentId: summary.agentId, waits: false,
-      line: line, since: summary.turnStartedAt ?? summary.updatedAt,
+      line: line, since: host.clock.local(summary.turnStartedAt ?? summary.updatedAt),
       hostName: host.displayName, platform: host.info.system, isCommand: isCommand ? true : nil,
       planDone: summary.plan?.done, planTotal: summary.plan?.total,
       isBot: isBot, botName: botName)
@@ -512,7 +513,7 @@ extension SessionsSnapshot.Row {
       let step = task.steps.first { $0.state == .running }
       self.init(
         hostId: node.host.id, itemId: task.id, isTask: true, title: task.title, steps: task.steps.map(\.state),
-        waits: false, line: step?.name, since: step?.startedAt ?? task.updatedAt,
+        waits: false, line: step?.name, since: node.host.clock.local(step?.startedAt ?? task.updatedAt),
         hostName: node.host.displayName, platform: node.host.info.system)
       projectPath = task.projectPath
       projectName = node.host.projectName(task.projectPath)

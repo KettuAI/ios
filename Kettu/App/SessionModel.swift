@@ -44,7 +44,7 @@ final class SessionModel {
   /// The thread's requests waiting for the user, oldest first, without the workflow cards.
   private(set) var requests: [OpenRequest] = []
   /// The thread's latest plan.
-  private(set) var latestPlan: PlanEntry?
+  private(set) var latestPlan: TurnPlan?
   /// The messages of the user's in the thread, of any kind.
   private(set) var userMessages = 0
   /// The thread has a message the composer's history can bring back.
@@ -464,7 +464,7 @@ final class SessionModel {
         botWorkDirectRestricted = false
       }
     }
-    let plan = facts.last { $0.plan != nil }?.plan
+    let plan = TurnPlan(entries)
     if latestPlan != plan { latestPlan = plan }
     let users = facts.reduce(0) { $0 + $1.users }
     if userMessages != users { userMessages = users }
@@ -2468,8 +2468,6 @@ extension Logger {
 struct TurnFacts {
   /// Its requests still waiting, oldest first.
   var requests: [OpenRequest] = []
-  /// Its latest plan.
-  var plan: PlanEntry?
   /// Its messages of the user's, of any kind, and whether one can come back in the composer.
   var users = 0
   var sent = false
@@ -2482,7 +2480,6 @@ struct TurnFacts {
     for entry in entries {
       if let request = OpenRequest(entry) { requests.append(request) }
       switch entry {
-      case .plan(let plan): self.plan = plan
       case .user(let user):
         users += 1
         if !sent { sent = InputHistory.text(of: user) != nil }

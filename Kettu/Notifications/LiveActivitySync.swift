@@ -315,7 +315,7 @@ enum LiveActivityPicker {
       var fields: [String: JSONValue] = [
         "kind": "running",
         "sessionId": .string(active.id),
-        "turnStartedAt": .double(started),
+        "turnStartedAt": .double(host.clock.local(started)),
         "runningCount": .int(max(running.count, globalRunningCount)),
       ]
       if showDetails {
