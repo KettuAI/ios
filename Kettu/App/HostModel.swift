@@ -17,6 +17,8 @@ final class HostModel: Identifiable {
   private(set) var reach: HostReach?
   /// The next round after one that reached the host by no route, until it connects.
   private(set) var nextTry: (attempt: Int, until: Date)?
+  /// Whether Home still waits for its first lists.
+  private(set) var arrival = HostArrival()
   /// What the host offers beyond the base protocol, from its latest welcome.
   private(set) var features: Set<String> = []
   /// Whether the host lets this device use its terminal, as its owner set it.
@@ -81,6 +83,8 @@ final class HostModel: Identifiable {
   /// The requests Home's parents hold, as a scalar the notifications' tidying follows without
   /// reading every summary.
   private(set) var cachedNeedsYouCount = 0
+  /// Moves on whenever the requests its sessions wait with may be others, so they are read again.
+  private(set) var requestRounds = RequestRounds()
   /// 等待权限审批的可见会话数，供会话返回键徽标读取而不订阅整个 summaries 字典。
   private(set) var cachedPermissionCount = 0
   /// 按项目维度统计的等待权限审批可见会话数（nil 表示无项目），供项目页返回键角标扣减本页计数。
@@ -245,6 +249,9 @@ final class HostModel: Identifiable {
     }
   }
 
+  /// The requests of `sessionId`, or of every session, may be others than those read before.
+  func requestsMayDiffer(_ sessionId: String? = nil) { cache.requestsMayDiffer(sessionId) }
+
   private static func publish(
     _ next: [String: BotRequest], before: [String: BotRequest], into slots: ObservedByKey<String, BotRequest>
   ) {
@@ -305,6 +312,7 @@ final class HostModel: Identifiable {
     } else if !touched.isEmpty {
       buildHomeParents(of: touched)
     }
+    if requestRounds != cache.requestRounds { requestRounds = cache.requestRounds }
     if noProject != cache.noProject { noProject = cache.noProject }
     if agents != cache.agents { agents = cache.agents }
     if agentOptions != cache.agentOptions { agentOptions = cache.agentOptions }
@@ -779,6 +787,8 @@ final class HostModel: Identifiable {
       return
     case .retryTransport:
       guard let remote else { return }
+      // A channel the host closed for good makes no more rounds.
+      if closing?.reconnects ?? true { arrival.retried() }
       Task { await remote.retry() }
     case .reconnectTransport:
       guard let remote else { return }
@@ -1939,6 +1949,7 @@ final class HostModel: Identifiable {
         daemonBackfillTask = nil
       }
       self.state = connectionRecovery.displayedState
+      arrival.stateChanged(state)
       createdAdmin?.connectionChanged(connected: state == .connected)
       terminalFeed?.yield(.state(state))
       deviceFeed?.yield(.state(state))
@@ -1946,6 +1957,7 @@ final class HostModel: Identifiable {
       if state == .connected {
         closing = nil
         nextTry = nil
+        requestsMayDiffer()
         daemonBackfillLimitHit = false
         followers.values.forEach { $0.yield(resuming ? .resumed : .connected) }
         references.connected()
@@ -1988,6 +2000,7 @@ final class HostModel: Identifiable {
       self.reach = reach
     case .waiting(let attempt, let until):
       nextTry = (attempt, until)
+      arrival.roundMissed()
     case .resumed:
       resumed()
       terminalFeed?.yield(.resumed)
@@ -2008,6 +2021,7 @@ final class HostModel: Identifiable {
       terminalFeed?.yield(.terminalsRestarted(ids))
     case .closing(let reason):
       closing = reason
+      arrival.roundMissed()
       cache.closed(reason)
       if reason == .otherAccount {
         cache.resetSessionsRevision()
