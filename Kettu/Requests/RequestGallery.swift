@@ -113,6 +113,13 @@
                 ]}}
             """)
         ),
+        (
+          "ssh-long",
+          Self.ssh((1...60).map { $0 == 40 ? "rm -rf old-releases" : "echo step \($0)" }.joined(separator: "\n"))
+        ),
+        ("ssh-line", Self.ssh("cp -R build/web ../shop-live/public --remove-destination -v2")),
+        ("ssh-wide", Self.ssh("备份今天的数据并把旧的报告移到归档目录然后通知值班的同事们查看")),
+        ("ssh-short", Self.ssh("npm test")),
         ("question", Self.entry(Self.question)),
         ("question-last", Self.entry(Self.question)),
         ("plan", Self.entry(Self.plan)),
@@ -313,9 +320,18 @@
         Text(verbatim: "The plan's paper is the thread's card, drawn in a live session.")
           .font(.footnote).foregroundStyle(Palette.ink3)
       case .settingsChange(let e): SettingsChangeCard(entry: e, agentName: "Claude Code", computer: "MacBook Pro")
+      case .sshExec(let e):
+        SshExecEntryView(entry: e, model: host.session("gallery")).environment(\.answersInDock, true)
       case .surfaceAccess(let e): SurfaceAccessCard(entry: e, agentId: "claude-code", agentName: "Claude Code")
       default: EmptyView()
       }
+    }
+
+    private static func ssh(_ command: String) -> ThreadEntry {
+      .sshExec(
+        SshExecEntry(
+          id: "ssh", targets: [SshEntryTarget(id: "web-1", alias: "web-1", endpoint: "deploy@192.0.2.10")],
+          command: command))
     }
 
     private static func entry(_ json: String) -> ThreadEntry {

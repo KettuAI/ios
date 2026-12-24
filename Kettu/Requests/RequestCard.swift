@@ -58,8 +58,7 @@ struct RequestCard: View {
         RequestAsk(request: request, host: answerer.host, computer: computer, folder: folder, drafts: drafts)
         RequestAnswers(
           answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime,
-          open: request.isMissing ? open : nil
-        ) { answered += 1 }
+          given: { answered += 1 }, open: request.isMissing ? open : nil)
       }
     }
   }

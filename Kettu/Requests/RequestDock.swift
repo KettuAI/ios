@@ -211,7 +211,7 @@ struct RequestDock: View {
   private var actions: some View {
     RequestAnswers(
       answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime,
-      open: openMissing, given: { answered += 1 }, showsFirst: showsFirst)
+      given: { answered += 1 }, open: openMissing, showsFirst: showsFirst)
   }
 }
 
