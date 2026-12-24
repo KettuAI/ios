@@ -8,6 +8,26 @@ struct BotRef: Hashable, Codable {
   var botId: String
 }
 
+/// Tells the column beside a Bot's chat which chat is in front, again when another takes its place.
+private struct ShowsBotChat: ViewModifier {
+  let chat: ShownBotChat
+
+  @Environment(\.tabletWorkbench) private var tabletWorkbench
+  @State private var inFront = false
+
+  func body(content: Content) -> some View {
+    content
+      .onAppear {
+        inFront = true
+        tabletWorkbench?.show(chat)
+      }
+      .onChange(of: chat) { _, chat in
+        if inFront { tabletWorkbench?.show(chat) }
+      }
+      .onDisappear { inFront = false }
+  }
+}
+
 /// A Bot's chat. It opens on the main chat, and its other chats open in the same place from the
 /// button at the bar's end. The Bot's picture, name and state sit over the thread and open About.
 /// A chat without a message yet has the same header over a greeting and a few things to ask for.
@@ -322,6 +342,9 @@ struct BotChatView: View {
       }
     }
     .trackBotVisibility(host: host, botId: botId, chatSessionId: resolvedSessionId)
+    .modifier(
+      ShowsBotChat(chat: ShownBotChat(hostId: host.id, botId: botId, sessionId: resolvedSessionId))
+    )
     .onChange(of: dockWaitingWorkItems.map(\.id)) { old, new in
       if new.contains(where: { !old.contains($0) }) || new.isEmpty {
         messageInstead = false
@@ -511,7 +534,7 @@ struct BotChatView: View {
     if let tabletWorkbench, tabletWorkbench.canDock, !tabletWorkbench.slides {
       tabletWorkbench.toggle()
     } else {
-      app.open(.botAbout(BotRef(hostId: host.id, botId: bot.id)))
+      app.open(.botAbout(BotRef(hostId: host.id, botId: bot.id), chatSessionId: resolvedSessionId))
     }
   }
 

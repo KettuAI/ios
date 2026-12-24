@@ -320,7 +320,7 @@ struct HomeBotMenu: View {
         Label("Tasks", image: .plan)
       }
       Button {
-        app.open(.botAbout(BotRef(hostId: host.id, botId: bot.id)))
+        app.open(.botAbout(BotRef(hostId: host.id, botId: bot.id), chatSessionId: nil))
       } label: {
         Label(String(localized: "About Bot %@", defaultValue: "About \(bot.name)"), image: .info)
       }

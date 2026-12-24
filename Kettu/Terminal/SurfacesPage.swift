@@ -22,16 +22,12 @@ private var lastShown: [String: SessionSurface] = [:]
 /// on its tab, over the shown one, which fills the page. Plus opens a terminal or one of the
 /// computer's devices. A terminal asks for Face ID after five minutes away, as the project's does.
 struct SurfacesPage: View {
-  enum InitialFocus: Hashable {
-    case terminal
-    case device
-  }
-
   let session: SessionModel
-  var initialFocus: InitialFocus?
+  var initialFocus: SurfacesFocus?
 
   @Environment(AppModel.self) private var app: AppModel?
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.openBotPage) private var openBotPage
   @Environment(\.scenePhase) private var scenePhase
   @Environment(\.openURL) private var openURL
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -61,7 +57,7 @@ struct SurfacesPage: View {
   @State private var deviceListWatchToken = UUID()
   @State private var isOnScreen = false
 
-  init(session: SessionModel, initialFocus: InitialFocus? = nil) {
+  init(session: SessionModel, initialFocus: SurfacesFocus? = nil) {
     self.session = session
     self.initialFocus = initialFocus
     _devices = State(initialValue: MobileDevicesModel.of(session.host))
@@ -104,6 +100,11 @@ struct SurfacesPage: View {
         if devicesOffered { return nil }
       case .terminal:
         if let firstTerminal = terminalList.first { return .terminal(firstTerminal.id) }
+      case .chatTerminals:
+        // No device or browser in a terminal's place: those are a tap away in the row of tabs.
+        var last: String?
+        if case .terminal(let id) = lastShown[sessionId] { last = id }
+        return SurfacesFocus.chatTerminal(among: terminalList.map(\.id), last: last).map(SessionSurface.terminal)
       }
     }
     if let last = lastShown[sessionId], surfaces.contains(last) { return last }
@@ -507,13 +508,13 @@ struct SurfacesPage: View {
   }
 
   /// Mentions the terminal or device in the session's draft, which lets the agent use it, then
-  /// goes back to the session.
+  /// goes back to the session, past the overview of a Bot whose chat it is.
   private func reference(_ resource: SessionResource) {
     session.attachments.attachSurface(resource.ref, token: resource.token)
     let draft = session.draft
     let space = draft.isEmpty || draft.last?.isWhitespace == true ? "" : " "
     session.draft = draft + space + resource.token + " "
-    dismiss()
+    if initialFocus == .chatTerminals, openBotPage == nil, let app { app.goBackToBotChat() } else { dismiss() }
   }
 
   // MARK: Plus
@@ -647,7 +648,18 @@ struct SurfacesPage: View {
 
   private var empty: some View {
     VStack(spacing: 12) {
-      Text("Nothing is open in this session.").font(.subheadline).foregroundStyle(.secondary)
+      Group {
+        if initialFocus == .chatTerminals {
+          Text(
+            "A command you run or put in the terminal from a reply opens here. You can also open a terminal yourself."
+          )
+          .multilineTextAlignment(.center)
+        } else {
+          Text("Nothing is open in this session.")
+        }
+      }
+      .font(.subheadline)
+      .foregroundStyle(.secondary)
       if terminals != nil {
         Button {
           Task { await newTerminal() }
@@ -658,6 +670,7 @@ struct SurfacesPage: View {
         .disabled(!canType)
       }
     }
+    .padding(.horizontal, 32)
     .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
@@ -1084,9 +1097,9 @@ struct SurfacesPage: View {
   // MARK: Actions
 
   /// A session with nothing open starts a terminal, as the desktop's panel does, unless opened
-  /// specifically for Devices.
+  /// specifically for Devices or for the terminals a Bot's chat has.
   private func startFirst() {
-    guard initialFocus != .device else { return }
+    guard SurfacesFocus.startsTerminal(initialFocus) else { return }
     guard !startedFirst, terminalList.isEmpty, deviceList.isEmpty, browserTabList.isEmpty,
       terminals != nil, canType
     else { return }
