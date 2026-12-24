@@ -674,6 +674,7 @@ struct BotWorkRequestCard: View {
   @Environment(\.splitCanDockColumns) private var splitCanDockColumns
   @Environment(\.answersInDock) private var answersInDock
   @State private var answered = 0
+  @State private var confirming: RequestAnswer?
 
   private var targetHost: HostModel {
     entry.workHostId.flatMap { app.host($0) } ?? model.host
@@ -785,7 +786,7 @@ struct BotWorkRequestCard: View {
           .padding(.top, 2)
           .padding(.bottom, 9)
           .background(Palette.codeBlock, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-      } else {
+      } else if subject.isMissing {
         AskFact(icon: .alertCircle, text: Text(verbatim: subject.missingWords))
       }
 
@@ -801,8 +802,7 @@ struct BotWorkRequestCard: View {
               HStack(spacing: 8) {
                 ForEach(standardOptions.prefix(3)) { option in
                   Button {
-                    answered += 1
-                    model.answerer.permission(perm.requestId, option)
+                    answer(perm, option, subject)
                   } label: {
                     Text(verbatim: workOptionLabel(option))
                   }
@@ -813,8 +813,7 @@ struct BotWorkRequestCard: View {
             }
             if let botMcpOption {
               Button {
-                answered += 1
-                model.answerer.permission(perm.requestId, botMcpOption)
+                answer(perm, botMcpOption, subject)
               } label: {
                 Label("Always allow for this Bot", image: .bot)
                   .frame(maxWidth: .infinity)
@@ -852,6 +851,17 @@ struct BotWorkRequestCard: View {
         .strokeBorder(entry.waits ? Palette.attRing : Palette.line, lineWidth: 0.7)
     }
     .sensoryFeedback(.success, trigger: answered)
+    .confirmsMissing($confirming)
+  }
+
+  private func answer(_ permission: PendingPermission, _ option: PendingPermission.Option, _ subject: AskedSubject) {
+    let send = {
+      answered += 1
+      model.answerer.permission(permission.requestId, option)
+    }
+    guard subject.isMissing, option.kind.allows else { return send() }
+    confirming = RequestAnswer(
+      id: option.id, title: Text(verbatim: option.name), icon: .check, role: .main, missing: subject, action: send)
   }
 
   private func workOptionLabel(_ option: PendingPermission.Option) -> String {

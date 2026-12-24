@@ -185,11 +185,12 @@ private struct SshCommandBlock: View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(alignment: .top, spacing: 8) {
         ScrollView {
-          Text(verbatim: command)
+          let drawn = VisibleText.marked(command)
+          Text(verbatim: drawn)
             .font(Typography.mono(13, relativeTo: .footnote))
             .foregroundStyle(Palette.threadInk)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
+            .copies(command, drawnAs: drawn)
         }
         .scrollBounceBehavior(.basedOnSize)
         .frame(maxHeight: maxHeight)
