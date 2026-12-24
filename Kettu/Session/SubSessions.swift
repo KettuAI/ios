@@ -77,8 +77,8 @@ struct SubSessionDetail {
     }
     for entry in entries.reversed() {
       if result == nil, case .agent(let reply) = entry, !reply.markdown.isEmpty { result = reply.markdown }
-      if plan == nil, case .plan(let found) = entry { plan = found }
     }
+    plan = TurnPlan.ofLatestTurn(entries)
   }
 }
 

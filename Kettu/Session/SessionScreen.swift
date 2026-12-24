@@ -231,11 +231,12 @@ struct SessionScreen: View {
   /// 存在返回入口且外部有其他会话待处理时，使用带右上角角标的 44pt 液态玻璃返回按钮替代系统返回钮。
   private var showsBadgedBackButton: Bool { hasBackButton && waitingElsewhere > 0 }
 
-  /// The latest plan while it has steps to go or its turn runs; no plan, no chip.
+  /// The latest plan while it has steps to go or the turn that made it runs; no plan, no chip.
   private var plan: PlanEntry? {
-    guard let plan = model.latestPlan, let session = model.session else { return nil }
+    guard let latest = model.latestPlan, let session = model.session else { return nil }
+    let plan = latest.plan
     let open = plan.items.contains { $0.status != .completed }
-    return !plan.items.isEmpty && (open || session.isActivelyRunning) ? plan : nil
+    return !plan.items.isEmpty && (open || (latest.isLatestTurns && session.isActivelyRunning)) ? plan : nil
   }
 
   /// The other clients that have the session open, while the computer is connected.
@@ -357,8 +358,10 @@ struct SessionScreen: View {
     )
   }
 
+  /// Where the plan's turn is. An earlier turn's plan stays as that turn left it, whatever the
+  /// turn after it does.
   private var phase: PlanPhase {
-    guard let session = model.session else { return .ended }
+    guard let session = model.session, model.latestPlan?.isLatestTurns == true else { return .ended }
     if session.status == .awaitingPermission { return .waiting }
     return session.isActivelyRunning ? .running : .ended
   }
@@ -2302,7 +2305,7 @@ private struct SessionTasksModifier: ViewModifier {
           let (model, app) = (model, app)
           let ref = SessionRef(hostId: model.host.id, sessionId: model.id)
           runs.openTerminal = { id in
-            TerminalsModel.of(model.host)?.show(id, in: model.id)
+            TerminalsModel.of(model.host)?.turn(to: id, of: model.id)
             app.open(.sessionPanel(ref, .surfaces))
           }
           replyRuns = runs
