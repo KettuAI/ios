@@ -517,6 +517,28 @@ final class AppModel {
     NotificationsModel.shared.syncAll()
   }
 
+  /// Starts a new file of known hosts in place of one that does not decode, or takes the old one
+  /// up again if it decodes by now.
+  func startOverKnownHosts() throws {
+    do {
+      try knownHosts.startOver()
+    } catch {
+      knownHostsIssue = knownHosts.issue
+      throw error
+    }
+    knownHostsIssue = knownHosts.issue
+    addKnownHosts()
+    startHosts()
+    // The extensions keep the keys of the computers known now, and none when starting empty.
+    NotificationsModel.shared.flushPushHosts()
+    NotificationsModel.shared.syncAll()
+    // With nothing left to list, the app starts over at the welcome page, as on first launch.
+    if allHosts.isEmpty && !account.isSignedIn && knownHostsIssue == nil {
+      defaults.set(false, forKey: "welcomeFinished")
+      phase = .welcome
+    }
+  }
+
   /// Removes the records of computers that could not be read.
   func removeUnreadableHosts() throws {
     try knownHosts.removeUnreadable()

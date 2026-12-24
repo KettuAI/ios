@@ -10120,6 +10120,16 @@
         }
       }
     },
+    "All computers have to be paired again on this %@. The copy of the file is kept.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 %@ 上的所有电脑都需要重新配对。文件副本会保留。"
+          }
+        }
+      }
+    },
     "All files in this project are hidden or ignored.": {
       "localizations": {
         "zh-Hans": {
@@ -16876,6 +16886,26 @@
         }
       }
     },
+    "Couldn't start over: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能重新开始：%@"
+          }
+        }
+      }
+    },
+    "Couldn't start over: a copy of the file couldn't be kept.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能重新开始：无法保留文件副本。"
+          }
+        }
+      }
+    },
     "CPU": {
       "localizations": {
         "zh-Hans": {
@@ -22836,6 +22866,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "部分智能体选项"
+          }
+        }
+      }
+    },
+    "Start Over": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新开始"
+          }
+        }
+      }
+    },
+    "Start over?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要重新开始吗？"
+          }
+        }
+      }
+    },
+    "Start Over…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新开始…"
           }
         }
       }
