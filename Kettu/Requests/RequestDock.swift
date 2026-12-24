@@ -19,6 +19,8 @@ struct RequestDock: View {
   var page: (index: Int, count: Int)?
   /// Moves to the request before or after.
   var turnPage: ((Int) -> Void)?
+  /// Right as the request is answered here.
+  var onAnswered: (() -> Void)?
   /// Swaps the dock for the composer, so the answer is a message instead.
   var replyInstead: (() -> Void)?
   /// A saved copy shown offline can't answer; the request may be gone by now.
@@ -104,6 +106,7 @@ struct RequestDock: View {
       }
     }
     .sensoryFeedback(.success, trigger: answered)
+    .onChange(of: answered) { onAnswered?() }
     .gesture(swipe, including: (page?.count ?? 0) > 1 ? .all : .subviews)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Text("Request"))
@@ -128,7 +131,7 @@ struct RequestDock: View {
       if let page, page.count > 1 {
         pager
       } else if let expiresAt = request.expiresAt {
-        DockCountdown(expiresAt: expiresAt, closes: isSettings)
+        DockCountdown(expiresAt: expiresAt, clock: answerer.host.clock, closes: isSettings)
       } else if let replyInstead {
         Button(action: replyInstead) {
           HStack(spacing: 6) {
@@ -321,11 +324,12 @@ struct AnswerField: View {
 struct DockCountdown: View {
   /// The host's milliseconds since 1970.
   let expiresAt: Double
+  let clock: HostClock
   var closes = false
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 1)) { context in
-      let left = max(0, Int((expiresAt / 1000 - context.date.timeIntervalSince1970).rounded(.up)))
+      let left = Int(clock.secondsLeft(until: expiresAt, at: context.date).rounded(.up))
       let time = Text(verbatim: String(format: "%d:%02d", left / 60, left % 60)).monospacedDigit()
       Group {
         if closes { Text("Closes in \(time)") } else { Text("Auto-deny in \(time)") }
