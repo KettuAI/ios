@@ -64282,6 +64282,56 @@
         }
       }
     },
+    "Skipped.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过。"
+          }
+        }
+      }
+    },
+    "Skipped: its Bot can’t work right now.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：它的 Bot 目前无法工作。"
+          }
+        }
+      }
+    },
+    "Skipped: its Bot reached a limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：它的 Bot 已达上限。"
+          }
+        }
+      }
+    },
+    "Skipped: near the plan limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：接近套餐限额。"
+          }
+        }
+      }
+    },
+    "Skipped: the last run was still working.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：上次运行还在工作。"
+          }
+        }
+      }
+    },
     "Slash commands": {
       "localizations": {
         "zh-Hans": {
@@ -104924,12 +104974,12 @@
         }
       }
     },
-    "%lld times: %@": {
+    "%lld times · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@n@: %2$@"
+            "value": "%#@n@ · %2$@"
           },
           "substitutions": {
             "n": {
@@ -104957,7 +105007,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 次：%2$@"
+            "value": "%1$lld 次 · %2$@"
           }
         }
       }
@@ -106094,26 +106144,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录已过期。重新登录后智能体才能使用。"
-          }
-        }
-      }
-    },
-    "Skipped, near the plan limit.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接近套餐限额，已跳过。"
-          }
-        }
-      }
-    },
-    "Skipped, the run before was still going.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一次还没结束，已跳过。"
           }
         }
       }
