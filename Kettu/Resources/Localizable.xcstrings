@@ -30085,7 +30085,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flowchart"
+            "value": "流程图"
           }
         }
       }
@@ -70227,7 +70227,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Timeline"
+            "value": "时间线"
           }
         }
       }
@@ -74364,8 +74364,26 @@
         }
       }
     },
-    "Waiting for ^[%lld subagent](inflect: true)": {
+    "Waiting for %lld sub-agents": {
       "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Waiting for %lld sub-agent"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Waiting for %lld sub-agents"
+                }
+              }
+            }
+          }
+        },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
