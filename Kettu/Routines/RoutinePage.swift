@@ -177,6 +177,7 @@ struct RoutinePage: View {
   }
 
   private func next(_ routine: Routine, now: Date) -> Text {
+    if case .owed(let wait, _) = routine.activity { return Text(verbatim: RoutineFormat.waitingTitle(wait)) }
     switch routine.state {
     case .off: return Text("Off")
     case .done: return Text("Done")
@@ -188,6 +189,9 @@ struct RoutinePage: View {
   }
 
   private func often(_ routine: Routine, now: Date) -> String {
+    if case .owed(let wait, let pause) = routine.activity {
+      return RoutineFormat.waitingNotice(wait, pause: pause, on: host, now: now)
+    }
     let cadence = RoutineFormat.cadence(routine.schedule)
     if case .paused = routine.state, let until = routine.pause?.resetsAt {
       return String(localized: "until \(RoutineFormat.resume(until, now: now)) · \(cadence)")
