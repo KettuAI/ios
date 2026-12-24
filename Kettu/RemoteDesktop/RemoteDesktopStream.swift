@@ -57,6 +57,8 @@ final class RemoteDesktopStream {
     let code: RemoteDesktopNoticeCode
     let rawCode: String
     let message: String
+    /// Said by this app, in `message`, rather than by the computer.
+    var isOwn = false
   }
 
   private static let monotonicOrigin = ContinuousClock.now
@@ -117,6 +119,7 @@ final class RemoteDesktopStream {
   @ObservationIgnored private var pingTask: Task<Void, Never>?
   @ObservationIgnored private var p2pReconnectTask: Task<Void, Never>?
   @ObservationIgnored private var firstFrameWatchdogTask: Task<Void, Never>?
+  @ObservationIgnored private var briefNoticeTask: Task<Void, Never>?
   @ObservationIgnored private var openBuffer = RemoteDesktopOpenEventBuffer()
   @ObservationIgnored private var gate = RemoteDesktopFrameGate()
   @ObservationIgnored private var acks = RemoteDesktopAcks()
@@ -160,6 +163,7 @@ final class RemoteDesktopStream {
     pingTask?.cancel()
     p2pReconnectTask?.cancel()
     firstFrameWatchdogTask?.cancel()
+    briefNoticeTask?.cancel()
   }
 
   /// Active monitor metadata when reported by the host.
@@ -385,7 +389,8 @@ final class RemoteDesktopStream {
         self.notice = Notice(
           code: .unknown,
           rawCode: "takeover_failed",
-          message: error.localizedDescription
+          message: error.localizedDescription,
+          isOwn: true
         )
       }
     }
@@ -462,7 +467,8 @@ final class RemoteDesktopStream {
         }
         self.resetCursorForDisplayChange()
       } catch {
-        self.notice = Notice(code: .unknown, rawCode: "display_failed", message: error.localizedDescription)
+        self.notice = Notice(
+          code: .unknown, rawCode: "display_failed", message: error.localizedDescription, isOwn: true)
       }
     }
   }
@@ -501,7 +507,8 @@ final class RemoteDesktopStream {
   private func sayTextIsTooLong() {
     notice = Notice(
       code: .unknown, rawCode: "clipboard_long",
-      message: String(localized: "The text you copied is too long to carry over. The limit is a million characters."))
+      message: String(localized: "The text you copied is too long to carry over. The limit is a million characters."),
+      isOwn: true)
   }
 
   /// Pastes what was copied on this device since the last time. False when there is no such text, and
@@ -523,6 +530,16 @@ final class RemoteDesktopStream {
   private func take(_ code: RemoteDesktopNoticeCode, _ rawCode: String, _ message: String) {
     switch code.effect(on: notice?.code, message: message) {
     case .show: notice = Notice(code: code, rawCode: rawCode, message: message)
+    case .showBriefly:
+      if notice?.isOwn == true { return }
+      let brief = Notice(code: code, rawCode: rawCode, message: message)
+      notice = brief
+      briefNoticeTask?.cancel()
+      briefNoticeTask = Task { [weak self] in
+        try? await Task.sleep(for: RemoteDesktopNoticeCode.unknownStays)
+        guard !Task.isCancelled, let self, self.notice?.id == brief.id else { return }
+        self.notice = nil
+      }
     case .clear: notice = nil
     case .keep: break
     }
