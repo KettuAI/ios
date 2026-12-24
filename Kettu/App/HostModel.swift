@@ -1892,7 +1892,7 @@ final class HostModel: Identifiable {
       }
       let bytes = asset.data
       return await Task.detached(priority: .userInitiated) {
-        UIImage(data: bytes)?.preparingForDisplay()
+        AvatarBitmap.picture(bytes)
       }.value
     }
     botAvatarTasks[key] = task
