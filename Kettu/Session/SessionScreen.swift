@@ -603,6 +603,7 @@ struct SessionScreen: View {
         guard model.finding else { return }
         await finder.search(model)
       }
+      .modifier(KeyboardDismissUnanimated(observer: keyboard))
       .safeAreaInset(edge: .bottom, spacing: 0) { threadBottomInset(session) }
   }
 
