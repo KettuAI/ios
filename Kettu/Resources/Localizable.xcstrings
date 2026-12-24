@@ -21400,6 +21400,16 @@
         }
       }
     },
+    "Continued in chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在对话中跟进"
+          }
+        }
+      }
+    },
     "Continued session": {
       "localizations": {
         "zh-Hans": {
