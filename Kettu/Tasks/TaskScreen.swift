@@ -226,6 +226,7 @@ struct TaskScreen: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
           VStack(spacing: 0) {
+            TaskLeftNotes(view: view, host: host)
             if open {
               TaskDock(view: view, model: model, actions: actions, shown: $dockNeed) {
                 withAnimation(.snappy(duration: 0.3)) { docked = false }
@@ -239,7 +240,8 @@ struct TaskScreen: View {
         TaskTimeline(view: view, model: model, actions: actions, keyboard: keyboard)
           .safeAreaInset(edge: .bottom, spacing: 0) {
             KeyboardSafeBottomBar(observer: keyboard) {
-              Group {
+              VStack(spacing: 0) {
+                TaskLeftNotes(view: view, host: host)
                 if !needs.isEmpty {
                   TaskDock(view: view, model: model, actions: actions, shown: $dockNeed)
                 } else if view.status == .running {
