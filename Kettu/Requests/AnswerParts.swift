@@ -382,7 +382,9 @@ struct SubjectDrawer: View {
           }
           if let reason = subject.reason { AskFact(icon: .shield, text: Text("Why it asks: \(reason)")) }
           AgentWords(words: subject.agentWords)
-          if !answers.isEmpty { RequestAnswers(answers: answers, given: given).padding(.top, 14) }
+          if !answers.isEmpty {
+            RequestAnswers(answers: answers, given: given).holdsAnswersWhileOpening().padding(.top, 14)
+          }
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 24)

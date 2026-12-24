@@ -234,14 +234,17 @@ struct RoutinePage: View {
       switch run.status {
       case .waiting:
         let items = RoutineNeeds.items(waiting, asks: asks) { open($0) }
-        if items.isEmpty {
-          DeskLoadingRow().padding(.horizontal, -16)
-        } else {
-          ForEach(items) { item in
-            NeedBody(item: item, asks: asks, view: nil) { openRun(routine, run) }
-              .disabled(!live)
+        VStack(alignment: .leading, spacing: 0) {
+          if items.isEmpty {
+            DeskLoadingRow().padding(.horizontal, -16)
+          } else {
+            ForEach(items) { item in
+              NeedBody(item: item, asks: asks, view: nil) { openRun(routine, run) }
+                .disabled(!live)
+            }
           }
         }
+        .holdsAnswers(ofCards: items.map { $0.answersId(nil) }, asks: asks)
       case .failed, .timedOut: failed(routine, run)
       case .queued, .starting, .running: working(run)
       case .succeeded:
