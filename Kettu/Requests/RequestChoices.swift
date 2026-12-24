@@ -76,7 +76,7 @@ extension OpenRequest {
         let wide = option.kind == .allowAlways
         out.append(
           RequestAnswer(
-            id: option.id, title: wide ? option.alwaysWords() : Text(verbatim: option.name),
+            id: option.id, title: wide ? option.alwaysWords() : option.words(),
             icon: option.id == kettuAllowBotMcpOptionId
               ? .bot : wide ? .checkDouble : option.kind.allows ? .check : .close,
             role: wide ? .more : .extra, allows: option.kind.allows, missing: option.kind.allows ? missing : nil
