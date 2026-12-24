@@ -1780,7 +1780,7 @@ struct RunStatusLine: View {
   }
 
   private func elapsed(at date: Date) -> String? {
-    session.turnStartedAt.map { Elapsed.text(date.timeIntervalSince1970 - $0 / 1000) }
+    session.turnStartedAt.map { Elapsed.text(date.timeIntervalSince1970 - host.clock.local($0) / 1000) }
   }
 
   /// The context the turn has added.
