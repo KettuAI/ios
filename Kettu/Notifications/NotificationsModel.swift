@@ -473,6 +473,8 @@ final class NotificationsModel {
       if SystemGallery.isOn { return }
     #endif
     guard let app, let folder = AppGroup.container else { return }
+    // Nothing is known of the hosts while their file is unread; the keys kept before stay.
+    if case .file = app.knownHosts.issue { return }
     let visibleHosts = app.hosts
     let known = app.knownHosts.hosts
     let ids = Set(visibleHosts.map(\.id))

@@ -52,6 +52,9 @@ struct ComputersTab: View {
           .padding(.bottom, chosen == nil ? -10 : 12)
           .formBareRow()
         }
+        if let issue = app.knownHostsIssue {
+          KnownHostsNotice(issue: issue).padding(.top, 4).padding(.bottom, 12).formBareRow()
+        }
         if !app.pairingRequests.dismissedCards.isEmpty {
           PendingPairingBanner().padding(.bottom, 12).formBareRow()
         }

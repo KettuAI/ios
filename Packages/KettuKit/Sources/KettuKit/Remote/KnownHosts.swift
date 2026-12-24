@@ -181,15 +181,66 @@ public struct KnownHost: Codable, Hashable, Sendable, Identifiable {
 }
 
 /// The hosts this device knows, kept in a file in the app's container that the system protects
-/// until the device is first unlocked.
+/// until the device is first unlocked. Nothing it cannot read is written over: a record stays as
+/// it is, and a file that was not read is not saved to.
 public final class KnownHostStore: Sendable {
   private struct File: Codable {
     var version = 1
-    var hosts: [KnownHost]
+    var hosts: [Record]
   }
 
+  private enum Record: Codable {
+    case host(KnownHost)
+    /// A record that does not decode, kept as it was read.
+    case unreadable(JSONValue)
+
+    init(from decoder: any Decoder) throws {
+      do {
+        self = .host(try KnownHost(from: decoder))
+      } catch {
+        self = .unreadable(try JSONValue(from: decoder))
+      }
+    }
+
+    func encode(to encoder: any Encoder) throws {
+      switch self {
+      case .host(let host): try host.encode(to: encoder)
+      case .unreadable(let json): try json.encode(to: encoder)
+      }
+    }
+
+    var host: KnownHost? {
+      if case .host(let host) = self { host } else { nil }
+    }
+
+    /// Whether this is an unreadable record that still names the computer with `publicKey`.
+    func isUnreadable(of publicKey: Data) -> Bool {
+      guard case .unreadable(let json) = self, let key = json["publicKey"]?.stringValue else { return false }
+      return Data(base64Encoded: key) == publicKey
+    }
+  }
+
+  private enum State {
+    case read([Record])
+    case unread(copyKept: Bool)
+  }
+
+  /// What of the file could not be read.
+  public enum Issue: Hashable, Sendable {
+    /// This many records; the others are listed.
+    case records(Int)
+    /// The whole file, and whether a copy of it was kept beside it.
+    case file(copyKept: Bool)
+  }
+
+  /// A change was refused because the file has not been read.
+  public struct Unread: Error {}
+
+  /// Starting over was refused because no copy of the file is kept.
+  public struct NoCopy: Error {}
+
   public let file: URL
-  private let state: Mutex<[KnownHost]>
+  private let state: Mutex<State>
 
   /// `known-hosts.json` in the app's Application Support folder.
   public static var defaultFile: URL {
@@ -198,43 +249,130 @@ public final class KnownHostStore: Sendable {
 
   public init(file: URL = KnownHostStore.defaultFile) {
     self.file = file
-    var hosts: [KnownHost] = []
-    if let data = try? Data(contentsOf: file) {
-      do {
-        hosts = try JSONDecoder().decode(File.self, from: data).hosts
-      } catch {
-        Logger.remote.error("known-hosts.json is invalid: \(error.localizedDescription)")
-      }
-    }
-    state = Mutex(hosts)
+    state = Mutex(Self.read(file))
   }
 
-  public var hosts: [KnownHost] { state.withLock { $0 } }
+  public var hosts: [KnownHost] {
+    state.withLock { state in
+      guard case .read(let records) = state else { return [] }
+      return records.compactMap(\.host)
+    }
+  }
 
-  /// Adds the host, or replaces the one with its key.
+  public var issue: Issue? {
+    state.withLock { state in
+      switch state {
+      case .unread(let copyKept):
+        return .file(copyKept: copyKept)
+      case .read(let records):
+        let unreadable = records.count { $0.host == nil }
+        return unreadable == 0 ? nil : .records(unreadable)
+      }
+    }
+  }
+
+  /// Reads the file again if it has not been read.
+  public func reload() {
+    state.withLock { state in
+      if case .unread = state { state = Self.read(file) }
+    }
+  }
+
+  /// Adds the host, or replaces the one with its key, along with an unreadable record of it.
   public func save(_ host: KnownHost) throws {
-    try update { hosts in
-      if let index = hosts.firstIndex(where: { $0.id == host.id }) {
-        hosts[index] = host
+    try update { records in
+      records.removeAll { $0.isUnreadable(of: host.publicKey) }
+      if let index = records.firstIndex(where: { $0.host?.id == host.id }) {
+        records[index] = .host(host)
       } else {
-        hosts.append(host)
+        records.append(.host(host))
       }
     }
   }
 
   public func remove(_ id: String) throws {
-    try update { $0.removeAll { $0.id == id } }
+    try update { $0.removeAll { $0.host?.id == id } }
   }
 
-  private func update(_ change: (inout [KnownHost]) -> Void) throws {
-    try state.withLock { hosts in
-      var changed = hosts
-      change(&changed)
-      let data = try JSONEncoder().encode(File(hosts: changed))
-      try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-      try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-      hosts = changed
+  /// Drops the records that could not be read.
+  public func removeUnreadable() throws {
+    try update { $0.removeAll { $0.host == nil } }
+  }
+
+  /// Gives up a file that does not decode and begins an empty one, once a copy of it is kept.
+  /// The file is read again first: one that decodes now is taken as it is, and one that cannot be
+  /// read just now is left alone.
+  public func startOver() throws {
+    try state.withLock { state in
+      guard case .unread(let copyKept) = state else { return }
+      let data: Data
+      do {
+        data = try Data(contentsOf: file)
+      } catch CocoaError.fileReadNoSuchFile {
+        state = .read([])
+        return
+      }
+      if let kept = try? JSONDecoder().decode(File.self, from: data) {
+        state = .read(kept.hosts)
+        return
+      }
+      guard copyKept else { throw NoCopy() }
+      // The file may have changed, or the copy gone, since it was kept.
+      guard Self.keepCopy(of: data, beside: file) else {
+        state = .unread(copyKept: false)
+        throw NoCopy()
+      }
+      try Self.write(JSONEncoder().encode(File(hosts: [])), to: file)
+      state = .read([])
     }
+  }
+
+  private func update(_ change: (inout [Record]) -> Void) throws {
+    try state.withLock { state in
+      if case .unread = state { state = Self.read(file) }
+      guard case .read(var records) = state else { throw Unread() }
+      change(&records)
+      try Self.write(JSONEncoder().encode(File(hosts: records)), to: file)
+      state = .read(records)
+    }
+  }
+
+  private static func read(_ file: URL) -> State {
+    let data: Data
+    do {
+      data = try Data(contentsOf: file)
+    } catch CocoaError.fileReadNoSuchFile {
+      return .read([])
+    } catch {
+      Logger.remote.error("Could not read known-hosts.json: \(error.localizedDescription)")
+      return .unread(copyKept: false)
+    }
+    do {
+      return .read(try JSONDecoder().decode(File.self, from: data).hosts)
+    } catch {
+      Logger.remote.error("known-hosts.json is invalid: \(error.localizedDescription)")
+      return .unread(copyKept: keepCopy(of: data, beside: file))
+    }
+  }
+
+  /// Keeps the bytes of a file that does not decode, under a name of their own so that an earlier
+  /// copy is never replaced.
+  private static func keepCopy(of data: Data, beside file: URL) -> Bool {
+    let digest = SHA256.hash(data: data).prefix(4).map { String(format: "%02x", $0) }.joined()
+    let copy = file.deletingPathExtension().appendingPathExtension("unreadable-\(digest).json")
+    if (try? Data(contentsOf: copy)) == data { return true }
+    do {
+      try write(data, to: copy)
+      return true
+    } catch {
+      Logger.remote.error("Could not keep a copy of known-hosts.json: \(error.localizedDescription)")
+      return false
+    }
+  }
+
+  private static func write(_ data: Data, to file: URL) throws {
+    try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
   }
 }
 
