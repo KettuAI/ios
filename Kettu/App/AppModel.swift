@@ -48,6 +48,8 @@ final class AppModel {
   var section: AppSection = .home
   /// 每个 Tab 导航栈当前压入的路由序列（iPhone 按 Tab 分栈，iPad 详情列统一使用 `.sessions`）。
   var paths: [AppSection: [AppRoute]] = [:]
+  /// The Bot chat last archived or deleted from its row on Home, for a page that shows it.
+  var botChatGone: BotChatGone?
   /// 冷启动外部入口因缺少本地缓存而暂以单层打开的会话标记，待拉回归属信息后静默补入父级页。
   private var pendingExternalBackfill: PendingExternalBackfill?
 
@@ -876,6 +878,14 @@ final class AppModel {
     guard var path = paths[stack], !path.isEmpty else { return }
     path.removeLast()
     paths[stack] = path
+  }
+
+  /// Goes back from a page of a Bot's overview to the chat under the overview.
+  func goBackToBotChat() {
+    let path = paths[stack] ?? []
+    let about = path.lastIndex { if case .botAbout = $0 { true } else { false } }
+    guard let about else { return goBack() }
+    paths[stack] = Array(path.prefix(about))
   }
 
   /// Opens a page beside the list in place of the one there. Without a list it goes over the page in
