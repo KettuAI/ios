@@ -71,7 +71,7 @@ private struct TabRootBottom: ViewModifier {
 /// A root out of sight is not laid out, so a change that comes then, as when the iPad turns while
 /// another tab shows, reaches its scroll view only when it is asked again on coming back.
 private struct FoldedBarInset: ViewModifier {
-  private struct Room: Equatable {
+  nonisolated private struct Room: Equatable {
     var size: CGSize
     var bottom: CGFloat
   }
