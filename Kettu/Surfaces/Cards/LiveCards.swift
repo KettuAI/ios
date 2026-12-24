@@ -36,6 +36,8 @@ struct LiveShown {
     host = content.flatMap { content in
       AppGroup.container.flatMap { AppGroupFile.pushHosts(in: $0).read()?.host(content.host) }
     }
+    // The host sealed its own time; the app's own cards, above, have this device's already.
+    shown.facts.turnStartedAt = shown.facts.turnStartedAt.map { host?.local($0) ?? $0 }
     localPlatform = nil
     url = Self.link(shown, appId: host?.appId, isStale: isStale)
   }
