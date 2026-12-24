@@ -271,6 +271,31 @@ struct AskedSubjectTests {
     #expect(shown(.nan, 300) == nil)
   }
 
+  @Test(arguments: [
+    ("Always allow `rm \u{202E}txt.sh`", "Always allow rm ⟨U+202E⟩txt.sh"),
+    ("Always allow rm \u{202E}txt.sh", "Always allow rm ⟨U+202E⟩txt.sh"),
+    // Markdown can spell the character out.
+    ("Always allow `ls` &#x202E;txt", "Always allow ls ⟨U+202E⟩txt"),
+    ("Always allow `npm test`", "Always allow npm test"),
+    ("Always allow `git\u{200D} push`", "Always allow git⟨U+200D⟩ push"),
+    ("Always allow `git\u{200B} push`", "Always allow git⟨U+200B⟩ push"),
+    ("Al\u{200B}low all\u{200D}", "Al⟨U+200B⟩low all⟨U+200D⟩"),
+    // The joiners of a family are part of how it is drawn.
+    (
+      "Always allow `echo \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}`",
+      "Always allow echo \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}"
+    ),
+    (
+      "Allow \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}",
+      "Allow \u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}"
+    ),
+  ])
+  func anAnswersNameIsMarkedLikeTheCard(sent: String, drawn: String) {
+    let words = VisibleText.markedName(sent)
+    #expect(String(words.characters) == drawn)
+    #expect(words.runs.contains { $0.inlinePresentationIntent?.contains(.code) == true } == sent.contains("`"))
+  }
+
   private static let marks: [(String, String)] = [
     ("a\u{202E}b\u{202C}", "a⟨U+202E⟩b⟨U+202C⟩"),
     ("a\u{2066}b\u{2069}", "a⟨U+2066⟩b⟨U+2069⟩"),
