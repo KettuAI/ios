@@ -171,9 +171,11 @@ private struct TaskNeedDock: View {
     } content: {
       VStack(alignment: .leading, spacing: 10) {
         // A long question or report scrolls, so the answers stay on screen.
-        DockScroll {
+        // What there is to read scrolls, so the choices, the note and the answers stay on screen.
+        DockScroll(limit: 220) {
           VStack(alignment: .leading, spacing: 10) { content }.frame(maxWidth: .infinity, alignment: .leading)
         }
+        inputs
         if !connected {
           paragraph(Text("Its computer isn't connected. Your note stays here until it is."))
         }
@@ -239,7 +241,7 @@ private struct TaskNeedDock: View {
   @ViewBuilder private var content: some View {
     switch need {
     case .review(_, let roundId):
-      if let round = round(roundId) { review(round) }
+      if let round = round(roundId) { handedIn(round) }
     case .person(let stepId, _):
       if let step = view.workflow.steps.first(where: { $0.id == stepId }) { person(step) }
     case .paused:
@@ -248,15 +250,11 @@ private struct TaskNeedDock: View {
       paragraph(Text("Its session waits for a permission or an answer."))
     case .blocked(let stepId, let reason):
       paragraph(Text(blockedDetail(stepId, reason)))
-      if retries(reason) {
-        TaskDockField(placeholder: String(localized: "A note for the step's agent (optional)"), text: draft)
-      }
     case .stuck(let stepId, let roundId, let reason, let detail):
       let step = TaskWords.step(view, stepId)
       paragraph(
         Text(TaskWords.stuckDetail(reason, step: step, agent: TaskDockWords.agent(round(roundId), host: host))))
       code(detail.map { [$0] } ?? [])
-      TaskDockField(placeholder: String(localized: "A note for the step's agent (optional)"), text: draft)
     case .endMerge(_, let conflicts, let error):
       paragraph(
         Text(
@@ -266,10 +264,27 @@ private struct TaskNeedDock: View {
                 "^[\(conflicts.count) file](inflect: true) conflict. Resolve them in the task's worktree, then retry.")
         ))
       code(conflicts)
-      TaskDockField(placeholder: String(localized: "A note for the step's agent (optional)"), text: draft)
     case .unknown:
       EmptyView()
     }
+  }
+
+  /// What goes with the answer: a person's choices, and the note where one goes.
+  @ViewBuilder private var inputs: some View {
+    switch need {
+    case .review(_, let roundId):
+      if let round = round(roundId) { sendBackNote(round) }
+    case .person(let stepId, _):
+      if let step = view.workflow.steps.first(where: { $0.id == stepId }) { choices(step) }
+    case .blocked(_, let reason):
+      if retries(reason) { retryNote }
+    case .stuck, .endMerge: retryNote
+    case .asking, .paused, .unknown: EmptyView()
+    }
+  }
+
+  private var retryNote: some View {
+    TaskDockField(placeholder: String(localized: "A note for the step's agent (optional)"), text: draft)
   }
 
   private func paragraph(_ text: Text) -> some View {
@@ -295,9 +310,8 @@ private struct TaskNeedDock: View {
     }
   }
 
-  @ViewBuilder private func review(_ round: RoundView) -> some View {
+  @ViewBuilder private func sendBackNote(_ round: RoundView) -> some View {
     let agent = round.by.map { host.agentName($0.agentId) } ?? String(localized: "You")
-    handedIn(round)
     if let comments, comments > 0 {
       HStack(spacing: 6) {
         Image(icon: .message).font(Typography.icon(14))
@@ -368,6 +382,9 @@ private struct TaskNeedDock: View {
   @ViewBuilder private func person(_ step: WorkflowStep) -> some View {
     if let question = TaskWords.question(view, step) { paragraph(Text(TaskText.inline(question))) }
     ForEach(view.rounds(leadingTo: step.id)) { handedIn($0) }
+  }
+
+  @ViewBuilder private func choices(_ step: WorkflowStep) -> some View {
     VStack(spacing: 6) {
       ForEach(step.outcomes, id: \.name) { outcome in
         let on = chosen == outcome.name
