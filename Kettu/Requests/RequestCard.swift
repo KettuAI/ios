@@ -58,8 +58,7 @@ struct RequestCard: View {
         RequestAsk(request: request, host: answerer.host, computer: computer, folder: folder, drafts: drafts)
         RequestAnswers(
           answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime,
-          open: request.isMissing ? open : nil
-        ) { answered += 1 }
+          given: { answered += 1 }, open: request.isMissing ? open : nil)
       }
     }
   }
@@ -322,8 +321,9 @@ struct RequestAsk: View {
       .buttonStyle(.plain)
       .accessibilityLabel(Text(verbatim: path))
       .accessibilityHint(Text("Show full diff"))
+      .background(AskedSpot(requestId: tool.permission?.requestId))
     } else {
-      AskSubject(subject: subject)
+      AskSubject(subject: subject).background(AskedSpot(requestId: tool.permission?.requestId))
     }
     if risk != .safe, let truth = words.truth { AskFact(icon: truth.icon, text: truth.text) }
     if let why = subject.reason {
