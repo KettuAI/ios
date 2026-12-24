@@ -76,7 +76,12 @@ struct RequestDock: View {
       }
     }
     .disabled(!connected)
-    .drawer(item: $shownSubject) { SubjectDrawer(subject: $0) }
+    .drawer(item: $shownSubject) { subject in
+      SubjectDrawer(subject: subject, answers: subject.isMissing ? request.answers(answerer, drafts: drafts) : []) {
+        shownSubject = nil
+        answered += 1
+      }
+    }
     .sensoryFeedback(.success, trigger: answered)
     .gesture(swipe, including: (page?.count ?? 0) > 1 ? .all : .subviews)
     .accessibilityElement(children: .contain)
@@ -169,9 +174,16 @@ struct RequestDock: View {
   /// What is asked, short enough for one line.
   private var headline: Text { request.short ?? request.headline(computer: computer, folder: folder, mono: 14.5) }
 
+  /// Shows all of a request that is not allowed on the line itself.
+  private var openMissing: (() -> Void)? {
+    guard request.isMissing, case .permission(let tool) = request else { return nil }
+    return { shownSubject = AskedSubject(tool, folder: folder) }
+  }
+
   private var actions: some View {
     RequestAnswers(
-      answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime
+      answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime,
+      open: openMissing
     ) { answered += 1 }
   }
 }

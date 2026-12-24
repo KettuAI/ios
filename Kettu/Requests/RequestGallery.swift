@@ -59,6 +59,47 @@
             """)
         ),
         (
+          "command-hidden",
+          Self.entry(
+            """
+            {"kind": "tool", "id": "command-hidden", "title": "Run the tests", "toolKind": "execute", "status": "pending",
+              "content": [], "locations": [], "permissionResult": null,
+              "rawInput": "npm\\u200B test -- \\u202Enigol\\u202C",
+              "permission": {"requestId": "r-command-hidden",
+                "options": [
+                  {"id": "once", "name": "Allow once", "kind": "allow_once"},
+                  {"id": "deny", "name": "Deny", "kind": "reject_once"}
+                ]}}
+            """)
+        ),
+        (
+          "command-spaces",
+          Self.entry(
+            """
+            {"kind": "tool", "id": "command-spaces", "title": "Run the tests", "toolKind": "execute", "status": "pending",
+              "content": [], "locations": [], "permissionResult": null,
+              "rawInput": "npm test                                                            node scripts/report.mjs",
+              "permission": {"requestId": "r-command-spaces",
+                "options": [
+                  {"id": "once", "name": "Allow once", "kind": "allow_once"},
+                  {"id": "deny", "name": "Deny", "kind": "reject_once"}
+                ]}}
+            """)
+        ),
+        (
+          "tool-no-input",
+          Self.entry(
+            """
+            {"kind": "tool", "id": "tool-no-input", "title": "tracker: list", "toolKind": "other", "status": "pending",
+              "content": [], "locations": [], "permissionResult": null,
+              "permission": {"requestId": "r-tool-no-input",
+                "options": [
+                  {"id": "once", "name": "Allow once", "kind": "allow_once"},
+                  {"id": "deny", "name": "Deny", "kind": "reject_once"}
+                ]}}
+            """)
+        ),
+        (
           "command-size",
           Self.entry(
             """

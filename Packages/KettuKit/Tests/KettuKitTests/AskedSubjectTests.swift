@@ -152,4 +152,58 @@ struct AskedSubjectTests {
     #expect(try row(nil).commandTitle == AskedSubject(tool(json(raw: nil))).missingWords)
     #expect(try !row(nil).isBatchEligible)
   }
+
+  @Test func aToolWithoutInputIsToldByItsName() throws {
+    let entry = json(title: "tracker: list", kind: "other", raw: nil)
+    let subject = AskedSubject(try tool(entry))
+    #expect(!subject.isMissing && subject.text == nil)
+    #expect(subject.line == "tracker: list" && subject.isWholeInLine)
+    #expect(!subject.agentWords.contains("tracker: list"))
+    #expect(approval(entry)?.approveOptionId == "once")
+    for kind in ["execute", "edit", "fetch"] {
+      #expect(AskedSubject(try tool(json(title: "tracker: list", kind: kind, raw: nil))).isMissing)
+    }
+  }
+
+  @Test func manySpacesDoNotHideWhatFollows() {
+    let command = "npm test" + String(repeating: " ", count: 40) + "node b.mjs"
+    let subject = AskedSubject(command: command)
+    #expect(command.count <= AskedSubject.lineLength)
+    #expect(subject.preview == "npm test …" && subject.name == "npm test …")
+    #expect(!subject.isWholeInLine)
+    // A card draws all of it.
+    #expect(subject.text.map(VisibleText.marked) == command)
+    #expect(AskedSubject(command: "ls  -l").preview == "ls  -l")
+  }
+
+  private static let marks: [(String, String)] = [
+    ("a\u{202E}b\u{202C}", "a⟨U+202E⟩b⟨U+202C⟩"),
+    ("a\u{2066}b\u{2069}", "a⟨U+2066⟩b⟨U+2069⟩"),
+    ("a\u{200B}b", "a⟨U+200B⟩b"),
+    ("a\u{200D}b", "a⟨U+200D⟩b"),
+    ("a\u{2028}b", "a⟨U+2028⟩b"),
+    ("a\u{3164}b\u{2800}", "a⟨U+3164⟩b⟨U+2800⟩"),
+    ("a\u{E0041}b", "a⟨U+E0041⟩b"),
+    ("a\u{FE0F}b", "a⟨U+FE0F⟩b"),
+    ("a\u{1B}[8mb", "a⟨U+001B⟩[8mb"),
+  ]
+
+  @Test(arguments: marks)
+  func whatDrawsNothingIsMarked(sent: String, drawn: String) {
+    #expect(VisibleText.marked(sent) == drawn)
+    // The text that is copied stays as it was sent.
+    #expect(AskedSubject(command: sent).text == sent)
+  }
+
+  @Test(arguments: [
+    "npm test\n\tnode b.mjs\r\n",
+    "git commit -m '\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467} \u{2764}\u{FE0F}\u{200D}\u{1F525}'",
+    "\u{1F3F3}\u{FE0F}\u{200D}\u{1F308} 1\u{FE0F}\u{20E3} \u{1F44D}\u{1F3FD}",
+    "echo \u{0645}\u{0631}\u{062D}\u{0628}\u{0627}",
+    "echo \u{0645}\u{06CC}\u{200C}\u{062E}\u{0648}\u{0627}\u{0647}\u{0645}",
+    "echo \u{05E9}\u{05B8}\u{05DC}\u{05D5}\u{05B9}\u{05DD}", "echo \u{4E2D}\u{6587}\u{3000}caf\u{E9}",
+  ])
+  func ordinaryTextIsLeftAsItIs(text: String) {
+    #expect(VisibleText.marked(text) == text)
+  }
 }

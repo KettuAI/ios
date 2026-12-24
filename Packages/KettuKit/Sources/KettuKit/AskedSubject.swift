@@ -13,6 +13,8 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
   public static let lineLength = 60
   /// Where a preview ends at the latest; its line cuts it sooner.
   static let previewLength = 240
+  /// So many spaces in a row push the rest of a line out of sight, so a line ends before them.
+  private static let gap = String(repeating: " ", count: 16)
 
   public let kind: Kind
   /// The text as the computer sent it, several files on a line each; nil when it sent none.
@@ -71,8 +73,12 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
 
   public var id: Self { self }
 
-  /// The computer sent nothing to show, which the app says instead of showing something else.
-  public var isMissing: Bool { text == nil }
+  /// The computer did not send the command, the file or the address, which the app says instead of
+  /// showing something else. A tool that takes no input is told by its name.
+  public var isMissing: Bool { text == nil && kind != .input }
+
+  /// The text, or the name of a tool that takes no input.
+  private var told: String? { text ?? (kind == .input ? agentTitle : nil) }
 
   /// One line of it, with "…" wherever something is left out. Comments and empty lines before the
   /// first line that does something are left out first.
@@ -105,8 +111,10 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
   /// Whether one line shows all of it, so a place with no more room may offer to allow it. The rule
   /// is the desktop's for its notifications: a command of one step, no longer than the line.
   public var isWholeInLine: Bool {
-    guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return false }
-    guard text.count <= Self.lineLength, !text.contains(where: \.isNewline) else { return false }
+    guard let text = told?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return false }
+    guard text.count <= Self.lineLength, !text.contains(where: \.isNewline), !text.contains(Self.gap) else {
+      return false
+    }
     // Characters that draw nothing, or turn the direction of what follows, do not show.
     let hidden = text.unicodeScalars.contains {
       $0.properties.generalCategory == .control || $0.properties.generalCategory == .format
@@ -130,8 +138,8 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
     }
   }
 
-  /// One line for a list: the preview, or that there is nothing to preview.
-  public var line: String { preview ?? missingWords }
+  /// One line for a list: the preview, a tool's name, or that there is nothing to preview.
+  public var line: String { preview ?? told ?? missingWords }
 
   /// What the agent says, never in the subject's place. Its title is among it when the computer
   /// sent nothing else to tell the request by.
@@ -147,7 +155,8 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
   }
 
   private static func cut(_ line: String) -> String {
-    line.count > previewLength ? line.prefix(previewLength) + " …" : line
+    if let gap = line.range(of: gap) { return cut(String(line[..<gap.lowerBound])) + " …" }
+    return line.count > previewLength ? line.prefix(previewLength) + " …" : line
   }
 
   /// The files it touches, each once, named within the project.

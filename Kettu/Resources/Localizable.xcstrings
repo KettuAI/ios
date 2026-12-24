@@ -10150,6 +10150,16 @@
         }
       }
     },
+    "Allow anyway": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍然允许"
+          }
+        }
+      }
+    },
     "API error": {
       "localizations": {
         "zh-Hans": {
@@ -77206,6 +77216,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "你仍然可以看它保存的会话。"
+          }
+        }
+      }
+    },
+    "You can't see what it will do.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "看不到会执行什么。"
           }
         }
       }
