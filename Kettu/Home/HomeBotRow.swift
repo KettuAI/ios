@@ -66,6 +66,7 @@ struct HomeBotRow: View {
   var place: String?
   var selected = false
   @Environment(AppModel.self) private var app
+  @Environment(\.dynamicTypeSize) private var typeSize
   /// The room the chats' button takes at the end of the second line.
   @ScaledMetric(relativeTo: .subheadline) private var chatsWidth: CGFloat = 84
 
@@ -77,6 +78,8 @@ struct HomeBotRow: View {
     let chats = bot.openChats.count
     let key = bot.chatsFoldKey(on: host.id)
     let open = chats > 1 && app.folds.isOpen(key: key, defaultOpen: false)
+    // At the accessibility sizes the chats' button has no room beside what the Bot does.
+    let large = typeSize.isAccessibilitySize
     Button {
       app.open(BotRef(hostId: host.id, botId: bot.id))
     } label: {
@@ -86,21 +89,27 @@ struct HomeBotRow: View {
           HStack(spacing: 6) {
             Text(verbatim: bot.name).font(Typography.scaled(17, .semibold, relativeTo: .body))
               .foregroundStyle(Palette.ink)
+              .layoutPriority(large ? 1 : 0)
             AgentMark(bot.agentId, size: 15)
             if let place { Text(verbatim: place).font(Typography.facts).foregroundStyle(Palette.faint) }
             Spacer(minLength: 8)
             HomeRowEndView(end(line))
           }
           let word = word(line.state)
-          if word != nil || !line.text.isEmpty || chats > 1 {
+          if word != nil || !line.text.isEmpty || chats > 1 && !large {
             HStack(spacing: 5) {
               if let word {
-                word.fontWeight(.semibold).foregroundStyle(line.state == .waits ? Palette.att : Palette.ink).fixedSize()
+                word.fontWeight(.semibold).foregroundStyle(line.state == .waits ? Palette.att : Palette.ink)
+                  .layoutPriority(1)
               }
               Text(verbatim: line.text).foregroundStyle(Palette.ink2)
-              Spacer(minLength: chats > 1 ? chatsWidth : 0)
+              Spacer(minLength: chats > 1 && !large ? chatsWidth : 0)
             }
             .font(Typography.scaled(15, relativeTo: .subheadline))
+          }
+          if chats > 1 && large {
+            // The line the chats' button lies over.
+            Text("\(chats) chats").font(Typography.scaled(15, relativeTo: .subheadline)).hidden()
           }
         }
         .lineLimit(1)
@@ -123,7 +132,7 @@ struct HomeBotRow: View {
           .foregroundStyle(Palette.ink3)
           .padding(.trailing, HomeSize.edge)
           .padding(.leading, 12)
-          .frame(height: 38)
+          .frame(height: large ? nil : 38)
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
