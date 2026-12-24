@@ -2041,6 +2041,8 @@ final class HostModel: Identifiable {
       terminalFeed?.yield(.terminal(allowed: allowed))
     case .terminalsRestarted(let ids):
       terminalFeed?.yield(.terminalsRestarted(ids))
+    case .answered(let mark):
+      terminalFeed?.yield(.answered(mark))
     case .closing(let reason):
       closing = reason
       arrival.roundMissed()
