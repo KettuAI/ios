@@ -86,6 +86,7 @@ extension AppModel {
     let asks = PendingAsks()
     var lastNeedsCount = -1
     while !Task.isCancelled {
+      let rounds = hosts.map(\.requestRounds)
       let initialHosts = hosts.filter { !$0.wasRemoved && $0.loaded }
       let initialNodes = initialHosts.flatMap(\.homeTree)
       let initialBotWaiting = waitingBotMainSessions(on: initialHosts)
@@ -215,6 +216,8 @@ extension AppModel {
       Following.shared.refresh(waitingRows)
       NotificationsModel.shared.syncLiveActivities(asks: asks)
       lastNeedsCount = needsCount
+      // Requests that changed while the above was read and written would go unnoticed below.
+      if hosts.map(\.requestRounds) != rounds { continue }
       await nextChange {
         for host in hosts {
           _ = host.summaries
@@ -226,8 +229,10 @@ extension AppModel {
           _ = host.cachedAt
           _ = host.wasRemoved
           _ = host.clock.measured
+          _ = host.requestRounds
         }
       }
+      if hosts.map(\.requestRounds) != rounds { continue }
       let nextHosts = hosts.filter { !$0.wasRemoved && $0.loaded }
       let nextNeedsCount = widgetNeedsCount(
         nodes: nextHosts.flatMap(\.homeTree), botWaiting: waitingBotMainSessions(on: nextHosts))
