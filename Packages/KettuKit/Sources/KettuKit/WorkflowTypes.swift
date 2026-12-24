@@ -562,6 +562,8 @@ public struct RoundView: Decodable, Hashable, Sendable, Identifiable {
   public var outcome: String?
   public var note: String?
   public var document: HandedDocument?
+  /// The files and links its report handed over, as the host sent them; `handedFiles` reads them.
+  public var deliverables: [JSONValue]?
   public var sentBack: SentBack?
   public var stuck: Stuck?
   /// The session asks the person something: a permission, a question or a plan.
@@ -571,6 +573,11 @@ public struct RoundView: Decodable, Hashable, Sendable, Identifiable {
   /// Waiting for the person's review with no document handed in, as a `hand_in: note` step does:
   /// the note is all there is to read, and Approve and Send back still answer it.
   public var isNoteOnlyReview: Bool { state == .reviewing && document == nil }
+
+  /// The files and links it handed over that this version can list.
+  public var handedFiles: [TaskDeliveryEntry.Deliverable] {
+    (deliverables ?? []).compactMap { try? $0.decode(as: TaskDeliveryEntry.Deliverable.self) }
+  }
 }
 
 /// Why a step that should start cannot.
@@ -635,6 +642,8 @@ public enum TaskNeed: Hashable, Sendable, Decodable {
   case stuck(stepId: String, roundId: String, reason: StuckReason, detail: String?)
   /// Merging the branches at the end conflicted or failed.
   case endMerge(stepId: String, conflicts: [String], error: String?)
+  /// The task reached the workflow's limit on rounds or time and waits to be extended.
+  case paused(stepId: String)
   case unknown
 
   private enum Keys: String, CodingKey { case kind, stepId, roundId, sessionId, reason, detail, conflicts, error }
@@ -657,6 +666,7 @@ public enum TaskNeed: Hashable, Sendable, Decodable {
       self = .endMerge(
         stepId: try step(), conflicts: try c.decode([String].self, forKey: .conflicts),
         error: try c.decodeIfPresent(String.self, forKey: .error))
+    case "circuit_breaker": self = .paused(stepId: try step())
     default: self = .unknown
     }
   }
@@ -665,7 +675,7 @@ public enum TaskNeed: Hashable, Sendable, Decodable {
   public var stepId: String? {
     switch self {
     case .person(let id, _), .review(let id, _), .asking(let id, _, _), .blocked(let id, _), .stuck(let id, _, _, _),
-      .endMerge(let id, _, _):
+      .endMerge(let id, _, _), .paused(let id):
       id
     case .unknown: nil
     }
@@ -790,6 +800,17 @@ public struct TaskView: Decodable, Hashable, Sendable, Identifiable {
   }
 
   public var id: String { summary.id }
+
+  /// The rounds whose outcome led to `stepId`, the latest of each step: what a person's step is
+  /// asked to decide on.
+  public func rounds(leadingTo stepId: String) -> [RoundView] {
+    workflow.steps.compactMap { step in
+      guard step.id != stepId, let last = rounds.last(where: { $0.stepId == step.id }), last.state == .done,
+        step.outcomes.contains(where: { $0.name == last.outcome && $0.to.contains(stepId) })
+      else { return nil }
+      return last
+    }
+  }
 
   public subscript<T>(dynamicMember keyPath: KeyPath<TaskSummary, T>) -> T { summary[keyPath: keyPath] }
 }

@@ -19,6 +19,8 @@ struct RequestDock: View {
   var page: (index: Int, count: Int)?
   /// Moves to the request before or after.
   var turnPage: ((Int) -> Void)?
+  /// Right as the request is answered here.
+  var onAnswered: (() -> Void)?
   /// Swaps the dock for the composer, so the answer is a message instead.
   var replyInstead: (() -> Void)?
   /// A saved copy shown offline can't answer; the request may be gone by now.
@@ -28,6 +30,18 @@ struct RequestDock: View {
   /// The dock of a request that brings its own, such as an MCP server's form; the screen draws it.
   var own: ((OpenRequest) -> AnyView?)?
   @State private var answered = 0
+  @State private var shown: Shown?
+
+  /// All of a request, opened over the dock. Whether it is answered there goes with it, since the
+  /// drawer would draw a state of its own as it was before.
+  private struct Shown: Identifiable {
+    let subject: AskedSubject
+    var answered = false
+    var id: AskedSubject { subject }
+  }
+  /// The room for the line, and what it takes uncut.
+  @State private var lineRoom: CGFloat = 0
+  @State private var lineWidth: CGFloat = 0
 
   var body: some View {
     Group {
@@ -53,7 +67,24 @@ struct RequestDock: View {
       default:
         AnswerDock(waiting: !request.calm) {
           DockHead(icon: icon) {
-            headline
+            if case .permission(let tool) = request {
+              Button {
+                shown = Shown(subject: AskedSubject(tool, folder: folder))
+              } label: {
+                headline.frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(Rectangle())
+                  .onGeometryChange(for: CGFloat.self, of: \.size.width) { lineRoom = $0 }
+                  .background {
+                    headline.lineLimit(1).fixedSize()
+                      .onGeometryChange(for: CGFloat.self, of: \.size.width) { lineWidth = $0 }
+                      .hidden()
+                      .accessibilityHidden(true)
+                  }
+              }
+              .buttonStyle(.plain)
+              .accessibilityHint(Text("Shows all of it"))
+            } else {
+              headline
+            }
           } trail: {
             trail
           }
@@ -65,7 +96,17 @@ struct RequestDock: View {
       }
     }
     .disabled(!connected)
+    .drawer(item: $shown) { shown in
+      SubjectDrawer(
+        subject: shown.subject,
+        answers: shown.subject.isMissing || shown.answered ? request.answers(answerer, drafts: drafts) : []
+      ) {
+        self.shown = nil
+        answered += 1
+      }
+    }
     .sensoryFeedback(.success, trigger: answered)
+    .onChange(of: answered) { onAnswered?() }
     .gesture(swipe, including: (page?.count ?? 0) > 1 ? .all : .subviews)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Text("Request"))
@@ -90,7 +131,7 @@ struct RequestDock: View {
       if let page, page.count > 1 {
         pager
       } else if let expiresAt = request.expiresAt {
-        DockCountdown(expiresAt: expiresAt, closes: isSettings)
+        DockCountdown(expiresAt: expiresAt, clock: answerer.host.clock, closes: isSettings)
       } else if let replyInstead {
         Button(action: replyInstead) {
           HStack(spacing: 6) {
@@ -157,44 +198,37 @@ struct RequestDock: View {
   /// What is asked, short enough for one line.
   private var headline: Text { request.short ?? request.headline(computer: computer, folder: folder, mono: 14.5) }
 
+  /// Shows all of a request that is not allowed on the line itself.
+  private var openMissing: (() -> Void)? {
+    guard request.isMissing, case .permission(let tool) = request else { return nil }
+    return { shown = Shown(subject: AskedSubject(tool, folder: folder)) }
+  }
+
+  /// Opens all of a request in place of allowing it, when neither the line nor its card shows it.
+  private func showsFirst() -> Bool {
+    guard case .permission(let tool) = request else { return false }
+    let subject = AskedSubject(tool, folder: folder)
+    let fits = lineWidth > 0 && lineWidth <= lineRoom + 0.5
+    if subject.allowsInOneStep(lineFits: fits, cardShown: AskedSpot.isShown(tool.permission?.requestId)) {
+      return false
+    }
+    shown = Shown(subject: subject, answered: true)
+    return true
+  }
+
   private var actions: some View {
     RequestAnswers(
-      answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime
-    ) { answered += 1 }
+      answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime,
+      given: { answered += 1 }, open: openMissing, showsFirst: showsFirst)
   }
 }
 
 extension OpenRequest {
-  /// A command by its name alone, `git push` or `rm -rf`, where the card in the thread shows all
-  /// of it.
+  /// A command by its name alone, `git push …` or `rm -rf …`; a tap on it shows all of it.
   fileprivate var short: Text? {
-    guard case .permission(let tool) = self, tool.toolKind == .execute, let command = tool.rawInput else { return nil }
-    let words = command.split(whereSeparator: \.isWhitespace)
-    guard words.count > 1, let first = words.first else { return nil }
-    let isPart = words[1].allSatisfy { $0.isLetter || $0 == "-" }
-    let name = isPart ? "\(first) \(words[1])" : String(first)
+    guard case .permission(let tool) = self, let name = AskedSubject(tool).name else { return nil }
     return Text(
       "Run \(Text(verbatim: name).font(Typography.mono(14.5, relativeTo: .subheadline)).foregroundStyle(Palette.ink))")
-  }
-}
-
-/// What a permission asks about: the command as typed, or the file named within the project.
-enum PermissionSubject {
-  static func of(_ tool: ToolEntry, folder: String?) -> String {
-    switch tool.toolKind {
-    case .read, .edit, .delete, .move:
-      guard let path = tool.locations.first?.path else { return tool.title }
-      // macOS reports /tmp as /private/tmp on one side or the other.
-      let unprivate = { (p: String) in p.hasPrefix("/private/") ? String(p.dropFirst(8)) : p }
-      let root = unprivate(folder ?? "")
-      let file = unprivate(path)
-      return !root.isEmpty && file.hasPrefix(root + "/") ? String(file.dropFirst(root.count + 1)) : path
-    case .search, .fetch, .think:
-      let subject = tool.semanticSubject
-      return subject.isEmpty ? tool.title : subject
-    default:
-      return tool.rawInput ?? tool.title
-    }
   }
 }
 
@@ -290,11 +324,12 @@ struct AnswerField: View {
 struct DockCountdown: View {
   /// The host's milliseconds since 1970.
   let expiresAt: Double
+  let clock: HostClock
   var closes = false
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 1)) { context in
-      let left = max(0, Int((expiresAt / 1000 - context.date.timeIntervalSince1970).rounded(.up)))
+      let left = Int(clock.secondsLeft(until: expiresAt, at: context.date).rounded(.up))
       let time = Text(verbatim: String(format: "%d:%02d", left / 60, left % 60)).monospacedDigit()
       Group {
         if closes { Text("Closes in \(time)") } else { Text("Auto-deny in \(time)") }

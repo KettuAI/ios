@@ -163,9 +163,20 @@ extension NeedItem {
   /// Non-nil only for connected, unflagged permissions eligible for Inbox batch actions.
   func batchPermission(_ asks: PendingAsks) -> (sessionId: String, entryId: String, tool: ToolEntry)? {
     guard host.state.isConnected, let sessionId, case .permission(let tool)? = ask(asks),
-      tool.isBatchSafePermission
+      tool.isBatchSafePermission(folder: folder)
     else { return nil }
     return (sessionId, entryId ?? tool.id, tool)
+  }
+
+  /// What it asks for in the batch's list, all of it: its command, file or address.
+  func batchLine(_ asks: PendingAsks) -> String {
+    guard let tool = batchPermission(asks)?.tool else { return "" }
+    let line = AskedSubject(tool, folder: folder).line
+    switch tool.toolKind {
+    case .execute: return line
+    case .read, .edit, .delete, .move, .fetch: return tool.askedLine(folder: folder)
+    default: return tool.title.isEmpty || tool.title.contains(line) ? line : "\(tool.title): \(line)"
+    }
   }
 
   /// Whether this row can be selected in Inbox batch mode.
@@ -173,13 +184,11 @@ extension NeedItem {
     batchPermission(asks) != nil
   }
 
-  /// What a task waits for that a person does: a review, a step of theirs, or a stuck step.
+  /// What a task waits for that a person does: a review, a step of theirs, or a stuck step; else
+  /// what a step's session asks, which is answered there.
   func taskNeed(_ view: TaskView?) -> TaskNeed? {
-    view?.needs.last { need in
-      if case .asking = need { return false }
-      if case .unknown = need { return false }
-      return true
-    }
+    let needs = view.map(TaskDock.needs) ?? []
+    return needs.last { if case .asking = $0 { false } else { true } } ?? needs.last
   }
 
   /// The mark of what it asks, in front of `line`.

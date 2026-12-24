@@ -69,6 +69,8 @@ struct ConversationItemView: View, Equatable {
     case .subagent(let entry): ThreadSessionCard(entry: entry, host: model.host)
     case .notice(let entry): NoticeCard(entry: entry, model: model)
     case .turnEnd(let entry, let afterUser): TurnEndLine(entry: entry, model: model, trailing: afterUser)
+    case .emptyReply(let endId, let promptId, let retryable):
+      EmptyReplyNotice(endId: endId, promptId: promptId, retryable: retryable, model: model)
     case .git(let entry): GitLine(entry: entry, model: model)
     case .artifact(let entry): ThreadArtifactCard(entry: entry, model: model)
     case .compaction(let entry): CompactionMarker(entry: entry)
@@ -982,6 +984,75 @@ struct NoticeCard: View {
   }
 }
 
+/// Under a turn that ended normally though the agent gave nothing: a quiet box that says so, and
+/// while the turn is the latest, Retry, which sends its message again.
+struct EmptyReplyNotice: View {
+  let endId: String
+  let promptId: String
+  /// The turn itself allows Retry.
+  let retryable: Bool
+  let model: SessionModel
+
+  private var offered: Bool {
+    retryable && model.latestTurnStartId == promptId && EmptyReply.allowsRetry(model.origin)
+      && !model.host.isArchived(model.id)
+  }
+
+  /// Off while a turn runs, and while the session cannot take a message.
+  private var free: Bool {
+    (model.status == .ready || model.status == .closed) && model.session?.heldOutside != true
+  }
+
+  var body: some View {
+    if !model.overtakenEndIds.contains(endId) {
+      HStack(alignment: .top, spacing: 10) {
+        Image(icon: .info).font(Typography.icon(16))
+          .foregroundStyle(Palette.threadMuted)
+          .padding(.top, 1)
+          .accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 8) {
+          // Retry beside the words, or under them where both do not fit.
+          ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+              title.lineLimit(1)
+              Spacer(minLength: 8)
+              retry
+            }
+            VStack(alignment: .leading, spacing: 8) {
+              title.fixedSize(horizontal: false, vertical: true)
+              retry
+            }
+          }
+          if offered, let failure = model.retryFailures[endId] {
+            Text(verbatim: failure)
+              .threadFont(14, relativeTo: .subheadline)
+              .foregroundStyle(Palette.threadMuted)
+              .fixedSize(horizontal: false, vertical: true)
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .padding(.horizontal, 14)
+      .padding(.vertical, 12)
+      .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+  }
+
+  private var title: some View {
+    Text("The agent returned nothing.")
+      .threadFont(15.5, .medium, relativeTo: .callout)
+      .foregroundStyle(Palette.threadInk)
+  }
+
+  @ViewBuilder private var retry: some View {
+    if offered {
+      Button("Retry") { model.retryEmptyReply(endId) }
+        .buttonStyle(.secondary(.small))
+        .disabled(!free || model.retryingReplies.contains(endId))
+    }
+  }
+}
+
 /// How a turn ended other than on its own: an icon, the reason and, for a stop or the length
 /// limit, how long it ran. The latest one cut short goes on from there with Continue, and a stopped
 /// one can go back to its message with Edit.
@@ -1749,9 +1820,7 @@ struct RunStatusLine: View {
     if let sessions = run.subagents {
       let running = sessions.count { host.summary($0)?.status.isRunning == true }
       if running > 0 {
-        return (
-          .think, String(AttributedString(localized: "Waiting for ^[\(running) subagent](inflect: true)").characters)
-        )
+        return (.think, String(localized: "Waiting for \(running) sub-agents"))
       }
     }
     switch run.step {
@@ -1782,7 +1851,7 @@ struct RunStatusLine: View {
   }
 
   private func elapsed(at date: Date) -> String? {
-    session.turnStartedAt.map { Elapsed.text(date.timeIntervalSince1970 - $0 / 1000) }
+    session.turnStartedAt.map { Elapsed.text(date.timeIntervalSince1970 - host.clock.local($0) / 1000) }
   }
 
   /// The context the turn has added.

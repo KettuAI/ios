@@ -165,7 +165,10 @@ struct BotTasksView: View {
       }
       .buttonStyle(.plain)
       if let ask, let session = target.chatSessionId {
-        answers(ask, asks.answerer(host, session, entryId: target.entryId))
+        let whole = ask.isWholeInHeadline(folder: request.projectPath)
+        answers(ask, asks.answerer(host, session, entryId: target.entryId), allows: whole) {
+          openChat(target.chatId)
+        }
         if let failure = asks.failure(host, session, entryId: target.entryId) {
           Text(verbatim: failure).foregroundStyle(Palette.danger)
         }
@@ -182,8 +185,12 @@ struct BotTasksView: View {
   }
 
   /// Deny, then what allows, then the rest; the answers of the chat's own request.
-  @ViewBuilder private func answers(_ ask: OpenRequest, _ answerer: RequestAnswerer) -> some View {
-    let all = ask.answers(answerer)
+  /// Where the card does not show all it would allow, only Deny is here, with the way to the chat
+  /// that does.
+  @ViewBuilder private func answers(
+    _ ask: OpenRequest, _ answerer: RequestAnswerer, allows: Bool = true, review: @escaping () -> Void = {}
+  ) -> some View {
+    let all = ask.answers(answerer).filter { allows || $0.role == .decline }
     let order =
       all.filter { $0.role == .decline } + all.filter { $0.role == .main }
       + all.filter { $0.role != .decline && $0.role != .main }
@@ -191,6 +198,9 @@ struct BotTasksView: View {
       ForEach(order) { answer in
         Button(action: answer.action) { answer.title }
           .buttonStyle(BotAnswerStyle(role: answer.role))
+      }
+      if !allows {
+        Button("Review", action: review).buttonStyle(.secondary(.small))
       }
     }
     .disabled(!online)
@@ -257,7 +267,7 @@ struct BotTasksView: View {
   /// A request lets go of its place after half an hour without an answer.
   private func minutesLeft(_ request: BotRequest) -> Int? {
     guard request.status == .waitingUser, let since = request.askedAt ?? request.waitingUserSince else { return nil }
-    let left = 30 - (Date.now.timeIntervalSince1970 - since / 1000) / 60
+    let left = 30 - (host.clock.hostMs() - since) / 1000 / 60
     return left > 0 ? Int(left.rounded(.up)) : nil
   }
 
@@ -318,7 +328,7 @@ struct BotTasksView: View {
   private func workingLine(_ request: BotRequest) -> String {
     var parts = [String(localized: "Working")]
     if let since = request.startedAt {
-      let minutes = Int((Date.now.timeIntervalSince1970 - since / 1000) / 60)
+      let minutes = Int((host.clock.hostMs() - since) / 1000 / 60)
       if minutes > 0 { parts = [String(localized: "Working · \(BotV2Labels.durationText(Double(minutes) * 60_000))")] }
     }
     parts.append(request.place(bot: bot, home: host))
@@ -427,7 +437,7 @@ struct BotTasksView: View {
     let away = String(localized: "\(request.targetHostName) is offline")
     guard let since = request.waitingSince else { return away }
     // Waiting work is let go of after a day.
-    let hours = 24 - (Date.now.timeIntervalSince1970 - since / 1000) / 3600
+    let hours = 24 - (host.clock.hostMs() - since) / 1000 / 3600
     return hours > 0 ? "\(away) · \(String(localized: "\(Int(hours.rounded(.up))) h left"))" : away
   }
 
@@ -1096,9 +1106,11 @@ private struct BotTaskProgressTimeline: View {
 
     let deliveryState: StepState =
       if let d = request.delivery {
-        if d.steps.contains(where: { $0.state == .failed }) {
+        if d.isPassed {
+          .done
+        } else if d.steps.contains(where: { $0.state == .failed }) {
           .failed
-        } else if d.steps.contains(where: { $0.state == .running }) || d.awaitsChoice || d.isUnfinished {
+        } else if d.steps.contains(where: { $0.state == .running }) || d.waits {
           .active
         } else if request.status == .delivered
           && (d.choice != nil || d.empty == true || d.steps.allSatisfy { $0.state == .done })
@@ -1352,6 +1364,10 @@ struct BotDeliveryDetailBlock: View {
         Text("Worktree cleaned up.")
           .font(Typography.scaled(12.5, relativeTo: .caption))
           .foregroundStyle(Palette.ink3)
+      } else if delivery.isPassed {
+        Text("Continued in chat")
+          .font(Typography.scaled(12.5, relativeTo: .caption))
+          .foregroundStyle(Palette.ink3)
       } else if delivery.isUnfinished {
         VStack(alignment: .leading, spacing: 8) {
           Text("Turn ended with delivery steps left unfinished.")
@@ -1382,7 +1398,7 @@ struct BotDeliveryDetailBlock: View {
         Button("Hold before merging") { onAction(.hold) }
           .buttonStyle(.secondary(.regular, fill: true))
           .disabled(busy || disabled)
-      } else if delivery.held == true {
+      } else if delivery.isHeld {
         HStack(spacing: 8) {
           Text("Held before merging")
             .font(Typography.scaled(12.5, .medium, relativeTo: .caption))

@@ -163,7 +163,8 @@ struct RoutineCard: View {
     if routine.state == .done { return Text("Done") }
     if off { return Text("Off") }
     guard let at = routine.nextRunAt else { return Text(verbatim: "") }
-    return Text(verbatim: "\(RoutineFormat.soon(at, now: now)) · \(RoutineFormat.away(at, now: now))")
+    let away = RoutineFormat.away(at, now: host.clock.hostTime(now))
+    return Text(verbatim: "\(RoutineFormat.soon(at, now: now)) · \(away)")
   }
 
   private func caption(_ now: Date) -> some View {
@@ -191,7 +192,7 @@ struct RoutineCard: View {
     case .waiting:
       guard let ask else { return (.chatQuestion, Palette.att, Text("Waiting for you")) }
       if case .permission(let tool) = ask, tool.toolKind == .fetch,
-        let site = URL(string: PermissionSubject.of(tool, folder: nil))?.host()
+        let site = AskedSubject(tool).text.flatMap(URL.init(string:))?.host()
       {
         return (.chatQuestion, Palette.att, Text("Waiting for you: may it open \(site)?"))
       }
