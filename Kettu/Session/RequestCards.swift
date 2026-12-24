@@ -31,6 +31,7 @@ struct PermissionCard: View {
           answers: request.answers(envAnswerer ?? model.answerer), askedEveryTime: request.asksEveryTime,
           given: { answered += 1 }
         )
+        .holdsNewAnswers()
         // A saved copy shown offline can't answer; the request may be gone by now.
         .disabled(!connected)
       }

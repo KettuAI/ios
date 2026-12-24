@@ -27,17 +27,38 @@ extension View {
     modifier(HoldsAnswers(id: id, chosen: chosen, place: place, answeredHere: answeredHere, says: says))
   }
 
+  /// The same for cards under one another, each with its answers, by their `answersId` from the top.
+  func holdsAnswers(ofCards ids: [String], asks: PendingAsks) -> some View {
+    holdsAnswers(
+      ids.isEmpty ? nil : ids.joined(separator: "\n"),
+      answeredHere: { old in
+        AnswerPause.stands(old.split(separator: "\n").map(String.init), ids) {
+          asks.answeredHere(itemId: $0, now: ids)
+        }
+      }, says: { nil })
+  }
+
   /// Holds the answers in a drawer back while it comes up: it slides under the finger that opened
   /// it, and a second tap there must not answer.
-  func holdsAnswersWhileOpening() -> some View { modifier(HoldsAnswersWhileOpening()) }
+  func holdsAnswersWhileOpening() -> some View { modifier(HoldsAnswersWhileOpening(always: true)) }
+
+  /// Holds a card's answers back as it comes up, where nothing around it does with `holdsAnswers`.
+  func holdsNewAnswers() -> some View { modifier(HoldsAnswersWhileOpening(always: false)) }
+}
+
+extension EnvironmentValues {
+  /// `holdsAnswers` around this view says when its answers work.
+  @Entry fileprivate var answersAreHeld = false
 }
 
 private struct HoldsAnswersWhileOpening: ViewModifier {
+  let always: Bool
+  @Environment(\.answersAreHeld) private var answersAreHeld
   @State private var isOpen = false
 
   func body(content: Content) -> some View {
     content
-      .disabled(!isOpen)
+      .disabled(!isOpen && (always || !answersAreHeld))
       .task {
         guard !isOpen else { return }
         try? await Task.sleep(for: AnswerPause.slide + AnswerPause.length)
@@ -84,6 +105,7 @@ struct HoldsAnswers: ViewModifier {
     let shown = shown
     let held = (page == shown.page ? pause : AnswerPause()).holds(id, chosen: chosen, answeredHere: answeredHere)
     content
+      .environment(\.answersAreHeld, true)
       .disabled(held)
       .onChange(of: shown, initial: true) { old, new in
         if page != new.page {

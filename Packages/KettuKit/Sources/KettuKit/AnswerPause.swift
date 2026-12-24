@@ -48,6 +48,13 @@ public struct AnswerPause: Equatable, Sendable {
     return shown != settled && shown != chosen && (passed || !answeredHere(settled))
   }
 
+  /// Whether requests on cards under one another, from the top, still stand where the user looked at
+  /// them: those that went were answered here, and what came is under the others.
+  public static func stands(_ old: [String], _ now: [String], answeredHere: (String) -> Bool) -> Bool {
+    let kept = old.filter(now.contains)
+    return !kept.isEmpty && now.starts(with: kept) && old.allSatisfy { now.contains($0) || answeredHere($0) }
+  }
+
   /// How long the answers wait, `writing` when a message was being written as the request came. The
   /// page first waits for the keyboard to start going away then.
   public func wait(writing: Bool) -> Duration {

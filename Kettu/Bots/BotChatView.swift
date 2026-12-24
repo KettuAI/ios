@@ -1419,6 +1419,14 @@ struct BotWorkApprovalDock: View {
   /// 只读打开底层工作会话查看进度。
   let onOpenSession: (HostModel, String) -> Void
   let onReplyInstead: () -> Void
+  /// The job the user last turned to, by its `answersId`.
+  @State private var chosenId: String?
+
+  /// A job with its request, once it is read: Approve then stands where Review did.
+  private func answersId(_ item: WaitingBotWork) -> String {
+    let ask = item.approvalSessionId.flatMap { asks.ask(item.homeHost, $0, entryId: item.approvalEntryId) }
+    return "\(item.id)\t\(ask?.id ?? "")"
+  }
 
   private var currentIndex: Int {
     guard let selectedId, let idx = items.firstIndex(where: { $0.id == selectedId }) else { return 0 }
@@ -1463,6 +1471,7 @@ struct BotWorkApprovalDock: View {
             DockPager(index: currentIndex, count: items.count) { delta in
               let next = (currentIndex + delta + items.count) % items.count
               selectedId = items[next].id
+              chosenId = answersId(items[next])
             }
           }
         }
@@ -1549,7 +1558,10 @@ struct BotWorkApprovalDock: View {
       .kettuGlass(in: shape, fallback: .tray)
       .overlay(shape.strokeBorder(Palette.attRing, lineWidth: 1))
       .animation(.easeOut(duration: 0.2), value: failure)
-      .holdsAnswers(item.id, chosen: selectedId, answeredHere: { asks.answeredHere(itemId: $0) }) {
+      .holdsAnswers(
+        answersId(item), chosen: chosenId,
+        answeredHere: { asks.answeredHere(itemId: $0, now: [answersId(item)]) }
+      ) {
         ask?.spoken(folder: item.summary?.projectPath) ?? item.title
       }
     }

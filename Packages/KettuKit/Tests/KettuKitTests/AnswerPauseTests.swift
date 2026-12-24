@@ -89,6 +89,19 @@ struct AnswerPauseTests {
     #expect(!pause.holds("c") { $0 == "b" })
   }
 
+  @Test func cardsThatMoveWait() {
+    let stands = { (now: [String]) in AnswerPause.stands(["a", "b", "c"], now) { $0 == "a" } }
+    #expect(stands(["b", "c"]))
+    #expect(stands(["b", "c", "new"]))
+    // One that comes on top moves the others down, under the finger.
+    #expect(!stands(["new", "a", "b", "c"]))
+    #expect(!stands(["b", "new", "c"]))
+    #expect(!stands(["b", "a", "c"]))
+    // Handled elsewhere, "c" goes by itself.
+    #expect(!stands(["b"]))
+    #expect(!AnswerPause.stands(["a"], ["new"]) { _ in true })
+  }
+
   @Test func comingBackToAPageWaits() {
     var pause = looking(at: "a")
     pause.leave()

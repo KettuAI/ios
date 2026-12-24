@@ -178,6 +178,7 @@ struct AnswerButtons: View {
       HStack(spacing: 7) { buttons }
       VStack(spacing: 7) { buttons }
     }
+    .holdsNewAnswers()
     .disabled(busy != nil)
   }
 

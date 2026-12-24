@@ -34,6 +34,7 @@ struct RequestCard: View {
       }
     }
     .animation(.easeOut(duration: 0.2), value: failure)
+    .holdsNewAnswers()
     .disabled(!connected)
     .sensoryFeedback(.success, trigger: answered)
     .accessibilityElement(children: .contain)
