@@ -571,8 +571,9 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
     "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "same-origin",
   ]
 
-  /// The policy again in the page itself, and no DNS prefetching to carry data out in names.
-  private static var headStart: String {
+  /// The policy again in the page itself, and no DNS prefetching to carry data out in names. A
+  /// delivered file's page, which has no response headers, takes its policy from this alone.
+  static var headStart: String {
     "<meta http-equiv=\"Content-Security-Policy\" content=\"\(Artifacts.contentSecurityPolicy)\">"
       + "<meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">"
   }

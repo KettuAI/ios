@@ -293,8 +293,8 @@ private struct DeliveredFilePage: View {
   }
 }
 
-/// A delivered web page, walled off as an artifact's page is: no data kept, no channel to the app,
-/// nothing loaded but the CDN list, and no way to another page.
+/// A delivered web page, walled off as an artifact's page is: the same policy at its head, no data
+/// kept, no channel to the app, nothing loaded but the CDN list, and no way to another page.
 private struct DeliveredWebPage: UIViewRepresentable {
   let html: String
 
@@ -315,7 +315,9 @@ private struct DeliveredWebPage: UIViewRepresentable {
       web.frame = holder.bounds
       web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
       holder.addSubview(web)
-      web.loadHTMLString(html, baseURL: URL(string: "\(ArtifactWeb.scheme)://\(coordinator.origin)/"))
+      web.loadHTMLString(
+        Artifacts.withLeadingHeadStart(html, ArtifactSchemeHandler.headStart),
+        baseURL: URL(string: "\(ArtifactWeb.scheme)://\(coordinator.origin)/"))
     }
     return holder
   }
