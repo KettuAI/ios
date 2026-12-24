@@ -9,17 +9,19 @@ struct StepWaitDock<Composer: View>: View {
   let step: StepSessionModel?
   @ViewBuilder let composer: Composer
   @Environment(AppModel.self) private var app
-  @State private var folded = false
+  /// Nil until the person folds or opens it: a reply being written in place of a request starts
+  /// folded, so the composer it was asked for is there.
+  @State private var folded: Bool?
   @State private var shown: String?
 
   var body: some View {
-    if let step, let view = step.view, let model = step.task {
+    if let step, let view = step.view.map(withoutOwnAsk), let model = step.task {
       let needs = TaskDock.needs(view)
       VStack(spacing: 8) {
         TaskLeftNotes(view: view, host: session.host)
         if needs.isEmpty {
           composer
-        } else if folded {
+        } else if folded ?? session.replyingInstead {
           TaskWaitPill(title: TaskDockWords.title(needs[0], view: view, host: session.host)) {
             withAnimation(.snappy(duration: 0.3)) { folded = false }
           }
@@ -42,6 +44,13 @@ struct StepWaitDock<Composer: View>: View {
     } else {
       composer
     }
+  }
+
+  /// Without what this session itself asks: it is answered here, on its card or from the composer.
+  private func withoutOwnAsk(_ view: TaskView) -> TaskView {
+    var view = view
+    view.needs.removeAll { if case .asking(_, _, session.id) = $0 { true } else { false } }
+    return view
   }
 
   /// What the person turned to, else what this session's own step waits for.
