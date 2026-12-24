@@ -90,7 +90,7 @@ struct AppearanceView: View {
     } header: {
       Text("Token unit")
     } footer: {
-      Text("How large token counts are shortened.")
+      FormFootnoteMark { Text("How large token counts are shortened.") }
     }
   }
 
