@@ -1012,9 +1012,20 @@ public struct BotDelivery: Codable, Hashable, Sendable {
     steps.contains { $0.kind == .merge && $0.state == .done }
   }
 
+  /// Whether something may still be decided on it: the user has not gone on in the chat, and it is not
+  /// merged, discarded or cleaned up.
+  private var isOpen: Bool {
+    empty != true && choice != .discard && cleanedAt == nil && passedAt == nil && !isMerged
+  }
+
+  /// Whether the user went on in the chat, or its session is back at work, so nothing is answered on it any more.
+  public var isPassed: Bool {
+    passedAt != nil && choice != .discard && cleanedAt == nil && !isMerged
+  }
+
   /// First non-cleanup step that failed, or (after `stoppedAt`) remains unfinished while not held.
   public var stuckStep: (step: BotDeliveryStep, failed: Bool)? {
-    guard empty != true, choice != .discard, cleanedAt == nil, !isMerged else { return nil }
+    guard isOpen else { return nil }
     let nonCleanup = steps.filter { $0.kind != .cleanup }
     if let failed = nonCleanup.first(where: { $0.state == .failed }) {
       return (failed, true)
@@ -1031,14 +1042,25 @@ public struct BotDelivery: Codable, Hashable, Sendable {
     stuckStep != nil
   }
 
-  /// Whether the delivery waits for the user to pick a delivery action (no rule, not chosen, not merged/cleaned).
+  /// Whether no step delivers the change by itself and the user has not picked what happens to it.
   public var awaitsChoice: Bool {
-    !isMerged && rule == nil && choice == nil && empty != true && cleanedAt == nil
+    isOpen && choice == nil && !steps.contains { $0.kind != .cleanup }
+  }
+
+  /// Whether the delivery waits for the user, as the desktop's `botDeliveryWaits` says. The cards,
+  /// the tasks, the counts and the marks of references all go by this.
+  public var waits: Bool {
+    awaitsChoice || isUnfinished
+  }
+
+  /// Whether the user holds it before its merge.
+  public var isHeld: Bool {
+    isOpen && held == true
   }
 
   /// Whether the delivery is auto-advancing and can still be held before merging.
   public var canHold: Bool {
-    !isMerged && rule != nil && held != true && stoppedAt == nil && cleanedAt == nil && empty != true
+    isOpen && rule != nil && held != true && stoppedAt == nil
       && steps.contains { $0.state == .todo || $0.state == .running }
   }
 
