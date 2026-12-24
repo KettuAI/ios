@@ -902,6 +902,9 @@ final class AppModel {
     if usesSplitSelection, case .session(let ref) = route {
       paths[stack] = []
       selection = ref
+    } else if case .artifact = route {
+      // An artifact fills the window: it goes over the page in front, which going back shows again.
+      paths[stack, default: []].append(route)
     } else {
       selection = nil
       paths[stack] = [route]
