@@ -492,7 +492,7 @@ struct CommentsSheet: View {
   private func send() {
     guard let session = targetSession, let artifact = model.summary else { return }
     let threads = pending
-    let text = Comments.prompt(
+    let message = Comments.message(
       artifactId: artifact.id, title: artifact.title, version: model.head ?? artifact.version, threads: threads)
     let client = host.client
     let markSent = {
@@ -503,10 +503,10 @@ struct CommentsSheet: View {
       defer { sending = false }
       await model.comments {
         try await SendOnce.shared(
-          from: "comments:\(artifact.id)", on: host.id, to: session.id, sent: text, client: client,
+          from: "comments:\(artifact.id)", on: host.id, to: session.id, sent: message.sent, client: client,
           arrived: { Task { await model.comments { try await markSent() } } },
           send: {
-            _ = try await client.queue(session.id, content: [.text(text)], requestId: $0)
+            _ = try await client.queue(session.id, content: [.text(message.text)], requestId: $0)
             try await markSent()
           })
       }
