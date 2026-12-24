@@ -16846,6 +16846,26 @@
         }
       }
     },
+    "Couldn't read your paired computers": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读不出已配对的电脑"
+          }
+        }
+      }
+    },
+    "Couldn't remove it: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能移除：%@"
+          }
+        }
+      }
+    },
     "CPU": {
       "localizations": {
         "zh-Hans": {
@@ -22696,6 +22716,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "没能从 %2$@ 加载%1$@"
+          }
+        }
+      }
+    },
+    "It still can't be read.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仍然读不出来。"
+          }
+        }
+      }
+    },
+    "Pair ^[%lld computer](inflect: true) again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %lld 台电脑需要重新配对"
+          }
+        }
+      }
+    },
+    "Remove what can't be read?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "移除读不出来的记录？"
           }
         }
       }
@@ -66026,6 +66076,26 @@
         }
       }
     },
+    "The file is unchanged and a copy was kept. New pairings can't be saved until it can be read.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文件没有改动，并已另存一份副本。读出来之前无法保存新的配对。"
+          }
+        }
+      }
+    },
+    "The file is unchanged. New pairings can't be saved until it can be read.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "原文件没有改动。读出来之前无法保存新的配对。"
+          }
+        }
+      }
+    },
     "The Kettu relay needs a Kettu account. Computers on your own relay still connect without one.": {
       "localizations": {
         "zh-Hans": {
@@ -68208,6 +68278,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "这台 %1$@ 在旧端口直连 %2$@，换端口后会断开，直到用别的方式连上。"
+          }
+        }
+      }
+    },
+    "This %@ couldn't save the pairing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这台 %@ 没能保存配对。"
           }
         }
       }
@@ -73414,6 +73494,16 @@
         }
       }
     },
+    "Use this for a computer you no longer use. Only the unreadable records are removed, and this can't be undone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "适用于不再使用的电脑。只移除读不出来的记录，移除后无法撤销。"
+          }
+        }
+      }
+    },
     "Use this relay": {
       "localizations": {
         "zh-Hans": {
@@ -75330,6 +75420,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "如果退回，%@ 要改什么"
+          }
+        }
+      }
+    },
+    "What couldn't be read stays on this %@ until you pair again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "读不出来的内容会原样保留在这台 %@ 上，直到重新配对。"
           }
         }
       }
