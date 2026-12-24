@@ -69922,6 +69922,16 @@
         }
       }
     },
+    "This question is no longer waiting. You wrote: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个问题已经不在等待了。你写的是：%@"
+          }
+        }
+      }
+    },
     "This update is no longer waiting.": {
       "localizations": {
         "zh-Hans": {
@@ -77628,12 +77638,32 @@
         }
       }
     },
+    "Your answer may have arrived": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的回答可能已经送到"
+          }
+        }
+      }
+    },
     "Your answer wasn't sent": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "你的回答没有送到"
+          }
+        }
+      }
+    },
+    "Your answer wasn't used": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的回答没有生效"
           }
         }
       }
