@@ -21,6 +21,16 @@ struct RequestAnswer: Identifiable {
 }
 
 extension OpenRequest {
+  /// Whether `headline` says all that allowing it would allow, so a place that shows no more than
+  /// that may offer to. Only a permission or a command can hold more than its headline.
+  func isWholeInHeadline(folder: String?) -> Bool {
+    switch self {
+    case .permission(let tool): AskedSubject(tool, folder: folder).isWholeInLine
+    case .sshExec(let entry): AskedSubject(command: entry.command).isWholeInLine
+    default: true
+    }
+  }
+
   /// The answers given in place; none for the requests answered in a form of their own (questions,
   /// plans, MCP forms, publishes and reports).
   func answers(_ answerer: RequestAnswerer, drafts: RequestDrafts? = nil) -> [RequestAnswer] {
@@ -351,11 +361,12 @@ extension OpenRequest {
     }
     switch self {
     case .permission(let tool):
-      let subject = mono(PermissionSubject.of(tool, folder: folder))
-      // Without a path or a command, the step's own title says it all.
-      if tool.toolKind != .execute ? tool.locations.isEmpty : tool.rawInput == nil {
-        return Text(verbatim: tool.title)
+      let request = AskedSubject(tool, folder: folder)
+      guard let preview = request.preview else {
+        // A tool with no input is told by its name; anything else says that nothing was sent.
+        return Text(verbatim: request.kind == .input ? tool.title : request.missingWords)
       }
+      let subject = mono(preview)
       switch tool.toolKind {
       case .execute: return Text("Run \(subject)")
       case .edit: return Text("Edit \(subject)")
@@ -363,7 +374,8 @@ extension OpenRequest {
       case .move: return Text("Move \(subject)")
       case .read: return Text("Read file \(subject)")
       case .fetch: return Text("Fetch \(subject)")
-      default: return Text("\(Text(tool.permissionTitle)) \(subject)")
+      case .search: return Text("\(Text(tool.permissionTitle)) \(subject)")
+      default: return Text("\(Text(verbatim: tool.title)) \(subject)")
       }
     case .settings(let e):
       return Text("Change \(bold(String(localized: "\(e.items.count) settings"))) on \(computer)")
@@ -417,7 +429,7 @@ extension OpenRequest {
       }
       return Text("SSH access to \(bold(String(localized: "\(e.targets.count) servers")))")
     case .sshExec(let e):
-      return Text("Run \(mono(e.command))")
+      return Text("Run \(mono(AskedSubject(command: e.command).line))")
     case .sshRollout(let e):
       let alias = e.canaryResult?.alias ?? e.resolvedCanaryAlias
       return e.canaryFailed

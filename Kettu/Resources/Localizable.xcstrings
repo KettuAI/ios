@@ -92624,6 +92624,16 @@
         }
       }
     },
+    "Run a command": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "运行命令"
+          }
+        }
+      }
+    },
     "Run a command as administrator": {
       "localizations": {
         "zh-Hans": {
@@ -106910,6 +106920,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "没能在 %1$@ 里关闭：%2$@"
+          }
+        }
+      }
+    },
+    "The agent says: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体说：%@"
+          }
+        }
+      }
+    },
+    "Shows all of it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示完整内容"
+          }
+        }
+      }
+    },
+    "Open request": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开请求"
+          }
+        }
+      }
+    },
+    "Why it asks: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "为什么询问：%@"
           }
         }
       }

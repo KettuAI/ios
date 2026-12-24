@@ -8,10 +8,70 @@
     private let host = HostModel(
       info: HostInfo(id: "gallery", name: "MacBook Pro", kind: .laptop), channel: GalleryChannel())
     private let drafts = RequestDrafts()
-    @State private var page = 0
+    /// `-KettuRequestPage <n>` starts at that page.
+    @State private var page = UserDefaults.standard.integer(forKey: "KettuRequestPage")
 
     private var pages: [(String, ThreadEntry)] {
       [
+        (
+          "command-long",
+          Self.entry(
+            """
+            {"kind": "tool", "id": "command-long", "title": "Update the notes", "toolKind": "execute", "status": "pending",
+              "content": [], "locations": [], "permissionResult": null,
+              "rawInput": "cat > notes.md <<'END'\\nWeek 1: streaks\\nWeek 2: reminders\\nWeek 3: sharing\\nWeek 4: export\\nWeek 5: widgets\\nWeek 6: polish\\nEND\\nnode scripts/publish-notes.mjs notes.md --channel beta",
+              "description": "Writes the notes and shares them",
+              "permission": {"requestId": "r-command-long",
+                "reason": "It reaches a server",
+                "options": [
+                  {"id": "once", "name": "Allow once", "kind": "allow_once"},
+                  {"id": "deny", "name": "Deny", "kind": "reject_once"}
+                ]}}
+            """)
+        ),
+        (
+          "command-comment",
+          Self.entry(
+            """
+            {"kind": "tool", "id": "command-comment", "title": "Run the tests", "toolKind": "execute", "status": "pending",
+              "content": [], "locations": [], "permissionResult": null,
+              "rawInput": "# Run the tests\\nnode scripts/reset-samples.mjs",
+              "description": "Runs the tests",
+              "permission": {"requestId": "r-command-comment",
+                "options": [
+                  {"id": "once", "name": "Allow once", "kind": "allow_once"},
+                  {"id": "deny", "name": "Deny", "kind": "reject_once"}
+                ]}}
+            """)
+        ),
+        (
+          "command-missing",
+          Self.entry(
+            """
+            {"kind": "tool", "id": "command-missing", "title": "Run the tests", "toolKind": "execute", "status": "pending",
+              "content": [], "locations": [], "permissionResult": null,
+              "description": "Runs the tests",
+              "permission": {"requestId": "r-command-missing",
+                "options": [
+                  {"id": "once", "name": "Allow once", "kind": "allow_once"},
+                  {"id": "deny", "name": "Deny", "kind": "reject_once"}
+                ]}}
+            """)
+        ),
+        (
+          "command-size",
+          Self.entry(
+            """
+            {"kind": "tool", "id": "command-size", "title": "Run the tests", "toolKind": "execute", "status": "pending",
+              "content": [], "locations": [], "permissionResult": null,
+              "rawInputDigest": {"size": 48200, "lines": 900},
+              "permission": {"requestId": "r-command-size",
+                "options": [
+                  {"id": "once", "name": "Allow once", "kind": "allow_once"},
+                  {"id": "deny", "name": "Deny", "kind": "reject_once"}
+                ]}}
+            """)
+        ),
         ("question", Self.entry(Self.question)),
         ("question-last", Self.entry(Self.question)),
         ("plan", Self.entry(Self.plan)),
@@ -176,6 +236,8 @@
         }
       case .tool(let tool) where tool.permission?.questions != nil:
         QuestionCard(tool: tool, model: host.session("gallery"))
+      case .tool(let tool) where tool.permission?.plan == nil:
+        PermissionCard(tool: tool, model: host.session("gallery")).environment(\.answersInDock, true)
       case .tool:
         Text(verbatim: "The plan's paper is the thread's card, drawn in a live session.")
           .font(.footnote).foregroundStyle(Palette.ink3)

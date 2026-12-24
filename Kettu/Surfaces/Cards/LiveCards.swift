@@ -199,7 +199,8 @@ struct LiveCard: View {
     } else if let bot {
       LiveWho(
         title: Text(verbatim: shown.heading),
-        line: shown.command.map { Text(verbatim: $0) } ?? Text(verbatim: bot.face.name)
+        line: shown.command.map { Text(verbatim: $0) } ?? Text(verbatim: bot.face.name),
+        lines: shown.command == nil ? 1 : 2
       ) {
         FaceView(key: bot.key, mood: .needs, size: 58)
       } end: {
@@ -457,6 +458,8 @@ private struct CodeLine: View {
       .tracking(isCode ? -0.25 : 0)
       .foregroundStyle(inks.second)
       .lineLimit(1)
+      // A command short enough to allow from here is drawn whole.
+      .minimumScaleFactor(isCode && text.count <= AskedSubject.lineLength ? 0.6 : 1)
   }
 }
 

@@ -285,9 +285,10 @@ struct RequestAsk: View {
 
   @ViewBuilder private func permission(_ tool: ToolEntry) -> some View {
     let words = PermissionWords.of(tool, folder: folder)
+    let subject = AskedSubject(tool, folder: folder)
     let risk = request.risk
     if let diff = tool.firstDiff {
-      let path = PermissionSubject.of(tool, folder: folder)
+      let path = subject.line
       let counts = tool.diffCounts
       Button {
         wholeDiff = WholeDiff(id: tool.id, path: path, edits: tool.edits)
@@ -315,13 +316,13 @@ struct RequestAsk: View {
       .accessibilityLabel(Text(verbatim: path))
       .accessibilityHint(Text("Show full diff"))
     } else {
-      AskCode(text: PermissionSubject.of(tool, folder: folder))
+      AskSubject(subject: subject)
     }
     if risk != .safe, let truth = words.truth { AskFact(icon: truth.icon, text: truth.text) }
-    if let why = tool.permission?.reason, !why.isEmpty, why != tool.description {
-      AskFact(icon: risk == .safe ? .shield : .alert, text: Text(verbatim: why), lines: 4)
+    if let why = subject.reason {
+      AskFact(icon: risk == .safe ? .shield : .alert, text: Text("Why it asks: \(why)"), lines: 4)
     }
-    reason(tool.description ?? "")
+    AgentWords(words: subject.agentWords)
   }
 
   /// The agent's own reason, never in the color of the risk.
