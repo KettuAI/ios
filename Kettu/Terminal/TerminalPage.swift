@@ -33,6 +33,8 @@ struct TerminalPage: View {
   @Environment(\.openURL) private var openURL
   @State private var model: TerminalsModel?
   @State private var lock = TerminalLock()
+  /// This page among those that show the computer's terminals.
+  @State private var pageId = UUID()
   @State private var renaming: TerminalInfo?
   @State private var newName = ""
   @State private var closing: TerminalInfo?
@@ -122,7 +124,7 @@ struct TerminalPage: View {
     }
     .onDisappear {
       lock.leave()
-      model?.show(nil, in: place)
+      model?.show(nil, in: place, by: pageId)
     }
     .onChange(of: appLocked) { _, locked in
       if lock.appLockChanged(locked) {
@@ -250,7 +252,7 @@ struct TerminalPage: View {
         controlBar(model, shown)
       }
     }
-    .onChange(of: shown?.id, initial: true) { _, id in model.show(id, in: place) }
+    .onChange(of: shown?.id, initial: true) { _, id in model.show(id, in: place, by: pageId) }
     .alert("Open this link?", isPresented: Binding(get: { model.link != nil }, set: { if !$0 { model.link = nil } })) {
       Button("Open") { if let link = model.link { openURL(link) } }
       Button("Cancel", role: .cancel) {}
