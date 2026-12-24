@@ -44,6 +44,8 @@ final class ThreadListScroller {
   private var requestGeneration: UInt64 = 0
   private var pendingRequest: Request?
   private var pendingTask: Task<Void, Never>?
+  /// Where the last animated scroll to the end goes, for as long as it can take.
+  private var sent: (to: CGFloat, until: CFTimeInterval)?
 
   isolated deinit {
     drag.follow(nil)
@@ -78,9 +80,14 @@ final class ThreadListScroller {
     return list.contentOffset.y + list.adjustedContentInset.top < list.bounds.height * screens
   }
 
-  /// UIKit is taking the list somewhere, as after a tap on the status bar. A list that SwiftUI lays out
-  /// anew can stand at its top for a moment too, without this.
-  var isAnimating: Bool { collectionView?.isScrollAnimating ?? false }
+  /// UIKit is taking the list somewhere this scroller did not send it, as after a tap on the status
+  /// bar. Not so a list that SwiftUI lays out anew, which can stand at its top for a moment, or the
+  /// way to an end that came closer, as when the phone turns.
+  var isTakenElsewhere: Bool {
+    guard let collectionView, collectionView.isScrollAnimating else { return false }
+    guard let sent, CACurrentMediaTime() < sent.until else { return true }
+    return collectionView.contentOffset.y < sent.to - 2
+  }
 
   /// Cancels any pending scroll request, such as when the user begins dragging, the screen leaves
   /// the window, or the displayed session changes.
@@ -306,6 +313,7 @@ final class ThreadListScroller {
       collectionView.setContentOffset(collectionView.contentOffset, animated: false)
     }
     guard abs(targetY - collectionView.contentOffset.y) > 0.5 else { return }
+    sent = animated ? (targetY, CACurrentMediaTime() + 0.6) : nil
     collectionView.setContentOffset(
       CGPoint(x: collectionView.contentOffset.x, y: targetY),
       animated: animated
