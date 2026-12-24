@@ -69842,12 +69842,12 @@
         }
       }
     },
-    "This step no longer waits, so your note wasn't sent:" : {
+    "This step no longer waits. Your note is still here:" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "这一步已经不在等待，你写的意见没有发出："
+            "value" : "这一步已经不在等待。你写的意见还在这里："
           }
         }
       }

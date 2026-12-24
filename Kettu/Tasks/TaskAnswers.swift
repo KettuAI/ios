@@ -59,7 +59,7 @@ struct TaskLeftNotes: View {
     ForEach(keys, id: \.self) { key in
       Banner(tone: .bad, icon: .alert) {
         VStack(alignment: .leading, spacing: 6) {
-          Text("This step no longer waits, so your note wasn't sent:")
+          Text("This step no longer waits. Your note is still here:")
           Text(verbatim: host.taskDrafts[key] ?? "").textSelection(.enabled).lineLimit(6)
           Button("Discard note") { host.taskDrafts[key] = nil }.fontWeight(.medium)
         }
