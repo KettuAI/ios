@@ -326,10 +326,7 @@ struct SessionsMediumCard: View {
         FaceView(key: request.faceKey, mood: .needs, size: 54)
         VStack(alignment: .leading, spacing: 1) {
           Text(verbatim: request.heading).cardText(.title, size: 17).lineLimit(1)
-          if let command = request.command {
-            Text(verbatim: command).cardText(request.isCommand == true ? .code : .small).lineLimit(1)
-              .minimumScaleFactor(request.commandScale)
-          } else if let name = request.botName {
+          if let name = request.botName {
             Text(verbatim: name).cardText(.small).lineLimit(1)
           }
         }
@@ -338,6 +335,10 @@ struct SessionsMediumCard: View {
       }
       .padding(.top, -7)
       .padding(.leading, -7)
+      if let command = request.command {
+        Text(verbatim: command).cardText(request.isCommand == true ? .code : .small).lineLimit(1)
+          .minimumScaleFactor(request.commandScale)
+      }
       HStack(spacing: 8) {
         if let project = request.projectName { FolderName(name: project, repo: request.projectIsRepo == true) }
         if let computer = request.hostName { ComputerName(name: computer, platform: request.platform) }
