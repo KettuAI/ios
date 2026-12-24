@@ -453,6 +453,25 @@ struct AskRows<Content: View>: View {
   }
 }
 
+extension ToolEntry {
+  /// What a permission asks for in one line of plain text, its verb in the app's language rather
+  /// than in the title the agent gave it.
+  func askedLine(folder: String?) -> String {
+    let subject = AskedSubject(self, folder: folder)
+    let line = subject.line
+    if subject.isMissing { return line }
+    switch toolKind {
+    case .execute: return String(localized: "Run \(line)")
+    case .edit: return String(localized: "Edit \(line)")
+    case .delete: return String(localized: "Delete \(line)")
+    case .move: return String(localized: "Move \(line)")
+    case .read: return String(localized: "Read file \(line)")
+    case .fetch: return String(localized: "Fetch \(line)")
+    default: return title.isEmpty ? line : title
+    }
+  }
+}
+
 /// A permission in plain words: what kind of thing it does and what is always true of doing it.
 /// The words are Kettu's own, read from the command itself, so an agent cannot dress up what it
 /// asks for; the agent's reason is shown as its own line.
@@ -556,6 +575,16 @@ struct PermissionWords {
 }
 
 extension PendingPermission.Option {
+  /// What choosing this does, as the host names it. The names every agent uses are in English there.
+  func words() -> Text {
+    switch name {
+    case "Always reject", "Always deny": Text("Always deny")
+    case "Allow once": Text("Allow once")
+    case "Reject", "Deny": Text("Deny")
+    default: Text(verbatim: name)
+    }
+  }
+
   /// What choosing this always allows, named as the host names it, with commands in mono.
   func alwaysWords() -> Text {
     if id == kettuAllowBotMcpOptionId { return Text("Always allow for this Bot") }
