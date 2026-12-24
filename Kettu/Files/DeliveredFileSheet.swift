@@ -25,6 +25,21 @@ struct DeliveredFileSheet: View {
   }
 }
 
+/// The temporary copy of a delivered file, removed once nothing holds it. A share hands over the
+/// copy's address, which the receiver may read after the page has closed, so the share sheet holds
+/// it too.
+private final class DeliveredCopy: Identifiable {
+  let url: URL
+
+  init(_ url: URL) {
+    self.url = url
+  }
+
+  deinit {
+    try? FileManager.default.removeItem(at: url.deletingLastPathComponent())
+  }
+}
+
 private struct DeliveredFilePage: View {
   let host: HostModel
   let path: String
@@ -52,12 +67,12 @@ private struct DeliveredFilePage: View {
   private static let webLimit = 5 * 1024 * 1024
 
   @State private var shown = Shown.loading
-  @State private var file: URL?
+  @State private var copy: DeliveredCopy?
   /// Set by the button on a large file, which then downloads and opens the share sheet.
   @State private var downloadAsked = false
   @State private var attempt = 0
   @State private var progress: Double?
-  @State private var sharing: SharedFileItem?
+  @State private var sharing: DeliveredCopy?
 
   private struct LoadKey: Equatable {
     let connected: Bool
@@ -71,21 +86,18 @@ private struct DeliveredFilePage: View {
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .panelPage(Text(verbatim: name), subtitle: FilePath.folder(path), gradient: false)
       .toolbar {
-        if let file {
+        if let copy {
           ToolbarItem(placement: .topBarTrailing) {
-            ShareLink(item: file, preview: SharePreview(name)) {
-              Label("Share", image: .share)
-            }
+            Button("Share", image: .share) { sharing = copy }
           }
         }
       }
       .task(id: LoadKey(connected: host.state.isConnected, attempt: attempt)) { await load() }
-      .sheet(item: $sharing) { ActivityShareSheet(url: $0.url) }
+      .sheet(item: $sharing) { ActivityShareSheet(url: $0.url, keeping: $0) }
       .onDisappear {
         // A pushed folder browser covers the page without ending it; a folder has no copy.
-        guard let file else { return }
-        try? FileManager.default.removeItem(at: file.deletingLastPathComponent())
-        self.file = nil
+        guard copy != nil else { return }
+        copy = nil
         shown = .loading
       }
   }
@@ -206,15 +218,15 @@ private struct DeliveredFilePage: View {
   }
 
   @ViewBuilder private var shareAndCopy: some View {
-    if let file {
-      ShareLink(item: file, preview: SharePreview(name)) { Text("Share") }
+    if let copy {
+      Button("Share") { sharing = copy }
     }
     copyPath
   }
 
   private func load() async {
     // What already came stays readable when the computer goes offline.
-    guard file == nil, host.state.isConnected else { return }
+    guard copy == nil, host.state.isConnected else { return }
     shown = .loading
     progress = nil
     do {
@@ -243,11 +255,12 @@ private struct DeliveredFilePage: View {
         guard total > 0 else { return }
         Task { @MainActor in progress = min(1, Double(received) / Double(total)) }
       }
+      let fetched = DeliveredCopy(downloaded.url)
       guard !Task.isCancelled else { return }
-      file = downloaded.url
+      copy = fetched
       downloadAsked = false
       shown = await Self.shown(downloaded.url, size: downloaded.size)
-      if asked { sharing = SharedFileItem(url: downloaded.url, name: downloaded.name) }
+      if asked { sharing = fetched }
     } catch is CancellationError {
     } catch let error as HostRequestError where error.code == "not_found" {
       shown = .missing
