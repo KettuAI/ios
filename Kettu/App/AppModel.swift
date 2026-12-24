@@ -878,6 +878,14 @@ final class AppModel {
     paths[stack] = path
   }
 
+  /// Goes back from a page of a Bot's overview to the chat under the overview.
+  func goBackToBotChat() {
+    let path = paths[stack] ?? []
+    let about = path.lastIndex { if case .botAbout = $0 { true } else { false } }
+    guard let about else { return goBack() }
+    paths[stack] = Array(path.prefix(about))
+  }
+
   /// Opens a page beside the list in place of the one there. Without a list it goes over the page in
   /// front.
   func openInPlace(_ route: AppRoute) {
