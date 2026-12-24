@@ -1302,7 +1302,7 @@ final class SessionModel {
     attachments.putBack(taken.attachments)
     comments = taken.comments + comments
     if !taken.draft.isEmpty {
-      draft = draft.isEmpty ? taken.draft : "\(taken.draft)\n\(draft)"
+      draft = SessionDraft.text(taken.draft, aheadOf: draft)
     }
     if let picked = taken.switchTo, switchingTo == nil {
       switchingTo = picked.agentId
