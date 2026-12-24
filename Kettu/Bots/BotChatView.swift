@@ -578,6 +578,13 @@ struct BotChatView: View {
           setCurrentChatAsDefault(chat, bot: bot)
         })
     }
+    // No session yet means no first message, so there is no ID to copy.
+    if let sessionId = resolvedSessionId {
+      items.append(
+        .row(String(localized: "Copy session ID"), icon: .copy) {
+          app.copySessionID(host.summary(sessionId)?.copyableID ?? sessionId)
+        })
+    }
     if canDismissCurrentChat {
       items.append(
         .row(String(localized: "Archive"), icon: .archiveBox, disabled: offline) { archiveCurrentChat(chat, bot: bot) })
