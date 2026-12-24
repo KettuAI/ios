@@ -10104,6 +10104,16 @@
         }
       }
     },
+    "A command you run or put in the terminal from a reply opens here. You can also open a terminal yourself.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在回复里运行或放进终端的命令会在这里打开。你也可以自己新建一个终端。"
+          }
+        }
+      }
+    },
     "A DeepSeek API key, in place of a sign-in.": {
       "localizations": {
         "zh-Hans": {
@@ -22354,6 +22364,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "用 kettu.sh 继续"
+          }
+        }
+      }
+    },
+    "Continued in chat": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已在对话中跟进"
           }
         }
       }
@@ -71592,6 +71612,16 @@
         }
       }
     },
+    "This question is no longer waiting. You wrote: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个问题已经不在等待了。你写的是：%@"
+          }
+        }
+      }
+    },
     "This update is no longer waiting.": {
       "localizations": {
         "zh-Hans": {
@@ -79334,12 +79364,32 @@
         }
       }
     },
+    "Your answer may have arrived": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的回答可能已经送到"
+          }
+        }
+      }
+    },
     "Your answer wasn't sent": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "你的回答没有送到"
+          }
+        }
+      }
+    },
+    "Your answer wasn't used": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的回答没有生效"
           }
         }
       }

@@ -63,7 +63,7 @@ struct BotRoutinesPage: View {
     let words = RoutineFormat.words(routine.schedule, short: true)
     guard routine.enabled else { return "\(words) · \(String(localized: "off"))" }
     guard let next = routine.nextRunAt else { return words }
-    return "\(words) · \(String(localized: "next \(RoutineFormat.away(next))"))"
+    return "\(words) · \(String(localized: "next \(RoutineFormat.away(next, now: host.clock.hostTime(.now)))"))"
   }
 
   private func turn(_ routine: Routine, _ on: Bool) {

@@ -52,6 +52,8 @@ Whether a session works, waits on background tasks or has ended is `SessionSumma
 
 The times a host sends are its own clock's, which may be minutes off this device's. `HostClock` in KettuKit reads the difference from each snapshot's `hostNow`, one for each host; anything that counts from such a time to now goes through `host.clock`, with `local(_:)` for the start or `hostTime(_:)` for now. The App Group's files hold this device's times, except in a Live Activity a host sealed, which the extension corrects with the offset kept in `push-hosts.json`.
 
+The times a host sends are its own clock's, which may be minutes off this device's. `HostClock` in KettuKit reads the difference from each snapshot's `hostNow`, one for each host; anything that counts from such a time to now goes through `host.clock`, with `local(_:)` for the start or `hostTime(_:)` for now. What counts down to such a time does too, with `secondsLeft(until:at:)`; a request to confirm a device says how long it has left instead (`DiscoveryConfirm.endsAt(arrived:)`). The App Group's files hold this device's times, except in a Live Activity a host sealed, which the extension corrects with the offset kept in `push-hosts.json`.
+
 The system freezes SwiftUI's animations in a Live Activity, but a timer's text goes on by itself. `Kettu/Surfaces/Cards/Flipbook.swift` uses that: `KettuWidgets/Fonts/KettuBeat.ttf` writes a timer as a square that is there in even seconds and gone in odd ones, and such timers, each begun a little later, are the masks that turn the pages of a Bot's face and of the running dots in the closed island. How many pages a second is the user's choice in Settings › Notifications (`IslandMotion`); the opened island, the Lock Screen, a dimmed screen and Reduce Motion hold still. The font is written by
 
 ```sh
@@ -73,7 +75,7 @@ It renders each mark's component, takes the brand colors from the desktop's toke
 
 ## Notifications
 
-From protocol 4 a host whose welcome offers `push` takes this device's APNs token, its Live Activity tokens and its choices over the channel, with `notifications.get` and `notifications.set`, and posts each notification to the project's push gateway sealed to the device's key and signed with its own. The app sends its token with each host's choices on every connection, the sandbox's for a build signed for development and production's for one signed for distribution, as the embedded provisioning profile says; `KettuNotifications` opens each envelope with the device key and shows the host's title and body, or the fallback text the push names (`push.fallback.title`, `push.fallback.body`, and for a Live Activity `push.activity.title`, `push.activity.body`, all in the app's string catalog). Answers from a notification run in the app in the background, on a connection of its own.
+From protocol 4 a host whose welcome offers `push` takes this device's APNs token, its Live Activity tokens and its choices over the channel, with `notifications.get` and `notifications.set`, and posts each notification to the project's push gateway sealed to the device's key and signed with its own. The app sends its token with each host's choices on every connection, the sandbox's for a build signed for development and production's for one signed for distribution, as the embedded provisioning profile says; `KettuNotifications` opens each envelope with the device key and shows the host's title and body, or the fallback text the push names (`push.fallback.title`, `push.fallback.body`, and for a Live Activity `push.activity.title`, `push.activity.body`, all in the app's string catalog). Answers from a notification run in the app in the background, on a connection of its own. An answer typed under a question that no longer waits, or that did not reach the host, stays in a notification of its own (`PushNotice.typed`), which neither a withdrawal nor the app's tidying takes away; opening it puts the text into the session's composer when that is empty, and leaves the notification there when it is not.
 
 The simulator gets a real sandbox token, but Apple delivers to it only pushes signed with the project's key, so test with simulated pushes, built as the gateway builds them from a host's request, and `xcrun simctl push <simulator> sh.kettu.ios <payload.json>`. Simulated pushes skip the notification service extension, so a notification shows the fallback text unless its payload is what the extension would have shown, and `simctl` refuses Live Activity pushes, whose views show only once the app starts an activity itself.
 
@@ -147,7 +149,7 @@ The TestFlight workflow (`.github/workflows/testflight.yml`, run by hand) does a
 
 When a run fails after the upload, do not run it again as it was, since App Store Connect takes a build number once. Run it with `distribute_only` on, that build's number in `build`, its version in `version` when the project has moved on, and the corrected notes. It builds, uploads and tags nothing. When the failed run did not push the tag `v<version>+<build>`, push it by hand, on the commit that run built.
 
-Test both scripts, without App Store Connect or a key, with:
+The scripts need Node.js 24.2 or later. Test both, without App Store Connect or a key, with:
 
 ```sh
 node --test tools/testflight.test.mjs

@@ -106,10 +106,11 @@ extension NotificationsModel {
   }
 
   /// Submits a typed inline notification reply as the custom ("Something else") answer to a
-  /// waiting question without opening the app or waiting for a SwiftUI scene.
+  /// waiting question without opening the app or waiting for a SwiftUI scene. An answer that wasn't
+  /// used leaves a notification that keeps what was typed.
   func answerQuestionText(_ notice: PushNotice, text: String) async {
     guard let sessionId = notice.sessionId, let requestId = notice.requestId,
-      let answer = PushNotice.questionTextAnswer(from: text)
+      let answer = PushNotice.questionTextAnswer(from: text), let typed = answer.text
     else { return }
     let background = UIApplication.shared.beginBackgroundTask(withName: "Reply to a question")
     defer { UIApplication.shared.endBackgroundTask(background) }
@@ -130,13 +131,26 @@ extension NotificationsModel {
       await finishAnswered(
         notice, sessionId: sessionId, feedbackShownAt: feedbackShownAt, previousWaitingCount: previousCount)
     } catch let error as HostRequestError where error.code == "not_found" {
+      // Answered elsewhere, or ended, meanwhile. Nothing was sent, so no confirmation is held.
       await finishAnswered(
-        notice, sessionId: sessionId, feedbackShownAt: feedbackShownAt, previousWaitingCount: previousCount)
+        notice, sessionId: sessionId, feedbackShownAt: .now - Self.feedbackHold, previousWaitingCount: previousCount)
+      await couldNotAnswer(
+        notice, title: String(localized: "Your answer wasn't used"),
+        because: String(localized: "This question is no longer waiting. You wrote: \(typed)"), typed: typed)
     } catch {
       Logger.notifications.error("Could not send inline question reply: \(error.localizedDescription)")
       syncLiveActivitiesNow(force: true)
+      await removeDelivered(tag: notice.tag)
+      if PendingSend.mayHaveArrived(error) {
+        return await couldNotAnswer(
+          notice, title: String(localized: "Your answer may have arrived"),
+          because: String(
+            localized:
+              "\(notice.hostName) didn't answer. Look in the chat before you send it again. You wrote: \(typed)"
+          ), typed: typed)
+      }
       await couldNotAnswer(
-        notice, because: String(localized: "\(notice.hostName) didn't get your answer. Open the request to answer it."))
+        notice, because: String(localized: "\(notice.hostName) didn't get it. You wrote: \(typed)"), typed: typed)
     }
   }
 
@@ -260,22 +274,43 @@ extension NotificationsModel {
   }
 
   private func couldNotAnswer(
-    _ notice: PushNotice, title: String = String(localized: "Your answer wasn't sent"), because text: String
+    _ notice: PushNotice, title: String = String(localized: "Your answer wasn't sent"), because text: String,
+    typed: String? = nil
   ) async {
+    // Tapping it opens the request; it offers no answers itself.
+    let opened = notice.unanswered(typed: typed)
     let content = UNMutableNotificationContent()
     content.title = title
     content.body = text
     content.sound = .default
     content.threadIdentifier = "\(notice.host):\(notice.sessionId ?? "")"
-    // Tapping it opens the request; it offers no answers itself.
-    var opened = notice
-    opened.allow = nil
-    opened.deny = nil
-    opened.quickOptionIds = nil
-    opened.allowsTextReply = nil
     content.userInfo = opened.userInfo
-    let request = UNNotificationRequest(identifier: notice.tag, content: content, trigger: nil)
+    let request = UNNotificationRequest(identifier: opened.unansweredId, content: content, trigger: nil)
     try? await UNUserNotificationCenter.current().add(request)
+  }
+
+  /// Opens what a notification is about. What was typed under it goes into the session's composer
+  /// when nothing is there; else the notification, which iOS took away with the tap, comes back
+  /// without a sound, as the text is nowhere else.
+  func open(_ notice: PushNotice, from request: UNNotificationRequest) async {
+    if let typed = notice.typed, await !putInComposer(typed, of: notice),
+      let content = request.content.mutableCopy() as? UNMutableNotificationContent
+    {
+      content.sound = nil
+      let back = UNNotificationRequest(identifier: request.identifier, content: content, trigger: nil)
+      try? await UNUserNotificationCenter.current().add(back)
+    }
+    await open(notice)
+  }
+
+  /// False when the composer holds something already, which stays as it is.
+  private func putInComposer(_ text: String, of notice: PushNotice) async -> Bool {
+    _ = await attachedApp()
+    guard let sessionId = notice.sessionId, let model = host(signedAs: notice.host)?.session(sessionId),
+      !model.hasDraftContent
+    else { return false }
+    model.draft = text
+    return true
   }
 
   /// 打开通知对应的目标页面：按会话归属合成返回栈，套餐限额与例行任务暂停切至对应 Tab。
