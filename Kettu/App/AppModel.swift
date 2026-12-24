@@ -205,6 +205,7 @@ final class AppModel {
   /// came meanwhile.
   @ObservationIgnored var receivingShares = false
   @ObservationIgnored var receivesSharesAgain = false
+  @ObservationIgnored var openedShareIds: Set<UUID> = []
   @ObservationIgnored let draftStore = DraftStore()
   @ObservationIgnored private let network = NWPathMonitor()
   /// The interfaces and gateways of the last network path, empty while there is none.
@@ -1480,6 +1481,7 @@ final class AppModel {
       host.stop()
     }
     host.deleteCache()
+    PendingShareStore.appGroup?.remove(host: host.id)
     agentInbox.removeHost(host.id)
     allHosts.removeAll { $0.id == host.id }
     let removedId = host.id

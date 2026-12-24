@@ -14,7 +14,7 @@ struct AttachmentTray: View {
   /// The tiles: the files a mention added stay out, since the mention in the text stands for them,
   /// unless one failed.
   static func shows(_ attachments: DraftAttachments) -> Bool {
-    attachments.items.contains { $0.mention == nil || $0.failure != nil }
+    attachments.items.contains { $0.mention == nil || $0.failure != nil } || !attachments.overflows.isEmpty
   }
 
   var body: some View {
@@ -38,11 +38,25 @@ struct AttachmentTray: View {
           AttachmentPicture(attachment: attachment)
         }
       }
+      if attachments.hasWaiting, let host = attachments.host, !host.state.isConnected {
+        Text("Waiting for \(host.displayName) to connect")
+          .font(.footnote)
+          .foregroundStyle(Palette.ink3)
+          .fixedSize(horizontal: false, vertical: true)
+      }
       ForEach(attachments.items.filter { $0.failure != nil }) { attachment in
         Text("“\(attachment.name)” wasn't added. \(attachment.failure ?? "")")
           .font(.footnote)
           .foregroundStyle(Palette.danger)
           .fixedSize(horizontal: false, vertical: true)
+      }
+      ForEach(Array(attachments.overflows.enumerated()), id: \.offset) { _, name in
+        Text(
+          "“\(name)” wasn't added. \(String(localized: "You can attach up to \(AttachmentLimits.count) attachments per message."))"
+        )
+        .font(.footnote)
+        .foregroundStyle(Palette.danger)
+        .fixedSize(horizontal: false, vertical: true)
       }
     }
   }
@@ -138,6 +152,13 @@ private struct AttachmentTile: View {
         }
         .overlay {
           switch attachment.status {
+          case .waiting:
+            RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.14))
+              .overlay(alignment: .topLeading) {
+                Image(icon: .clock).font(Typography.icon(11, .medium)).accessibilityHidden(true)
+                  .foregroundStyle(Palette.ink).padding(3).background(Palette.card, in: Circle())
+                  .overlay(Circle().strokeBorder(Palette.line, lineWidth: 0.5)).padding(4)
+              }
           case .adding:
             RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.25))
               .overlay { ProgressView().tint(.white) }
@@ -221,6 +242,7 @@ private struct AttachmentTile: View {
 
   private var label: Text {
     switch attachment.status {
+    case .waiting: Text("\(attachment.name), waiting for connection")
     case .adding: Text("\(attachment.name), adding")
     case .failed: Text("\(attachment.name), not added")
     case .ready: Text(attachment.name)
