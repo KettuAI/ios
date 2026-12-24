@@ -244,7 +244,7 @@ public struct PushPresentation: Hashable, Sendable {
     guard let notice = PushNotice(content) else { return nil }
     let isQuestion = content.facts.actionKind == "question" || content.facts.quickOptions?.target == .question
 
-    if let rawTitle = content.title, let rawBody = content.body {
+    if case (let rawTitle?, let rawBody?) = content.shownText {
       self.title = rawTitle
       self.subtitle = Self.buildSubtitle(content: content, notice: notice, isQuestion: isQuestion)
       self.body = Self.buildBody(rawBody: rawBody, content: content, notice: notice)
