@@ -869,7 +869,10 @@ struct SessionScreen: View {
       }
       .frame(maxWidth: viewportMeasurement.width > 760 ? 760 : .infinity)
       .frame(maxWidth: .infinity)
-      .holdsAnswers(heldId, chosen: model.dockPage, answeredHere: model.answeredHere) {
+      .holdsAnswers(
+        heldId(session), chosen: model.dockChosen,
+        place: answersPlace, answeredHere: model.answeredHere
+      ) {
         model.dockRequest?.spoken(folder: model.folder)
       }
       .animation(.easeOut(duration: 0.22), value: model.dockRequest?.id)
@@ -880,6 +883,7 @@ struct SessionScreen: View {
         // A new request brings the dock back over a reply being written.
         if new.contains(where: { !old.contains($0) }) { model.replyingInstead = false }
       }
+      .onChange(of: model.dockRequest?.id) { _, id in model.dockShows(id) }
       .onChange(of: waitingDecision?.id) { old, new in
         if new != nil, new != old { model.replyingInstead = false }
       }
@@ -901,8 +905,18 @@ struct SessionScreen: View {
     }
   }
 
-  /// The request whose answers stand at the bottom, nil while the composer does.
-  private var heldId: String? {
+  private var answersPlace: AnswersPlace {
+    AnswersPlace(
+      page: "\(model.host.id)/\(model.id)", onScreen: isActiveScreen,
+      live: model.cachedAt == nil && model.host.state.isConnected, writing: model.composing, keyboard: keyboard)
+  }
+
+  /// The request whose answers stand at the bottom, nil while the composer or another bar does.
+  private func heldId(_ session: SessionView) -> String? {
+    guard docks(session), session.heldOutside != true,
+      model.host.state.isConnected || model.host.signal != .offline
+    else { return nil }
+    if session.origin == .botWork { return botWorkDockRequest?.id }
     guard !model.replyingInstead else { return nil }
     return model.dockRequest?.id ?? waitingDecision?.id ?? (botApprovalDock == nil ? nil : "work")
   }

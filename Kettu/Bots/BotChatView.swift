@@ -50,6 +50,8 @@ struct BotChatView: View {
   @State private var firstChoosingFiles = false
   @State private var firstSendState: BotFirstMessageState
   @State private var firstFocused = false
+  /// The empty chat is the page in front of the user.
+  @State private var emptyOnScreen = false
   @State private var firstCaret = 0
   @State private var firstMoveCaret: Int?
   @State private var firstSlashHighlighted = 0
@@ -807,9 +809,18 @@ struct BotChatView: View {
           }
         }
         .frame(maxWidth: .infinity)
+        // The dock holds its own answers as it moves from one job to the next, and reads them out.
+        .holdsAnswers(
+          shouldShowApprovalDock ? "work" : nil,
+          place: AnswersPlace(
+            page: "\(host.id)/\(botId)/\(currentChatId)", onScreen: emptyOnScreen, live: host.state.isConnected,
+            writing: firstFocused, keyboard: firstKeyboard),
+          answeredHere: { _ in false }, says: { nil })
       }
       .frame(maxWidth: .infinity)
     }
+    .onAppear { emptyOnScreen = true }
+    .onDisappear { emptyOnScreen = false }
     .ignoresSafeArea(.keyboard, edges: .bottom)
     .background { KeyboardInsetAnchor(observer: firstKeyboard).ignoresSafeArea() }
     .navigationBarTitleDisplayMode(.inline)
