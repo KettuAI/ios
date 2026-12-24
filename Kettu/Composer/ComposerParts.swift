@@ -96,24 +96,6 @@ struct TrayConnectionBadge: View {
   }
 }
 
-/// An agent's mark with a green dot while its computer is online.
-struct OnlineMark: View {
-  let agentId: String
-  var size: CGFloat = 18
-  var online = true
-
-  var body: some View {
-    AgentMark(agentId, size: size)
-      .overlay(alignment: .bottomTrailing) {
-        if online {
-          Circle().fill(Palette.online).frame(width: size / 3, height: size / 3)
-            .overlay(Circle().stroke(Palette.card, lineWidth: 1.5))
-            .offset(x: 2, y: 2)
-        }
-      }
-  }
-}
-
 /// 悬浮在输入框托盘上方的提示条卡片（如等待回答、限额切换提示、离线待发消息），
 /// 采用四周连续圆角并与下方输入托盘保持 8pt 间距，避免与托盘 30pt 液态玻璃圆角冲突。
 struct ComposerTab<Content: View>: View {

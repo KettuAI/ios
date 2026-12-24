@@ -541,6 +541,10 @@ public struct SubagentInfo: Codable, Hashable, Sendable {
   public var canCancel: Bool
   public var stateKnown: Bool
   public var stopReason: String?
+  /// The model it runs on, as its agent names it; nil from hosts before it and until it is known.
+  public var model: String?
+  /// How hard that model thinks; nil from hosts before it and when the agent tells none.
+  public var effort: String?
 }
 
 public enum ConfigValue: Codable, Hashable, Sendable {
@@ -615,19 +619,23 @@ public struct ConfigOption: Codable, Hashable, Sendable, Identifiable {
     public var group: String?
     /// The canonical model identifier this choice represents, when reported by the host.
     public var modelId: String?
+    /// The choice of the same model that menus show in place of this one.
+    public var shownAs: String?
 
     public init(
       value: String,
       name: String,
       description: String? = nil,
       group: String? = nil,
-      modelId: String? = nil
+      modelId: String? = nil,
+      shownAs: String? = nil
     ) {
       self.value = value
       self.name = name
       self.description = description
       self.group = group
       self.modelId = modelId
+      self.shownAs = shownAs
     }
   }
 

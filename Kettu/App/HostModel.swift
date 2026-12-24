@@ -49,6 +49,8 @@ final class HostModel: Identifiable {
   @ObservationIgnored private let summaryById = ObservedByKey<String, SessionSummary>()
   /// The host's workflow tasks; empty on a host from before them.
   private(set) var tasks: [String: TaskSummary] = [:]
+  /// What the threads of the sub-sessions on screen say, kept so a row that comes back shows it at once.
+  let subSessionDetails = SubSessionDetails()
   /// The host's Bots, dispatch requests, and installed plugin Bot channels; empty on older hosts.
   private(set) var bots: [BotView] = []
   /// Each Bot observed on its own so views reading `bot(_:)` redraw only when that Bot changes.

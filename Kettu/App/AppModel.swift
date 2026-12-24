@@ -455,6 +455,13 @@ final class AppModel {
         ReferenceGallery.stage(self)
         return
       }
+      if SubagentGallery.isOn {
+        allHosts = SubagentGallery.hosts()
+        allHosts.forEach { $0.app = self }
+        phase = .main
+        SubagentGallery.stage(self)
+        return
+      }
       if SwarmGallery.isOn {
         allHosts = SwarmGallery.hosts()
         allHosts.forEach { $0.app = self }
