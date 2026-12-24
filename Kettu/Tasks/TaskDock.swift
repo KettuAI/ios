@@ -150,6 +150,7 @@ private struct TaskNeedDock: View {
   let turn: (Int) -> Void
   @State private var chosen: String?
   @State private var comments: Int?
+  @State private var typing = false
 
   private var host: HostModel { model.host }
   private var key: String { host.stepKey(view.id, need) }
@@ -172,7 +173,7 @@ private struct TaskNeedDock: View {
       VStack(alignment: .leading, spacing: 10) {
         // A long question or report scrolls, so the answers stay on screen.
         // What there is to read scrolls, so the choices, the note and the answers stay on screen.
-        DockScroll(limit: 220) {
+        DockScroll(limit: typing ? 90 : 220) {
           VStack(alignment: .leading, spacing: 10) { content }.frame(maxWidth: .infinity, alignment: .leading)
         }
         inputs
@@ -184,6 +185,12 @@ private struct TaskNeedDock: View {
       answers.disabled(!connected || host.taskSends.contains(key))
     }
     .disabled(model.busy)
+    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+      typing = true
+    }
+    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+      typing = false
+    }
   }
 
   // MARK: Head
