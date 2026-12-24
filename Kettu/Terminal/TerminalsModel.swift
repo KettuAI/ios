@@ -47,6 +47,8 @@ final class TerminalsModel {
 
   /// The tab shown in each project, by the project's folder.
   private var selection: [String: String] = [:]
+  /// The terminal a session's page is asked to turn to.
+  private(set) var turnTo: [String: String] = [:]
   @ObservationIgnored private var sessions: [String: TerminalSession] = [:]
   @ObservationIgnored private var task: Task<Void, Never>?
   /// The terminal on screen, which gets the resizes; output to any other marks its tab.
@@ -189,6 +191,15 @@ final class TerminalsModel {
     activity.remove(id)
     sessions[id]?.shown()
   }
+
+  /// Has the session's page turn to a terminal, whichever it showed last, open already or not.
+  func turn(to id: String, of sessionId: String) {
+    show(id, in: sessionId)
+    turnTo[sessionId] = id
+  }
+
+  /// The page turned to it.
+  func turned(of sessionId: String) { turnTo[sessionId] = nil }
 
   /// The terminal's screen, attached the first time.
   func session(for id: String) -> TerminalSession {
