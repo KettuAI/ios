@@ -36,15 +36,34 @@ struct MediaFileCacheTests {
 
   private struct TransportFailure: Error, Equatable {}
 
-  /// A cache whose limits no test can reach.
-  private static func roomyCache(_ clock: FakeClock) -> MediaResourceCache<StubThumbnail> {
-    MediaResourceCache(
-      bytesCostLimit: .max, thumbnailsCostLimit: .max, revalidationInterval: .seconds(5), now: { clock.now })
+  /// Keeps all it is given until it is told to let go. The cache under test uses it inside its lock.
+  private final class HoldingStore<Value: AnyObject>: MediaCacheStore<Value> {
+    private var kept: [NSString: Value] = [:]
+
+    init() { super.init(costLimit: 0) }
+
+    override func object(forKey key: NSString) -> Value? { kept[key] }
+    override func setObject(_ value: Value, forKey key: NSString, cost: Int) { kept[key] = value }
+    override func removeObject(forKey key: NSString) { kept[key] = nil }
+    override func removeAllObjects() { kept = [:] }
   }
 
-  /// A cache that lets go of all it is given, as the app's may when the system is short of memory.
-  private static func leakyCache(_ clock: FakeClock) -> MediaResourceCache<StubThumbnail> {
-    MediaResourceCache(bytesCostLimit: 1, thumbnailsCostLimit: 1, revalidationInterval: .seconds(5), now: { clock.now })
+  /// Lets go of all it is given at once, as the app's may when the system is short of memory.
+  private final class EmptyStore<Value: AnyObject>: MediaCacheStore<Value> {
+    init() { super.init(costLimit: 0) }
+
+    override func object(forKey key: NSString) -> Value? { nil }
+    override func setObject(_ value: Value, forKey key: NSString, cost: Int) {}
+  }
+
+  private static func holdingCache(_ clock: FakeClock) -> MediaResourceCache<StubThumbnail> {
+    MediaResourceCache(
+      bytes: HoldingStore(), thumbnails: HoldingStore(), revalidationInterval: .seconds(5), now: { clock.now })
+  }
+
+  private static func emptyCache(_ clock: FakeClock) -> MediaResourceCache<StubThumbnail> {
+    MediaResourceCache(
+      bytes: EmptyStore(), thumbnails: EmptyStore(), revalidationInterval: .seconds(5), now: { clock.now })
   }
 
   private static func fileRead(
@@ -146,7 +165,7 @@ struct MediaFileCacheTests {
 
   @Test func sameNameFileVersionChangeInvalidatesBytesAndAllThumbnailVariants() async throws {
     let clock = FakeClock()
-    let cache = Self.roomyCache(clock)
+    let cache = Self.holdingCache(clock)
     let key = MediaCacheKey.file(
       hostId: "host-1", projectPath: "/Users/alice/app", path: "out/render.png", sessionId: "s-1")
     let smallVariant = MediaThumbnailVariant(width: 38, height: 26, scale: 2)
@@ -241,7 +260,7 @@ struct MediaFileCacheTests {
 
   @Test func mtimeMsAndSizeChangesInvalidateAndCanonicalPathsShareCache() async throws {
     let clock = FakeClock()
-    let cache = Self.roomyCache(clock)
+    let cache = Self.holdingCache(clock)
 
     // Different spellings of the same file within the same project & session collapse to one key.
     let relKey = MediaCacheKey.file(
@@ -313,7 +332,7 @@ struct MediaFileCacheTests {
 
   @Test func unchangedFingerprintReusesBytesAndThumbnailsWithoutRedownloading() async throws {
     let clock = FakeClock()
-    let cache = Self.roomyCache(clock)
+    let cache = Self.holdingCache(clock)
     let key = MediaCacheKey.file(hostId: "h1", projectPath: "/p", path: "diagram.png", sessionId: "s1")
     let variant = MediaThumbnailVariant(width: 38, height: 26, scale: 3)
     let imageBytes = Data(repeating: 0x42, count: 256)
@@ -361,8 +380,8 @@ struct MediaFileCacheTests {
     let clock = FakeClock()
     // Tiny byte budget (64 B) forces `NSCache` to evict full bytes while thumbnails stay.
     let cache = MediaResourceCache<StubThumbnail>(
-      bytesCostLimit: 64,
-      thumbnailsCostLimit: .max,
+      bytes: MediaCacheStore(costLimit: 64),
+      thumbnails: HoldingStore(),
       revalidationInterval: .seconds(5),
       now: { clock.now })
     let keyA = MediaCacheKey.file(hostId: "h1", projectPath: "/p", path: "a.png", sessionId: "s1")
@@ -407,7 +426,7 @@ struct MediaFileCacheTests {
 
   @Test func readsAndFollowsAFileWhenNothingIsKept() async throws {
     let clock = FakeClock()
-    let cache = Self.leakyCache(clock)
+    let cache = Self.emptyCache(clock)
     let key = MediaCacheKey.file(hostId: "h1", projectPath: "/p", path: "a.png", sessionId: "s1")
     let disk = Mutex((bytes: Data("first".utf8), version: "1", reads: 0))
     let probe: @Sendable () async throws -> MediaRead = {
@@ -440,7 +459,7 @@ struct MediaFileCacheTests {
 
   @Test func decodesAThumbnailEachTimeWhenNothingIsKept() async throws {
     let clock = FakeClock()
-    let cache = Self.leakyCache(clock)
+    let cache = Self.emptyCache(clock)
     let key = MediaCacheKey.file(hostId: "h1", projectPath: "/p", path: "a.png", sessionId: "s1")
     let variant = MediaThumbnailVariant(width: 38, height: 26, scale: 2)
     let bytes = Data("picture".utf8)
@@ -461,7 +480,7 @@ struct MediaFileCacheTests {
   }
 
   @Test func readsAnImmutableSourceWhenNothingIsKept() async throws {
-    let cache = Self.leakyCache(FakeClock())
+    let cache = Self.emptyCache(FakeClock())
     let key = MediaCacheKey.blob(hostId: "h1", sessionId: "s1", hash: "sha256-b1")
     let fetches = Mutex(0)
     for _ in 0..<2 {
@@ -478,7 +497,7 @@ struct MediaFileCacheTests {
 
   @Test func legacyHostWithoutFingerprintFieldsFallsBackSafelyAndUpgradesWhenSupported() async throws {
     let clock = FakeClock()
-    let cache = Self.roomyCache(clock)
+    let cache = Self.holdingCache(clock)
     let key = MediaCacheKey.file(hostId: "old-host", projectPath: "/p", path: "shot.png", sessionId: "s1")
     let variant = MediaThumbnailVariant(width: 38, height: 26, scale: 2)
 
@@ -578,7 +597,7 @@ struct MediaFileCacheTests {
 
   @Test func immutableBlobAndCarriedSourcesHitDirectlyWithoutRevalidation() async throws {
     let clock = FakeClock()
-    let cache = Self.roomyCache(clock)
+    let cache = Self.holdingCache(clock)
     let blobKey = MediaCacheKey.blob(hostId: "h1", sessionId: "s1", hash: "sha256-deadbeef")
     let carriedKey = MediaCacheKey.carried(hostId: "h1", key: "s1/e1#0")
     let variant = MediaThumbnailVariant(width: 38, height: 26, scale: 3)
@@ -652,7 +671,7 @@ struct MediaFileCacheTests {
 
   @Test func concurrentRequestsDeduplicateAndIsolateWaiterCancellation() async throws {
     let clock = FakeClock()
-    let cache = Self.roomyCache(clock)
+    let cache = Self.holdingCache(clock)
     let key = MediaCacheKey.file(hostId: "h1", projectPath: "/p", path: "shared.png", sessionId: "s1")
     let payloadV1 = Data("shared-v1".utf8)
     let payloadV2 = Data("shared-v2".utf8)
@@ -791,7 +810,7 @@ struct MediaFileCacheTests {
 
   @Test func invalidationMidFlightStartsFreshEpochAndPreventsStaleOverwrite() async throws {
     let clock = FakeClock()
-    let cache = Self.roomyCache(clock)
+    let cache = Self.holdingCache(clock)
     let key = MediaCacheKey.file(hostId: "h1", projectPath: "/p", path: "race.png", sessionId: "s1")
 
     let r1Entered = Mutex<CheckedContinuation<Void, Never>?>(nil)
@@ -864,7 +883,7 @@ struct MediaFileCacheTests {
 
   @Test func errorHandlingCoversColdMissDeletedTooLargeAndTransientProbeErrors() async throws {
     let clock = FakeClock()
-    let cache = Self.roomyCache(clock)
+    let cache = Self.holdingCache(clock)
     let key = MediaCacheKey.file(hostId: "h1", projectPath: "/p", path: "err.png", sessionId: "s1")
     let variant = MediaThumbnailVariant(width: 38, height: 26, scale: 2)
 
@@ -951,7 +970,7 @@ struct MediaFileCacheTests {
 
   @Test func recordProbeAndHostCooldownAndThreadMutationDetection() async throws {
     let clock = FakeClock()
-    let cache = Self.roomyCache(clock)
+    let cache = Self.holdingCache(clock)
     let key = MediaCacheKey.file(hostId: "h1", projectPath: "/p", path: "neighbor.png", sessionId: "s1")
     let variant = MediaThumbnailVariant(width: 38, height: 26, scale: 2)
     let bytes = Data("neighbor-v1".utf8)
@@ -1087,7 +1106,7 @@ struct MediaFileCacheTests {
     let channel = DiskStubChannel(bytes: Data("PNG-FIRST".utf8), mtimeMs: 1_000, version: "9:1000:1000:1111")
     let client = HostClient(channel: channel)
     let clock = FakeClock()
-    let cache = Self.roomyCache(clock)
+    let cache = Self.holdingCache(clock)
     let key = MediaCacheKey.file(hostId: "h1", projectPath: "/proj", path: "out/mock.png", sessionId: "s1")
 
     let probe: @Sendable () async throws -> MediaRead = {
