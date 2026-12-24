@@ -530,6 +530,7 @@ struct BackgroundTaskPage: View {
       .padding(.horizontal, 16)
       .padding(.bottom, 8)
     }
+    .ignoresSafeArea(.keyboard, edges: .bottom)
     .navigationTitle(Text(verbatim: command))
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
