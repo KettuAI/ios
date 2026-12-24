@@ -354,7 +354,7 @@ struct RemoteDesktopView: View {
       Text(verbatim: noticeText(notice))
         .font(Typography.scaled(12.5, .medium, relativeTo: .footnote))
         .foregroundStyle(.white.opacity(0.95))
-        .lineLimit(5)
+        .lineLimit(8)
         .frame(maxWidth: .infinity, alignment: .leading)
 
       Button {
