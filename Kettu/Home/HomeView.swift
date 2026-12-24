@@ -80,16 +80,20 @@ struct HomeView: View {
 
   private func list(_ content: HomeContent, open: [String: Bool]) -> some View {
     // Until the sessions came or failed to; what came of the other lists then shows without them.
-    let waiting = hosts.allSatisfy { !$0.loaded && $0.gaps[.sessions] == nil }
-    let grouped = !waiting && !content.parts && !(content.isEmpty && app.homeOnly == .all)
+    let opening = opening
+    let grouped = opening == .lists && !content.parts && !(content.isEmpty && app.homeOnly == .all)
     return List {
       notices
       // Under its own heading where the computer has one.
       ForEach(hosts.filter { host in !grouped || !content.groups.contains { $0.host === host } }) { host in
         ListGapNotice(host, named: hosts.count > 1)?.plainRow()
       }
-      if waiting {
+      if opening == .loading {
         HomeLoading()
+      } else if opening == .missed {
+        ForEach(hosts) { HomeMissedComputer(host: $0, first: $0.id == hosts.first?.id) }
+      } else if opening == .deviceOffline {
+        EmptyView()
       } else if content.isEmpty && app.homeOnly == .all {
         fresh
       } else {
@@ -115,15 +119,22 @@ struct HomeView: View {
     .onScrollPhaseChange { _, phase in board.setMoving(phase != .idle) }
   }
 
+  private var opening: HomeOpening {
+    .of(hosts.map { ($0.loaded || $0.gaps[.sessions] != nil, $0.arrival) }, deviceOnline: app.online)
+  }
+
   // MARK: What stands above the list
 
   @ViewBuilder private var notices: some View {
+    if let issue = app.knownHostsIssue {
+      KnownHostsNotice(issue: issue).padding(.horizontal, 16).padding(.vertical, 6).plainRow()
+    }
     if !app.pairingRequests.dismissedCards.isEmpty {
       PendingPairingBanner().padding(.horizontal, 16).padding(.vertical, 6).plainRow()
     }
     if !app.online {
       HomeNotice(icon: .wifiOff, text: Text("Your \(UIDevice.current.model) is offline"), note: asOf).plainRow()
-    } else if let filtered, filtered.isOffline {
+    } else if let filtered, filtered.isOffline, opening != .missed {
       HomeNotice(
         icon: .wifiOff, text: Text(verbatim: filtered.pickerConnection()),
         button: (Text("Retry"), { filtered.retry() })

@@ -164,7 +164,8 @@ struct RoutineCard: View {
     if off { return Text("Off") }
     if case .owed(let wait, _) = routine.activity { return Text(verbatim: RoutineFormat.waitingTitle(wait)) }
     guard let at = routine.nextRunAt else { return Text(verbatim: "") }
-    return Text(verbatim: "\(RoutineFormat.soon(at, now: now)) · \(RoutineFormat.away(at, now: now))")
+    let away = RoutineFormat.away(at, now: host.clock.hostTime(now))
+    return Text(verbatim: "\(RoutineFormat.soon(at, now: now)) · \(away)")
   }
 
   private func caption(_ now: Date) -> some View {
