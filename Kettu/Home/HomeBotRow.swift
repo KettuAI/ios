@@ -221,7 +221,7 @@ struct HomeBotChatRow: View {
     }
     .botChatDialogs(
       renaming: $renaming, deleting: $deleting, bot: item.bot, host: item.host, sessionId: chat.sessionId,
-      archived: { _ in leave() }, deleted: { _, _ in leave() })
+      archived: { leave($0) }, deleted: { _, updated in leave(updated) })
   }
 
   @ViewBuilder private func menu(_ choices: BotChatChoices, offline: Bool) -> some View {
@@ -257,15 +257,14 @@ struct HomeBotChatRow: View {
   }
 
   private func archive() {
-    app.archiveBotChat(chat, of: item.bot, on: item.host, sessionId: chat.sessionId) { _ in leave() }
+    app.archiveBotChat(chat, of: item.bot, on: item.host, sessionId: chat.sessionId) { leave($0) }
   }
 
-  /// Beside the list, the page of a chat put away or deleted gives way to the Bot's main chat.
-  private func leave() {
-    guard case .botChat(let route)? = app.paths[.home]?.first, route.hostId == item.host.id,
-      route.botId == item.bot.id, route.chatId == chat.id
-    else { return }
-    app.paths[.home] = [.bot(BotRef(hostId: item.host.id, botId: item.bot.id))]
+  /// Beside the list, a page that shows a chat put away or deleted goes to the Bot's main chat.
+  private func leave(_ updated: BotView) {
+    app.botChatGone = BotChatGone(
+      chat: BotFirstMessageTarget(hostId: item.host.id, botId: item.bot.id, chatId: chat.id),
+      next: updated.defaultChat?.id ?? "main")
   }
 
   private func end(_ summary: SessionSummary?) -> HomeRowEnd {

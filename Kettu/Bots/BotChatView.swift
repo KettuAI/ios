@@ -336,6 +336,13 @@ struct BotChatView: View {
     .onChange(of: botId) {
       switchToChat(chatId)
     }
+    .onChange(of: app.botChatGone) { _, gone in
+      guard let gone, gone.chat.hostId == host.id, gone.chat.botId == botId,
+        gone.chat.chatId == chat?.id || gone.chat.chatId == currentChatId
+      else { return }
+      if firstDraftTarget == gone.chat, bot?.chat(id: gone.chat.chatId) == nil { firstDraftTarget = nil }
+      switchToChat(gone.next)
+    }
     .onChange(of: chatId) { _, next in
       if currentChatId != next {
         switchToChat(next)

@@ -94,6 +94,14 @@ extension AppModel {
   }
 }
 
+/// A Bot chat archived or deleted outside its own page, and the chat to show in its place. The same
+/// chat can go again after an Undo, so each has an identity.
+struct BotChatGone: Equatable {
+  let id = UUID()
+  let chat: BotFirstMessageTarget
+  let next: String
+}
+
 extension BotFirstMessageTarget {
   /// Where an empty chat's draft is kept on this device, until its first message goes.
   var draftKey: String { "bot-chat/\(botId)/\(chatId)" }
