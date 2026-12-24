@@ -128,6 +128,7 @@ struct BotChatHeader: View {
   var body: some View {
     let tight = state.tight
     Color.clear
+      .allowsHitTesting(false)
       .frame(height: max(0, tallHeight + 13 - barHeight))
       .frame(maxWidth: .infinity)
       .onGeometryChange(for: CGRect.self) {
@@ -144,6 +145,9 @@ struct BotChatHeader: View {
         }
         .offset(y: -barHeight)
         .animation(BotHeaderState.motion(calm: reduceMotion), value: tight)
+        // Drawn in, it lies under the bar, whose clear button takes its touches (`BotNavTitleView`);
+        // what is below belongs to the thread.
+        .allowsHitTesting(!tight)
       }
       .onChange(of: tallHeight - tightHeight, initial: true) { _, less in state.lift = less - 1 }
       .onChange(of: nameSize.width, initial: true) { _, name in
@@ -218,6 +222,8 @@ struct BotChatHeader: View {
     .accessibilityLabel(line.text.isEmpty ? Text(verbatim: bot.name) : Text(verbatim: "\(bot.name), \(line.text)"))
     .accessibilityHint("Opens what this Bot is and can do")
     .accessibilityAddTraits(.isButton)
+    // VoiceOver opens it drawn in too, where it takes no touches.
+    .accessibilityAction { open() }
   }
 
   /// The status bar's height, or the cutout's.
