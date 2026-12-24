@@ -101,7 +101,8 @@ struct SurfacesPage: View {
         if let opening { return opening }
         if devicesOffered { return nil }
       case .terminal:
-        if let firstTerminal = terminalList.first { return .terminal(firstTerminal.id) }
+        // The one shown last, so a page built again as an iPad turns stays on it with its keyboard.
+        if let terminal = terminals?.selected(of: sessionId) { return .terminal(terminal.id) }
       case .chatTerminals:
         // No device or browser in a terminal's place: those are a tap away in the row of tabs.
         var last: String?
