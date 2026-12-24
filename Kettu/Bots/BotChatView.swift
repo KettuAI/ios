@@ -1620,6 +1620,9 @@ struct BotWorkApprovalDock: View {
       .kettuGlass(in: shape, fallback: .tray)
       .overlay(shape.strokeBorder(Palette.attRing, lineWidth: 1))
       .animation(.easeOut(duration: 0.2), value: failure)
+      .holdsAnswers(item.id, chosen: selectedId, answeredHere: { asks.answeredHere(itemId: $0) }) {
+        ask?.spoken(folder: item.summary?.projectPath) ?? item.title
+      }
     }
   }
 
