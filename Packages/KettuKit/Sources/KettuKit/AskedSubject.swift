@@ -166,7 +166,10 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
   /// Whether one line shows all of it, so a place with no more room may offer to allow it. The rule
   /// is the desktop's for its notifications: a command of one step, no longer than the line.
   public var isWholeInLine: Bool {
-    guard let text = told?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return false }
+    // Checked before trimming, which takes some characters that draw nothing for spaces.
+    guard let told, VisibleText.marked(told) == told else { return false }
+    let text = told.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else { return false }
     guard Self.fitsLine(text), !text.contains(where: \.isNewline), !text.contains(Self.gap) else {
       return false
     }
