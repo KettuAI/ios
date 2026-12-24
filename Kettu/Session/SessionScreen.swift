@@ -862,9 +862,11 @@ struct SessionScreen: View {
           botApprovalDock
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else {
-          ComposerArea(
-            model: model, session: session, botContext: botHeader, keyboard: keyboard,
-            isActiveScreen: isActiveScreen, compactHeight: viewportHeight > 0 && viewportHeight < 720)
+          StepWaitDock(session: model, step: step) {
+            ComposerArea(
+              model: model, session: session, botContext: botHeader, keyboard: keyboard,
+              isActiveScreen: isActiveScreen, compactHeight: viewportHeight > 0 && viewportHeight < 720)
+          }
         }
       }
       .frame(maxWidth: viewportMeasurement.width > 760 ? 760 : .infinity)

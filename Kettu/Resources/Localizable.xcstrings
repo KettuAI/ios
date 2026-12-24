@@ -287,6 +287,16 @@
         }
       }
     },
+    "%@ is asking you" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 在问你"
+          }
+        }
+      }
+    },
     "%@ is disabled": {
       "localizations": {
         "zh-Hans": {
@@ -313,6 +323,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 尚未安装"
+          }
+        }
+      }
+    },
+    "%@ is paused at the workflow's limit" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 已达工作流上限，暂停中"
           }
         }
       }
@@ -16836,6 +16856,16 @@
         }
       }
     },
+    "Continue it on your computer." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在电脑上继续。"
+          }
+        }
+      }
+    },
     "CPU": {
       "localizations": {
         "zh-Hans": {
@@ -22686,6 +22716,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "没能从 %2$@ 加载%1$@"
+          }
+        }
+      }
+    },
+    "Discard note" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "丢弃意见"
+          }
+        }
+      }
+    },
+    "Its computer isn't connected. Your note stays here until it is." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "它的电脑未连接。你写的意见会留在这里。"
           }
         }
       }
@@ -69788,6 +69838,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "这种音频格式无法在这里播放。"
+          }
+        }
+      }
+    },
+    "This step no longer waits, so your note wasn't sent:" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一步已经不在等待，你写的意见没有发出："
+          }
+        }
+      }
+    },
+    "This step was already handled. The task has moved on." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这一步已经处理过了，任务已往下走。"
           }
         }
       }

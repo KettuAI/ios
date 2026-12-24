@@ -182,6 +182,9 @@ final class HostModel: Identifiable {
   @ObservationIgnored private(set) var deviceCache: DeviceCache?
   /// Where its sessions' drafts are kept; nil once the host is removed, like the cache.
   @ObservationIgnored private var drafts: DraftStore?
+  /// Notes written for tasks' waiting steps, and the steps whose answer is on its way.
+  var taskDrafts: [String: String] = [:]
+  var taskSends: Set<String> = []
   /// The lists went stale only because the connection dropped, so a resumed session makes them
   /// live again.
   @ObservationIgnored private var listsDropped = false
