@@ -104,6 +104,35 @@ struct AskedSubjectTests {
     #expect(!AskedSubject.fitsLine(String(repeating: "👩‍👩‍👧", count: 31)))
   }
 
+  /// Drawn many columns wide, these would push the end of the command out of the line.
+  @Test(arguments: [("\u{2E3B}", 22), ("\u{FDFD}", 12), ("\u{1242B}", 20)])
+  func aVeryWideCharacterTakesTheRoomItIsDrawnIn(_ character: String, _ count: Int) {
+    let command = String(repeating: character, count: count) + "& rm -rf old"
+    #expect(command.count <= AskedSubject.lineLength)
+    #expect(!AskedSubject(command: command).isWholeInLine)
+    #expect(!AskedSubject.fitsLine(command))
+  }
+
+  @Test(arguments: ["é", "ж", "λ", "—", "…", "“", "→", "\u{FF76}"])
+  func anOrdinaryCharacterStillTakesOneColumn(_ character: String) {
+    #expect(AskedSubject(command: String(repeating: character, count: 60)).isWholeInLine)
+  }
+
+  @Test(arguments: [
+    ("git sta\u{200D}tus", "git sta⟨U+200D⟩tus"),
+    ("git status\u{200B}", "git status⟨U+200B⟩"),
+    ("\u{2060}git status", "⟨U+2060⟩git status"),
+    ("git sta\u{202E}tus --short", "git sta⟨U+202E⟩tus …"),
+  ])
+  func aLineMarksWhatDrawsNothing(sent: String, name: String) {
+    let subject = AskedSubject(command: sent)
+    #expect(subject.name == name)
+    #expect(subject.preview == VisibleText.marked(sent))
+    #expect(subject.text == sent)
+    #expect(!subject.isWholeInLine)
+    #expect(!subject.allowsInOneStep(lineFits: true, cardShown: false))
+  }
+
   @Test func aCommandThatWasNotSentIsSaidToBeMissing() throws {
     for raw in [nil, "", " \n"] as [String?] {
       let entry = json(raw: raw, description: "Runs them all")
@@ -119,6 +148,20 @@ struct AskedSubjectTests {
     let sized = AskedSubject(try tool(json(raw: nil, digest: ["size": 48_000, "lines": 900])))
     #expect(sized.isMissing && sized.digest?.size == 48_000)
     #expect(sized.missingWords != AskedSubject(try tool(json(raw: nil))).missingWords)
+  }
+
+  @Test func everyChangeIsUnderItsOwnFile() throws {
+    var entry = json(title: "Tidy up", kind: "edit", raw: nil)
+    func diff(_ path: String, _ text: String) -> JSONValue {
+      ["type": "diff", "path": .string(path), "oldText": "old", "newText": .string(text)]
+    }
+    entry["content"] = [
+      diff("/p/src/a.swift", "one"), diff("/q/b.swift", "two"), diff("/private/p/src/a.swift", "three"),
+    ]
+    let files = try tool(entry).fileDiffs(folder: "/p")
+    #expect(files.map(\.name) == ["src/a.swift", "/q/b.swift"])
+    #expect(files.map { $0.segments.map(\.newText) } == [["one", "three"], ["two"]])
+    #expect(AskedSubject(try tool(entry), folder: "/p").text == files.map(\.name).joined(separator: "\n"))
   }
 
   @Test func otherKindsShowTheirOwnSubject() throws {
@@ -150,7 +193,7 @@ struct AskedSubjectTests {
     let approval = try #require(approval(entry))
     #expect(approval.entryId == "w" && approval.title == "npm test …" && approval.approveOptionId == nil)
     #expect(approval.subject?.text == "npm test\nnode scripts/reset.mjs")
-    #expect(approval.subject?.agentWords == ["Runs the tests"])
+    #expect(approval.subject?.reason == "Runs the tests" && approval.subject?.agentWords == [])
   }
 
   @Test func listsAndBatchesFollowTheSameRule() throws {
@@ -189,6 +232,43 @@ struct AskedSubjectTests {
     // A card draws all of it.
     #expect(subject.text.map(VisibleText.marked) == command)
     #expect(AskedSubject(command: "ls  -l").preview == "ls  -l")
+  }
+
+  @Test func allowIsOneStepOnlyWhenWhatItAllowsShows() throws {
+    let short = AskedSubject(command: "npm test")
+    #expect(short.allowsInOneStep(lineFits: true, cardShown: false))
+    #expect(short.allowsInOneStep(lineFits: true, cardShown: nil))
+    // Large type or a narrow screen cuts it all the same.
+    #expect(!short.allowsInOneStep(lineFits: false, cardShown: false))
+    #expect(!short.allowsInOneStep(lineFits: false, cardShown: nil))
+    // The line names the first by its start alone, and cannot show the others.
+    let long = "npm " + String(repeating: "a", count: AskedSubject.lineLength)
+    for command in ["git push --force", "npm test\nnode b.mjs", long, "npm  \u{200B}test", "npm te\u{3164}st"] {
+      let subject = AskedSubject(command: command)
+      #expect(!subject.allowsInOneStep(lineFits: true, cardShown: false), "\(command.debugDescription)")
+      #expect(!subject.allowsInOneStep(lineFits: true, cardShown: nil), "\(command.debugDescription)")
+      #expect(subject.allowsInOneStep(lineFits: false, cardShown: true), "\(command.debugDescription)")
+    }
+    // A tool that takes no input has nothing more to show than its name.
+    let bare = AskedSubject(try tool(json(title: "tracker: list", kind: "other", raw: nil)))
+    #expect(bare.allowsInOneStep(lineFits: false, cardShown: nil))
+  }
+
+  @Test func aCardShowsWhenMostOfItsTextDoes() {
+    func shown(_ top: Double, _ bottom: Double, room: Double = 600) -> Bool? {
+      AskedSubject.isMostlyShown(top: top, bottom: bottom, roomTop: 100, roomBottom: room)
+    }
+    #expect(shown(200, 300) == true)
+    // Its end under the dock, then its start under the bar.
+    #expect(shown(540, 640) == true)
+    #expect(shown(550, 650) == false)
+    #expect(shown(60, 160) == true)
+    #expect(shown(40, 140) == false)
+    #expect(shown(700, 800) == false)
+    // Not laid out yet.
+    #expect(shown(200, 200) == nil)
+    #expect(shown(200, 300, room: 100) == nil)
+    #expect(shown(.nan, 300) == nil)
   }
 
   private static let marks: [(String, String)] = [

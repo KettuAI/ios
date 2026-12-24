@@ -18,7 +18,7 @@ struct EditFromHereSheet: View {
   }
 
   var body: some View {
-    PromptCacheClock(expiry: cacheExpiry) { nowMs in
+    PromptCacheClock(expiry: cacheExpiry, clock: model.host.clock) { nowMs in
       VStack(alignment: .leading, spacing: 14) {
         Text("Edit from here?")
           .font(.title3.weight(.semibold))

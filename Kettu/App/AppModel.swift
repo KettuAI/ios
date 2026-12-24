@@ -7,7 +7,7 @@ import UIKit
 import os
 
 /// A session on one of the hosts, as the list and the navigation name it.
-struct SessionRef: Hashable, Codable {
+nonisolated struct SessionRef: Hashable, Codable {
   var hostId: String
   var sessionId: String
 }
@@ -48,6 +48,8 @@ final class AppModel {
   var section: AppSection = .home
   /// 每个 Tab 导航栈当前压入的路由序列（iPhone 按 Tab 分栈，iPad 详情列统一使用 `.sessions`）。
   var paths: [AppSection: [AppRoute]] = [:]
+  /// The Bot chat last archived or deleted from its row on Home, for a page that shows it.
+  var botChatGone: BotChatGone?
   /// 冷启动外部入口因缺少本地缓存而暂以单层打开的会话标记，待拉回归属信息后静默补入父级页。
   private var pendingExternalBackfill: PendingExternalBackfill?
 
@@ -127,6 +129,9 @@ final class AppModel {
   var usesSplitSelection = false
   /// The pairing page over the tabs, when it is open.
   var pairing: PairingStart?
+  /// Counts the computers added, as Done on the page that says so is tapped, so the page the scanner
+  /// was opened from can close too.
+  var addedComputers = 0
   /// The full-screen Remote Desktop viewer over the tabs, when it is open.
   var remoteDesktop: RemoteDesktopTarget?
   /// A pairing link another app opened Kettu with, until the welcome page or the tabs open it.
@@ -781,6 +786,7 @@ final class AppModel {
     allHosts.forEach { $0.setForeground(foreground) }
     Task { [regions = account.regions] in await regions.setForeground(foreground) }
     if foreground {
+      allHosts.forEach { $0.requestsMayDiffer() }
       startHosts()
       receiveShares()
       if account.isSignedIn { Task { await account.refresh() } }
@@ -872,6 +878,14 @@ final class AppModel {
     guard var path = paths[stack], !path.isEmpty else { return }
     path.removeLast()
     paths[stack] = path
+  }
+
+  /// Goes back from a page of a Bot's overview to the chat under the overview.
+  func goBackToBotChat() {
+    let path = paths[stack] ?? []
+    let about = path.lastIndex { if case .botAbout = $0 { true } else { false } }
+    guard let about else { return goBack() }
+    paths[stack] = Array(path.prefix(about))
   }
 
   /// Opens a page beside the list in place of the one there. Without a list it goes over the page in

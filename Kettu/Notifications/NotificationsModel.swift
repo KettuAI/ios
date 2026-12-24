@@ -381,7 +381,9 @@ final class NotificationsModel {
         states[id] = nil
       }
       keepPushHosts()
-      await app.nextChange { _ = app.hosts }
+      await app.nextChange {
+        for host in app.hosts { _ = host.clock.measured }
+      }
     }
   }
 
@@ -480,10 +482,13 @@ final class NotificationsModel {
       ? known.filter { !$0.wasRemoved }
       : known.filter { ids.contains($0.id) }
     let liveKeys = Dictionary(uniqueKeysWithValues: states.map { ($0.key, $0.value.hostKey) })
-    let hosts = PushHosts(known: filtered, liveKeys: liveKeys)
+    let clockOffsets = Dictionary(uniqueKeysWithValues: visibleHosts.map { ($0.id, $0.clock.measured) })
+      .compactMapValues(\.self)
+    let read = PushHosts(known: filtered, liveKeys: liveKeys, clockOffsets: clockOffsets)
     let file = AppGroupFile.pushHosts(in: folder)
     let work: @Sendable () -> Void = {
       let existing = file.read()
+      let hosts = read.keepingClockOffsets(of: existing)
       if preserveNonEmpty, hosts.hosts.isEmpty, let existing, !existing.hosts.isEmpty {
         return
       }
@@ -561,7 +566,7 @@ final class NotificationsModel {
           stale.append(request.identifier)
           continue
         }
-        guard host.isLive, let sessionId = notice.sessionId else { continue }
+        guard host.isLive, let sessionId = notice.sessionId, notice.typed == nil else { continue }
         let summary = host.summaries[sessionId]
         let applies =
           switch notice.kind {
@@ -641,13 +646,16 @@ final class NotificationsModel {
   }
 
   /// Removes the notification of a tag: APNs gives it the tag as its identifier, and the extension
-  /// leaves the tag in the notice too.
+  /// leaves the tag in the notice too. One that keeps what was typed stays.
   @discardableResult
   func removeDelivered(tag: String) async -> Bool {
     let center = UNUserNotificationCenter.current()
     let opener = PushOpener.shared()
     let ids = await center.deliveredNotifications().map(\.request)
-      .filter { $0.identifier == tag || Self.notice(of: $0.content, opener: opener)?.tag == tag }
+      .filter { request in
+        let notice = Self.notice(of: request.content, opener: opener)
+        return notice?.typed == nil && (request.identifier == tag || notice?.tag == tag)
+      }
       .map(\.identifier)
     center.removeDeliveredNotifications(withIdentifiers: ids)
     return !ids.isEmpty
@@ -660,7 +668,7 @@ final class NotificationsModel {
     let ids = await center.deliveredNotifications().map(\.request)
       .filter { request in
         guard let notice = Self.notice(of: request.content, opener: opener) else { return false }
-        guard notice.host == signingHostId, notice.sessionId == sessionId else { return false }
+        guard notice.host == signingHostId, notice.sessionId == sessionId, notice.typed == nil else { return false }
         return kind == nil || notice.kind == kind
       }
       .map(\.identifier)
