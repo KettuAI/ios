@@ -120,6 +120,8 @@ enum LiveActivityPicker {
     now: Date
   ) -> LocalActivityDraft? {
     let nowMs = now.timeIntervalSince1970 * 1000
+    // How long ago something was, from the host's own times.
+    let hostNowMs = host.clock.hostMs(now)
     let signingId = knownHost?.signingId ?? Relay.hostId(publicKey: Data(host.id.utf8))
     let hostName = host.displayName
     let platform = host.info.system
@@ -142,6 +144,8 @@ enum LiveActivityPicker {
           "kind": "waiting",
           "count": .int(max(hostCount, globalWaitingCount)),
         ]
+        // The body keeps its English verb, which the card takes off; an alert shows this instead.
+        var asked: String?
         if showDetails {
           fields["sessionId"] = .string(latest.id)
           fields["title"] = .string(latest.shownTitle)
@@ -155,6 +159,7 @@ enum LiveActivityPicker {
           }
 
           if let ask = asks.ask(host, latest.id) {
+            if case .permission(let tool) = ask { asked = tool.askedLine(folder: latest.folder) }
             if let line = requestLine(ask, folder: latest.folder) {
               fields["body"] = .string(line)
             }
@@ -219,7 +224,7 @@ enum LiveActivityPicker {
           : (isQuestion ? String(localized: "Agent question") : String(localized: "Needs approval"))
         let alertBody =
           showDetails
-          ? (fields["body"]?.stringValue
+          ? (asked ?? fields["body"]?.stringValue
             ?? (isQuestion
               ? String(localized: "A question is waiting for your choice")
               : String(localized: "A request is waiting for your confirmation")))
@@ -246,7 +251,7 @@ enum LiveActivityPicker {
       let errored = visible.filter { summary in
         guard summary.attention == .error, summary.lastTurn?.reason != .limit else { return false }
         let at = summary.lastTurn?.endedAt ?? summary.updatedAt
-        guard (nowMs - at) <= errorMaxAge * 1000 else { return false }
+        guard (hostNowMs - at) <= errorMaxAge * 1000 else { return false }
         let key = "error:\(host.id):\(summary.id):\(Int(at))"
         return !dismissed.isDismissed(key, now: now)
       }
@@ -315,7 +320,7 @@ enum LiveActivityPicker {
       var fields: [String: JSONValue] = [
         "kind": "running",
         "sessionId": .string(active.id),
-        "turnStartedAt": .double(started),
+        "turnStartedAt": .double(host.clock.local(started)),
         "runningCount": .int(max(running.count, globalRunningCount)),
       ]
       if showDetails {
@@ -376,7 +381,7 @@ enum LiveActivityPicker {
       return !dismissed.isDismissed(replyKey(summary, last, on: host), now: now)
     }
     if let picked = LiveActivitySessionPicker.pickByTimestamp(
-      replied.filter { (nowMs - doneAt($0)) <= endedMaxAge * 1000 },
+      replied.filter { (hostNowMs - doneAt($0)) <= endedMaxAge * 1000 },
       focusedSessionId: focusedSessionId, id: \.id, timestamp: doneAt)
     {
       return replyDraft(
@@ -390,7 +395,7 @@ enum LiveActivityPicker {
       let limitPaused = visible.filter { summary in
         guard summary.lastTurn?.reason == .limit else { return false }
         let at = summary.lastTurn?.endedAt ?? summary.updatedAt
-        guard (nowMs - at) <= limitSessionMaxAge * 1000 else { return false }
+        guard (hostNowMs - at) <= limitSessionMaxAge * 1000 else { return false }
         if let resetsAt = summary.lastTurn?.limit?.resetsAt, resetsAt <= nowMs { return false }
         let key = "limit:\(host.id):\(summary.agentId):\(Int(at))"
         return !dismissed.isDismissed(key, now: now)

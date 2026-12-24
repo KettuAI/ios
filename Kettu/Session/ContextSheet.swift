@@ -71,7 +71,7 @@ struct ContextSheet: View {
             }
             SessionMcpSection(session: session, leave: putAway)
             if cacheSnapshot.hasAnyData {
-              PromptCacheRows(snapshot: cacheSnapshot, running: view.status.isRunning)
+              PromptCacheRows(snapshot: cacheSnapshot, clock: session.host.clock, running: view.status.isRunning)
             }
             if let speed = view.speed {
               ContextSection(
@@ -83,7 +83,8 @@ struct ContextSheet: View {
             accountSection(usage)
             sessionSection(usage)
           } else if cacheSnapshot.hasAnyData {
-            PromptCacheRows(snapshot: cacheSnapshot, running: view?.status.isRunning ?? false)
+            PromptCacheRows(
+              snapshot: cacheSnapshot, clock: session.host.clock, running: view?.status.isRunning ?? false)
           }
         }
         .padding(.horizontal, 20)
@@ -627,10 +628,11 @@ private struct ContextListView: View {
 /// time saves.
 private struct PromptCacheRows: View {
   let snapshot: PromptCacheSnapshot
+  let clock: HostClock
   let running: Bool
 
   var body: some View {
-    PromptCacheClock(expiry: snapshot.expiry) { nowMs in
+    PromptCacheClock(expiry: snapshot.expiry, clock: clock) { nowMs in
       section(nowMs: nowMs)
     }
   }

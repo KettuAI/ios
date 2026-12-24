@@ -3,21 +3,22 @@ import SwiftUI
 
 /// Drives a low-overhead live clock for prompt cache countdowns: zero timers when there is no
 /// fixed expiry or once it has expired, coarse ticks above 5 minutes, and 1-second ticks during
-/// the final 5-minute countdown.
+/// the final 5-minute countdown. The content gets now on the host's clock, as the host said when the
+/// last request was.
 struct PromptCacheClock<Content: View>: View {
   let expiry: CacheExpiry?
+  let clock: HostClock
   @ViewBuilder let content: (Double) -> Content
-  @State private var nowMs = Date.now.timeIntervalSince1970 * 1000
+  @State private var now = Date.now
 
   var body: some View {
-    content(nowMs)
-      .task(id: expiry) {
-        nowMs = Date.now.timeIntervalSince1970 * 1000
+    content(clock.hostMs(now))
+      .task(id: CacheWait(expiry: expiry, offset: clock.offset)) {
+        now = .now
         guard let expiry else { return }
         while !Task.isCancelled {
-          let current = Date.now.timeIntervalSince1970 * 1000
-          nowMs = current
-          guard let waitMs = expiry.nextTickDelayMs(now: current) else { break }
+          now = .now
+          guard let waitMs = expiry.nextTickDelayMs(now: clock.hostMs(now)) else { break }
           do {
             try await Task.sleep(for: .milliseconds(Int64(waitMs.rounded(.up))))
           } catch {
@@ -26,6 +27,13 @@ struct PromptCacheClock<Content: View>: View {
         }
       }
   }
+}
+
+/// What a wait for the cache's end starts again for: another request, or another reading of the
+/// host's clock.
+struct CacheWait: Equatable {
+  let expiry: CacheExpiry?
+  let offset: Double
 }
 
 struct CacheTrayIndicator: View {

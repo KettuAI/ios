@@ -98,6 +98,7 @@ struct TaskDocumentScreen: View {
         } else {
           Text("\(agent) reported \(outcome).")
         }
+        TaskHandedFiles(round: round, host: model.host)
       }
       .font(Typography.scaled(14.5, relativeTo: .callout))
       .foregroundStyle(Palette.ink2)
@@ -115,6 +116,8 @@ struct TaskDocumentScreen: View {
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if reviewing {
         TaskReviewBar(view: view, round: round, model: model, comments: 0) { dismiss() }
+      } else {
+        TaskLeftNotes(view: view, host: model.host)
       }
     }
   }
@@ -413,11 +416,13 @@ private struct TaskReviewBar: View {
   let model: TaskPageModel
   let comments: Int
   let done: () -> Void
-  @State private var note = ""
   @State private var noting = false
   @FocusState private var focused: Bool
 
   private var agent: String { round.by.map { model.host.agentName($0.agentId) } ?? String(localized: "the agent") }
+  private var key: String { model.host.stepKey(view.id, .review(stepId: round.stepId, roundId: round.id)) }
+  private var note: String { model.host.taskDrafts[key] ?? "" }
+  private var connected: Bool { model.host.state.isConnected }
 
   var body: some View {
     let outer = RoundedRectangle(cornerRadius: 28, style: .continuous)
@@ -436,9 +441,16 @@ private struct TaskReviewBar: View {
       .foregroundStyle(Palette.ink3)
       .padding(.horizontal, 16)
       VStack(spacing: 8) {
-        if noting {
-          TaskNoteField(placeholder: String(localized: "A note for \(agent) (optional)"), text: $note)
-            .focused($focused)
+        if !connected {
+          Text("Its computer isn't connected. Your note stays here until it is.")
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+        }
+        if noting || !note.isEmpty {
+          TaskNoteField(
+            placeholder: String(localized: "A note for \(agent) (optional)"), text: model.host.stepDraft(key)
+          )
+          .focused($focused)
         }
         HStack(spacing: 8) {
           Button {
@@ -467,7 +479,7 @@ private struct TaskReviewBar: View {
           }
           .buttonStyle(ApproveButtonStyle())
         }
-        .disabled(model.busy)
+        .disabled(model.busy || !connected || model.host.taskSends.contains(key))
       }
       .padding(8)
       .kettuGlass(in: outer, fallback: .tray)
@@ -502,7 +514,7 @@ private struct TaskReviewBar: View {
   }
 
   @ViewBuilder private var addNote: some View {
-    if !noting {
+    if !noting && note.isEmpty {
       Button("Add a note") {
         noting = true
         focused = true

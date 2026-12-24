@@ -36,6 +36,8 @@ struct LiveShown {
     host = content.flatMap { content in
       AppGroup.container.flatMap { AppGroupFile.pushHosts(in: $0).read()?.host(content.host) }
     }
+    // The host sealed its own time; the app's own cards, above, have this device's already.
+    shown.facts.turnStartedAt = shown.facts.turnStartedAt.map { host?.local($0) ?? $0 }
     localPlatform = nil
     url = Self.link(shown, appId: host?.appId, isStale: isStale)
   }
@@ -145,7 +147,9 @@ struct LiveShown {
   /// The command or the file under the heading.
   var command: String? {
     guard let text = shown.text, text != heading else { return nil }
-    for lead in ["Run ", "Edit "] where text.hasPrefix(lead) { return String(text.dropFirst(lead.count)) }
+    // The heading says what is done to it, in the app's language.
+    let leads = shown.facts.ask == nil ? ["Run ", "Edit "] : ["Run ", "Edit ", "Delete ", "Move ", "Read ", "Fetch "]
+    for lead in leads where text.hasPrefix(lead) { return String(text.dropFirst(lead.count)) }
     return text
   }
 
@@ -727,15 +731,18 @@ struct IslandHow: View {
         if let at = shown.shown.facts.resetsAt, at > .now {
           if at.timeIntervalSinceNow < 3600 {
             IslandWidth { isNarrow in
-              if isNarrow {
-                Text(verbatim: "\(Int((at.timeIntervalSinceNow / 60).rounded(.up)))m").monospacedDigit().fixedSize()
-              } else {
+              if !isNarrow {
                 Text(timerInterval: Date.now...at, countsDown: true, showsHours: false).monospacedDigit()
                   .multilineTextAlignment(.trailing).frame(maxWidth: 44, alignment: .trailing)
               }
+              Text(verbatim: "\(Int((at.timeIntervalSinceNow / 60).rounded(.up)))m").monospacedDigit().fixedSize()
+              Image(icon: .timer).font(.system(size: 16, weight: .semibold))
             }
           } else {
-            Text(verbatim: LiveTime.brief(until: at)).monospacedDigit().fixedSize()
+            IslandWidth { _ in
+              Text(verbatim: LiveTime.brief(until: at)).monospacedDigit().fixedSize()
+              Image(icon: .timer).font(.system(size: 16, weight: .semibold))
+            }
           }
         } else {
           Image(icon: .timer).font(.system(size: 16, weight: .semibold))
@@ -757,13 +764,15 @@ extension LiveTime {
   }
 }
 
-/// Tells its content whether the closed island is narrow, as the upright one of iPhone Duo, which
-/// has room for about 35 points: four digits of a clock are cut off there.
+/// Draws the first of its views that the closed island has room for, widest first, so none is cut
+/// off: the upright island of iPhone Duo has about 35 points. Where iOS says that the island is
+/// narrow the content leaves out what is known to be too wide; the measuring stands for where iOS
+/// does not say so.
 struct IslandWidth<Content: View>: View {
   @ViewBuilder let content: (_ isNarrow: Bool) -> Content
 
   var body: some View {
-    if #available(iOS 27.0, *) { Reader(content: content) } else { content(false) }
+    if #available(iOS 27.0, *) { Reader(content: content) } else { Self.fitted(content(false)) }
   }
 
   @available(iOS 27.0, *)
@@ -771,7 +780,32 @@ struct IslandWidth<Content: View>: View {
     let content: (Bool) -> Content
     @Environment(\.isDynamicIslandLimitedInWidth) private var isNarrow
 
-    var body: some View { content(isNarrow) }
+    var body: some View { IslandWidth.fitted(content(isNarrow)) }
+  }
+
+  private static func fitted(_ choices: Content) -> some View {
+    IslandSlot { ViewThatFits(in: .horizontal) { choices } }
+  }
+}
+
+/// The island first asks for the least width its content can take, which would get the narrowest
+/// view and a slot of that size. Less than any slot is answered with the widest view instead; a
+/// real slot goes on to the content as it is.
+private struct IslandSlot: Layout {
+  private static let leastSlot: CGFloat = 16
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    subviews.first?.sizeThatFits(asked(proposal)) ?? .zero
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    subviews.first?.place(
+      at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: ProposedViewSize(bounds.size))
+  }
+
+  private func asked(_ proposal: ProposedViewSize) -> ProposedViewSize {
+    guard let width = proposal.width, width < Self.leastSlot else { return proposal }
+    return ProposedViewSize(width: nil, height: proposal.height)
   }
 }
 
@@ -782,12 +816,14 @@ private struct IslandClock: View {
 
   var body: some View {
     IslandWidth { isNarrow in
-      if isNarrow { IslandDots(size: 14) } else { LiveClock(since: since).foregroundStyle(inks.hot) }
+      if !isNarrow { LiveClock(since: since).foregroundStyle(inks.hot) }
+      IslandDots(size: 14)
     }
   }
 }
 
-/// A mark and a number where there is room for both, the number alone where there is not.
+/// A mark and a number where there is room for both, the mark alone where there is not, and at the
+/// least a dot.
 struct IslandCount<Mark: View>: View {
   let text: String
   private let markLast: Bool
@@ -806,15 +842,19 @@ struct IslandCount<Mark: View>: View {
   }
 
   var body: some View {
-    // The island asks for the least width first, so nothing here may give way to fit it.
     IslandWidth { isNarrow in
-      HStack(spacing: 5) {
-        if markLast { number }
-        if !isNarrow || text.count == 1 { mark }
-        if !markLast { number }
+      if !isNarrow || text.count == 1 {
+        HStack(spacing: 5) {
+          if markLast { number }
+          mark
+          if !markLast { number }
+        }
       }
-      .fixedSize()
+      mark
+      Circle().frame(width: 8, height: 8).accessibilityHidden(true)
     }
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(Text(verbatim: text))
   }
 
   private var number: some View {
@@ -1241,7 +1281,10 @@ struct FollowHow: View {
         }
       case .working:
         if let steps = state.steps, !steps.isEmpty {
-          Text(verbatim: "\(min(steps.count { $0 == .done } + 1, steps.count))/\(steps.count)")
+          IslandWidth { _ in
+            Text(verbatim: "\(min(steps.count { $0 == .done } + 1, steps.count))/\(steps.count)").fixedSize()
+            StepsRing(states: steps, size: 16)
+          }
         } else if let done = state.done, let total = state.total, total > 0 {
           IslandCount(text: "\(min(done + 1, total))/\(total)") { PlanRing(done: done, total: total) }
         } else if state.count > 1 {
