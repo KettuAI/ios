@@ -123,6 +123,27 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
     return kind != .command || !["&&", "||", ";", "|"].contains { text.contains($0) }
   }
 
+  /// Whether Allow on the line above the composer allows at once, rather than first opening all of
+  /// it: when the user can see what it allows, on the line or on the request's card. The line shows a
+  /// command by its name, and `lineFits` says that its width cuts none of that. `cardShown` is nil
+  /// when nobody can tell, which counts as not shown. A tool that takes no input has no more to show.
+  public func allowsInOneStep(lineFits: Bool, cardShown: Bool?) -> Bool {
+    guard let text else { return kind == .input || cardShown == true }
+    if cardShown == true { return true }
+    let line = name ?? preview
+    return lineFits && isWholeInLine && VisibleText.marked(text) == text
+      && line == text.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
+
+  /// Whether more than half of a card's text shows in the room its thread has for it; nil when either
+  /// has no height yet.
+  public static func isMostlyShown(top: Double, bottom: Double, roomTop: Double, roomBottom: Double) -> Bool? {
+    guard [top, bottom, roomTop, roomBottom].allSatisfy(\.isFinite), bottom > top, roomBottom > roomTop else {
+      return nil
+    }
+    return min(bottom, roomBottom) - max(top, roomTop) > (bottom - top) / 2
+  }
+
   /// Says that the computer did not send it.
   public var missingWords: String {
     switch kind {

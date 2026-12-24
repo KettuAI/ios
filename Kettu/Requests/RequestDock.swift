@@ -29,6 +29,11 @@ struct RequestDock: View {
   var own: ((OpenRequest) -> AnyView?)?
   @State private var answered = 0
   @State private var shownSubject: AskedSubject?
+  /// All of it was opened by Allow, so its answers are there too.
+  @State private var allowing = false
+  /// The room for the line, and what it takes uncut.
+  @State private var lineRoom: CGFloat = 0
+  @State private var lineWidth: CGFloat = 0
 
   var body: some View {
     Group {
@@ -56,9 +61,17 @@ struct RequestDock: View {
           DockHead(icon: icon) {
             if case .permission(let tool) = request {
               Button {
+                allowing = false
                 shownSubject = AskedSubject(tool, folder: folder)
               } label: {
                 headline.frame(maxWidth: .infinity, minHeight: 32, alignment: .leading).contentShape(Rectangle())
+                  .onGeometryChange(for: CGFloat.self, of: \.size.width) { lineRoom = $0 }
+                  .background {
+                    headline.lineLimit(1).fixedSize()
+                      .onGeometryChange(for: CGFloat.self, of: \.size.width) { lineWidth = $0 }
+                      .hidden()
+                      .accessibilityHidden(true)
+                  }
               }
               .buttonStyle(.plain)
               .accessibilityHint(Text("Shows all of it"))
@@ -77,7 +90,9 @@ struct RequestDock: View {
     }
     .disabled(!connected)
     .drawer(item: $shownSubject) { subject in
-      SubjectDrawer(subject: subject, answers: subject.isMissing ? request.answers(answerer, drafts: drafts) : []) {
+      SubjectDrawer(
+        subject: subject, answers: subject.isMissing || allowing ? request.answers(answerer, drafts: drafts) : []
+      ) {
         shownSubject = nil
         answered += 1
       }
@@ -180,11 +195,23 @@ struct RequestDock: View {
     return { shownSubject = AskedSubject(tool, folder: folder) }
   }
 
+  /// Opens all of a request in place of allowing it, when neither the line nor its card shows it.
+  private func showsFirst() -> Bool {
+    guard case .permission(let tool) = request else { return false }
+    let subject = AskedSubject(tool, folder: folder)
+    let fits = lineWidth > 0 && lineWidth <= lineRoom + 0.5
+    if subject.allowsInOneStep(lineFits: fits, cardShown: AskedSpot.isShown(tool.permission?.requestId)) {
+      return false
+    }
+    allowing = true
+    shownSubject = subject
+    return true
+  }
+
   private var actions: some View {
     RequestAnswers(
       answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime,
-      open: openMissing
-    ) { answered += 1 }
+      open: openMissing, given: { answered += 1 }, showsFirst: showsFirst)
   }
 }
 

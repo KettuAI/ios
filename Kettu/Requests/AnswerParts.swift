@@ -123,6 +123,8 @@ struct RequestAnswers: View {
   var open: (() -> Void)?
   /// Right as an answer is given.
   var given: () -> Void = {}
+  /// Shows first what an answer would allow, when that is not on screen; true when it did.
+  var showsFirst: () -> Bool = { false }
   @State private var confirming: RequestAnswer?
 
   var body: some View {
@@ -161,6 +163,7 @@ struct RequestAnswers: View {
 
   private func give(_ answer: RequestAnswer) {
     guard answer.missing == nil else { return confirming = answer }
+    if answer.allows, showsFirst() { return }
     given()
     answer.action()
   }

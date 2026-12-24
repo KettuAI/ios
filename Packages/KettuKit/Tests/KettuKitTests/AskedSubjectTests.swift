@@ -176,6 +176,43 @@ struct AskedSubjectTests {
     #expect(AskedSubject(command: "ls  -l").preview == "ls  -l")
   }
 
+  @Test func allowIsOneStepOnlyWhenWhatItAllowsShows() throws {
+    let short = AskedSubject(command: "npm test")
+    #expect(short.allowsInOneStep(lineFits: true, cardShown: false))
+    #expect(short.allowsInOneStep(lineFits: true, cardShown: nil))
+    // Large type or a narrow screen cuts it all the same.
+    #expect(!short.allowsInOneStep(lineFits: false, cardShown: false))
+    #expect(!short.allowsInOneStep(lineFits: false, cardShown: nil))
+    // The line names the first by its start alone, and cannot show the others.
+    let long = "npm " + String(repeating: "a", count: AskedSubject.lineLength)
+    for command in ["git push --force", "npm test\nnode b.mjs", long, "npm  \u{200B}test", "npm te\u{3164}st"] {
+      let subject = AskedSubject(command: command)
+      #expect(!subject.allowsInOneStep(lineFits: true, cardShown: false), "\(command.debugDescription)")
+      #expect(!subject.allowsInOneStep(lineFits: true, cardShown: nil), "\(command.debugDescription)")
+      #expect(subject.allowsInOneStep(lineFits: false, cardShown: true), "\(command.debugDescription)")
+    }
+    // A tool that takes no input has nothing more to show than its name.
+    let bare = AskedSubject(try tool(json(title: "tracker: list", kind: "other", raw: nil)))
+    #expect(bare.allowsInOneStep(lineFits: false, cardShown: nil))
+  }
+
+  @Test func aCardShowsWhenMostOfItsTextDoes() {
+    func shown(_ top: Double, _ bottom: Double, room: Double = 600) -> Bool? {
+      AskedSubject.isMostlyShown(top: top, bottom: bottom, roomTop: 100, roomBottom: room)
+    }
+    #expect(shown(200, 300) == true)
+    // Its end under the dock, then its start under the bar.
+    #expect(shown(540, 640) == true)
+    #expect(shown(550, 650) == false)
+    #expect(shown(60, 160) == true)
+    #expect(shown(40, 140) == false)
+    #expect(shown(700, 800) == false)
+    // Not laid out yet.
+    #expect(shown(200, 200) == nil)
+    #expect(shown(200, 300, room: 100) == nil)
+    #expect(shown(.nan, 300) == nil)
+  }
+
   private static let marks: [(String, String)] = [
     ("a\u{202E}b\u{202C}", "a⟨U+202E⟩b⟨U+202C⟩"),
     ("a\u{2066}b\u{2069}", "a⟨U+2066⟩b⟨U+2069⟩"),
