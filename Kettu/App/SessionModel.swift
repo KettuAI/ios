@@ -452,7 +452,8 @@ final class SessionModel {
     if origin != session?.origin { origin = session?.origin }
     if agentId != session?.agentId { agentId = session?.agentId }
     if projectPath != session?.projectPath { projectPath = session?.projectPath }
-    if status != session?.status { status = session?.status }
+    let turned = status != session?.status
+    if turned { status = session?.status }
     // Written only when it changed: the composer reads it, and would be drawn again for each piece of
     // a reply.
     var suggestion = suggestionState
@@ -472,6 +473,8 @@ final class SessionModel {
       turns.entries, active: { kind in kept.reduce(0) { $0 + $1.facts.active[kind, default: 0] } },
       subagents: { kept.flatMap(\.facts.subagents) }, waits: session?.status == .awaitingPermission)
     if runActivity != run { runActivity = run }
+    // A held message may wait for the turn to end.
+    if turned, cachedAt == nil, held.first?.switchTo != nil { sendHeld() }
   }
 
   /// Tells the views that read the entries and the rows, and works out again what they hold.
@@ -1185,11 +1188,29 @@ final class SessionModel {
     return PendingSend.fingerprint(decides)
   }
 
+  /// The agent picked in the composer, as a message sent now takes it.
+  private var stagedSwitch: SessionDraft.Held.Switch? {
+    guard let agent = switchingTo else { return nil }
+    let provider: SessionProviderArg? =
+      if let switchProvider {
+        if case .official = switchProvider, host.isOfficialDisabled(for: agent) {
+          host.defaultProviderView(for: agent).map(SessionProviderArg.provider)
+        } else {
+          switchProvider
+        }
+      } else if agent != session?.agentId {
+        host.defaultProviderView(for: agent).map(SessionProviderArg.provider)
+      } else {
+        nil
+      }
+    return .init(agentId: agent, options: switchOptions, summarize: switchSummarize, provider: provider)
+  }
+
   /// The same for a message that switches agents.
-  private var switchRunsWith: String {
+  private static func runsWith(_ target: SessionDraft.Held.Switch) -> String {
     let decides: [JSONValue] = [
-      "switch", .string(switchingTo ?? ""), .object(switchOptions.mapValues(\.json)), .bool(switchSummarize),
-      switchProvider.map { .array([$0.json]) } ?? .null,
+      "switch", .string(target.agentId), .object(target.options.mapValues(\.json)), .bool(target.summarize),
+      target.provider.map { .array([$0.json]) } ?? .null,
     ]
     return PendingSend.fingerprint(decides)
   }
@@ -1258,7 +1279,7 @@ final class SessionModel {
     let attachments: DraftAttachments.Taken
     let comments: [PassageComment]
     /// The agent picked to take over with it, and its values.
-    var switchTo: (agentId: String, options: [String: ConfigValue], summarize: Bool, provider: SessionProviderArg?)?
+    var switchTo: SessionDraft.Held.Switch?
     /// Its send: the one that got no answer before when nothing changed since, else a new one.
     var send: PendingSend
 
@@ -1303,12 +1324,7 @@ final class SessionModel {
     if !taken.draft.isEmpty {
       draft = draft.isEmpty ? taken.draft : "\(taken.draft)\n\(draft)"
     }
-    if let picked = taken.switchTo, switchingTo == nil {
-      switchingTo = picked.agentId
-      switchOptions = picked.options
-      switchSummarize = picked.summarize
-      switchProvider = picked.provider
-    }
+    if let picked = taken.switchTo, switchingTo == nil { restore(picked) }
     pendingSend = taken.send.failed(with: error)
     pendingSwitch = taken.switchTo?.agentId
     keepDraft(immediate: true)
@@ -1514,41 +1530,34 @@ final class SessionModel {
       return
     }
 
-    var taken = take(options: switchingTo == nil ? nil : switchRunsWith)
+    let holds = !host.state.isConnected || !held.isEmpty
+    let staged = stagedSwitch
+    // One written behind a message that switches goes to the same agent.
+    let target = staged ?? (holds ? held.last?.switchTo : nil)
+    var taken = take(options: target.map(Self.runsWith))
     let refs = taken.attachments.content
     let commented = taken.comments
-    if !host.state.isConnected || (!held.isEmpty && switchingTo == nil) {
+    if holds {
       // Kept on the phone while the computer is reached again (or while earlier held messages are
       // still draining), and sent as typed once it is back.
-      heldQueue.append(HeldMessage(text: text, taken: taken.attachments, comments: commented, send: taken.send))
+      heldQueue.append(
+        HeldMessage(text: text, taken: taken.attachments, comments: commented, send: taken.send, switchTo: target))
+      // The pick is saved with the message now.
+      if staged != nil { cancelSwitch() }
       keepDraft(immediate: true)
       if host.state.isConnected { sendHeld() }
       return
     }
     let message = Self.commentedMessage(commented, host.namingSessions(in: text))
     let content: [UserContent] = (message.isEmpty ? [] : [.text(message)]) + refs
-    if let agent = switchingTo, !session.isActivelyRunning, !session.isWaitingBackground {
-      let options = switchOptions
-      let summarize = switchSummarize
-      let provider: SessionProviderArg? =
-        if let switchProvider {
-          if case .official = switchProvider, host.isOfficialDisabled(for: agent) {
-            host.defaultProviderView(for: agent).map(SessionProviderArg.provider)
-          } else {
-            switchProvider
-          }
-        } else if agent != session.agentId {
-          host.defaultProviderView(for: agent).map(SessionProviderArg.provider)
-        } else {
-          nil
-        }
-      taken.switchTo = (agent, options, summarize, provider)
+    if let target = staged, !session.isActivelyRunning, !session.isWaitingBackground {
+      taken.switchTo = target
       cancelSwitch()
       let requestId = taken.send.requestId
       send(taken) {
         try await self.host.client.switchAgent(
-          self.id, agentId: agent, content: content, options: options, summarize: summarize, provider: provider,
-          requestId: requestId)
+          self.id, agentId: target.agentId, content: content, options: target.options,
+          summarize: target.summarize, provider: target.provider, requestId: requestId)
       }
       return
     }
@@ -1799,8 +1808,30 @@ final class SessionModel {
   /// Messages currently awaiting host confirmation are not dropped mid-flight.
   func removeHeld(_ message: HeldMessage) {
     guard heldQueue.remove(id: message.id) != nil else { return }
+    // Withdrawn before its switch was made, with nothing else to make it: the pick is the box's again.
+    if let target = message.switchTo, switchingTo == nil, !held.contains(where: { $0.switchTo == target }),
+      step(for: target) != .queue
+    {
+      restore(target)
+    }
     keepDraft(immediate: true)
     host.removeAttachments(message.taken.records)
+    if host.state.isConnected, cachedAt == nil { sendHeld() }
+  }
+
+  private func restore(_ picked: SessionDraft.Held.Switch) {
+    switchingTo = picked.agentId
+    switchOptions = picked.options
+    switchSummarize = picked.summarize
+    switchProvider = picked.provider
+  }
+
+  /// What a held message that switches does next, waiting while the thread is not live.
+  private func step(for target: SessionDraft.Held.Switch) -> SessionDraft.Held.Switch.Step {
+    guard cachedAt == nil, let session else { return .wait }
+    return target.step(
+      agentId: session.agentId, provider: baseProvider, config: session.config,
+      isBusy: session.isActivelyRunning || session.isWaitingBackground)
   }
 
   /// Sends what was held while the computer was away, oldest first, through the usual path. Each
@@ -1819,8 +1850,19 @@ final class SessionModel {
         let content: [UserContent] =
           (message.message.isEmpty ? [] : [.text(host.namingSessions(in: message.message))]) + message.taken.content
         // Through the queue, which sends at once when no turn runs and keeps their order.
-        let queuedId = try await self.host.client.queue(
-          self.id, content: content, comments: message.marker, requestId: message.send.requestId)
+        let queuedId: String?
+        if let target = message.switchTo {
+          switch try await self.host.client.sendHeld(
+            self.id, content: content, comments: message.marker, requestId: message.send.requestId,
+            to: target, step: self.step(for: target))
+          {
+          case .switched: return
+          case .queued(let id): queuedId = id
+          }
+        } else {
+          queuedId = try await self.host.client.queue(
+            self.id, content: content, comments: message.marker, requestId: message.send.requestId)
+        }
         if let queuedId {
           self.queueEdit.recordQueued(
             itemId: queuedId,
@@ -1846,15 +1888,27 @@ final class SessionModel {
         }
       },
       onPutBack: { [weak self] message, error in
-        self?.putBack(
-          Taken(
-            draft: message.text, attachments: message.taken, comments: message.comments, send: message.send),
-          because: error)
+        guard let self else { return }
+        // Behind a refused switch nothing may reach the agent the session still has, so all of it
+        // comes back, the latest first since each goes ahead of what the box holds.
+        let behind =
+          message.switchTo != nil && !PendingSend.mayHaveArrived(error) ? self.heldQueue.takeAll() : []
+        for later in behind.reversed() {
+          self.putBack(Self.taken(later), because: error)
+        }
+        var taken = Self.taken(message)
+        taken.switchTo = message.switchTo
+        self.putBack(taken, because: error)
       },
       persistAndFlush: { [weak self] in
         await self?.persistDraftNow()
       }
     )
+  }
+
+  /// A held message as it goes back into the box.
+  private static func taken(_ message: HeldMessage) -> Taken {
+    Taken(draft: message.text, attachments: message.taken, comments: message.comments, send: message.send)
   }
 
   /// Adds a comment on the passage in `replyQuote`; with `send`, sends it with the draft now.
@@ -2599,8 +2653,14 @@ struct HeldMessage: Identifiable {
   let send: PendingSend
   /// It was held when the app last ran.
   let restored: Bool
+  /// The agent it was written for, when that was not the session's.
+  let switchTo: SessionDraft.Held.Switch?
 
-  init(text: String, taken: DraftAttachments.Taken, comments: [PassageComment], send: PendingSend) {
+  init(
+    text: String, taken: DraftAttachments.Taken, comments: [PassageComment], send: PendingSend,
+    switchTo: SessionDraft.Held.Switch? = nil
+  ) {
+    self.switchTo = switchTo
     self.text = text
     self.taken = taken
     self.comments = comments
@@ -2623,6 +2683,7 @@ struct HeldMessage: Identifiable {
           surfaces: saved.surfaces.map(\.token), comments: comments),
         options: options)
     restored = true
+    switchTo = saved.switchTo
   }
 
   /// What the session's saved draft keeps of it.
@@ -2630,7 +2691,7 @@ struct HeldMessage: Identifiable {
     let (items, surfaces) = taken.saved
     return SessionDraft.Held(
       text: text, comments: comments.map { .init(passage: $0.passage, note: $0.note) }, items: items,
-      surfaces: surfaces, pending: send)
+      surfaces: surfaces, pending: send, switchTo: switchTo)
   }
 
   /// What goes, comments first, as `send` writes it.

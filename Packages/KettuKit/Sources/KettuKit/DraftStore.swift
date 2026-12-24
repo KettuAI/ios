@@ -50,16 +50,19 @@ public struct SessionDraft: Codable, Hashable, Sendable {
     /// Its send, so one the app closed on while it was on its way runs once. Messages held before
     /// sends had ids have none.
     public var pending: PendingSend?
+    /// The agent it was written for, when another one was picked; nil in drafts saved before.
+    public var switchTo: Switch?
 
     public init(
       text: String, comments: [Comment] = [], items: [Item] = [], surfaces: [Surface] = [],
-      pending: PendingSend? = nil
+      pending: PendingSend? = nil, switchTo: Switch? = nil
     ) {
       self.text = text
       self.comments = comments
       self.items = items
       self.surfaces = surfaces
       self.pending = pending
+      self.switchTo = switchTo
     }
   }
 
