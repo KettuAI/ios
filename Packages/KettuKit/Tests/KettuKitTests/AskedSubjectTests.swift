@@ -89,6 +89,21 @@ struct AskedSubjectTests {
     }
   }
 
+  @Test(arguments: ["\u{6C49}", "\u{304B}", "\u{D55C}", "\u{FF0C}", "\u{1112}\u{1161}\u{11AB}", "👍🏽", "🇫🇮", "☀️", "1️⃣"])
+  func aFullWidthCharacterTakesTwoColumns(_ character: String) {
+    #expect(AskedSubject(command: String(repeating: character, count: 30)).isWholeInLine)
+    #expect(!AskedSubject(command: String(repeating: character, count: 31)).isWholeInLine)
+    #expect(AskedSubject(command: String(repeating: character, count: 29) + "ab").isWholeInLine)
+    #expect(!AskedSubject(command: String(repeating: character, count: 29) + "abc").isWholeInLine)
+  }
+
+  @Test func aMarkOnACharacterTakesNoColumn() {
+    #expect(AskedSubject(command: String(repeating: "e\u{301}", count: 60)).isWholeInLine)
+    #expect(!AskedSubject(command: String(repeating: "e\u{301}", count: 61)).isWholeInLine)
+    #expect(AskedSubject.fitsLine(String(repeating: "👩‍👩‍👧", count: 30)))
+    #expect(!AskedSubject.fitsLine(String(repeating: "👩‍👩‍👧", count: 31)))
+  }
+
   @Test func aCommandThatWasNotSentIsSaidToBeMissing() throws {
     for raw in [nil, "", " \n"] as [String?] {
       let entry = json(raw: raw, description: "Runs them all")
