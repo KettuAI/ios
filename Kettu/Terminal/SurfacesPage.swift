@@ -684,7 +684,8 @@ struct SurfacesPage: View {
       // takes no typing until they unlock.
       TerminalScreen(
         session: model.session(for: info.id),
-        focus: !lock.locked && canType && info.exitCode == nil && !model.stale.contains(info.id) && !agentHolds
+        focus: !lock.locked && canType && info.exitCode == nil && !model.stale.contains(info.id) && !agentHolds,
+        locked: lock.locked
       )
       .padding(.horizontal, 12)
       .padding(.top, 10)

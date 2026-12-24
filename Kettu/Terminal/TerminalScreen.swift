@@ -9,16 +9,27 @@ struct TerminalScreen: UIViewRepresentable {
   let session: TerminalSession
   /// Takes the keyboard: the terminal accepts typing.
   var focus: Bool
+  /// Waits for Face ID, so nothing may type into it.
+  let locked: Bool
 
   func makeUIView(context: Context) -> TerminalHolder { TerminalHolder() }
 
   func updateUIView(_ holder: TerminalHolder, context: Context) {
+    session.view.isLocked = locked
     holder.show(session.view, focus: focus)
   }
 
   static func dismantleUIView(_ holder: TerminalHolder, coordinator: ()) {
     holder.show(nil, focus: false)
   }
+}
+
+/// A terminal's view. While it is locked it cannot take the keyboard, whoever asks for it, since what
+/// is typed goes to the computer's shell.
+final class LockableTerminalView: TerminalView {
+  var isLocked = false
+
+  override var canBecomeFirstResponder: Bool { !isLocked && super.canBecomeFirstResponder }
 }
 
 /// Holds the terminal above the keyboard and its key bar, whose top the keyboard layout guide
@@ -82,8 +93,12 @@ final class TerminalHolder: UIView {
       height,
     ])
     if focus {
-      // After the view is in the window, or it cannot take the keyboard.
-      DispatchQueue.main.async { _ = view.becomeFirstResponder() }
+      // After the view is in the window, or it cannot take the keyboard. By then the page may have been
+      // locked, or show another terminal.
+      DispatchQueue.main.async { [weak self, weak view] in
+        guard let self, let view, wantsKeyboard, shown === view else { return }
+        _ = view.becomeFirstResponder()
+      }
     }
   }
 

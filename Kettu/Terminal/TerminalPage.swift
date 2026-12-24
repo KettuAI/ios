@@ -209,7 +209,8 @@ struct TerminalPage: View {
           TerminalScreen(
             session: model.session(for: shown.id),
             focus: !lock.locked && canType && shown.exitCode == nil && !model.stale.contains(shown.id)
-              && shown.control?.heldByAgent != true
+              && shown.control?.heldByAgent != true,
+            locked: lock.locked
           )
           .padding(.horizontal, 14)
           .padding(.top, 8)
