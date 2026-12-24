@@ -636,10 +636,11 @@ final class NotificationsModel {
     let removedNotice = await removeDelivered(tag: push.tag)
     var clearedActivity = false
     if let host = host(signedAs: push.host) {
-      if host.isLive {
+      if app?.foreground == true, host.isLive {
         syncLiveActivitiesNow(force: true)
       } else {
-        // When offline in the background, end any active waiting Live Activity matching this withdrawal.
+        // In the background the app's own lists may still have the request, though the host counts as
+        // live. End any active waiting Live Activity matching this withdrawal.
         clearedActivity = await activities.endWaitingActivityIfWithdrawn(hostId: host.id, sessionId: sessionId)
       }
     }

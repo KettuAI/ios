@@ -223,7 +223,8 @@ extension NotificationsModel {
         _ = try await channel.setNotifications(NotificationsUpdate(muted: list))
       }
       await removeDelivered(host: notice.host, sessionId: sessionId)
-      syncLiveActivitiesNow(force: true)
+      // From the background the card is the host's: the app's own lists may have what is over.
+      if app?.foreground == true { syncLiveActivitiesNow(force: true) }
     } catch {
       Logger.notifications.error("Could not mute session from notification: \(error.localizedDescription)")
     }
