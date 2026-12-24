@@ -11230,6 +11230,16 @@
         }
       }
     },
+    "Antigravity's session file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antigravity 的会话记录"
+          }
+        }
+      }
+    },
     "API error": {
       "localizations": {
         "zh-Hans": {
@@ -23940,6 +23950,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "没能从 %2$@ 加载%1$@"
+          }
+        }
+      }
+    },
+    "OMP's session file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OMP 的会话记录"
+          }
+        }
+      }
+    },
+    "Pi's session file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pi 的会话记录"
           }
         }
       }
@@ -67986,6 +68016,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%2$@ 上的%1$@停在了冲突上，请解决冲突后继续。"
+          }
+        }
+      }
+    },
+    "the agent's session file": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体的会话记录"
           }
         }
       }

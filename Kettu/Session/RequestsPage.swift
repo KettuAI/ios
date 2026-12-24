@@ -313,7 +313,12 @@ struct RequestsPage: View {
     case "codex": String(localized: "Codex's session file")
     case "opencode": String(localized: "OpenCode's session file")
     case "cline": String(localized: "Cline's session file")
-    default: String(localized: "messages since Kettu started")
+    case "antigravity": String(localized: "Antigravity's session file")
+    case "pi": String(localized: "Pi's session file")
+    case "omp": String(localized: "OMP's session file")
+    case "acp": String(localized: "messages since Kettu started")
+    // Every source but `acp` is an agent's own record, also one a newer desktop adds.
+    default: String(localized: "the agent's session file")
     }
   }
 
