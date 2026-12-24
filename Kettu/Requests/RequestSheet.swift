@@ -29,6 +29,12 @@ struct NeedDrawer: View {
           GlassButton(.chevronRight, label: "Shows the next request") { turn(1, in: items, from: index) }
         }
       }
+      if let toast = app.toast, toast.id == store.goneNote {
+        Banner(icon: .info) { Text(verbatim: toast.message).fixedSize(horizontal: false, vertical: true) }
+          .padding(.horizontal, 20)
+          .padding(.bottom, 10)
+          .transition(.opacity)
+      }
       VStack(spacing: 0) {
         if let item {
           page(item)
