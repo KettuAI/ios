@@ -9180,6 +9180,26 @@
         }
       }
     },
+    "Kettu on that computer is too old to send it again. Update it there.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "那台电脑上的 Kettu 版本太旧，无法重新发送，请先在那边更新。"
+          }
+        }
+      }
+    },
+    "The agent returned nothing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体没有返回内容。"
+          }
+        }
+      }
+    },
     "^[%lld extension](inflect: true)": {
       "localizations": {
         "zh-Hans": {
