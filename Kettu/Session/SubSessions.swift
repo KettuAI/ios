@@ -192,6 +192,7 @@ func answerElsewhere(
     do {
       try await host.client.respondToPermission(sessionId, requestId: requestId, optionId: option.id)
     } catch let error as HostRequestError where error.answeredAlready || error.code == "not_found" {
+      host.requestsMayDiffer(sessionId)
     } catch {
       failed()
       host.actionError = host.words(for: error)

@@ -81,6 +81,8 @@ final class HostModel: Identifiable {
   /// The requests Home's parents hold, as a scalar the notifications' tidying follows without
   /// reading every summary.
   private(set) var cachedNeedsYouCount = 0
+  /// Moves on whenever the requests its sessions wait with may be others, so they are read again.
+  private(set) var requestRounds = RequestRounds()
   /// 等待权限审批的可见会话数，供会话返回键徽标读取而不订阅整个 summaries 字典。
   private(set) var cachedPermissionCount = 0
   /// 按项目维度统计的等待权限审批可见会话数（nil 表示无项目），供项目页返回键角标扣减本页计数。
@@ -245,6 +247,9 @@ final class HostModel: Identifiable {
     }
   }
 
+  /// The requests of `sessionId`, or of every session, may be others than those read before.
+  func requestsMayDiffer(_ sessionId: String? = nil) { cache.requestsMayDiffer(sessionId) }
+
   private static func publish(
     _ next: [String: BotRequest], before: [String: BotRequest], into slots: ObservedByKey<String, BotRequest>
   ) {
@@ -305,6 +310,7 @@ final class HostModel: Identifiable {
     } else if !touched.isEmpty {
       buildHomeParents(of: touched)
     }
+    if requestRounds != cache.requestRounds { requestRounds = cache.requestRounds }
     if noProject != cache.noProject { noProject = cache.noProject }
     if agents != cache.agents { agents = cache.agents }
     if agentOptions != cache.agentOptions { agentOptions = cache.agentOptions }
@@ -1946,6 +1952,7 @@ final class HostModel: Identifiable {
       if state == .connected {
         closing = nil
         nextTry = nil
+        requestsMayDiffer()
         daemonBackfillLimitHit = false
         followers.values.forEach { $0.yield(resuming ? .resumed : .connected) }
         references.connected()
