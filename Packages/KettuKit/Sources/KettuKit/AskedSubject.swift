@@ -1,0 +1,197 @@
+import Foundation
+
+/// What a permission request asks about, as the computer sent it: the command to run, the file to
+/// change, the address to open or the input of a tool. Every place that shows a request takes it
+/// from here, so the agent's own words never stand where the command belongs, a cut is always
+/// marked, and nothing else stands in for a command the computer did not send.
+public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
+  public enum Kind: String, Codable, Hashable, Sendable {
+    case command, file, address, input
+  }
+
+  /// The most characters a place with one line offers to allow, as the desktop's notifications do.
+  public static let lineLength = 60
+  /// Where a preview ends at the latest; its line cuts it sooner.
+  static let previewLength = 240
+
+  public let kind: Kind
+  /// The text as the computer sent it, several files on a line each; nil when it sent none.
+  public let text: String?
+  /// Its size, when the computer sent only that.
+  public let digest: ToolEntry.InputDigest?
+  /// The agent's own name for the call; nil when it only repeats the command.
+  public let agentTitle: String?
+  /// The agent's own words about it.
+  public let agentNote: String?
+  /// Why it is asked at all, when that says more than the agent's note.
+  public let reason: String?
+
+  public init(_ tool: ToolEntry, folder: String? = nil) {
+    let sent = Self.filled(tool.rawInput)
+    switch tool.toolKind {
+    case .execute:
+      kind = .command
+      text = sent
+    case .read, .edit, .delete, .move:
+      kind = .file
+      text = Self.files(tool, folder: folder) ?? sent
+    case .fetch:
+      kind = .address
+      text = ToolStepTarget.semanticInput(for: tool) ?? sent
+    case .search, .think:
+      kind = .input
+      text = ToolStepTarget.semanticInput(for: tool) ?? sent
+    case .switchMode, .other:
+      kind = .input
+      text = sent
+    }
+    digest = text == nil ? tool.rawInputDigest : nil
+    let title = Self.filled(tool.title)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let title, let command = text?.trimmingCharacters(in: .whitespacesAndNewlines),
+      title.contains(command.prefix(24))
+    {
+      agentTitle = nil
+    } else {
+      agentTitle = title
+    }
+    agentNote = Self.filled(tool.description)
+    let why = Self.filled(tool.permission?.reason)
+    reason = why == agentNote ? nil : why
+  }
+
+  /// A command that is no tool call, such as one over SSH.
+  public init(command: String) {
+    kind = .command
+    text = Self.filled(command)
+    digest = nil
+    agentTitle = nil
+    agentNote = nil
+    reason = nil
+  }
+
+  public var id: Self { self }
+
+  /// The computer sent nothing to show, which the app says instead of showing something else.
+  public var isMissing: Bool { text == nil }
+
+  /// One line of it, with "…" wherever something is left out. Comments and empty lines before the
+  /// first line that does something are left out first.
+  public var preview: String? {
+    guard let text else { return nil }
+    let lines = text.split(whereSeparator: \.isNewline)
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+    guard !lines.isEmpty else { return nil }
+    // An input laid out over several lines reads as one, with nothing left out.
+    if kind == .input { return Self.cut(lines.joined(separator: " ")) }
+    let index = kind == .command ? lines.firstIndex { !$0.hasPrefix("#") } ?? 0 : 0
+    let line = Self.cut(lines[index])
+    let more = index < lines.count - 1 && !line.hasSuffix(" …")
+    return (index > 0 ? "… " : "") + line + (more ? " …" : "")
+  }
+
+  /// A command by its name alone, `git push …` or `rm -rf …`, where all of it is a tap away.
+  public var name: String? {
+    guard kind == .command, let text, let preview else { return nil }
+    let shown = preview.hasPrefix("… ") ? String(preview.dropFirst(2)) : preview
+    let words = shown.split(whereSeparator: \.isWhitespace)
+    guard let first = words.first else { return nil }
+    let named = words.count > 1 && words[1].allSatisfy { $0.isLetter || $0 == "-" }
+    let name = Self.cut(named ? "\(first) \(words[1])" : String(first))
+    let whole = name == text.trimmingCharacters(in: .whitespacesAndNewlines)
+    return whole || name.hasSuffix("…") ? name : name + " …"
+  }
+
+  /// Whether one line shows all of it, so a place with no more room may offer to allow it. The rule
+  /// is the desktop's for its notifications: a command of one step, no longer than the line.
+  public var isWholeInLine: Bool {
+    guard let text = text?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { return false }
+    guard text.count <= Self.lineLength, !text.contains(where: \.isNewline) else { return false }
+    // Characters that draw nothing, or turn the direction of what follows, do not show.
+    let hidden = text.unicodeScalars.contains {
+      $0.properties.generalCategory == .control || $0.properties.generalCategory == .format
+    }
+    guard !hidden else { return false }
+    return kind != .command || !["&&", "||", ";", "|"].contains { text.contains($0) }
+  }
+
+  /// Says that the computer did not send it.
+  public var missingWords: String {
+    switch kind {
+    case .command:
+      guard let digest else {
+        return t("The computer didn't send the command")
+      }
+      let size = ByteCountFormatter.string(fromByteCount: Int64(digest.size), countStyle: .file)
+      return t("The computer sent only the size of the command, \(size)")
+    case .file: return t("The computer didn't say which file")
+    case .address: return t("The computer didn't send the address")
+    case .input: return t("The computer didn't send the input")
+    }
+  }
+
+  /// One line for a list: the preview, or that there is nothing to preview.
+  public var line: String { preview ?? missingWords }
+
+  /// What the agent says, never in the subject's place. Its title is among it when the computer
+  /// sent nothing else to tell the request by.
+  public var agentWords: [String] {
+    var words = [isMissing ? agentTitle : nil, agentNote].compactMap { $0 }
+    if words.count == 2, words[0] == words[1] { words.removeLast() }
+    return words
+  }
+
+  private static func filled(_ text: String?) -> String? {
+    guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+    return text
+  }
+
+  private static func cut(_ line: String) -> String {
+    line.count > previewLength ? line.prefix(previewLength) + " …" : line
+  }
+
+  /// The files it touches, each once, named within the project.
+  private static func files(_ tool: ToolEntry, folder: String?) -> String? {
+    var paths = tool.locations.map(\.path)
+    for case .diff(let diff) in tool.content { paths.append(diff.path) }
+    // macOS reports /tmp as /private/tmp on one side or the other.
+    func unprivate(_ path: String) -> String { path.hasPrefix("/private/") ? String(path.dropFirst(8)) : path }
+    let root = unprivate(folder ?? "")
+    var names: [String] = []
+    for path in paths where !path.isEmpty {
+      let file = unprivate(path)
+      let name = !root.isEmpty && file.hasPrefix(root + "/") ? String(file.dropFirst(root.count + 1)) : path
+      if !names.contains(name) { names.append(name) }
+    }
+    return names.isEmpty ? nil : names.joined(separator: "\n")
+  }
+}
+
+extension SwarmPendingApproval {
+  /// A member's plain permission, its own or that of a Bot's work session; nil for a question, a
+  /// plan or a form. It has an answer that approves only when the popover's line shows all of what
+  /// it would run, so a longer one is opened instead.
+  public init?(
+    entry: ThreadEntry, memberName: String, sessionId: String, requestedAt: Double, fallbackTitle: String
+  ) {
+    let tool: ToolEntry
+    switch entry {
+    case .tool(let asked): tool = asked
+    case .botWorkRequest(let work) where work.waits: tool = work.syntheticToolEntry
+    default: return nil
+    }
+    guard let permission = tool.permission, permission.plan == nil, permission.elicitation == nil,
+      permission.questions == nil, tool.question == nil
+    else { return nil }
+    func option(_ first: PermissionKind, _ second: PermissionKind) -> String? {
+      (permission.options.first { $0.kind == first } ?? permission.options.first { $0.kind == second })?.id
+    }
+    let subject = AskedSubject(tool)
+    self.init(
+      memberName: memberName, sessionId: sessionId, entryId: tool.id, requestId: permission.requestId,
+      title: tool.toolKind == .execute ? subject.line : subject.agentTitle ?? subject.preview ?? fallbackTitle,
+      requestedAt: requestedAt,
+      approveOptionId: subject.isWholeInLine ? option(.allowOnce, .allowAlways) : nil,
+      rejectOptionId: option(.rejectOnce, .rejectAlways), subject: subject)
+  }
+}

@@ -223,20 +223,126 @@ struct RiskTag: View {
   }
 }
 
-/// The command or path a request is about, as it will run.
+/// The command or path a request is about, as it will run. What is cut ends in "…", and Show all
+/// under it opens the rest in place.
 struct AskCode: View {
   let text: String
   var lines = 6
+  var size: CGFloat = 13
+  var indent: CGFloat = 26
+  @State private var open = false
+  @State private var shown: CGFloat = 0
+  @State private var whole: CGFloat = 0
+
+  /// Text this long is cut for sure, so it is not laid out whole to find out.
+  private var isLong: Bool { text.count > 4000 }
+  private var isCut: Bool { isLong || whole > shown + 1 }
 
   var body: some View {
+    VStack(alignment: .leading, spacing: 0) {
+      words.lineLimit(open ? nil : lines)
+        .textSelection(.enabled)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) { shown = $0 }
+        .background(alignment: .top) {
+          if !isLong {
+            words.fixedSize(horizontal: false, vertical: true)
+              .onGeometryChange(for: CGFloat.self, of: \.size.height) { whole = $0 }
+              .hidden()
+              .accessibilityHidden(true)
+          }
+        }
+      if isCut || open {
+        Button {
+          withAnimation(.easeOut(duration: 0.2)) { open.toggle() }
+        } label: {
+          HStack(spacing: 4) {
+            open ? Text("Show less") : Text("Show all")
+            Image(icon: .chevronDown).font(Typography.icon(12)).rotationEffect(.degrees(open ? 180 : 0))
+          }
+          .font(Typography.scaled(13, .medium, relativeTo: .footnote))
+          .foregroundStyle(Palette.ink)
+          .frame(minHeight: 36)
+          .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .padding(.leading, indent)
+    .padding(.top, 7)
+  }
+
+  private var words: some View {
     Text(verbatim: text)
-      .font(Typography.mono(13, relativeTo: .footnote))
+      .font(Typography.mono(size, relativeTo: .footnote))
       .foregroundStyle(Palette.ink2)
-      .lineLimit(lines)
-      .textSelection(.enabled)
-      .fixedSize(horizontal: false, vertical: true)
-      .padding(.leading, 26)
-      .padding(.top, 7)
+  }
+}
+
+/// What a permission asks about, or that the computer did not send it.
+struct AskSubject: View {
+  let subject: AskedSubject
+  var lines = 6
+  var indent: CGFloat = 26
+
+  var body: some View {
+    if let text = subject.text {
+      AskCode(text: text, lines: lines, indent: indent)
+    } else {
+      AskFact(icon: .alertCircle, text: Text(verbatim: subject.missingWords))
+    }
+  }
+}
+
+/// What the agent says about its request, on lines that say whose words they are.
+struct AgentWords: View {
+  let words: [String]
+
+  var body: some View {
+    ForEach(Array(words.enumerated()), id: \.offset) { _, said in
+      AskFact(icon: .message, text: Text("The agent says: \(said)"), lines: 4, quiet: true)
+    }
+  }
+}
+
+/// All of what a permission asks about, opened from a line that has no room for it.
+struct SubjectDrawer: View {
+  let subject: AskedSubject
+
+  var body: some View {
+    VStack(spacing: 0) {
+      DrawerBar(title: title)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 4) {
+          if let text = subject.text {
+            Text(verbatim: text)
+              .font(Typography.mono(14, relativeTo: .subheadline))
+              .foregroundStyle(Palette.ink)
+              .textSelection(.enabled)
+              .frame(maxWidth: .infinity, alignment: .leading)
+              .padding(13)
+              .background(Palette.askFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+          } else {
+            AskFact(icon: .alertCircle, text: Text(verbatim: subject.missingWords))
+          }
+          if let reason = subject.reason { AskFact(icon: .shield, text: Text("Why it asks: \(reason)")) }
+          AgentWords(words: subject.agentWords)
+        }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 24)
+      }
+    }
+    .drawerHeight(.half(380, tall: 620), fill: Palette.panel)
+  }
+
+  private var title: Text {
+    switch subject.kind {
+    case .command: Text("Command")
+    case .file: Text("File")
+    case .address: Text("Address")
+    case .input: Text("Input")
+    }
   }
 }
 
@@ -306,10 +412,11 @@ struct PermissionWords {
   static func of(_ tool: ToolEntry, folder: String?) -> PermissionWords {
     switch tool.toolKind {
     case .execute:
-      return command(tool.rawInput ?? tool.title)
+      return command(tool.rawInput ?? "")
     case .fetch:
-      let subject = PermissionSubject.of(tool, folder: folder)
-      if let host = URL(string: subject)?.host() { return .init(icon: .globe, title: Text("Open \(host)")) }
+      if let host = AskedSubject(tool).text.flatMap(URL.init(string:))?.host() {
+        return .init(icon: .globe, title: Text("Open \(host)"))
+      }
       return .init(icon: .globe, title: Text("Open a page"))
     case .edit: return .init(icon: .fileEdit, title: Text("Edit a file"))
     case .delete:
