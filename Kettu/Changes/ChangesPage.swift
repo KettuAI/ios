@@ -186,7 +186,7 @@ struct ChangesPage: View {
   @ViewBuilder private func repository(_ status: GitStatus) -> some View {
     BranchCard(
       status: status, pullRequest: model.pullRequest, gh: model.gh, fetching: model.moving == .fetch,
-      offline: model.offline, readAt: model.readAt, switchBranch: { switchingBranch = true },
+      offline: model.offline, readAt: model.readAt, clock: host.clock, switchBranch: { switchingBranch = true },
       fetch: { model.move(.fetch) }
     )
     .padding(.horizontal, 16)
@@ -342,6 +342,7 @@ private struct BranchCard: View {
   let fetching: Bool
   let offline: Bool
   let readAt: Date?
+  let clock: HostClock
   let switchBranch: () -> Void
   let fetch: () -> Void
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -403,7 +404,7 @@ private struct BranchCard: View {
       if offline, let readAt {
         String(localized: "read \(PickUpList.ago(readAt.timeIntervalSince1970 * 1000))")
       } else if let at = status.lastFetchedAt {
-        String(localized: "fetched \(PickUpList.ago(at))")
+        String(localized: "fetched \(PickUpList.ago(clock.local(at)))")
       } else if status.remote == nil {
         String(localized: "No remote")
       } else {

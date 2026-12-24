@@ -375,8 +375,11 @@ private struct TaskCommentCard: View {
         VStack(alignment: .leading, spacing: 4) {
           HStack(spacing: 7) {
             author(comment)
-            Text(Date(timeIntervalSince1970: comment.createdAt / 1000), format: .relative(presentation: .named))
-              .foregroundStyle(Palette.threadMuted)
+            Text(
+              Date(timeIntervalSince1970: host.clock.local(comment.createdAt) / 1000),
+              format: .relative(presentation: .named)
+            )
+            .foregroundStyle(Palette.threadMuted)
           }
           .font(Typography.scaled(13, relativeTo: .footnote))
           Text(comment.body)

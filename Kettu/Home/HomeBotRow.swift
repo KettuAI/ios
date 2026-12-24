@@ -166,7 +166,7 @@ struct HomeBotRow: View {
     case .waits: .waits
     case .runs: .runs(live: host.state.isConnected, step: nil)
     case .done: .unread
-    case .paused, .quiet: line.at.map { .time(RelativeTime.brief($0)) } ?? .none
+    case .paused, .quiet: line.at.map { .time(RelativeTime.brief(host.clock.local($0))) } ?? .none
     }
   }
 }
@@ -272,7 +272,7 @@ struct HomeBotChatRow: View {
     if summary?.working == true { return .runs(live: item.host.state.isConnected, step: nil) }
     if summary?.attention == .unread { return .unread }
     let at = summary?.updatedAt ?? chat.updatedAt
-    return at > 0 ? .time(RelativeTime.brief(at)) : .none
+    return at > 0 ? .time(RelativeTime.brief(item.host.clock.local(at))) : .none
   }
 }
 

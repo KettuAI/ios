@@ -400,7 +400,8 @@ extension SessionsSnapshot.Row {
     case .session(let summary):
       self.init(
         hostId: item.host.id, itemId: summary.id, title: titleOverride ?? item.title, agentId: summary.agentId,
-        waits: true, since: item.askedAt, hostName: hostName, platform: platform, signingHostId: signingHostId,
+        waits: true, since: item.host.clock.local(item.askedAt), hostName: hostName, platform: platform,
+        signingHostId: signingHostId,
         isBot: isBot, botName: botName)
       place(summary, on: item.host)
       if let ask = asks.ask(item.host, summary.id, entryId: item.entryId) {
@@ -410,14 +411,16 @@ extension SessionsSnapshot.Row {
       let step = task.steps.first { $0.state == .needsYou }
       self.init(
         hostId: item.host.id, itemId: task.id, isTask: true, title: task.title, steps: task.steps.map(\.state),
-        waits: true, line: step.map { String(localized: "\($0.name) is waiting for you") }, since: item.askedAt,
+        waits: true, line: step.map { String(localized: "\($0.name) is waiting for you") },
+        since: item.host.clock.local(item.askedAt),
         hostName: hostName, platform: platform)
       projectPath = task.projectPath
       projectName = item.host.projectName(task.projectPath)
       projectIsRepo = item.host.isRepository(task.projectPath)
     case .run(let need):
       self.init(
-        hostId: item.host.id, itemId: need.sessionId, title: item.title, waits: true, since: item.askedAt,
+        hostId: item.host.id, itemId: need.sessionId, title: item.title, waits: true,
+        since: item.host.clock.local(item.askedAt),
         hostName: hostName, platform: platform)
     }
   }

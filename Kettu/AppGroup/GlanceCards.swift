@@ -90,13 +90,13 @@ extension AppModel {
       since = asks.first?.since
     case .stopped:
       line = last?.error
-      since = last?.endedAt
+      since = (last?.endedAt).map(home.clock.local)
     case .working:
       line = jobs.first?.title ?? main?.activity?.displayText
       since = jobs.last?.since ?? main?.turnStartedAt.map(home.clock.local)
     case .done, .free, .paused:
       line = state == .paused ? nil : said
-      since = last?.endedAt ?? bot.lastActivityAt
+      since = (last?.endedAt ?? bot.lastActivityAt).map(home.clock.local)
     case .offline:
       line = nil
       since = if case .hostOffline(let since?) = home.state { since.timeIntervalSince1970 * 1000 } else { nil }
@@ -144,7 +144,8 @@ extension AppModel {
           + ended.prefix(ProjectCard.mostRows).compactMap { SessionsSnapshot.Row(ended: $0, on: host) },
         files: files > 0 ? files : nil,
         pullRequest: sessions.sorted { $0.updatedAt > $1.updatedAt }.lazy.compactMap(\.openPullRequest).first,
-        updatedAt: sessions.map(\.updatedAt).max() ?? project.lastOpenedAt, hostName: host.displayName,
+        updatedAt: host.clock.local(sessions.map(\.updatedAt).max() ?? project.lastOpenedAt),
+        hostName: host.displayName,
         platform: host.info.system)
     }
   }
@@ -312,10 +313,10 @@ extension SessionsSnapshot.Row {
     guard let turn = summary.lastTurn else { return nil }
     self.init(
       hostId: host.id, itemId: summary.id, title: summary.shownTitle, agentId: summary.agentId, waits: false,
-      line: turn.summary, since: turn.endedAt, hostName: host.displayName, platform: host.info.system,
+      line: turn.summary, since: host.clock.local(turn.endedAt), hostName: host.displayName, platform: host.info.system,
       isBot: summary.isBotWork ? true : nil)
     self = placed(summary, on: host)
-    endedAt = turn.endedAt
+    endedAt = host.clock.local(turn.endedAt)
     unread = summary.attention == .unread ? true : nil
     failed = summary.attention == .error || turn.reason == .failed ? true : nil
     files = turn.changedFiles

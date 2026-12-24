@@ -249,7 +249,7 @@ struct BotTasksView: View {
       BotRowTile(raised: true) { Image(icon: .reply).font(Typography.icon(17)) }
     } content: {
       waitTitle(wait.chatTitle.isEmpty ? String(localized: "Group reply") : wait.chatTitle)
-      Text("A reply waits for your OK · \(BotV2Labels.relativeTime(wait.createdAt))")
+      Text("A reply waits for your OK · \(BotV2Labels.relativeTime(host.clock.local(wait.createdAt)))")
       Button("Review") { openChat(wait.chatId) }
         .buttonStyle(.secondary(.small))
         .padding(.top, 5)
@@ -350,7 +350,9 @@ struct BotTasksView: View {
     } lines: {
       HStack(spacing: 6) {
         DotMatrix(phase: .chase, size: 11, tint: Palette.fox)
-        Text("With \(other?.name ?? handoff.toBotId) · \(BotV2Labels.relativeTime(handoff.createdAt))").lineLimit(1)
+        Text(
+          "With \(other?.name ?? handoff.toBotId) · \(BotV2Labels.relativeTime(host.clock.local(handoff.createdAt)))"
+        ).lineLimit(1)
       }
     }
     .botRow()
@@ -851,7 +853,7 @@ struct BotTaskDetailView: View {
           }
 
           Section("Progress") {
-            BotTaskProgressTimeline(request: req)
+            BotTaskProgressTimeline(request: req, clock: host.clock)
               .padding(.vertical, 4)
           }
 
@@ -1060,6 +1062,7 @@ struct BotTaskDetailView: View {
 /// 5-step Desktop Progress timeline (`Received → Worktree → Work → Self-check → Deliver`).
 private struct BotTaskProgressTimeline: View {
   let request: BotRequest
+  let clock: HostClock
 
   private enum StepState {
     case done, active, failed, pending
@@ -1135,7 +1138,7 @@ private struct BotTaskProgressTimeline: View {
     return [
       Step(
         id: "received", title: "Received",
-        detail: request.createdAt > 0 ? BotV2Labels.relativeTime(request.createdAt) : nil,
+        detail: request.createdAt > 0 ? BotV2Labels.relativeTime(clock.local(request.createdAt)) : nil,
         state: receivedState
       ),
       Step(
