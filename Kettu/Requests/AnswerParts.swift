@@ -96,6 +96,7 @@ struct AnswerLine: View {
   let title: Text
   var icon: ImageResource = .checkDouble
   let action: () -> Void
+  @Environment(\.isEnabled) private var isEnabled
 
   var body: some View {
     Button(action: action) {
@@ -110,6 +111,7 @@ struct AnswerLine: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(PressScale(scale: 0.98))
+    .opacity(isEnabled ? 1 : 0.45)
   }
 }
 
