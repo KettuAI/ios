@@ -193,7 +193,7 @@ struct RoutinePage: View {
       return String(localized: "until \(RoutineFormat.resume(until, now: now)) · \(cadence)")
     }
     guard routine.enabled, let at = routine.nextRunAt else { return cadence }
-    return "\(RoutineFormat.away(at, now: now)) · \(cadence)"
+    return "\(RoutineFormat.away(at, now: host.clock.hostTime(now))) · \(cadence)"
   }
 
   private func tally(_ runs: ArraySlice<RoutineRun>) -> String {

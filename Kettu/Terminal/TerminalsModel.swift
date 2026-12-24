@@ -108,6 +108,8 @@ final class TerminalsModel {
       // Ended at once rather than at the next keystroke; the next action opens a new port.
       tabs.restarted(ids)
       portEnded = true
+    case .answered(let mark):
+      sessions.values.forEach { $0.answered(mark) }
     case .resumed: resuming = true
     case .closing, .deviceName, .host, .features, .resync, .reach, .waiting: break
     }
@@ -314,10 +316,8 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
   private weak var model: TerminalsModel?
   private let inputs: AsyncStream<String>.Continuation
   private let sender: Task<Void, Never>
-  private var replayed = false
-  /// Counts attaches, so a replay that a later attach replaced is dropped.
-  private var attaches = 0
-  private var early: [String] = []
+  /// Joins the host's replay with the output that follows it.
+  private var output = TerminalOutput()
   private var pendingOutput = ""
   private var flushTask: Task<Void, Never>?
   private var resizeTask: Task<Void, Never>?
@@ -406,57 +406,66 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
       boldItalic: TerminalFontFallback.addingNerdFontFallback(to: boldItalicBase) as UIFont)
   }
 
-  /// Shows the output so far, then what arrived meanwhile; output written before the replay
-  /// arrives would be repeated by it, so it waits.
+  /// Shows the output so far, then what the terminal printed since the host answered. What it
+  /// printed before is in the replay already, and is not drawn again.
   func attach() async {
-    attaches += 1
-    let attach = attaches
+    let mark = output.attach()
     do {
-      let replay = try await client.attach(id)
-      guard attach == attaches else { return }
-      if !replay.isEmpty { view.feed(text: replay) }
+      let (replay, marked) = try await client.attach(id, mark: mark)
+      take(output.attached(mark, replay: replay, marked: marked))
     } catch {
-      guard attach == attaches else { return }
+      guard let step = output.failed(mark) else { return }
       // With the port gone the terminal may well be there; reading the list again tells.
       if (error as? HostRequestError)?.code == "host_restarted" {
         model?.failed(error, quietly: true)
       } else {
         model?.markStale(id)
       }
-    }
-    replayed = true
-    if !early.isEmpty {
-      let joined = early.joined()
-      early = []
-      writeNow(joined)
+      take(step)
     }
   }
 
   /// Draws the screen again from the host's replay, after a time away from the host.
   func reattach() async {
-    replayed = false
-    early = []
+    startOver()
+    await attach()
+  }
+
+  func answered(_ mark: UUID) { output.answered(mark) }
+
+  func receive(_ data: String) { take(output.data(data)) }
+
+  /// Starts the screen again from the host's replay after this device fell behind.
+  func replay(_ replay: String) { take(output.replay(replay)) }
+
+  private func take(_ step: TerminalOutput.Step) {
+    switch step {
+    case .nothing: break
+    case .draw(let data): draw(data)
+    case .replay(let replay, let since):
+      startOver()
+      // Never acknowledged: the host counts from the replay's end.
+      if !replay.isEmpty { view.feed(text: replay) }
+      if !since.isEmpty { writeNow(since) }
+    }
+  }
+
+  private func startOver() {
     pendingOutput = ""
     flushTask?.cancel()
     flushTask = nil
     unacked = 0
     view.getTerminal().resetToInitialState()
-    await attach()
   }
 
-  func receive(_ data: String) {
-    if replayed {
-      // 按 16ms 帧周期合批终端输出再一次性 feed，避免高频日志逐包解析与 CoreText 重绘卡顿。
-      pendingOutput += data
-      if flushTask == nil {
-        flushTask = Task { [weak self] in
-          try? await Task.sleep(for: .milliseconds(16))
-          guard let self else { return }
-          self.flushPending()
-        }
-      }
-    } else {
-      early.append(data)
+  private func draw(_ data: String) {
+    // 按 16ms 帧周期合批终端输出再一次性 feed，避免高频日志逐包解析与 CoreText 重绘卡顿。
+    pendingOutput += data
+    guard flushTask == nil else { return }
+    flushTask = Task { [weak self] in
+      try? await Task.sleep(for: .milliseconds(16))
+      guard let self else { return }
+      self.flushPending()
     }
   }
 
@@ -466,18 +475,6 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     let chunk = pendingOutput
     pendingOutput = ""
     writeNow(chunk)
-  }
-
-  /// Starts the screen again from the host's replay after this device fell behind; a replay is
-  /// never acknowledged. One that comes while attaching is the attach's own replay's to give.
-  func replay(_ replay: String) {
-    guard replayed else { return }
-    pendingOutput = ""
-    flushTask?.cancel()
-    flushTask = nil
-    unacked = 0
-    view.getTerminal().resetToInitialState()
-    view.feed(text: replay)
   }
 
   private func writeNow(_ data: String) {
