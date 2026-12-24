@@ -1106,9 +1106,11 @@ private struct BotTaskProgressTimeline: View {
 
     let deliveryState: StepState =
       if let d = request.delivery {
-        if d.steps.contains(where: { $0.state == .failed }) {
+        if d.isPassed {
+          .done
+        } else if d.steps.contains(where: { $0.state == .failed }) {
           .failed
-        } else if d.steps.contains(where: { $0.state == .running }) || d.awaitsChoice || d.isUnfinished {
+        } else if d.steps.contains(where: { $0.state == .running }) || d.waits {
           .active
         } else if request.status == .delivered
           && (d.choice != nil || d.empty == true || d.steps.allSatisfy { $0.state == .done })
@@ -1362,6 +1364,10 @@ struct BotDeliveryDetailBlock: View {
         Text("Worktree cleaned up.")
           .font(Typography.scaled(12.5, relativeTo: .caption))
           .foregroundStyle(Palette.ink3)
+      } else if delivery.isPassed {
+        Text("Continued in chat")
+          .font(Typography.scaled(12.5, relativeTo: .caption))
+          .foregroundStyle(Palette.ink3)
       } else if delivery.isUnfinished {
         VStack(alignment: .leading, spacing: 8) {
           Text("Turn ended with delivery steps left unfinished.")
@@ -1392,7 +1398,7 @@ struct BotDeliveryDetailBlock: View {
         Button("Hold before merging") { onAction(.hold) }
           .buttonStyle(.secondary(.regular, fill: true))
           .disabled(busy || disabled)
-      } else if delivery.held == true {
+      } else if delivery.isHeld {
         HStack(spacing: 8) {
           Text("Held before merging")
             .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
