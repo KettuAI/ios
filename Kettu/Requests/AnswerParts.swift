@@ -575,6 +575,16 @@ struct PermissionWords {
 }
 
 extension PendingPermission.Option {
+  /// What choosing this does, as the host names it. The names every agent uses are in English there.
+  func words() -> Text {
+    switch name {
+    case "Always reject", "Always deny": Text("Always deny")
+    case "Allow once": Text("Allow once")
+    case "Reject", "Deny": Text("Deny")
+    default: Text(verbatim: name)
+    }
+  }
+
   /// What choosing this always allows, named as the host names it, with commands in mono.
   func alwaysWords() -> Text {
     if id == kettuAllowBotMcpOptionId { return Text("Always allow for this Bot") }

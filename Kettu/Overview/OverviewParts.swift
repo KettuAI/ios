@@ -72,7 +72,7 @@ enum InboxCopy {
     case .memory:
       return (String(localized: "Memory"), .wait)
     case .control:
-      return (String(localized: "Control"), .wait)
+      return (String(localized: LocalizedStringResource("Remote control: Control", defaultValue: "Control")), .wait)
     case .hostRequest(let e):
       switch e.subject {
       case .site: return (String(localized: "Browser"), .wait)

@@ -13244,6 +13244,16 @@
         }
       }
     },
+    "Always deny": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "始终拒绝"
+          }
+        }
+      }
+    },
     "Always denied": {
       "localizations": {
         "zh-Hans": {
@@ -84056,6 +84066,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的浏览器 %@"
+          }
+        }
+      }
+    },
+    "Remote control: Control": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制"
           }
         }
       }
