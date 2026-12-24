@@ -330,6 +330,7 @@ struct TaskNeedBody: View {
       busy = true
       failure = nil
       defer { busy = false }
+      app.requests.asks.answeredTask(task.id)
       do {
         try await call(host.client)
         answered += 1

@@ -19,6 +19,8 @@ struct RequestDock: View {
   var page: (index: Int, count: Int)?
   /// Moves to the request before or after.
   var turnPage: ((Int) -> Void)?
+  /// Right as the request is answered here.
+  var onAnswered: (() -> Void)?
   /// Swaps the dock for the composer, so the answer is a message instead.
   var replyInstead: (() -> Void)?
   /// A saved copy shown offline can't answer; the request may be gone by now.
@@ -83,6 +85,7 @@ struct RequestDock: View {
       }
     }
     .sensoryFeedback(.success, trigger: answered)
+    .onChange(of: answered) { onAnswered?() }
     .gesture(swipe, including: (page?.count ?? 0) > 1 ? .all : .subviews)
     .accessibilityElement(children: .contain)
     .accessibilityLabel(Text("Request"))
