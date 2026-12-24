@@ -1030,12 +1030,23 @@ private func revealFocusedInput() {
   var ancestor = input.superview
   while let current = ancestor {
     if let scrollView = current as? UIScrollView, !(scrollView is UITextView), scrollView.isScrollEnabled {
-      let frame = input.convert(input.bounds, to: scrollView)
-      scrollView.scrollRectToVisible(frame.insetBy(dx: 0, dy: -12), animated: true)
+      let target = caretRect(of: input, in: scrollView) ?? input.convert(input.bounds, to: scrollView)
+      scrollView.scrollRectToVisible(target.insetBy(dx: 0, dy: -12), animated: true)
       return
     }
     ancestor = current.superview
   }
+}
+
+/// Where the typing happens, in `view`'s coordinates: the end of the selection, since a field that
+/// grew taller than the room above the keyboard cannot all be shown. Nil when the input has no
+/// usable caret.
+private func caretRect(of input: UIView, in view: UIView) -> CGRect? {
+  guard let text = input as? UITextInput, let end = text.selectedTextRange?.end else { return nil }
+  let caret = text.caretRect(for: end)
+  let usable = !caret.isInfinite && caret.minX.isFinite && caret.minY.isFinite && caret.height.isFinite
+  guard usable, caret.height > 0 else { return nil }
+  return (text.textInputView ?? input).convert(caret, to: view)
 }
 
 private enum FirstResponderProbe {
