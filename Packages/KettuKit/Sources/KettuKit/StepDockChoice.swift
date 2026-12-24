@@ -1,5 +1,5 @@
 /// What the person did with the dock of a step that waits, over a step session's composer. A dock
-/// they opened or turned themselves answers at once; one that came up or moved on by itself is held
+/// they turned themselves answers at once; one that has just come up, or moved on by itself, is held
 /// back by `AnswerPause`, which is told what they chose.
 public struct StepDockChoice: Equatable, Sendable {
   /// Nil until the person folds or opens it.
@@ -22,10 +22,7 @@ public struct StepDockChoice: Equatable, Sendable {
   }
 
   /// Opened from the pill.
-  public mutating func open(_ key: String?) {
-    folded = false
-    chosen = key
-  }
+  public mutating func open() { folded = false }
 
   public mutating func fold() { folded = true }
 

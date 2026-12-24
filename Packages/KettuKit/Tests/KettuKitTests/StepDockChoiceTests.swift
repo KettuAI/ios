@@ -33,18 +33,22 @@ struct StepDockChoiceTests {
     #expect(!page.held)
   }
 
-  @Test func openingItFromThePillDoesNotWait() {
+  @Test func openingItFromThePillWaits() {
+    // The dock comes up where the pill was, under the second tap.
     var page = Page()
     page.choice.fold()
     page.shows(nil)
-    page.choice.open("review")
+    page.choice.open()
     page.shows("review")
+    #expect(page.held)
+    page.waited()
     #expect(!page.held)
   }
 
   @Test func turningDoesNotWaitButMovingOnDoes() {
     var page = Page()
     page.shows("a")
+    page.waited()
     page.choice.turn(to: "b")
     page.shows("b")
     #expect(!page.held)
@@ -58,8 +62,8 @@ struct StepDockChoiceTests {
 
   @Test func comingBackAfterItWentWaits() {
     var page = Page()
-    page.choice.open("review")
     page.shows("review")
+    page.waited()
     page.shows(nil)
     page.shows("review")
     #expect(page.held)
@@ -79,7 +83,7 @@ struct StepDockChoiceTests {
     var choice = StepDockChoice()
     #expect(choice.isFolded(replying: true))
     #expect(!choice.isFolded(replying: false))
-    choice.open(nil)
+    choice.open()
     #expect(!choice.isFolded(replying: true))
     choice.fold()
     #expect(choice.isFolded(replying: false))

@@ -116,6 +116,7 @@ struct TaskDocumentScreen: View {
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if reviewing {
         TaskReviewBar(view: view, round: round, model: model, comments: 0) { dismiss() }
+          .holdsAnswers(round.id, answeredHere: { _ in false }, says: { nil })
       } else {
         TaskLeftNotes(view: view, host: model.host)
       }
@@ -185,6 +186,7 @@ struct TaskDocumentScreen: View {
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if reviewing {
         TaskReviewBar(view: view, round: round, model: model, comments: threads.count) { dismiss() }
+          .holdsAnswers(round.id, answeredHere: { _ in false }, says: { nil })
       }
     }
     .drawer(isPresented: $showingComments) {

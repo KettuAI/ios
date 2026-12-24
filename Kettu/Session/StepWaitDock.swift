@@ -20,7 +20,7 @@ struct StepWaitDock<Composer: View>: View {
           composer
         } else if session.stepDock.isFolded(replying: session.replyingInstead) {
           TaskWaitPill(title: TaskDockWords.title(needs[0], view: view, host: session.host)) {
-            withAnimation(.snappy(duration: 0.3)) { session.stepDock.open(waits.shownKey) }
+            withAnimation(.snappy(duration: 0.3)) { session.stepDock.open() }
           }
           composer
         } else {

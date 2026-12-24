@@ -191,6 +191,13 @@ extension NeedItem {
     return needs.last { if case .asking = $0 { false } else { true } } ?? needs.last
   }
 
+  /// What its card can answer now: a request by its own id, once it is read, and a task's step by the
+  /// step and round after a tab.
+  func answersId(_ view: TaskView?) -> String {
+    guard case .task = kind else { return id }
+    return "\(id)\t\(taskNeed(view).map(TaskDockWords.key) ?? "")"
+  }
+
   /// The mark of what it asks, in front of `line`.
   func icon(_ asks: PendingAsks) -> ImageResource {
     if case .task = kind { return .review }
