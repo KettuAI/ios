@@ -60,6 +60,9 @@ public struct PushNotice: Codable, Hashable, Sendable {
   public var limitLevel: String?
   /// The Bot whose chat or job it is, as `BotCard.key` names it.
   public var botKey: String?
+  /// What was typed as an answer that wasn't used, on the notification that says so. Only the person
+  /// takes that one away: the text is nowhere else.
+  public var typed: String?
 
   public init(
     host: String, hostName: String, tag: String, kind: Kind, sessionId: String? = nil, agentId: String? = nil,
@@ -180,6 +183,22 @@ public struct PushNotice: Codable, Hashable, Sendable {
     guard !trimmed.isEmpty else { return nil }
     return QuestionAnswer(question: 0, choices: [], text: trimmed)
   }
+
+  /// The notice of the notification that says an answer wasn't used: it opens the same session and
+  /// offers no answers itself. `typed` is what was written, kept until it is opened.
+  public func unanswered(typed: String? = nil) -> PushNotice {
+    var notice = self
+    notice.allow = nil
+    notice.deny = nil
+    notice.quickOptionIds = nil
+    notice.allowsTextReply = nil
+    notice.typed = typed
+    return notice
+  }
+
+  /// The identifier of the notification that says an answer wasn't used. One that keeps typed text
+  /// has its own, so nothing the computer sends for the request replaces or withdraws it.
+  public var unansweredId: String { typed == nil ? tag : "typed:\(tag):\(requestId ?? "")" }
 
   /// 解析通知动作标识符中的单选提问选项 ID（如 "question.1" → quickOptionIds[1]）。
   public func questionOptionId(for actionIdentifier: String) -> String? {
