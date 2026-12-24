@@ -18,5 +18,11 @@ import Testing
     #expect(!reading(offset: 3290, content: 4060).movedUp(since: atEnd))
     #expect(!reading(offset: 3290, container: 740).movedUp(since: atEnd))
     #expect(!atEnd.movedUp(since: reading(offset: 3270)))
+    // The keyboard went away, or a row folded: the thread is past its end and comes back to it, or
+    // stops short of it when a request comes in at the bottom.
+    let past = reading(offset: 3590)
+    #expect(past.toEnd < 0)
+    #expect(!atEnd.movedUp(since: past))
+    #expect(!reading(offset: 3250).movedUp(since: past))
   }
 }
