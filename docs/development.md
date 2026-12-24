@@ -146,7 +146,7 @@ The TestFlight workflow (`.github/workflows/testflight.yml`, run by hand) does a
 
 When a run fails after the upload, do not run it again as it was, since App Store Connect takes a build number once. Run it with `distribute_only` on, that build's number in `build`, its version in `version` when the project has moved on, and the corrected notes. It builds, uploads and tags nothing. When the failed run did not push the tag `v<version>+<build>`, push it by hand, on the commit that run built.
 
-Test both scripts, without App Store Connect or a key, with:
+The scripts need Node.js 24.2 or later. Test both, without App Store Connect or a key, with:
 
 ```sh
 node --test tools/testflight.test.mjs

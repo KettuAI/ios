@@ -9220,6 +9220,16 @@
         }
       }
     },
+    "A command you run or put in the terminal from a reply opens here. You can also open a terminal yourself.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在回复里运行或放进终端的命令会在这里打开。你也可以自己新建一个终端。"
+          }
+        }
+      }
+    },
     "A DeepSeek API key, in place of a sign-in.": {
       "localizations": {
         "zh-Hans": {

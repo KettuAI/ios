@@ -161,7 +161,13 @@ final class SessionModel {
   /// The request the dock shows, by its id; the oldest waiting when nil or answered.
   var dockPage: String?
   /// The dock gave way to the composer for a reply, until the requests change.
-  var replyingInstead = false
+  var replyingInstead = false {
+    didSet { if replyingInstead { dockChosen = nil } }
+  }
+  /// The request the user turned the dock to, or came back to from the composer.
+  private(set) var dockChosen: String?
+  /// The composer has the keyboard.
+  var composing = false
   /// Asks the composer to take the keyboard, with the caret at the end; it clears it once done.
   var focusComposer = false
   /// Session info's sheet, opened from the tray's place/status items or the title menu.
@@ -234,6 +240,19 @@ final class SessionModel {
     guard open.count > 1 else { return }
     let at = open.firstIndex { $0.id == dockRequest?.id } ?? 0
     dockPage = open[((at + by) % open.count + open.count) % open.count].id
+    dockChosen = dockPage
+  }
+
+  /// The dock shows `id` now. Moved on by itself, it no longer shows what the user chose, even when
+  /// that one comes back.
+  func dockShows(_ id: String?) {
+    if id != dockChosen { dockChosen = nil }
+  }
+
+  /// Takes the user back from the composer to the request that waits.
+  func returnToDock() {
+    replyingInstead = false
+    dockChosen = dockRequest?.id
   }
 
   /// The requests of the dock answered on this device a moment ago.
