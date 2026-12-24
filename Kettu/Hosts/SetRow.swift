@@ -323,6 +323,22 @@ struct SetSwitch: View {
   }
 
   var body: some View {
+    if case .none = lead {
+      toggle
+    } else {
+      // With a lead the words are a `Label`, which the switch then reads twice: say them once. The
+      // style is set again, as the form's would draw the words beside the switch it stands for.
+      toggle.accessibilityRepresentation {
+        Toggle(isOn: $on) {
+          title
+          if let note { note }
+        }
+        .toggleStyle(.switch)
+      }
+    }
+  }
+
+  private var toggle: some View {
     Toggle(isOn: $on) {
       SetLabel(title: title, note: note, lead: lead, noteTone: noteTone, noteLines: nil)
     }
