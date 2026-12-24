@@ -57,8 +57,8 @@ struct RequestCard: View {
       VStack(spacing: 14) {
         RequestAsk(request: request, host: answerer.host, computer: computer, folder: folder, drafts: drafts)
         RequestAnswers(
-          answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime
-        ) { answered += 1 }
+          answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime,
+          given: { answered += 1 }, open: request.isMissing ? open : nil)
       }
     }
   }
@@ -89,6 +89,12 @@ extension OpenRequest {
     }
   }
 
+  /// The computer did not send what it asks for, so it is allowed only on its own card.
+  var isMissing: Bool {
+    if case .permission(let tool) = self { return AskedSubject(tool).isMissing }
+    return false
+  }
+
   /// A permission that offers nothing wider than this one time, because of what it destroys.
   var asksEveryTime: Bool {
     if case .permission(let tool) = self { return tool.effectivePermissionRisk == .destructive }
@@ -108,21 +114,29 @@ struct RequestAsk: View {
 
   private struct WholeDiff: Identifiable {
     let id: String
-    let path: String
-    let edits: [FileChange.Edit]
+    let title: Text
+    let files: [ToolEntry.FileDiff]
   }
 
   var body: some View {
     AskCard(icon: icon, title: title, risk: request.risk) { content }
       .drawer(item: $wholeDiff) { diff in
         VStack(spacing: 0) {
-          DrawerBar(title: Text(verbatim: FilePath.name(diff.path)))
+          DrawerBar(title: diff.title)
           ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-              ForEach(Array(diff.edits.enumerated()), id: \.offset) { _, edit in
-                CompactDiff(
-                  oldText: edit.oldText, newText: edit.newText, oldStart: edit.oldStart, newStart: edit.newStart,
-                  inset: 12)
+              ForEach(diff.files) { file in
+                if diff.files.count > 1 {
+                  Text(verbatim: VisibleText.marked(file.name))
+                    .font(Typography.mono(13, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 16)
+                    .padding(.top, 6)
+                    .accessibilityAddTraits(.isHeader)
+                }
+                ForEach(Array(file.segments.enumerated()), id: \.offset) { _, segment in
+                  CompactDiff(segments: [segment], inset: 12)
+                }
               }
             }
             .padding(.vertical, 8)
@@ -285,12 +299,16 @@ struct RequestAsk: View {
 
   @ViewBuilder private func permission(_ tool: ToolEntry) -> some View {
     let words = PermissionWords.of(tool, folder: folder)
+    let subject = AskedSubject(tool, folder: folder)
     let risk = request.risk
     if let diff = tool.firstDiff {
-      let path = PermissionSubject.of(tool, folder: folder)
+      let path = VisibleText.marked(subject.line)
       let counts = tool.diffCounts
       Button {
-        wholeDiff = WholeDiff(id: tool.id, path: path, edits: tool.edits)
+        let files = tool.fileDiffs(folder: folder)
+        wholeDiff = WholeDiff(
+          id: tool.id,
+          title: files.count > 1 ? Text("\(files.count) files") : Text(verbatim: FilePath.name(path)), files: files)
       } label: {
         VStack(alignment: .leading, spacing: 8) {
           HStack(spacing: 7) {
@@ -314,19 +332,20 @@ struct RequestAsk: View {
       .buttonStyle(.plain)
       .accessibilityLabel(Text(verbatim: path))
       .accessibilityHint(Text("Show full diff"))
+      .background(AskedSpot(requestId: tool.permission?.requestId))
     } else {
-      AskCode(text: PermissionSubject.of(tool, folder: folder))
+      AskSubject(subject: subject).background(AskedSpot(requestId: tool.permission?.requestId))
     }
     if risk != .safe, let truth = words.truth { AskFact(icon: truth.icon, text: truth.text) }
-    if let why = tool.permission?.reason, !why.isEmpty, why != tool.description {
-      AskFact(icon: risk == .safe ? .shield : .alert, text: Text(verbatim: why), lines: 4)
+    if let why = subject.reason {
+      AskFact(icon: risk == .safe ? .shield : .alert, text: Text("Why it asks: \(why)"), lines: 4)
     }
-    reason(tool.description ?? "")
+    AgentWords(words: subject.agentWords)
   }
 
   /// The agent's own reason, never in the color of the risk.
   @ViewBuilder private func reason(_ text: String) -> some View {
-    if !text.isEmpty { AskFact(icon: .message, text: Text(verbatim: text), lines: 4, quiet: true) }
+    if !text.isEmpty { AgentWords(words: [text]) }
   }
 
   @ViewBuilder private func botTarget(_ e: BotTargetAccessEntry) -> some View {
@@ -366,7 +385,7 @@ struct RequestAsk: View {
       icon: e.canaryFailed ? .alert : .checkCircle,
       text: Text("exit \(code) · \(time) ms · \(e.remainingAfterCanary) remaining"))
     let output = canary?.error.flatMap { $0.isEmpty ? nil : $0 } ?? SshSessionCopy.nodeOutputPreview(canary)
-    if !output.isEmpty { AskCode(text: output, lines: 4) }
+    if !output.isEmpty { AskCode(text: output, marks: false, lines: 4) }
   }
 
   @ViewBuilder private func routine(_ e: RoutineChangeEntry) -> some View {
@@ -736,15 +755,5 @@ extension ToolEntry {
       if case .diff(let diff) = item { return diff }
     }
     return nil
-  }
-
-  /// Every change the call would make, for the whole diff.
-  var edits: [FileChange.Edit] {
-    content.flatMap { content -> [FileChange.Edit] in
-      guard case .diff(let diff) = content else { return [] }
-      return diff.segments.map {
-        FileChange.Edit(oldText: $0.oldText, newText: $0.newText, oldStart: $0.oldStart, newStart: $0.newStart)
-      }
-    }
   }
 }

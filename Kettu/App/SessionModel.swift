@@ -44,7 +44,7 @@ final class SessionModel {
   /// The thread's requests waiting for the user, oldest first, without the workflow cards.
   private(set) var requests: [OpenRequest] = []
   /// The thread's latest plan.
-  private(set) var latestPlan: PlanEntry?
+  private(set) var latestPlan: TurnPlan?
   /// The messages of the user's in the thread, of any kind.
   private(set) var userMessages = 0
   /// The thread has a message the composer's history can bring back.
@@ -57,6 +57,14 @@ final class SessionModel {
   private(set) var lastTurnUserId: String?
   /// ID of the latest `turn_end` entry in the thread.
   private(set) var lastTurnEndId: String?
+  /// The entry the latest turn's rows begin at.
+  private(set) var latestTurnStartId: String?
+  /// Turn ends a message steered in after them, which leaves no empty reply to speak of. Each is
+  /// found from the turn before the one that message starts.
+  private(set) var overtakenEndIds: Set<String> = []
+  /// The empty replies whose Retry is on its way, by their turn end, and why one did not go.
+  private(set) var retryingReplies: Set<String> = []
+  private(set) var retryFailures: [String: String] = [:]
   /// What the running turn does, as its status line says it.
   private(set) var runActivity = RunActivity()
   /// What the thread's rows read of the session, kept apart from the thread so that a streaming
@@ -161,7 +169,13 @@ final class SessionModel {
   /// The request the dock shows, by its id; the oldest waiting when nil or answered.
   var dockPage: String?
   /// The dock gave way to the composer for a reply, until the requests change.
-  var replyingInstead = false
+  var replyingInstead = false {
+    didSet { if replyingInstead { dockChosen = nil } }
+  }
+  /// The request the user turned the dock to, or came back to from the composer.
+  private(set) var dockChosen: String?
+  /// The composer has the keyboard.
+  var composing = false
   /// Asks the composer to take the keyboard, with the caret at the end; it clears it once done.
   var focusComposer = false
   /// Session info's sheet, opened from the tray's place/status items or the title menu.
@@ -234,7 +248,27 @@ final class SessionModel {
     guard open.count > 1 else { return }
     let at = open.firstIndex { $0.id == dockRequest?.id } ?? 0
     dockPage = open[((at + by) % open.count + open.count) % open.count].id
+    dockChosen = dockPage
   }
+
+  /// The dock shows `id` now. Moved on by itself, it no longer shows what the user chose, even when
+  /// that one comes back.
+  func dockShows(_ id: String?) {
+    if id != dockChosen { dockChosen = nil }
+  }
+
+  /// Takes the user back from the composer to the request that waits.
+  func returnToDock() {
+    replyingInstead = false
+    dockChosen = dockRequest?.id
+  }
+
+  /// The requests of the dock answered on this device a moment ago.
+  @ObservationIgnored private var ownAnswers = OwnAnswers()
+
+  func answeredInDock(_ id: String) { ownAnswers.note(id, at: Date.now.timeIntervalSinceReferenceDate) }
+
+  func answeredHere(_ id: String) -> Bool { ownAnswers.has(id, at: Date.now.timeIntervalSinceReferenceDate) }
 
   /// Sends the answers to this session's requests; failures show on the session's page.
   var answerer: RequestAnswerer {
@@ -464,7 +498,7 @@ final class SessionModel {
         botWorkDirectRestricted = false
       }
     }
-    let plan = facts.last { $0.plan != nil }?.plan
+    let plan = TurnPlan(entries)
     if latestPlan != plan { latestPlan = plan }
     let users = facts.reduce(0) { $0 + $1.users }
     if userMessages != users { userMessages = users }
@@ -478,6 +512,15 @@ final class SessionModel {
     if lastTurnUserId != lastUser { lastTurnUserId = lastUser }
     let lastEnd = Rewind.lastTurnEndId(in: entries)
     if lastTurnEndId != lastEnd { lastTurnEndId = lastEnd }
+    let latestStart = turns.turns.last.map { entries[$0.entries.lowerBound].id }
+    if latestTurnStartId != latestStart { latestTurnStartId = latestStart }
+    var overtaken: Set<String> = []
+    for (before, turn) in zip(turns.turns, turns.turns.dropFirst()) {
+      guard case .user(let user) = entries[turn.entries.lowerBound], user.steered == true else { continue }
+      let end = entries[before.entries].last { if case .turnEnd = $0 { true } else { false } }
+      if let end { overtaken.insert(end.id) }
+    }
+    if overtakenEndIds != overtaken { overtakenEndIds = overtaken }
     // 当会话中出现已授予的 SSH 访问租约时，按需触发一次租约快照拉取以精确显示「撤销」按钮。
     if host.state.isConnected,
       entries.contains(where: {
@@ -2172,6 +2215,34 @@ final class SessionModel {
 
   func retry() { run { try await self.host.client.retry(self.id) } }
 
+  /// Sends the latest turn's message again after an empty reply. Only the user's press does this,
+  /// since a turn of long thinking costs much of a plan.
+  func retryEmptyReply(_ endId: String) {
+    guard retryingReplies.insert(endId).inserted else { return }
+    retryFailures[endId] = nil
+    let client = host.client
+    let language = AccountModel.language
+    Task { [self] in
+      do {
+        try await SendOnce.shared(
+          from: "empty-reply", on: host.id, to: id, sent: endId, client: client,
+          arrived: { [weak self] in self?.retryFailures[endId] = nil },
+          send: { try await client.retryEmpty(self.id, entryId: endId, language: language, requestId: $0) })
+        // Held: the button goes once the turn that starts reaches the thread.
+      } catch {
+        retryingReplies.remove(endId)
+        if (error as? HostRequestError)?.code == "unknown_method" {
+          retryFailures[endId] = String(
+            localized: "Kettu on that computer is too old to send it again. Update it there.")
+        } else if PendingSend.mayHaveArrived(error) {
+          retryFailures[endId] = host.unsureSentWords
+        } else {
+          retryFailures[endId] = host.words(for: error)
+        }
+      }
+    }
+  }
+
   /// Picks up a turn the agent's exit cut short: "Continue" through the queue, as the desktop's
   /// Resume sends it, which starts the agent again.
   func resume() {
@@ -2468,8 +2539,6 @@ extension Logger {
 struct TurnFacts {
   /// Its requests still waiting, oldest first.
   var requests: [OpenRequest] = []
-  /// Its latest plan.
-  var plan: PlanEntry?
   /// Its messages of the user's, of any kind, and whether one can come back in the composer.
   var users = 0
   var sent = false
@@ -2482,7 +2551,6 @@ struct TurnFacts {
     for entry in entries {
       if let request = OpenRequest(entry) { requests.append(request) }
       switch entry {
-      case .plan(let plan): self.plan = plan
       case .user(let user):
         users += 1
         if !sent { sent = InputHistory.text(of: user) != nil }

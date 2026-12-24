@@ -15,6 +15,8 @@ final class RequestStore {
   let routines = RoutinesStore()
   /// The drawer that answers them is open.
   var sheet = false
+  /// The toast that says a request answered here was gone, which the drawer over it shows too.
+  var goneNote: UUID?
   @ObservationIgnored private let shown = Derived<[NeedItem]>()
   @ObservationIgnored private let digests = Derived<Digest>()
 
@@ -117,11 +119,14 @@ final class RequestStore {
 }
 
 extension AppModel {
-  /// A tab's root is in front, with no page pushed over it, where the request bar shows.
-  var tabRootInFront: Bool {
-    if regular { return selection == nil && (paths[.home]?.isEmpty ?? true) }
-    return paths[.home]?.isEmpty ?? true
+  /// A tab's root is on screen, where the request bar shows: with no page pushed over it on a
+  /// compact width, and in the list on a regular one, whatever is open beside it.
+  var tabRootShows: Bool {
+    regular ? splitShowsTabRoot : paths[.home]?.isEmpty ?? true
   }
+
+  /// No page is open, over the tabs or beside the list.
+  var nothingOpen: Bool { selection == nil && (paths[.home]?.isEmpty ?? true) }
 
   /// Inbox list or detail page is currently in front, so waiting requests stay refreshed.
   var isOverviewInFront: Bool {
@@ -140,8 +145,21 @@ extension AppModel {
   }
 }
 
+/// Where the waiting requests show now.
+private struct RequestPlaces: Equatable {
+  var root: Bool
+  var overview: Bool
+  var drawer: Bool
+
+  /// Whether one came up that did not show before.
+  func addsTo(_ old: Self) -> Bool {
+    (root && !old.root) || (overview && !old.overview) || (drawer && !old.drawer)
+  }
+}
+
 /// Reads the waiting requests while the bar, Overview, or request sheet is on screen, and lets
 /// them be while a session or another page is in front, so they do not hold up what was opened.
+/// They are read again as one of these comes up and as the app comes back to the front.
 /// Routines are followed while Kettu is in front, since their runs start waiting on their own.
 struct RequestReads: ViewModifier {
   @Environment(AppModel.self) private var app
@@ -150,11 +168,15 @@ struct RequestReads: ViewModifier {
   func body(content: Content) -> some View {
     let store = app.requests
     let active = phase == .active
-    let reading = active && (app.tabRootInFront || app.isOverviewInFront || store.sheet)
+    let reading = active && (app.tabRootShows || app.isOverviewInFront || store.sheet)
     let sources = reading ? store.sources(in: app) : []
     let tasks = reading ? store.tasks(on: app.hosts) : []
+    let shows = RequestPlaces(root: app.tabRootShows, overview: app.isOverviewInFront, drawer: store.sheet)
     let connected = active ? app.hosts.filter { $0.state.isConnected } : []
     content
+      .onChange(of: shows) { old, now in
+        if now.addsTo(old) { store.asks.cameUp() }
+      }
       .task(id: reading ? store.asks.key(sources) : nil) {
         if reading { await store.asks.refresh(sources) }
       }
