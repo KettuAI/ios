@@ -49,4 +49,50 @@ struct AnswerPauseTests {
     pause.settle(nil)
     #expect(!pause.holds("b"))
   }
+
+  @Test func aRequestInTheComposersPlaceWaits() {
+    var pause = AnswerPause()
+    pause.standEmpty()
+    #expect(!pause.holds(nil))
+    #expect(pause.holds("a"))
+    // Another takes its place meanwhile: it waits as well.
+    #expect(pause.holds("b"))
+    pause.settle("b")
+    #expect(!pause.holds("b"))
+    // The composer is back, and the next one comes.
+    pause.standEmpty()
+    #expect(pause.holds("c"))
+    #expect(pause.holds("b"))
+  }
+
+  @Test func anAnswerGivenBeforeTheComposerCameBackDoesNotLetTheNextOneThrough() {
+    var pause = looking(at: "a")
+    #expect(!pause.holds("b") { $0 == "a" })
+    pause.standEmpty()
+    #expect(pause.holds("b") { $0 == "a" })
+  }
+
+  @Test func whatWaitsAsThePageOpensDoesNotWait() {
+    var pause = AnswerPause()
+    #expect(!pause.holds("a"))
+    pause.standEmpty()
+    pause.leave()
+    #expect(!pause.holds("a"))
+  }
+
+  @Test func comingBackFromTheComposerDoesNotWait() {
+    var pause = AnswerPause()
+    pause.standEmpty()
+    #expect(!pause.holds("a", chosen: "a"))
+    #expect(pause.holds("b", chosen: "a"))
+  }
+
+  @Test func theWaitIsLongerAfterWriting() {
+    var pause = looking(at: "a")
+    #expect(pause.wait(writing: false) == .milliseconds(600))
+    pause.standEmpty()
+    // From when the answers stand still, and from when the keyboard is away.
+    #expect(pause.wait(writing: false) == .milliseconds(850))
+    #expect(pause.wait(writing: true) == .milliseconds(1250))
+  }
 }
