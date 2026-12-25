@@ -8,6 +8,8 @@ struct GenUiRenderContext {
   let busy: Bool
   let onChange: (String, GenUiValue) -> Void
   let onButton: (GenUiButtonNode) -> Void
+  var onPendingNumber: (String, String, Double?, Double?) -> Void = { _, _, _, _ in }
+  var onClearPendingNumber: (String) -> Void = { _ in }
 }
 
 /// Renders an ordered list of Tier-1 GenUI nodes, skipping nodes whose `visibleWhen` is false.
@@ -1106,6 +1108,16 @@ private struct GenUiSliderView: View {
 private struct GenUiNumberInputView: View {
   let node: GenUiNumberInputNode
   let ctx: GenUiRenderContext
+  @State private var draftText: String
+  @FocusState private var isFocused: Bool
+  @Environment(\.locale) private var locale
+
+  init(node: GenUiNumberInputNode, ctx: GenUiRenderContext) {
+    self.node = node
+    self.ctx = ctx
+    let initial = ctx.state[node.bind]?.numberValue ?? node.min ?? 0
+    _draftText = State(initialValue: GenUiValue.formatNumber(initial))
+  }
 
   private var current: Double {
     ctx.state[node.bind]?.numberValue ?? node.min ?? 0
@@ -1113,34 +1125,48 @@ private struct GenUiNumberInputView: View {
 
   private var step: Double { (node.step ?? 1) > 0 ? (node.step ?? 1) : 1 }
 
+  private var allowsNegative: Bool { GenUiNumberInput.allowsNegative(min: node.min) }
+
   private func clamp(_ value: Double) -> Double {
-    var out = value
-    if let lo = node.min { out = max(lo, out) }
-    if let hi = node.max { out = min(hi, out) }
-    return out
+    GenUiNumberInput.clamp(value, min: node.min, max: node.max)
+  }
+
+  private func commitDraft() {
+    ctx.onClearPendingNumber(node.bind)
+    guard !ctx.readOnly, !ctx.busy else {
+      draftText = GenUiValue.formatNumber(current)
+      return
+    }
+    if let parsed = GenUiNumberInput.parse(draftText, locale: locale, min: node.min, max: node.max) {
+      draftText = GenUiValue.formatNumber(parsed)
+      if parsed != current {
+        ctx.onChange(node.bind, .number(parsed))
+      }
+    } else {
+      draftText = GenUiValue.formatNumber(current)
+    }
+  }
+
+  private func adjust(by delta: Double) {
+    let base = GenUiNumberInput.parse(draftText, locale: locale, min: node.min, max: node.max) ?? current
+    let next = clamp(base + delta)
+    ctx.onClearPendingNumber(node.bind)
+    draftText = GenUiValue.formatNumber(next)
+    ctx.onChange(node.bind, .number(next))
   }
 
   var body: some View {
-    let textBinding = Binding<String>(
-      get: { GenUiValue.formatNumber(current) },
-      set: { raw in
-        guard !ctx.readOnly, !ctx.busy else { return }
-        if let parsed = Double(raw.trimmingCharacters(in: .whitespaces)), parsed.isFinite {
-          ctx.onChange(node.bind, .number(clamp(parsed)))
-        }
-      }
-    )
-
     VStack(alignment: .leading, spacing: 5) {
       Text(verbatim: node.label)
         .threadFont(13, .medium, relativeTo: .footnote)
         .foregroundStyle(Palette.ink)
       HStack(spacing: 6) {
         stepButton(icon: .minus, disabled: ctx.readOnly || ctx.busy || (node.min.map { current <= $0 } ?? false)) {
-          ctx.onChange(node.bind, .number(clamp(current - step)))
+          adjust(by: -step)
         }
-        TextField(node.placeholder ?? "", text: textBinding)
-          .keyboardType(.decimalPad)
+        TextField(node.placeholder ?? "", text: $draftText)
+          .focused($isFocused)
+          .keyboardType(allowsNegative ? .numbersAndPunctuation : .decimalPad)
           .multilineTextAlignment(.center)
           .threadFont(14, .medium, relativeTo: .subheadline)
           .monospacedDigit()
@@ -1150,8 +1176,30 @@ private struct GenUiNumberInputView: View {
           .frame(height: 34)
           .background(Palette.card, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
           .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Palette.line, lineWidth: 0.5))
+          .onChange(of: draftText) { _, next in
+            guard isFocused, !ctx.readOnly, !ctx.busy else { return }
+            ctx.onPendingNumber(node.bind, next, node.min, node.max)
+          }
+          .onChange(of: isFocused) { wasFocused, nowFocused in
+            if wasFocused && !nowFocused {
+              commitDraft()
+            }
+          }
+          .onSubmit {
+            commitDraft()
+          }
+          .onChange(of: current) { _, next in
+            if !isFocused {
+              draftText = GenUiValue.formatNumber(next)
+            }
+          }
+          .onDisappear {
+            if isFocused {
+              commitDraft()
+            }
+          }
         stepButton(icon: .plus, disabled: ctx.readOnly || ctx.busy || (node.max.map { current >= $0 } ?? false)) {
-          ctx.onChange(node.bind, .number(clamp(current + step)))
+          adjust(by: step)
         }
         if let unit = node.unit, !unit.isEmpty {
           Text(verbatim: unit)
