@@ -213,10 +213,11 @@ extension NotificationsModel {
       }
     }
     do {
+      struct NoChannel: Error {}
       try await BackgroundResponder.withHostClient(
         signingHostId: notice.host, app: app, timeout: Self.answerLimit
       ) { _, channel in
-        guard let channel else { return }
+        guard let channel else { throw NoChannel() }
         let current = try await channel.notifications()
         var list = current.choices.muted.filter { $0 != sessionId }
         list.append(sessionId)
@@ -227,6 +228,9 @@ extension NotificationsModel {
       if app?.foreground == true { syncLiveActivitiesNow(force: true) }
     } catch {
       Logger.notifications.error("Could not mute session from notification: \(error.localizedDescription)")
+      await couldNotAnswer(
+        notice, title: String(localized: "Session wasn't muted"),
+        because: String(localized: "\(notice.hostName) didn't answer, so this session isn't muted. Open it to mute."))
     }
   }
 
