@@ -18,6 +18,7 @@ struct SideChatSheet: View {
   @State private var chose = false
   /// Undo for a clear, for a few seconds after it.
   @State private var cleared = false
+  @State private var exporting = false
   @State private var error: String?
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
 
@@ -84,6 +85,20 @@ struct SideChatSheet: View {
           .buttonStyle(.secondary(.small))
           .disabled(answering)
       }
+      PopButton(items: {
+        [
+          .row(String(localized: "Export conversation…"), icon: .share) {
+            focused = false
+            exporting = true
+          }
+        ]
+      }) {
+        RoundIcon(icon: .more, size: 32).frame(width: 44, height: 44).contentShape(Circle())
+      }
+      .buttonStyle(.plain)
+      .padding(-6)
+      .accessibilityLabel("More")
+      .drawer(isPresented: $exporting) { SessionExportSheet(model: model, sideChat: true) }
     }
   }
 

@@ -1,14 +1,20 @@
 import KettuKit
 import SwiftUI
 
-/// The conversation as a Markdown file, to look over and share.
+/// The conversation, or its side chat, as a Markdown file, to look over and share.
 struct SessionExportSheet: View {
   let model: SessionModel
+  var sideChat = false
 
   @State private var exportURL: URL?
 
-  private var title: String {
+  private var sessionName: String {
     sessionTitle(summary: model.summary, session: model.session) ?? String(localized: "Conversation")
+  }
+
+  /// What the file is named after.
+  private var title: String {
+    sideChat ? String(localized: "Side chat — \(sessionName)") : sessionName
   }
 
   private var filename: String {
@@ -22,11 +28,18 @@ struct SessionExportSheet: View {
   }
 
   private var markdown: String {
-    Self.buildMarkdown(model: model, title: title)
+    sideChat
+      ? Self.buildSideChatMarkdown(model: model, parent: sessionName)
+      : Self.buildMarkdown(model: model, title: title)
   }
 
   private var messageCount: Int {
-    model.entries.reduce(0) { count, entry in
+    if sideChat {
+      return (model.session?.sideChat?.entries ?? []).reduce(0) { count, entry in
+        count + 1 + (entry.steers?.count ?? 0) + (entry.answer.isEmpty ? 0 : 1)
+      }
+    }
+    return model.entries.reduce(0) { count, entry in
       switch entry {
       case .user(let u) where u.approval != true && u.kettu != true && u.kettuEvent?.isKettuDivider != true:
         count + 1
@@ -139,27 +152,10 @@ struct SessionExportSheet: View {
   /// Builds a clean Markdown transcript excluding thinking blocks and raw tool outputs.
   @MainActor
   static func buildMarkdown(model: SessionModel, title: String) -> String {
-    var lines: [String] = []
-    lines.append("# \(title)")
-    lines.append("")
     let agentName = model.agentName
-    lines.append("- Agent: \(agentName)")
-    if let session = model.session,
-      let title = model.host.modelTitle(model.config, provider: model.effectiveProvider, agentId: session.agentId)
-    {
-      lines.append("- Model: \(title.words)")
-    }
-    if let projectPath = model.projectPath, model.summary?.scratch != true {
-      lines.append("- Project: \(model.host.projectName(projectPath))")
-    }
-    if let createdAt = model.session?.createdAt ?? model.summary?.createdAt {
-      let started = Date(timeIntervalSince1970: createdAt / 1000).formatted(date: .abbreviated, time: .shortened)
-      lines.append("- Started: \(started)")
-    }
-    let exported = Date.now.formatted(date: .abbreviated, time: .shortened)
-    lines.append("- Exported: \(exported)")
-    lines.append("")
-    lines.append("---")
+    let createdAt = model.session?.createdAt ?? model.summary?.createdAt
+    var export = ConversationExport(
+      title: title, facts: facts(model: model, agent: agentName, ownModel: true, startedAt: createdAt))
 
     for entry in model.entries {
       switch entry {
@@ -167,33 +163,25 @@ struct SessionExportSheet: View {
         if user.approval == true || user.kettu == true || user.kettuEvent?.isKettuDivider == true { continue }
         let body = SessionMentions.visibleText(user.content.plainText).trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { continue }
-        lines.append("")
-        lines.append("## You")
-        lines.append("")
-        lines.append(body)
+        export.add(heading: "You", body: body)
 
       case .agent(let agent):
         let body = agent.markdown.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !body.isEmpty else { continue }
-        lines.append("")
-        lines.append("## \(agentName)")
-        lines.append("")
-        lines.append(body)
+        export.add(heading: agentName, body: body)
 
       case .tool(let tool):
         let title = tool.title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { continue }
-        lines.append("")
-        lines.append("> Tool: `\(title)`")
+        export.add("> Tool: `\(title)`")
 
       case .decision(let decision):
-        lines.append("")
         if let answer = decision.answer, answer.kind == .pick,
           let opt = decision.options.first(where: { $0.id == answer.optionId })
         {
-          lines.append("> Decision: \(decision.title) — Picked \(opt.label)")
+          export.add("> Decision: \(decision.title) — Picked \(opt.label)")
         } else {
-          lines.append("> Decision: \(decision.title)")
+          export.add("> Decision: \(decision.title)")
         }
 
       default:
@@ -201,6 +189,41 @@ struct SessionExportSheet: View {
         continue
       }
     }
-    return lines.joined(separator: "\n")
+    return export.markdown
+  }
+
+  @MainActor
+  static func buildSideChatMarkdown(model: SessionModel, parent: String) -> String {
+    guard let session = model.session else { return "" }
+    let entries = session.sideChat?.entries ?? []
+    var agents: [String] = []
+    for entry in entries where !agents.contains(entry.agentId) { agents.append(entry.agentId) }
+    let names = agents.isEmpty ? model.agentName : agents.map { model.host.agentName($0) }.joined(separator: ", ")
+    return ConversationExport.sideChat(
+      of: session, parent: parent,
+      // The session's model is not another agent's.
+      facts: facts(
+        model: model, agent: names, ownModel: agents.allSatisfy { $0 == session.agentId },
+        startedAt: entries.first?.askedAt)
+    ) { model.host.agentName($0) }
+  }
+
+  @MainActor
+  private static func facts(model: SessionModel, agent: String, ownModel: Bool, startedAt: Double?) -> [String] {
+    var facts = ["Agent: \(agent)"]
+    if ownModel, let session = model.session,
+      let title = model.host.modelTitle(model.config, provider: model.effectiveProvider, agentId: session.agentId)
+    {
+      facts.append("Model: \(title.words)")
+    }
+    if let projectPath = model.projectPath, model.summary?.scratch != true {
+      facts.append("Project: \(model.host.projectName(projectPath))")
+    }
+    if let startedAt {
+      let started = Date(timeIntervalSince1970: startedAt / 1000).formatted(date: .abbreviated, time: .shortened)
+      facts.append("Started: \(started)")
+    }
+    facts.append("Exported: \(Date.now.formatted(date: .abbreviated, time: .shortened))")
+    return facts
   }
 }
