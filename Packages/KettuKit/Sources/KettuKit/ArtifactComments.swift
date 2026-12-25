@@ -152,3 +152,24 @@ public enum Comments {
     return String(flat.unicodeScalars.prefix(120).map(Character.init))
   }
 }
+
+/// Tracks what a comment or reply box sent so a failed send leaves the text alone and text typed
+/// during the wait is never cleared or overwritten.
+public struct CommentSubmission: Equatable, Sendable {
+  public let target: String?
+  public let sent: String
+  public let body: String
+
+  public init?(draft: String, target: String? = nil) {
+    let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !body.isEmpty else { return nil }
+    self.target = target
+    self.sent = draft
+    self.body = body
+  }
+
+  /// Whether the box still holds the exact text that was sent and may be cleared after success.
+  public func shouldClear(current: String, target: String? = nil, succeeded: Bool) -> Bool {
+    succeeded && self.target == target && current == sent
+  }
+}
