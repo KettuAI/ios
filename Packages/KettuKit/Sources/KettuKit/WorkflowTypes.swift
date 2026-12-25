@@ -1048,6 +1048,34 @@ public struct SessionTaskRef: Codable, Hashable, Sendable {
   public var taskId: String
   public var stepId: String
   public var roundId: String
+  /// True once the user manually renamed this workflow step session on the host.
+  public var titleLocked: Bool?
+
+  public init(taskId: String, stepId: String, roundId: String, titleLocked: Bool? = nil) {
+    self.taskId = taskId
+    self.stepId = stepId
+    self.roundId = roundId
+    self.titleLocked = titleLocked
+  }
+
+  /// Resolves the navigation bar title for an open workflow step session: prefers the user's
+  /// manually locked session title when present, otherwise keeps the workflow step name so
+  /// default composite session titles never obscure the step name.
+  public func resolvedStepTitle(stepName: String?, sessionTitle: String?) -> String? {
+    if titleLocked == true,
+      let custom = sessionTitle?.trimmingCharacters(in: .whitespacesAndNewlines),
+      !custom.isEmpty
+    {
+      return custom
+    }
+    if let step = stepName?.trimmingCharacters(in: .whitespacesAndNewlines), !step.isEmpty {
+      return step
+    }
+    if let fallback = sessionTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !fallback.isEmpty {
+      return fallback
+    }
+    return nil
+  }
 }
 
 // The checks Kettu shows on a report's or a pick's card.

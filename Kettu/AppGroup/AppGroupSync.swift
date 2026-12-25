@@ -306,10 +306,8 @@ extension AppModel {
     let bot = resolvedBot(for: summary, on: host)
     let chat = summary.origin == .botMain ? bot?.chat(forSessionId: summary.id) : nil
     let sessionTitle: String? =
-      if let channelTitle = chat?.channel?.chatTitle, !channelTitle.isEmpty {
-        channelTitle
-      } else if let title = chat?.title, !title.isEmpty {
-        title
+      if let chat {
+        chat.resolvedTitle(summaryTitle: summary.title, isDefault: false)
       } else if let title = summary.title, !title.isEmpty {
         title
       } else {

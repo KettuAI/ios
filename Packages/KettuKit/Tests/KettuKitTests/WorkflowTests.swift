@@ -819,4 +819,25 @@ private func suggestionFields(answer: JSONValue = ["kind": "waiting"]) -> JSONOb
         ["taskId": "t1", "stepId": "build"],
       ])
   }
+
+  @Test func resolvesWorkflowStepTitleOnlyWhenTitleLocked() throws {
+    let decoder = JSONDecoder()
+    let unlocked = try decoder.decode(
+      SessionTaskRef.self,
+      from: Data(#"{"taskId":"t1","stepId":"build","roundId":"r1"}"#.utf8)
+    )
+    #expect(unlocked.titleLocked == nil)
+    // Default composite session title must not replace the step name.
+    #expect(unlocked.resolvedStepTitle(stepName: "Build", sessionTitle: "Export shortcut · Build") == "Build")
+    #expect(
+      unlocked.resolvedStepTitle(stepName: nil, sessionTitle: "Export shortcut · Build") == "Export shortcut · Build")
+
+    let locked = try decoder.decode(
+      SessionTaskRef.self,
+      from: Data(#"{"taskId":"t1","stepId":"build","roundId":"r1","titleLocked":true}"#.utf8)
+    )
+    #expect(locked.titleLocked == true)
+    #expect(locked.resolvedStepTitle(stepName: "Build", sessionTitle: "  Custom step name  ") == "Custom step name")
+    #expect(locked.resolvedStepTitle(stepName: "Build", sessionTitle: "   ") == "Build")
+  }
 }

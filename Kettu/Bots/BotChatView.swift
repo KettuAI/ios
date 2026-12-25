@@ -605,8 +605,17 @@ struct BotChatView: View {
   }
 
   private func headline(_ bot: BotView) -> BotStateLine {
-    if isDefaultChat || !host.state.isConnected {
+    guard host.state.isConnected else {
       return BotDisplay.stateLine(for: bot, on: host, computers: app.hosts.count)
+    }
+    if isDefaultChat {
+      let state = BotDisplay.stateLine(for: bot, on: host, computers: app.hosts.count)
+      let summaryTitle = chat?.sessionId.flatMap { host.summary($0)?.title }
+      guard let renamed = chat?.resolvedTitle(summaryTitle: summaryTitle, isDefault: true) else {
+        return state
+      }
+      let text = state.text.isEmpty ? renamed : "\(renamed) · \(state.text)"
+      return BotStateLine(text: text, working: state.working, warm: state.warm)
     }
     return BotStateLine(text: chat.map { displayTitle(for: $0, bot: bot) } ?? String(localized: "New chat"))
   }

@@ -176,7 +176,10 @@
         switch method {
         case "bots.archiveChat": bots[index].chats?[at].archived = true
         case "bots.restoreChat": bots[index].chats?[at].archived = false
-        case "bots.renameChat": bots[index].chats?[at].title = params["title"]?.stringValue ?? ""
+        case "bots.renameChat":
+          let nextTitle = (params["title"]?.stringValue ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+          bots[index].chats?[at].title = nextTitle
+          bots[index].chats?[at].titleManuallySet = nextTitle.isEmpty ? nil : true
         case "bots.setDefaultChat": bots[index].defaultChatId = id
         default: bots[index].chats?.remove(at: at)
         }
