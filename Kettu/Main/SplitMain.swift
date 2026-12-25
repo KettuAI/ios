@@ -317,8 +317,7 @@ struct SplitMain: View {
       newTerminal: {
         if case .session = column3Context { workbench.open(.terminal) }
         NotificationCenter.default.post(name: .kettuNewTerminal, object: nil)
-      },
-      answerRequest: { _ in }
+      }
     )
   }
 

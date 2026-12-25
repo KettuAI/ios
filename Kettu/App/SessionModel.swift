@@ -184,6 +184,8 @@ final class SessionModel {
   var infoOpen = false
   /// The side chat's sheet.
   var sideChatOpen = false
+  /// The list of sent messages in the composer's place.
+  var historyOpen = false
   /// A passage of a reply the next side question is about.
   var sideQuote: String?
   /// The find bar over the thread.
