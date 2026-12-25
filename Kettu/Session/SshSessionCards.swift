@@ -713,7 +713,7 @@ struct SshExecApprovalCard: View {
     }
     if useCanary {
       let alias = canaryAliasBinding.wrappedValue
-      return String(localized: "Run canary on \(alias)")
+      return String(localized: "Run canary on \(VisibleText.marked(alias))")
     }
     return String(localized: "Run on all \(entry.targets.count) servers")
   }
@@ -1436,7 +1436,7 @@ struct SshExecDock<Trail: View>: View {
     }
     if useCanary {
       let alias = canaryAliasBinding.wrappedValue
-      return String(localized: "Run canary on \(alias)")
+      return String(localized: "Run canary on \(VisibleText.marked(alias))")
     }
     return String(localized: "Run on all \(entry.targets.count) servers")
   }

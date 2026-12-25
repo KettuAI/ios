@@ -63,6 +63,8 @@ struct BotChatView: View {
   @State private var firstAttachments: DraftAttachments?
   /// The send of `firstDraft` that got no answer, kept with it as long as it holds something.
   @State private var firstPending: PendingSend?
+  /// The names of the attachments each chat's first message took, while it is on its way.
+  @State private var outNames: [BotFirstMessageTarget: [String]] = [:]
   /// The same for a starter card, which leaves the draft alone.
   @State private var starterPending: PendingSend?
   @State private var firstChoosingPhotos = false
@@ -444,6 +446,7 @@ struct BotChatView: View {
     let saved = app.draftStore.draft(target.draftKey, on: target.hostId)
     let attachments = DraftAttachments(host: host, kept: true)
     if let saved { attachments.restore(saved) }
+    attachments.namesOut = outNames[target] ?? []
     firstDraftTarget = target
     firstDraft = saved?.text ?? ""
     firstAttachments = attachments
@@ -582,6 +585,13 @@ struct BotChatView: View {
       items.append(
         .row(String(localized: "Make it the main chat"), icon: .home, disabled: offline) {
           setCurrentChatAsDefault(chat, bot: bot)
+        })
+    }
+    // No session yet means no first message, so there is no ID to copy.
+    if let sessionId = resolvedSessionId {
+      items.append(
+        .row(String(localized: "Copy session ID"), icon: .copy) {
+          app.copySessionID(host.summary(sessionId)?.copyableID ?? sessionId)
         })
     }
     if canDismissCurrentChat {
@@ -1065,15 +1075,11 @@ struct BotChatView: View {
 
           Spacer(minLength: 0)
 
+          let chip = ModelChipLabel(host: host, agentId: agentId, options: options, online: connected)
           Button {
             choosingFirstModel = true
           } label: {
-            ModelChipLabel(
-              agentId: agentId,
-              options: options,
-              fallback: host.agentName(agentId),
-              online: connected
-            )
+            chip
           }
           .buttonStyle(ComposerChipStyle(open: choosingFirstModel, inset: 10))
           .drawer(isPresented: $choosingFirstModel) {
@@ -1088,7 +1094,7 @@ struct BotChatView: View {
           .layoutPriority(2)
           .disabled(!connected)
           .opacity(connected ? 1 : 0.38)
-          .accessibilityLabel(ComposerOptions.modelLabel(options, fallback: host.agentName(agentId)))
+          .accessibilityLabel(chip.words)
 
           Button {
             sendFirstMessage(bot: bot, text: trimmed)
@@ -1255,6 +1261,8 @@ struct BotChatView: View {
       options: PendingSend.fingerprint(chosenStart))
     starterPending = nil
     if includeAttachments {
+      outNames[target] = taken.attachmentRecords.map(\.name)
+      attachments?.namesOut = outNames[target] ?? []
       firstPending = nil
       firstDraft = ""
       firstCaret = 0
@@ -1278,6 +1286,7 @@ struct BotChatView: View {
             requestId: made.requestId)
         }
         firstSendState.completeSend(token, sessionId: result.sessionId)
+        if includeAttachments { forgetNamesOut(of: target) }
       } catch {
         let pending = made.failed(with: error)
         let unsure = PendingSend.mayHaveArrived(error) || pending != nil && !requestHost.state.isConnected
@@ -1287,30 +1296,29 @@ struct BotChatView: View {
           if shown { starterPending = pending }
           return
         }
-        // Kept first, since the chat may have been left while the message was on its way.
+        forgetNamesOut(of: target)
+        // Kept first, since the chat or the page may have been left while the message was on its way.
         let key = target.draftKey
-        let free = app.draftStore.draft(key, on: target.hostId) == nil
-        if free {
-          app.draftStore.save(
-            SessionDraft(text: previousDraft, items: taken.saved.items, pending: pending), for: key,
-            on: target.hostId)
-        }
-        if shown {
-          if firstDraft.isEmpty {
-            firstDraft = previousDraft
-            firstPending = pending
-            let restoredEnd = (previousDraft as NSString).length
-            firstCaret = restoredEnd
-            firstMoveCaret = restoredEnd
-          }
-          if attachments === activeFirstAttachments { attachments?.putBack(taken) }
-        } else if !free {
-          if !taken.records.isEmpty { requestHost.removeAttachments(taken.records) }
-        } else if firstDraftTarget == target {
-          restoreFirstDraft(for: target)
+        var kept = app.draftStore.draft(key, on: target.hostId) ?? SessionDraft(text: "")
+        kept.putBack(text: previousDraft, items: taken.saved.items, pending: pending)
+        app.draftStore.save(kept, for: key, on: target.hostId, immediate: true)
+        if firstDraftTarget == target {
+          let merged = SessionDraft.text(previousDraft, aheadOf: firstDraft)
+          // The caret stays where the user is writing.
+          let caret = firstCaret + (merged as NSString).length - (firstDraft as NSString).length
+          firstDraft = merged
+          firstPending = kept.pending
+          firstCaret = caret
+          firstMoveCaret = caret
+          activeFirstAttachments?.putBack(taken)
         }
       }
     }
+  }
+
+  private func forgetNamesOut(of target: BotFirstMessageTarget) {
+    outNames[target] = nil
+    if firstDraftTarget == target { activeFirstAttachments?.namesOut = [] }
   }
 }
 
@@ -1418,6 +1426,14 @@ struct BotWorkApprovalDock: View {
   /// 只读打开底层工作会话查看进度。
   let onOpenSession: (HostModel, String) -> Void
   let onReplyInstead: () -> Void
+  /// The job the user last turned to, by its `answersId`.
+  @State private var chosenId: String?
+
+  /// A job with its request, once it is read: Approve then stands where Review did.
+  private func answersId(_ item: WaitingBotWork) -> String {
+    let ask = item.approvalSessionId.flatMap { asks.ask(item.homeHost, $0, entryId: item.approvalEntryId) }
+    return "\(item.id)\t\(ask?.id ?? "")"
+  }
 
   private var currentIndex: Int {
     guard let selectedId, let idx = items.firstIndex(where: { $0.id == selectedId }) else { return 0 }
@@ -1462,6 +1478,7 @@ struct BotWorkApprovalDock: View {
             DockPager(index: currentIndex, count: items.count) { delta in
               let next = (currentIndex + delta + items.count) % items.count
               selectedId = items[next].id
+              chosenId = answersId(items[next])
             }
           }
         }
@@ -1548,7 +1565,10 @@ struct BotWorkApprovalDock: View {
       .kettuGlass(in: shape, fallback: .tray)
       .overlay(shape.strokeBorder(Palette.attRing, lineWidth: 1))
       .animation(.easeOut(duration: 0.2), value: failure)
-      .holdsAnswers(item.id, chosen: selectedId, answeredHere: { asks.answeredHere(itemId: $0) }) {
+      .holdsAnswers(
+        answersId(item), chosen: chosenId,
+        answeredHere: { asks.answeredHere(itemId: $0, now: [answersId(item)]) }
+      ) {
         ask?.spoken(folder: item.summary?.projectPath) ?? item.title
       }
     }

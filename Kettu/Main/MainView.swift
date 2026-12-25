@@ -53,7 +53,7 @@ enum AppRoute: Hashable {
   /// Push-style full-page New Bot flow (with optional proposal prefill).
   case newBot(NewBotRoute)
   /// The document a task's round handed in, to read and review over the task's page.
-  case taskDocument(TaskRef, roundId: String)
+  case taskDocument(TaskRef, roundId: String, toReview: Bool = false)
   case search
   /// Unified Inbox (blocking requests + non-blocking Agent messages + Running now).
   case overview
@@ -223,6 +223,7 @@ struct MainView: View {
     .environment(bars)
     .popHost()
     .drawer(isPresented: $requests.sheet) { NeedDrawer() }
+    .drawer(item: $app.pinning) { PinPlaceDrawer(target: $0) }
     .modifier(RequestReads())
     .pairingRequestSheet(app.pairingRequests)
     .fullScreenCover(item: $app.pairing) { request in
@@ -390,8 +391,10 @@ struct RouteView: View {
       }
     case .newBot(let route):
       NewBotPage(hostId: route.hostId, prefill: route.prefill)
-    case .taskDocument(let ref, let roundId):
-      if let host = app.host(ref.hostId) { TaskDocumentScreen(host: host, taskId: ref.taskId, roundId: roundId) }
+    case .taskDocument(let ref, let roundId, let toReview):
+      if let host = app.host(ref.hostId) {
+        TaskDocumentScreen(host: host, taskId: ref.taskId, roundId: roundId, toReview: toReview)
+      }
     case .search: SearchView()
     case .overview: NeedPage()
     case .inboxDetail(let route): InboxDetailPage(initialRoute: route)

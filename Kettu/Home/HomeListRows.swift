@@ -25,9 +25,6 @@ struct HomeProjectRow: View {
       HStack(spacing: 10) {
         icon.frame(width: HomeSize.mark, height: HomeSize.mark)
         item.name.font(Typography.scaled(17, relativeTo: .body)).foregroundStyle(Palette.ink)
-        if item.isPinned {
-          Image(icon: .pin).font(Typography.icon(12)).foregroundStyle(Palette.faint).accessibilityLabel("Pinned")
-        }
         if let place {
           Text(verbatim: place).font(Typography.scaled(15, relativeTo: .subheadline)).foregroundStyle(Palette.faint)
         }
@@ -152,6 +149,8 @@ struct HomeNodeLabel: View {
   let run: RunLine?
   var place = HomeNodePlace.project
   var computer: String?
+  /// How many sub-agents run, which a tap lists; not where the whole row picks the session.
+  var counts = true
 
   private var host: HostModel { node.host }
   private var top: Bool { place == .top }
@@ -172,6 +171,13 @@ struct HomeNodeLabel: View {
         }
       }
       Spacer(minLength: 8)
+      if place == .project && node.effectivePinScope == .project {
+        Image(icon: .pin).font(Typography.icon(12)).foregroundStyle(Palette.faint)
+          .accessibilityLabel("Pinned")
+      }
+      if counts, let session = node.session {
+        SubagentBadge(host: host, session: session, subagents: node.allSubagents).fixedSize()
+      }
       HomeRowEndView(HomeRowEnd.of(node, run: run))
     }
   }
@@ -308,6 +314,9 @@ struct HomeNoComputer: View {
 
   var body: some View {
     VStack(spacing: 0) {
+      if let issue = app.knownHostsIssue {
+        KnownHostsNotice(issue: issue).padding(.horizontal, -28).padding(.bottom, 24)
+      }
       FoxMark(size: 60, relativeTo: .largeTitle)
       Text("Connect your computer").font(Typography.scaled(20, .semibold, relativeTo: .title3))
         .foregroundStyle(Palette.ink).padding(.top, 16)

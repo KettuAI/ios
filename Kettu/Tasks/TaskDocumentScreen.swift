@@ -5,19 +5,27 @@ import SwiftUI
 /// commented on marked with their comment's number and its card under them, the version compared
 /// with the one before, and while it waits for the person's review, Send back and Approve on a
 /// glass bar with the comments that go back and an optional note. A handed-in page that is not a
-/// document opens in the artifact viewer, with the same bar.
+/// document opens in the artifact viewer, with the same bar. Opened offline or unable to read, it
+/// says why; a review answered elsewhere says so in place of the bar.
 struct TaskDocumentScreen: View {
   @State private var model: TaskPageModel
   @State private var artifact: ArtifactViewerModel?
   @State private var loaded: Loaded?
   @State private var failure: String?
+  /// Bumped to read the document again.
+  @State private var attempt = 0
+  /// Opened to review, or seen waiting for the review since.
+  @State private var toReview: Bool
+  /// The review went from this page.
+  @State private var answered = false
   @State private var showingComments = false
   @State private var comparing = false
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
   let roundId: String
 
-  init(host: HostModel, taskId: String, roundId: String) {
+  init(host: HostModel, taskId: String, roundId: String, toReview: Bool = false) {
+    _toReview = State(initialValue: toReview)
     _model = State(initialValue: TaskPageModel(host: host, taskId: taskId))
     self.roundId = roundId
   }
@@ -30,8 +38,15 @@ struct TaskDocumentScreen: View {
 
   private var round: RoundView? { model.view?.rounds.first { $0.id == roundId } }
 
-  private var reviewing: Bool {
-    model.view?.needs.contains { if case .review(_, let id) = $0 { id == roundId } else { false } } == true
+  private var reviewing: Bool { model.view?.waitsForReview(roundId) == true }
+
+  private var connected: Bool { model.host.state.isConnected }
+
+  /// The review this page was for no longer waits, and it was not answered here.
+  private var handled: Bool {
+    guard toReview, !answered, !reviewing, let view = model.view, let round else { return false }
+    let key = model.host.stepKey(view.id, .review(stepId: round.stepId, roundId: round.id))
+    return !model.host.taskSends.contains(key)
   }
 
   /// The open threads, numbered in the order the comments sheet numbers them.
@@ -42,29 +57,37 @@ struct TaskDocumentScreen: View {
       if let view = model.view, let round, let document = round.document {
         page(view, round, document)
       } else if let view = model.view, let round, round.document == nil,
-        reviewing || round.note?.noteValue != nil
+        reviewing || handled || round.note?.noteValue != nil
       {
         notePage(view, round)
       } else if model.removed {
         ContentUnavailableView("This task is gone", image: .flowchart)
       } else if let failure = model.failure ?? failure {
-        ContentUnavailableView(
-          "Couldn't open this document", image: .alert, description: Text(failure))
+        unreadable(failure)
       } else if model.view != nil {
         ContentUnavailableView("No document", image: .doc)
+      } else if !connected && model.host.loaded {
+        offline
       } else {
         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
     .toolbarVisibility(.hidden, for: .tabBar)
     .task { await model.start() }
-    .task(id: round?.document) {
+    .task(id: Reading(document: round?.document, attempt: attempt)) {
       guard let document = round?.document else { return }
+      artifact?.stop()
       let viewer = ArtifactViewerModel(host: model.host, id: document.artifactId)
       artifact = viewer
       async let reading: Void = read(document, viewer.handler)
       async let following: Void = viewer.start()
       _ = await (reading, following)
+    }
+    .onChange(of: connected) { _, connected in
+      if connected, round?.document != nil, loaded?.version != round?.document?.version { readAgain() }
+    }
+    .onChange(of: reviewing, initial: true) { _, reviewing in
+      if reviewing { toReview = true }
     }
     .onDisappear { artifact?.stop() }
     .alert(
@@ -74,6 +97,50 @@ struct TaskDocumentScreen: View {
       Button("OK", role: .cancel) {}
     } message: {
       Text(model.actionError ?? "")
+    }
+  }
+
+  private struct Reading: Equatable {
+    let document: HandedDocument?
+    let attempt: Int
+  }
+
+  private func readAgain() {
+    failure = nil
+    attempt += 1
+  }
+
+  private var offline: some View {
+    ContentUnavailableView {
+      Label("Couldn't open this document", image: .wifiOff)
+    } description: {
+      Text("Its computer isn't connected. It shows again once it is.")
+    }
+  }
+
+  private func unreadable(_ why: String) -> some View {
+    ContentUnavailableView {
+      Label("Couldn't open this document", image: .alert)
+    } description: {
+      Text(why)
+    } actions: {
+      Button("Try again") {
+        readAgain()
+        Task { await model.read() }
+      }
+      .buttonStyle(.primary)
+    }
+  }
+
+  /// Under a page that no longer waits for the review: a note written for a step is still shown,
+  /// and a review answered elsewhere is said.
+  @ViewBuilder private func settled(_ view: TaskView, _ round: RoundView) -> some View {
+    let key = model.host.stepKey(view.id, .review(stepId: round.stepId, roundId: round.id))
+    TaskLeftNotes(view: view, host: model.host)
+    if handled && model.host.taskDrafts[key] == nil {
+      Banner(icon: .check) { Text(verbatim: HostModel.stepHandled) }
+        .padding(.horizontal, 16)
+        .padding(.bottom, 8)
     }
   }
 
@@ -98,6 +165,7 @@ struct TaskDocumentScreen: View {
         } else {
           Text("\(agent) reported \(outcome).")
         }
+        TaskHandedFiles(round: round, host: model.host)
       }
       .font(Typography.scaled(14.5, relativeTo: .callout))
       .foregroundStyle(Palette.ink2)
@@ -114,7 +182,13 @@ struct TaskDocumentScreen: View {
     .navigationBarTitleDisplayMode(.inline)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if reviewing {
-        TaskReviewBar(view: view, round: round, model: model, comments: 0) { dismiss() }
+        TaskReviewBar(view: view, round: round, model: model, comments: 0) {
+          answered = true
+          dismiss()
+        }
+        .holdsAnswers(round.id, answeredHere: { _ in false }, says: { nil })
+      } else {
+        settled(view, round)
       }
     }
   }
@@ -175,13 +249,25 @@ struct TaskDocumentScreen: View {
         } else {
           ArtifactViewer(host: model.host, id: document.artifactId)
         }
+      } else if !connected {
+        offline.frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else if let failure {
+        unreadable(failure).frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if reviewing {
-        TaskReviewBar(view: view, round: round, model: model, comments: threads.count) { dismiss() }
+        TaskReviewBar(
+          view: view, round: round, model: model, comments: threads.count, unread: loaded?.version != document.version
+        ) {
+          answered = true
+          dismiss()
+        }
+        .holdsAnswers(round.id, answeredHere: { _ in false }, says: { nil })
+      } else {
+        settled(view, round)
       }
     }
     .drawer(isPresented: $showingComments) {
@@ -200,6 +286,13 @@ struct TaskDocumentScreen: View {
     .sheet(isPresented: $comparing) {
       if let files = artifact?.handler { TaskDocumentCompare(files: files, document: document) }
     }
+  }
+}
+
+extension TaskView {
+  /// Whether this round waits for the person's review.
+  func waitsForReview(_ roundId: String) -> Bool {
+    needs.contains { if case .review(_, let id) = $0 { id == roundId } else { false } }
   }
 }
 
@@ -412,12 +505,16 @@ private struct TaskReviewBar: View {
   let round: RoundView
   let model: TaskPageModel
   let comments: Int
+  /// The handed-in document has not been read, so it cannot be approved yet.
+  var unread = false
   let done: () -> Void
-  @State private var note = ""
   @State private var noting = false
   @FocusState private var focused: Bool
 
   private var agent: String { round.by.map { model.host.agentName($0.agentId) } ?? String(localized: "the agent") }
+  private var key: String { model.host.stepKey(view.id, .review(stepId: round.stepId, roundId: round.id)) }
+  private var note: String { model.host.taskDrafts[key] ?? "" }
+  private var connected: Bool { model.host.state.isConnected }
 
   var body: some View {
     let outer = RoundedRectangle(cornerRadius: 28, style: .continuous)
@@ -436,9 +533,16 @@ private struct TaskReviewBar: View {
       .foregroundStyle(Palette.ink3)
       .padding(.horizontal, 16)
       VStack(spacing: 8) {
-        if noting {
-          TaskNoteField(placeholder: String(localized: "A note for \(agent) (optional)"), text: $note)
-            .focused($focused)
+        if !connected {
+          Text("Its computer isn't connected. Your note stays here until it is.")
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+        }
+        if noting || !note.isEmpty {
+          TaskNoteField(
+            placeholder: String(localized: "A note for \(agent) (optional)"), text: model.host.stepDraft(key)
+          )
+          .focused($focused)
         }
         HStack(spacing: 8) {
           Button {
@@ -466,8 +570,9 @@ private struct TaskReviewBar: View {
             }
           }
           .buttonStyle(ApproveButtonStyle())
+          .disabled(unread)
         }
-        .disabled(model.busy)
+        .disabled(model.busy || !connected || model.host.taskSends.contains(key))
       }
       .padding(8)
       .kettuGlass(in: outer, fallback: .tray)
@@ -502,7 +607,7 @@ private struct TaskReviewBar: View {
   }
 
   @ViewBuilder private var addNote: some View {
-    if !noting {
+    if !noting && note.isEmpty {
       Button("Add a note") {
         noting = true
         focused = true

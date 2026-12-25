@@ -134,6 +134,53 @@ private func session(origin: String, task: JSONValue? = nil) -> JSONValue {
 
 private enum WorkflowFixtureError: Error { case missingRound }
 
+// A card as `SuggestionService.view` sends it: `pace` and `paceReason` only for a record that has
+// them, and no `device` until a paired device answered.
+private func suggestionFields(answer: JSONValue = ["kind": "waiting"]) -> JSONObject {
+  [
+    "id": "wfs-abcdefgh2345", "sessionId": "s-parent", "purpose": "start",
+    "source": ["kind": "library", "workflowId": "feature-development"], "workflow": workflow,
+    "hash": "abc123", "approves": false, "task": "Add an export shortcut.", "title": nil, "agentId": "codex",
+    "tools": [
+      [
+        "kind": "mcp", "ref": "github", "title": "github", "description": nil, "server": nil, "skill": nil,
+        "setup": "none",
+      ]
+    ],
+    "facts": ["pastMs": nil, "runs": 0, "worktree": true], "answer": answer, "createdAt": 1_000,
+  ]
+}
+
+@Suite struct WorkflowSuggestionDecoding {
+  @Test func readsACardWithoutAPaceFromTheListAndItsEvent() async throws {
+    let channel = RecordingChannel(["workflows.suggestions": [.object(suggestionFields())]])
+    let listed = try await HostClient(channel: channel).workflowSuggestions("s-parent")
+    #expect(listed.map(\.id) == ["wfs-abcdefgh2345"])
+    #expect(listed.first?.pace == nil && listed.first?.paceReason == nil && listed.first?.answer == .waiting)
+    let event = WorkflowSuggestion(
+      event: ["type": "workflows.suggestion", "suggestion": .object(suggestionFields())])
+    #expect(event == listed.first)
+  }
+
+  @Test func readsThePaceAnOlderHostSends() throws {
+    var fields = suggestionFields()
+    fields["pace"] = "thorough"
+    fields["paceReason"] = "It touches sign-in."
+    let card: WorkflowSuggestion = try JSONValue.object(fields).decode()
+    #expect(card.pace == .thorough && card.paceReason == "It touches sign-in.")
+  }
+
+  @Test(
+    arguments: [
+      ["kind": "superseded", "replacedBy": "wfs-bcdefgha3456", "at": 2_000],
+      ["kind": "revoked", "by": "agent", "reason": "The task changed.", "at": 2_000],
+    ] as [JSONValue])
+  func aWithdrawnCardReadsButNoLongerWaits(_ answer: JSONValue) throws {
+    let card: WorkflowSuggestion = try JSONValue.object(suggestionFields(answer: answer)).decode()
+    #expect(card.answer == .unknown)
+  }
+}
+
 @Suite struct WorkflowDecoding {
   @Test func readsATaskWithItsRoundsWaitingStepsAndNeeds() throws {
     let task: TaskView = try taskView().decode()
@@ -145,7 +192,7 @@ private enum WorkflowFixtureError: Error { case missingRound }
     #expect(task.rounds[1].sentBack?.count == 1 && task.rounds[0].document?.version == 2)
     #expect(task.waiting[0].blocked == .limit(agentId: "codex", resetsAt: 9_000))
     // A need a newer host adds reads as unknown instead of failing the task.
-    #expect(task.needs == [.asking(stepId: "build", roundId: "r2", sessionId: "s-build"), .unknown])
+    #expect(task.needs == [.asking(stepId: "build", roundId: "r2", sessionId: "s-build", question: nil), .unknown])
     #expect(task.from?.sessionId == "s-parent")
   }
 
@@ -155,6 +202,57 @@ private enum WorkflowFixtureError: Error { case missingRound }
     fields["paceReason"] = nil
     let task: TaskView = try JSONValue.object(fields).decode()
     #expect(task.pace == nil && task.paceReason == nil && task.title == "Export shortcut")
+  }
+
+  @Test func readsTheCircuitBreakersNeedAndAStepsHandedFiles() throws {
+    guard case .object(var fields) = taskView(), case .array(var rounds)? = fields["rounds"],
+      case .object(var round) = rounds[0]
+    else { return }
+    round["deliverables"] = [
+      ["kind": "file", "title": "Coverage", "detail": nil, "path": "/tmp/coverage.csv"],
+      ["kind": "something_new"],
+    ]
+    rounds[0] = .object(round)
+    fields["rounds"] = .array(rounds)
+    fields["needs"] = [["kind": "circuit_breaker", "stepId": "build", "reason": "max_rounds"]]
+    let task: TaskView = try JSONValue.object(fields).decode()
+    #expect(task.needs == [.paused(stepId: "build")])
+    #expect(task.rounds[0].handedFiles == [.file(title: "Coverage", detail: nil, path: "/tmp/coverage.csv")])
+    #expect(task.rounds(leadingTo: "build").map(\.id) == ["r1"])
+    #expect(task.rounds(leadingTo: "plan").isEmpty)
+  }
+
+  /// Fields the page can do without, left out or null as a later host may, as `pace` was.
+  @Test(arguments: ["pins", "notes", "arrows", "waiting", "workflowHash", "locales", "description", "asking"])
+  func readsATaskWithoutAFieldThePageCanDoWithout(field: String) throws {
+    guard case .object(var fields) = taskView() else { return }
+    for absent in [JSONValue?.none, JSONValue.null] {
+      switch field {
+      case "locales", "description":
+        guard case .object(var flow)? = fields["workflow"] else { return }
+        flow[field] = absent
+        fields["workflow"] = .object(flow)
+      case "asking":
+        guard case .array(var rounds)? = fields["rounds"], case .object(var round) = rounds[0] else { return }
+        round[field] = absent
+        rounds[0] = .object(round)
+        fields["rounds"] = .array(rounds)
+      default: fields[field] = absent
+      }
+      let task: TaskView = try JSONValue.object(fields).decode()
+      #expect(task.title == "Export shortcut" && task.rounds.count == 2)
+    }
+  }
+
+  @Test func leavesOutANeedOrWaitingStepItCannotReadAndKeepsTheRest() throws {
+    guard case .object(var fields) = taskView() else { return }
+    fields["needs"] = [
+      ["kind": "review", "stepId": "build"],
+      ["kind": "person", "stepId": "build", "roundId": "r2"],
+    ]
+    fields["waiting"] = [["stepId": "review"]]
+    let task: TaskView = try JSONValue.object(fields).decode()
+    #expect(task.needs == [.person(stepId: "build", roundId: "r2")] && task.waiting.isEmpty)
   }
 
   @Test func tellsArrowsBackFromArrowsForward() throws {
