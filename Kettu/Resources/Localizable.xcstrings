@@ -10840,6 +10840,16 @@
         }
       }
     },
+    "Only the loaded entries are searched.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只搜了已经加载的条目。"
+          }
+        }
+      }
+    },
     "Put back in the message box": {
       "localizations": {
         "zh-Hans": {
