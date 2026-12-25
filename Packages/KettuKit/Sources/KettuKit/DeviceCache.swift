@@ -186,6 +186,11 @@ public final class DeviceCache: Sendable {
     return read(CachedLists.self, from: file)
   }
 
+  /// Whether the host's saved lists are there and cannot be read, as on a locked phone.
+  public func listsUnreadable(_ hostId: String) -> Bool {
+    AppGroupFile<CachedLists>.isUnreadable(listsFile(hostId))
+  }
+
   public func thread(_ sessionId: String, on hostId: String) -> CachedThread? {
     let file = threadFile(sessionId, on: hostId)
     switch state.withLock({ $0.pending[file]?.content }) {

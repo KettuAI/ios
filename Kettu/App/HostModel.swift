@@ -513,6 +513,17 @@ final class HostModel: Identifiable {
     }
   }
 
+  /// Whether the lists this device saved of the host are yet to be read, the phone being locked.
+  var listsUnread: Bool { !loaded && deviceCache?.listsUnreadable(id) == true }
+
+  /// Reads the saved lists, for a host made while they could not be and not heard from since.
+  func readSavedLists() {
+    guard !loaded, let saved = deviceCache?.lists(info.id) else { return }
+    cache.load(saved)
+    cachedAt = saved.savedAt
+    publish()
+  }
+
   /// The thread this device saved of a session, to draw while the host is not connected.
   func cachedThread(_ sessionId: String) -> CachedThread? {
     #if DEBUG

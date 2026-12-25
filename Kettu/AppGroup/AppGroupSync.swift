@@ -1,5 +1,6 @@
 import KettuKit
 import Observation
+import UIKit
 import WidgetKit
 import os
 
@@ -22,7 +23,22 @@ extension AppModel {
     async let sessions: Void = keepSessions(AppGroupFile.sessions(in: container))
     async let faces: Void = keepFaces(in: container)
     async let spend: Void = keepSpend(AppGroupFile.usage(in: container))
-    _ = await (usage, choices, sessions, faces, spend)
+    async let unlocks: Void = readSavedListsAfterUnlock()
+    _ = await (usage, choices, sessions, faces, spend, unlocks)
+  }
+
+  /// Computers made while the phone was locked have no lists until they are read again, on the
+  /// unlock or, should that notice be missed, on returning to the front.
+  private func readSavedListsAfterUnlock() async {
+    async let unlocked: Void = readSavedLists(on: UIApplication.protectedDataDidBecomeAvailableNotification)
+    async let front: Void = readSavedLists(on: UIApplication.willEnterForegroundNotification)
+    _ = await (unlocked, front)
+  }
+
+  private func readSavedLists(on name: Notification.Name) async {
+    for await _ in NotificationCenter.default.notifications(named: name).map({ _ in () }) {
+      allHosts.forEach { $0.readSavedLists() }
+    }
   }
 
   nonisolated static func readFile<T: Codable & Sendable>(_ file: AppGroupFile<T>) async -> T? {
@@ -60,9 +76,10 @@ extension AppModel {
   private func keepShareChoices(_ file: AppGroupFile<ShareChoices>) async {
     var written = await Self.readFile(file)
     while !Task.isCancelled {
+      if written == nil { written = await Self.readFile(file) }
       var choices = ShareChoices(hosts: shareLists, previous: written)
       choices.bots = shareBots
-      if choices != written {
+      if !file.mustKeep(last: written, sourcesUnread: savedListsUnread), choices != written {
         do {
           try await Self.writeFile(choices, to: file)
           written = choices
@@ -86,6 +103,7 @@ extension AppModel {
     let asks = PendingAsks()
     var lastNeedsCount = -1
     while !Task.isCancelled {
+      if written == nil { written = await Self.readFile(file) }
       let rounds = hosts.map(\.requestRounds)
       let initialHosts = hosts.filter { !$0.wasRemoved && $0.loaded }
       let initialNodes = initialHosts.flatMap(\.homeTree)
@@ -195,7 +213,7 @@ extension AppModel {
         hostNames: hostNames)
       addCards(to: &snapshot, waiting: waitingRows, hosts: activeHosts)
       // The time alone is no reason to draw every widget again.
-      if snapshot != written {
+      if !file.mustKeep(last: written, sourcesUnread: savedListsUnread), snapshot != written {
         snapshot.syncedAt = Date.now.timeIntervalSince1970 * 1000
         do {
           try await Self.writeFile(snapshot, to: file)
@@ -241,6 +259,9 @@ extension AppModel {
       try? await Task.sleep(for: .seconds(2))
     }
   }
+
+  /// A computer's saved lists are yet to be read, so what is made from the lists now would miss them.
+  private var savedListsUnread: Bool { hosts.contains { !$0.wasRemoved && $0.listsUnread } }
 
   /// Active (non-archived, non-prepared) Bot main and work sessions on loaded hosts, excluding
   /// archived Bot chats.
