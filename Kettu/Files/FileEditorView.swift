@@ -396,12 +396,14 @@ struct FileEditorView: View {
     }
     saving = true
     defer { saving = false }
+    // The editor stays open to typing while the write is on its way; only what was sent is saved.
+    let sent = text
     do {
       let written = try await host.client.writeFile(
-        projectPath, path: path, text: text, version: force ? nil : version)
-      savedText = text
+        projectPath, path: path, text: sent, version: force ? nil : version)
+      savedText = sent
       version = written.version
-      onSaved(text, written)
+      onSaved(sent, written)
     } catch let error as HostRequestError where error.isFileConflict && !force {
       conflictAlert = true
     } catch {
@@ -419,8 +421,14 @@ struct FileEditorView: View {
   private func reloadFromHost() async {
     saving = true
     defer { saving = false }
+    let dropped = text
     do {
       if case .text(_, _, let latest, let latestVersion, _) = try await host.client.readFile(projectPath, path: path) {
+        // Reload drops only the edits there were when it was chosen; ask again about later ones.
+        guard text == dropped else {
+          conflictAlert = true
+          return
+        }
         text = latest
         savedText = latest
         version = latestVersion

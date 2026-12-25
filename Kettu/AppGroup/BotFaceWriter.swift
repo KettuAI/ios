@@ -20,7 +20,7 @@ enum BotFaceWriter {
   }
 
   /// Raised when the drawings themselves change, so every face is drawn again.
-  private static let version = 1
+  private static let version = 2
 
   /// The index for `subjects`, drawing only the avatars that changed since `previous`.
   static func refresh(

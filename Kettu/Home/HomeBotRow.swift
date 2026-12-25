@@ -66,6 +66,7 @@ struct HomeBotRow: View {
   var place: String?
   var selected = false
   @Environment(AppModel.self) private var app
+  @Environment(\.dynamicTypeSize) private var typeSize
   /// The room the chats' button takes at the end of the second line.
   @ScaledMetric(relativeTo: .subheadline) private var chatsWidth: CGFloat = 84
 
@@ -77,6 +78,8 @@ struct HomeBotRow: View {
     let chats = bot.openChats.count
     let key = bot.chatsFoldKey(on: host.id)
     let open = chats > 1 && app.folds.isOpen(key: key, defaultOpen: false)
+    // At the accessibility sizes the chats' button has no room beside what the Bot does.
+    let large = typeSize.isAccessibilitySize
     Button {
       app.open(BotRef(hostId: host.id, botId: bot.id))
     } label: {
@@ -86,21 +89,27 @@ struct HomeBotRow: View {
           HStack(spacing: 6) {
             Text(verbatim: bot.name).font(Typography.scaled(17, .semibold, relativeTo: .body))
               .foregroundStyle(Palette.ink)
+              .layoutPriority(large ? 1 : 0)
             AgentMark(bot.agentId, size: 15)
             if let place { Text(verbatim: place).font(Typography.facts).foregroundStyle(Palette.faint) }
             Spacer(minLength: 8)
             HomeRowEndView(end(line))
           }
           let word = word(line.state)
-          if word != nil || !line.text.isEmpty || chats > 1 {
+          if word != nil || !line.text.isEmpty || chats > 1 && !large {
             HStack(spacing: 5) {
               if let word {
-                word.fontWeight(.semibold).foregroundStyle(line.state == .waits ? Palette.att : Palette.ink).fixedSize()
+                word.fontWeight(.semibold).foregroundStyle(line.state == .waits ? Palette.att : Palette.ink)
+                  .layoutPriority(1)
               }
               Text(verbatim: line.text).foregroundStyle(Palette.ink2)
-              Spacer(minLength: chats > 1 ? chatsWidth : 0)
+              Spacer(minLength: chats > 1 && !large ? chatsWidth : 0)
             }
             .font(Typography.scaled(15, relativeTo: .subheadline))
+          }
+          if chats > 1 && large {
+            // The line the chats' button lies over.
+            Text("\(chats) chats").font(Typography.scaled(15, relativeTo: .subheadline)).hidden()
           }
         }
         .lineLimit(1)
@@ -123,7 +132,7 @@ struct HomeBotRow: View {
           .foregroundStyle(Palette.ink3)
           .padding(.trailing, HomeSize.edge)
           .padding(.leading, 12)
-          .frame(height: 38)
+          .frame(height: large ? nil : 38)
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -132,6 +141,7 @@ struct HomeBotRow: View {
       }
     }
     .contextMenu { HomeBotMenu(item: item) }
+    .gesture(StraySwipe(leadingActions: bot.unread))
     .swipeActions(edge: .leading) {
       if bot.unread {
         SwipeButton(title: Text("Mark as read"), icon: .checkDouble, color: Palette.control) {
@@ -171,6 +181,37 @@ struct HomeBotRow: View {
   }
 }
 
+/// Takes a sideways drag that no swipe action takes. Without it the row's button counts such a
+/// drag as a tap once the finger lifts.
+private struct StraySwipe: UIGestureRecognizerRepresentable {
+  /// The list swipes this row from the left, so that way is left to it.
+  let leadingActions: Bool
+
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+    let pan = UIPanGestureRecognizer()
+    pan.delegate = context.coordinator
+    context.coordinator.leadingActions = leadingActions
+    return pan
+  }
+
+  func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+    context.coordinator.leadingActions = leadingActions
+  }
+
+  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    var leadingActions = false
+
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+      guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+      let speed = pan.velocity(in: pan.view)
+      // Up and down is the list's scroll.
+      return abs(speed.x) > abs(speed.y) && !(leadingActions && speed.x > 0)
+    }
+  }
+}
+
 /// One of a Bot's chats, under it. A long press offers what its page does, and a swipe from the
 /// right archives or deletes it, as for a session.
 struct HomeBotChatRow: View {
@@ -196,10 +237,8 @@ struct HomeBotChatRow: View {
       HStack(spacing: 9) {
         Image(icon: main ? .home : chat.icon)
           .font(Typography.icon(17)).foregroundStyle(Palette.ink2).frame(width: 20)
-        Group {
-          if main { Text("Main chat") } else { Text(verbatim: chat.shownTitle(summary)) }
-        }
-        .font(Typography.scaled(16, relativeTo: .callout)).foregroundStyle(Palette.ink).lineLimit(1)
+        Text(verbatim: BotDisplay.chatTitle(chat, bot: item.bot, on: item.host))
+          .font(Typography.scaled(16, relativeTo: .callout)).foregroundStyle(Palette.ink).lineLimit(1)
         Spacer(minLength: 8)
         HomeRowEndView(end(summary))
       }
@@ -284,11 +323,6 @@ extension BotChat {
       ("telegram", .telegram), ("discord", .discord), ("slack", .slack), ("wechat", .wechat), ("weixin", .wechat),
     ]
     return known.first { key.contains($0.0) }?.1 ?? .message
-  }
-
-  func shownTitle(_ summary: SessionSummary?) -> String {
-    if !title.isEmpty { return title }
-    return summary?.title ?? String(localized: "New chat")
   }
 }
 

@@ -370,6 +370,12 @@ struct BotChatView: View {
       if firstDraftTarget == gone.chat, bot?.chat(id: gone.chat.chatId) == nil { firstDraftTarget = nil }
       switchToChat(gone.next)
     }
+    .onChange(of: app.botChatAsked) { _, asked in
+      guard let asked, asked.chat.hostId == host.id, asked.chat.botId == botId,
+        asked.chat.chatId != currentChatId, asked.chat.chatId != chatResolution?.effectiveChatId
+      else { return }
+      switchToChat(asked.chat.chatId)
+    }
     .onChange(of: chatId) { _, next in
       if currentChatId != next {
         switchToChat(next)

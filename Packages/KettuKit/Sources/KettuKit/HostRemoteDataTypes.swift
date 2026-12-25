@@ -16,50 +16,193 @@ public struct RemoteInboxSettings: Codable, Hashable, Sendable {
 }
 
 public struct ActiveUserForwardTunnel: Codable, Hashable, Sendable, Identifiable {
-  public var tunnelId: String
+  public var id: String
   public var deviceId: String
   public var deviceName: String
-  public var targetHost: String
-  public var targetPort: Int
+  public var host: String
+  public var port: Int
+  public var via: String?
+  public var relayLabel: String?
   public var openedAt: Double
-  public var bytesIn: Int
-  public var bytesOut: Int
-  public var id: String { tunnelId }
+
+  public init(
+    id: String,
+    deviceId: String = "",
+    deviceName: String = "",
+    host: String = "",
+    port: Int = 0,
+    via: String? = nil,
+    relayLabel: String? = nil,
+    openedAt: Double = 0
+  ) {
+    self.id = id
+    self.deviceId = deviceId
+    self.deviceName = deviceName
+    self.host = host
+    self.port = port
+    self.via = via
+    self.relayLabel = relayLabel
+    self.openedAt = openedAt
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case id, deviceId, deviceName, host, port, via, relayLabel, openedAt
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decodeIfPresent(String.self, forKey: .id) ?? ""
+    deviceId = try c.decodeIfPresent(String.self, forKey: .deviceId) ?? ""
+    deviceName = try c.decodeIfPresent(String.self, forKey: .deviceName) ?? ""
+    host = try c.decodeIfPresent(String.self, forKey: .host) ?? ""
+    port = try c.decodeIfPresent(Int.self, forKey: .port) ?? 0
+    via = try c.decodeIfPresent(String.self, forKey: .via)
+    relayLabel = try c.decodeIfPresent(String.self, forKey: .relayLabel)
+    openedAt = try c.decodeIfPresent(Double.self, forKey: .openedAt) ?? 0
+  }
 }
 
 public struct UserForwardsStatus: Codable, Hashable, Sendable {
-  public var allowed: Bool
-  public var allowLan: Bool?
+  public var enabled: Bool
   public var activeTunnels: [ActiveUserForwardTunnel]
+
+  public init(enabled: Bool, activeTunnels: [ActiveUserForwardTunnel] = []) {
+    self.enabled = enabled
+    self.activeTunnels = activeTunnels
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case enabled, activeTunnels
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    enabled = try c.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+    activeTunnels = try c.decodeIfPresent([ActiveUserForwardTunnel].self, forKey: .activeTunnels) ?? []
+  }
 }
 
 public struct DiscoveredLoopbackPort: Codable, Hashable, Sendable, Identifiable {
+  public var host: String
   public var port: Int
-  public var address: String
   public var process: String?
-  public var label: String?
-  public var id: String { "\(address):\(port)" }
+  public var id: String { "\(host):\(port)" }
+
+  public init(host: String, port: Int, process: String? = nil) {
+    self.host = host
+    self.port = port
+    self.process = process
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case host, port, process
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    host = try c.decodeIfPresent(String.self, forKey: .host) ?? ""
+    port = try c.decodeIfPresent(Int.self, forKey: .port) ?? 0
+    process = try c.decodeIfPresent(String.self, forKey: .process)
+  }
 }
 
 public struct InboxRecentItem: Codable, Hashable, Sendable, Identifiable {
   public var transferId: String
-  public var fileName: String
-  public var sizeBytes: Int
+  public var filename: String
   public var savedPath: String
-  public var fromDeviceId: String
-  public var fromDeviceName: String
-  public var completedAt: Double
+  public var sizeBytes: Int
+  public var deviceId: String
+  public var deviceName: String
+  public var receivedAt: Double
+  public var sha256Verified: Bool?
   public var id: String { transferId }
+
+  public init(
+    transferId: String,
+    filename: String = "",
+    savedPath: String = "",
+    sizeBytes: Int = 0,
+    deviceId: String = "",
+    deviceName: String = "",
+    receivedAt: Double = 0,
+    sha256Verified: Bool? = nil
+  ) {
+    self.transferId = transferId
+    self.filename = filename
+    self.savedPath = savedPath
+    self.sizeBytes = sizeBytes
+    self.deviceId = deviceId
+    self.deviceName = deviceName
+    self.receivedAt = receivedAt
+    self.sha256Verified = sha256Verified
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case transferId, filename, savedPath, sizeBytes, deviceId, deviceName, receivedAt, sha256Verified
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    transferId = try c.decodeIfPresent(String.self, forKey: .transferId) ?? ""
+    filename = try c.decodeIfPresent(String.self, forKey: .filename) ?? ""
+    savedPath = try c.decodeIfPresent(String.self, forKey: .savedPath) ?? ""
+    sizeBytes = try c.decodeIfPresent(Int.self, forKey: .sizeBytes) ?? 0
+    deviceId = try c.decodeIfPresent(String.self, forKey: .deviceId) ?? ""
+    deviceName = try c.decodeIfPresent(String.self, forKey: .deviceName) ?? ""
+    receivedAt = try c.decodeIfPresent(Double.self, forKey: .receivedAt) ?? 0
+    sha256Verified = try c.decodeIfPresent(Bool.self, forKey: .sha256Verified)
+  }
 }
 
 public struct HostInboxStatus: Codable, Hashable, Sendable {
-  public var dir: String
-  public var isDefaultDir: Bool
+  public var resolvedDir: String
+  public var defaultDir: String?
+  public var isCustomDir: Bool
+  public var freeBytes: Int?
   public var requireConfirm: Bool
+  public var canAsk: Bool?
   public var minFreeBytes: Int
-  public var availableBytes: Int?
   public var activeTransfers: Int
   public var recent: [InboxRecentItem]
+
+  public init(
+    resolvedDir: String = "",
+    defaultDir: String? = nil,
+    isCustomDir: Bool = false,
+    freeBytes: Int? = nil,
+    requireConfirm: Bool = false,
+    canAsk: Bool? = nil,
+    minFreeBytes: Int = 0,
+    activeTransfers: Int = 0,
+    recent: [InboxRecentItem] = []
+  ) {
+    self.resolvedDir = resolvedDir
+    self.defaultDir = defaultDir
+    self.isCustomDir = isCustomDir
+    self.freeBytes = freeBytes
+    self.requireConfirm = requireConfirm
+    self.canAsk = canAsk
+    self.minFreeBytes = minFreeBytes
+    self.activeTransfers = activeTransfers
+    self.recent = recent
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case resolvedDir, defaultDir, isCustomDir, freeBytes, requireConfirm, canAsk, minFreeBytes, activeTransfers, recent
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    resolvedDir = try c.decodeIfPresent(String.self, forKey: .resolvedDir) ?? ""
+    defaultDir = try c.decodeIfPresent(String.self, forKey: .defaultDir)
+    isCustomDir = try c.decodeIfPresent(Bool.self, forKey: .isCustomDir) ?? false
+    freeBytes = try c.decodeIfPresent(Int.self, forKey: .freeBytes)
+    requireConfirm = try c.decodeIfPresent(Bool.self, forKey: .requireConfirm) ?? false
+    canAsk = try c.decodeIfPresent(Bool.self, forKey: .canAsk)
+    minFreeBytes = try c.decodeIfPresent(Int.self, forKey: .minFreeBytes) ?? 0
+    activeTransfers = try c.decodeIfPresent(Int.self, forKey: .activeTransfers) ?? 0
+    recent = try c.decodeIfPresent([InboxRecentItem].self, forKey: .recent) ?? []
+  }
 }
 
 // MARK: Host E2EE Cloud Sync (`sync.*`)

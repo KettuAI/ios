@@ -584,7 +584,8 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
   {
     guard case .link(let url) = textItem.content else { return .init(menu: defaultMenu) }
     if let card = threadRefs?.card(url) { return referenceMenu(card, url, in: textView.window) }
-    guard opens(url) else { return nil }
+    // An artifact link has no menu: the default one would hand its address to the system.
+    guard opens(url), Artifacts.id(link: url.absoluteString) == nil else { return nil }
     if LocalFileLink.isLocalURL(url) {
       var actions: [UIMenuElement] = []
       if let openURL {
@@ -604,9 +605,12 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
     return .init(menu: defaultMenu)
   }
 
-  /// A link this reply opens: a web, mail or file link, or a session or request the device lists.
+  /// A link this reply opens: a web, mail or file link, a session or request the device lists, or
+  /// an artifact.
   func opens(_ url: URL) -> Bool {
-    ReplyTextView.opens(url) || threadRefs != nil && ThreadRefs.parse(link: url.absoluteString) != nil
+    ReplyTextView.opens(url)
+      || threadRefs != nil
+        && (ThreadRefs.parse(link: url.absoluteString) != nil || Artifacts.id(link: url.absoluteString) != nil)
   }
 
   private func referenceMenu(_ card: ThreadRefCard, _ url: URL, in window: UIWindow?) -> UITextItem.MenuConfiguration {
