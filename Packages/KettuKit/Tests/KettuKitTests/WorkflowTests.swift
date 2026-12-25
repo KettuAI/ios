@@ -192,7 +192,7 @@ private func suggestionFields(answer: JSONValue = ["kind": "waiting"]) -> JSONOb
     #expect(task.rounds[1].sentBack?.count == 1 && task.rounds[0].document?.version == 2)
     #expect(task.waiting[0].blocked == .limit(agentId: "codex", resetsAt: 9_000))
     // A need a newer host adds reads as unknown instead of failing the task.
-    #expect(task.needs == [.asking(stepId: "build", roundId: "r2", sessionId: "s-build"), .unknown])
+    #expect(task.needs == [.asking(stepId: "build", roundId: "r2", sessionId: "s-build", question: nil), .unknown])
     #expect(task.from?.sessionId == "s-parent")
   }
 
