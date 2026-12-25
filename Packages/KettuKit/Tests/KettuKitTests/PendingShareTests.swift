@@ -306,4 +306,71 @@ struct PendingShareTests {
     #expect(decoded.appliedShares == [shareId])
     #expect(decoded.items.first?.shareKey == "\(shareId.uuidString):0")
   }
+
+  @Test func emptyBotShareWaitsWhileNewSessionIsOpeningWithoutLosingText() throws {
+    let root = try makeTempDir()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = PendingShareStore(folder: root.appending(path: "Shares"))
+    let botShare = PendingShare(
+      destination: .bot(hostId: "h1", botId: "bot-empty"),
+      text: "Check the release notes",
+      files: []
+    )
+    try store.add(botShare, copying: [])
+
+    var openedIds: Set<UUID> = []
+    let firstPass = try #require(store.pendingEntries().first)
+    // While a New session share holds the navigation slot, the empty-Bot share must stay unopened
+    // and untouched on disk so its text is not lost.
+    #expect(
+      !PendingSharePlanner.shouldOpenEmptyBotShare(
+        firstPass, isOpeningNewSession: true, openedShareIds: openedIds))
+    #expect(store.pendingEntries().count == 1)
+    #expect(store.pendingEntries().first?.needsText == true)
+
+    // Once New session is no longer opening, the empty-Bot share opens once and places its text.
+    let secondPass = try #require(store.pendingEntries().first)
+    #expect(
+      PendingSharePlanner.shouldOpenEmptyBotShare(
+        secondPass, isOpeningNewSession: false, openedShareIds: openedIds))
+    openedIds.insert(secondPass.id)
+    store.markOpened(secondPass.id, textPlaced: secondPass.needsText)
+    #expect(
+      !PendingSharePlanner.shouldOpenEmptyBotShare(
+        secondPass, isOpeningNewSession: false, openedShareIds: openedIds))
+    #expect(store.pendingEntries().isEmpty)
+  }
+
+  @Test func newSessionShareDefersAcrossDifferentHolderAndCompletesCleanlyOnImmediateSend() throws {
+    let root = try makeTempDir()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let store = PendingShareStore(folder: root.appending(path: "Shares"))
+    let file = try writeFile("photo-bytes", named: "shot.png", in: root)
+    let share = PendingShare(
+      destination: .newSession(hostId: "host-b", projectPath: "/repo"),
+      text: "Inspect this screenshot",
+      files: [.init(name: "shot.png", kind: .image)]
+    )
+    try store.add(share, copying: [file])
+
+    // While host-a still holds unsent attachments, host-b's share must wait instead of mixing into host-a.
+    #expect(!PendingSharePlanner.canTakeNewSessionShare(shareHostId: "host-b", holderHostId: "host-a"))
+    #expect(PendingSharePlanner.canTakeNewSessionShare(shareHostId: "host-a", holderHostId: "host-a"))
+    #expect(PendingSharePlanner.canTakeNewSessionShare(shareHostId: "host-b", holderHostId: nil))
+    #expect(PendingSharePlanner.newSessionEntries(store.pendingEntries(), hostId: "host-a", opening: nil).isEmpty)
+
+    // Once host-a's attachments are removed (or on an offline target host-b), host-b loads its waiting file.
+    let loaded = PendingSharePlanner.newSessionEntries(store.pendingEntries(), hostId: "host-b", opening: share.id)
+    #expect(loaded.map(\.id) == [share.id])
+    #expect(loaded.first?.remainingFileIndices == [0])
+
+    // Text is taken over and the file uploads, then the user taps Send immediately before an async
+    // draft flush completes: synchronous markFileCompleted removes the share so it never reappears.
+    store.markOpened(share.id, textPlaced: true)
+    store.markFileCompleted(share.id, index: 0)
+    // A late idempotent completion from an in-flight flush stays safe.
+    store.markFileCompleted(share.id, index: 0)
+    #expect(store.pendingEntries().isEmpty)
+    #expect(PendingSharePlanner.newSessionEntries(store.pendingEntries(), hostId: "host-b", opening: nil).isEmpty)
+  }
 }

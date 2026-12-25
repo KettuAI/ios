@@ -88,28 +88,39 @@ extension AppModel {
         continue
       }
       if case .newSession = share.destination, share.id != newSession?.id || isOpeningNewSession { continue }
-      let firstOpen = openedShareIds.insert(share.id).inserted
       switch share.destination {
       case .session(let hostId, let sessionId):
         host.session(sessionId).applyShared(entry, from: store)
-        if !isOpeningNewSession && firstOpen { shared = .session(SessionRef(hostId: hostId, sessionId: sessionId)) }
+        if !isOpeningNewSession, openedShareIds.insert(share.id).inserted {
+          shared = .session(SessionRef(hostId: hostId, sessionId: sessionId))
+        }
       case .bot(let hostId, let botId):
         if let chat = host.bot(botId).flatMap({ $0.mainSessionId ?? $0.defaultChat?.sessionId }) {
           host.session(chat).applyShared(entry, from: store)
-          if !isOpeningNewSession && firstOpen { shared = .bot(BotRef(hostId: hostId, botId: botId), text: nil) }
-        } else if !entry.progress.opened && firstOpen {
+          if !isOpeningNewSession, openedShareIds.insert(share.id).inserted {
+            shared = .bot(BotRef(hostId: hostId, botId: botId), text: nil)
+          }
+        } else if PendingSharePlanner.shouldOpenEmptyBotShare(
+          entry, isOpeningNewSession: isOpeningNewSession, openedShareIds: openedShareIds)
+        {
           // Keep any files in `PendingShareStore` for the empty-Bot-chat follow-up without re-opening or re-appending text.
+          openedShareIds.insert(share.id)
           let text = entry.needsText ? share.text : nil
           store.markOpened(share.id, textPlaced: text != nil)
-          if !isOpeningNewSession { shared = .bot(BotRef(hostId: hostId, botId: botId), text: text) }
+          shared = .bot(BotRef(hostId: hostId, botId: botId), text: text)
         }
       case .newSession(let hostId, let projectPath, let agentId):
-        guard firstOpen else { continue }
+        guard openedShareIds.insert(share.id).inserted else { continue }
         shared = .newSession(
           SharedNewSession(
             id: share.id, hostId: hostId, projectPath: projectPath, agentId: agentId, draft: share.text))
       }
     }
+  }
+
+  /// Releases a share that New session deferred so the next foreground read can open it again.
+  func deferShare(_ id: UUID) {
+    openedShareIds.remove(id)
   }
 
   private var isOpeningNewSession: Bool {

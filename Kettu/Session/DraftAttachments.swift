@@ -77,6 +77,8 @@ final class DraftAttachments {
 
   /// Empties the draft once its message went, which holds the host's records now.
   func sent() {
+    let uploaded = uploadedShares
+    if !uploaded.isEmpty { finishShares(uploaded) }
     items = []
     surfaces = []
     overflows = []

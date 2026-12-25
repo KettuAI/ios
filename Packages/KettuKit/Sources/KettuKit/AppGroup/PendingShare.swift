@@ -142,6 +142,23 @@ public enum PendingSharePlanner {
       return entry.progress.opened || entry.id == opening
     }
   }
+
+  /// Whether an empty-Bot share (whose Bot has no chat draft yet) should open and mark its text
+  /// placed now. Deferred while a New session share occupies the navigation slot so the Bot's text
+  /// is never marked placed before the Bot page can receive it.
+  public static func shouldOpenEmptyBotShare(
+    _ entry: PendingShareEntry, isOpeningNewSession: Bool, openedShareIds: Set<UUID>
+  ) -> Bool {
+    !entry.progress.opened && !isOpeningNewSession && !openedShareIds.contains(entry.id)
+  }
+
+  /// Whether New session may take over a share for `shareHostId` now. When another computer still
+  /// holds unsent attachments on the page, a share for a different computer waits until those
+  /// attachments are sent or removed.
+  public static func canTakeNewSessionShare(shareHostId: String?, holderHostId: String?) -> Bool {
+    guard let holderHostId, let shareHostId else { return true }
+    return holderHostId == shareHostId
+  }
 }
 
 /// The shares waiting in a folder, one folder each with its record and its files. A share is put
