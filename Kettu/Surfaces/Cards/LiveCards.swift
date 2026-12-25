@@ -123,66 +123,37 @@ struct LiveShown {
 
   /// What it asks, in words: the agent's, the question, or what kind of thing it wants to do.
   var heading: String {
-    if let ask = shown.facts.ask { return ask }
-    guard let text = shown.text else { return shown.title ?? String(localized: "Waiting for you") }
-    switch shown.facts.actionKind {
-    case "question", "review": return text
-    case "edit": return String(localized: "Change a file")
-    case "execute": return String(localized: "Run a command")
-    default: return text
-    }
+    shown.requestHeading(
+      runCommand: String(localized: "Run a command"),
+      changeFile: String(localized: "Change a file"),
+      waitingForYou: String(localized: "Waiting for you"))
   }
 
   /// The line under the heading is a command or a file, not the agent's words.
-  var isCode: Bool { ["execute", "edit"].contains(shown.facts.actionKind) }
+  var isCode: Bool { shown.isCodeRequest }
 
   /// A question whose answers take the room the folder and the computer have elsewhere.
-  var hasOptions: Bool { shown.facts.quickOptions?.target == .question && shown.answer != nil }
+  var hasOptions: Bool { shown.hasQuestionOptions }
 
   /// The command or the file under the heading.
-  var command: String? {
-    guard let text = shown.text, text != heading else { return nil }
-    // The heading says what is done to it, in the app's language.
-    let leads = shown.facts.ask == nil ? ["Run ", "Edit "] : ["Run ", "Edit ", "Delete ", "Move ", "Read ", "Fetch "]
-    for lead in leads where text.hasPrefix(lead) { return String(text.dropFirst(lead.count)) }
-    return text
-  }
+  var command: String? { shown.requestCommand(heading: heading) }
 
   /// Layout fit for a command or file path in either the expanded Dynamic Island or the Lock Screen card.
   func commandFit(inIsland: Bool) -> AskedSubject.CardCommandFit {
-    guard isCode, let command else {
-      return AskedSubject.CardCommandFit(fitsWhole: true, lines: 1)
-    }
-    let maxLines: Int
-    var width: Double
-    if inIsland {
-      let hasCaution = !hasOptions && caution != nil
-      maxLines = hasCaution ? 1 : 2
-      width = AskedSubject.CardCommandFit.expandedIslandWidth
-    } else {
-      maxLines = 1
-      width = AskedSubject.CardCommandFit.lockScreenWidth
-      if let added = shown.facts.diffAdded, let removed = shown.facts.diffRemoved {
-        let chars = String(added).count + String(removed).count + 3
-        width -= Double(chars) * 8.5 + 14
-      } else if let count = shown.facts.diffAdded ?? shown.facts.diffRemoved {
-        let chars = String(count).count + 1
-        width -= Double(chars) * 8.5 + 8
-      }
-    }
-    return AskedSubject.cardCommandFit(
-      command,
-      maxLines: maxLines,
-      availableWidth: max(0, width),
-      isCommand: shown.facts.actionKind == "execute")
+    shown.commandFit(heading: heading, inIsland: inIsland)
   }
 
   /// Whether all of a command or file path is drawn at a readable size, so Allow may be offered.
   func isShownWhole(inIsland: Bool) -> Bool {
-    commandFit(inIsland: inIsland).fitsWhole
+    shown.isShownWhole(heading: heading, inIsland: inIsland)
   }
 
-  var isDestructive: Bool { shown.facts.risk == .destructive }
+  /// Primary action offered beside Deny on the Lock Screen card or expanded Dynamic Island.
+  func primaryAction(inIsland: Bool) -> LiveActivityPrimaryAction {
+    shown.primaryAction(heading: heading, inIsland: inIsland)
+  }
+
+  var isDestructive: Bool { shown.isDestructiveRequest }
 
   /// What to know before allowing.
   var caution: String? {
@@ -689,24 +660,27 @@ extension LiveAnswers {
             more: max(0, quick.total - quick.items.count),
             notice: answer, url: url, height: height - 4, inIsland: inIsland)
         } else {
-          let shownWhole = shown.isShownWhole(inIsland: inIsland)
+          let primary = shown.primaryAction(inIsland: inIsland)
           HStack(spacing: 8) {
             if answer.deny != nil {
               Button(intent: DenyRequestIntent(answer)) {
                 CardButtonLabel("Deny", icon: .close, role: .deny, height: height)
               }
             }
-            if answer.allow != nil, shownWhole {
+            switch primary {
+            case .allowOnce:
               Button(intent: AllowRequestIntent(answer)) {
                 CardButtonLabel("Allow once", icon: .check, role: .allow, height: height)
               }
-            } else if let url = shown.url {
-              Link(destination: url) {
-                if facts.requireFaceIDToAllow, shownWhole {
+            case .allowOnceWithFaceID:
+              if let url = shown.url {
+                Link(destination: url) {
                   CardButtonLabel("Allow once", icon: .face, role: .allow, height: height)
-                } else {
-                  open
                 }
+              }
+            case .open:
+              if let url = shown.url {
+                Link(destination: url) { open }
               }
             }
           }
