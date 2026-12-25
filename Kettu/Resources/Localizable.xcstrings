@@ -10104,6 +10104,16 @@
         }
       }
     },
+    "A terminal opens in a project’s folder, and %@ has no project to use.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终端要开在项目文件夹里，%@ 上没有可用的项目。"
+          }
+        }
+      }
+    },
     "Runs once after %@.": {
       "localizations": {
         "zh-Hans": {
@@ -10176,6 +10186,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "限额已用完（%@）。"
+          }
+        }
+      }
+    },
+    "The home folder is not a project, so this terminal started in %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主目录不是项目，这个终端开在了 %@。"
           }
         }
       }
