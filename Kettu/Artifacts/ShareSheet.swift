@@ -356,7 +356,8 @@ struct ShareSheet: View {
   /// The version the page shows and when it went up, whether it follows new ones, and Update
   /// while it does not and a newer one is written.
   @ViewBuilder private func versionLine(_ page: PublishedArtifact) -> some View {
-    let when = Date(timeIntervalSince1970: page.publishedAt / 1000).formatted(.relative(presentation: .named))
+    let when = Date(timeIntervalSince1970: host.clock.local(page.publishedAt) / 1000).formatted(
+      .relative(presentation: .named))
     let follows = page.target == .kettu ? status?.auto?.enabled : nil
     switch follows {
     case true?: note(Text("Version \(page.version), published \(when) · Follows the latest version automatically."))

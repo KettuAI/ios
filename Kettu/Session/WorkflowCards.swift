@@ -475,7 +475,7 @@ struct WorkflowCreatedCard: View {
               ? Text("It changed since you approved it; approve it again to use it.")
               : Text("It can't start a task until you approve it."))
           if entry.approval == .changed, entry.approvedAt != nil || entry.changedAt != nil {
-            WorkflowChangedTimes(approvedAt: entry.approvedAt, changedAt: entry.changedAt)
+            WorkflowChangedTimes(approvedAt: entry.approvedAt, changedAt: entry.changedAt, clock: host.clock)
               .threadFont(12.5, relativeTo: .caption)
               .foregroundStyle(.secondary)
               .padding(.leading, 29)

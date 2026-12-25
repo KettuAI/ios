@@ -30,7 +30,8 @@ struct NeedHead: View {
       TimelineView(.periodic(from: .now, by: 30)) { context in
         Text(
           verbatim: item.host.state.isConnected
-            ? RelativeTime.short(item.askedAt, now: context.date) : RelativeTime.clock(item.askedAt)
+            ? RelativeTime.short(item.host.clock.local(item.askedAt), now: context.date)
+            : RelativeTime.clock(item.askedAt)
         )
         .font(Typography.facts).foregroundStyle(Palette.ink3).monospacedDigit()
       }

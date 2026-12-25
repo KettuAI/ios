@@ -141,7 +141,8 @@ struct BotArchivedChatsDrawer: View {
       } label: {
         TwoLineLabel(
           title: Text(verbatim: title(chat)).foregroundStyle(Palette.ink),
-          note: chat.updatedAt > 0 ? Text(verbatim: BotV2Labels.relativeTime(chat.updatedAt)) : nil, icon: .chat
+          note: chat.updatedAt > 0 ? Text(verbatim: BotV2Labels.relativeTime(host.clock.local(chat.updatedAt))) : nil,
+          icon: .chat
         )
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

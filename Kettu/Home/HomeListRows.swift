@@ -78,7 +78,8 @@ struct HomeProjectRow: View {
     if item.treeWaitingCount > 0 { return .waits }
     if item.treeRunningCount > 0 { return .runs(live: host.state.isConnected, step: nil) }
     if item.hasUnread { return .unread }
-    return item.nodes.isEmpty || item.updatedAt == 0 ? .none : .time(RelativeTime.brief(item.updatedAt))
+    return item.nodes.isEmpty || item.updatedAt == 0
+      ? .none : .time(RelativeTime.brief(host.clock.local(item.updatedAt)))
   }
 }
 
