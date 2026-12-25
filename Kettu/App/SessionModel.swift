@@ -295,6 +295,8 @@ final class SessionModel {
 
   /// The requests of the dock answered on this device a moment ago.
   @ObservationIgnored private var ownAnswers = OwnAnswers()
+  /// Debounced save and remote-echo reconciliation state shared across card remounts in this session.
+  @ObservationIgnored let genUiState = GenUiStateCoordinator()
 
   func answeredInDock(_ id: String) { ownAnswers.note(id, at: Date.now.timeIntervalSinceReferenceDate) }
 
@@ -2859,8 +2861,8 @@ final class SessionModel {
   }
 
   /// Persists debounced local state edits on an inline GenUI card without interrupting interaction.
-  func genUiSaveState(entryId: String, state: GenUiState) async {
-    try? await host.client.genUiSaveState(id, entryId: entryId, state: state)
+  func genUiSaveState(entryId: String, state: GenUiState) async throws {
+    try await host.client.genUiSaveState(id, entryId: entryId, state: state)
   }
 
   /// Submits a GenUI card action to the host.
