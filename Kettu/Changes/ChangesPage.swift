@@ -42,6 +42,10 @@ struct ChangesPage: View {
     _model = State(initialValue: ChangesModel(host: session.host, projectPath: projectPath))
   }
 
+  private var gitDrawerOpen: Bool {
+    committing != nil || creatingPullRequest || switchingBranch
+  }
+
   private var host: HostModel { session.host }
 
   var body: some View {
@@ -66,10 +70,11 @@ struct ChangesPage: View {
       }
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)
-    .drawer(item: $committing) { CommitSheet(model: model, andPush: $0.andPush) }
-    .drawer(isPresented: $creatingPullRequest) { CreatePullRequestSheet(model: model) }
+    .drawer(item: $committing) { CommitSheet(model: model, andPush: $0.andPush).gitActionErrorAlert(model) }
+    .drawer(isPresented: $creatingPullRequest) { CreatePullRequestSheet(model: model).gitActionErrorAlert(model) }
     .drawer(isPresented: $switchingBranch) {
       BranchSheet(model: model, sessionBranch: host.summaries[session.id]?.worktree?.branch)
+        .gitActionErrorAlert(model)
     }
     .panelPage(Text("Changes"), subtitle: host.projectName(model.projectPath))
     .kettuSafeAreaBar(edge: .top) {
@@ -94,7 +99,8 @@ struct ChangesPage: View {
     .onDisappear { model.stopWatching() }
     .alert(
       "Couldn't do that",
-      isPresented: Binding(get: { model.actionError != nil }, set: { _ in model.actionError = nil })
+      isPresented: Binding(
+        get: { !gitDrawerOpen && model.actionError != nil }, set: { if !$0 { model.actionError = nil } })
     ) {
       Button("OK", role: .cancel) {}
     } message: {
@@ -1067,5 +1073,20 @@ struct DiffCounts: View {
     .fixedSize()
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text("\(insertions) added, \(deletions) removed"))
+  }
+}
+
+extension View {
+  /// Presents `ChangesModel.actionError` on an open Git drawer so SwiftUI does not dismiss the
+  /// drawer to show the Changes page's alert.
+  fileprivate func gitActionErrorAlert(_ model: ChangesModel) -> some View {
+    alert(
+      "Couldn't do that",
+      isPresented: Binding(get: { model.actionError != nil }, set: { if !$0 { model.actionError = nil } })
+    ) {
+      Button("OK", role: .cancel) {}
+    } message: {
+      Text(model.actionError ?? "")
+    }
   }
 }
