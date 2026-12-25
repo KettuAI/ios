@@ -1462,6 +1462,7 @@ private struct GenUiCheckboxGroupView: View {
 private struct GenUiDatePickerView: View {
   let node: GenUiDatePickerNode
   let ctx: GenUiRenderContext
+  @State private var choosing = false
 
   private static let formatter: DateFormatter = {
     let f = DateFormatter()
@@ -1476,15 +1477,14 @@ private struct GenUiDatePickerView: View {
     return Self.formatter.date(from: value)
   }
 
+  private func write(_ date: Date) {
+    guard !ctx.readOnly, !ctx.busy else { return }
+    ctx.onChange(node.bind, .string(Self.formatter.string(from: date)))
+  }
+
   var body: some View {
-    let currentDate = parseDate(ctx.state[node.bind]?.stringValue) ?? Date()
-    let binding = Binding<Date>(
-      get: { currentDate },
-      set: { next in
-        guard !ctx.readOnly, !ctx.busy else { return }
-        ctx.onChange(node.bind, .string(Self.formatter.string(from: next)))
-      }
-    )
+    let currentDate = parseDate(ctx.state[node.bind]?.stringValue)
+    let binding = Binding<Date>(get: { currentDate ?? Date() }, set: write)
     let minDate = parseDate(node.min)
     let maxDate = parseDate(node.max)
 
@@ -1494,7 +1494,9 @@ private struct GenUiDatePickerView: View {
         .foregroundStyle(Palette.ink)
       Spacer(minLength: 8)
       Group {
-        if let minDate, let maxDate, minDate <= maxDate {
+        if currentDate == nil {
+          emptyField(min: minDate, max: maxDate)
+        } else if let minDate, let maxDate, minDate <= maxDate {
           DatePicker("", selection: binding, in: minDate...maxDate, displayedComponents: .date)
         } else if let minDate {
           DatePicker("", selection: binding, in: minDate..., displayedComponents: .date)
@@ -1506,6 +1508,70 @@ private struct GenUiDatePickerView: View {
       }
       .labelsHidden()
       .disabled(ctx.readOnly || ctx.busy)
+    }
+  }
+
+  /// A `DatePicker` always shows a selected day and reports nothing when that day is tapped, so a
+  /// date nobody has chosen gets a calendar with no selection instead.
+  private func emptyField(min: Date?, max: Date?) -> some View {
+    Button {
+      choosing = true
+    } label: {
+      Text("Pick a date")
+        .foregroundStyle(Palette.ink3)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color(uiColor: .tertiarySystemFill), in: Capsule())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(Text(verbatim: node.label))
+    .accessibilityValue(Text("Pick a date"))
+    .popover(isPresented: $choosing) {
+      GenUiEmptyCalendar(min: min, max: max) { date in
+        choosing = false
+        write(date)
+      }
+      .frame(width: 320, height: 380)
+      .padding(8)
+      .presentationCompactAdaptation(.popover)
+    }
+  }
+}
+
+private struct GenUiEmptyCalendar: UIViewRepresentable {
+  let min: Date?
+  let max: Date?
+  let onPick: (Date) -> Void
+
+  func makeCoordinator() -> Coordinator { Coordinator(onPick: onPick) }
+
+  func makeUIView(context: Context) -> UICalendarView {
+    let view = UICalendarView()
+    let start = min ?? .distantPast
+    // The range counts whole days; noon keeps the last one inside it.
+    let end = max.map { $0.addingTimeInterval(12 * 60 * 60) }.flatMap { $0 > start ? $0 : nil }
+    view.availableDateRange = DateInterval(start: start, end: end ?? .distantFuture)
+    let shown = Swift.max(start, Swift.min(Date(), end ?? .distantFuture))
+    view.visibleDateComponents = view.calendar.dateComponents([.era, .year, .month, .day], from: shown)
+    view.selectionBehavior = UICalendarSelectionSingleDate(delegate: context.coordinator)
+    view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    return view
+  }
+
+  func updateUIView(_ view: UICalendarView, context: Context) {
+    context.coordinator.onPick = onPick
+  }
+
+  final class Coordinator: NSObject, UICalendarSelectionSingleDateDelegate {
+    var onPick: (Date) -> Void
+
+    init(onPick: @escaping (Date) -> Void) { self.onPick = onPick }
+
+    func dateSelection(
+      _ selection: UICalendarSelectionSingleDate, didSelectDate dateComponents: DateComponents?
+    ) {
+      guard let dateComponents, let date = Calendar.current.date(from: dateComponents) else { return }
+      onPick(date)
     }
   }
 }
