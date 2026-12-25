@@ -167,6 +167,7 @@ struct SplitMain: View {
     }
     .onChange(of: app.selection) { hideListOver() }
     .onChange(of: app.paths[.home]) { hideListOver() }
+    .onChange(of: app.botChatAsked) { hideListOver() }
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
     } action: { next in
@@ -271,7 +272,7 @@ struct SplitMain: View {
       .navigationDestination(for: AppRoute.self) { RouteView(route: $0) }
     }
     .tint(Palette.control)
-    .id(app.selection.map(AppRoute.session) ?? first)
+    .id(app.selection.map(AppRoute.session) ?? first?.pageIdentity)
   }
 
   // MARK: Hardware keyboard
