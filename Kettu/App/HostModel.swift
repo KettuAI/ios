@@ -1370,6 +1370,7 @@ final class HostModel: Identifiable {
 
   func refreshBots() async {
     let startedAtEpoch = cache.botMutationEpoch
+    cache.listAsked(.bots)
     async let listTask = try? client.bots()
     async let targetsTask = try? client.botTargets()
     let groupsTask: BotGroupsState? = supportsSidebarPins ? (try? await client.botGroups()) : nil
@@ -2548,6 +2549,8 @@ final class HostModel: Identifiable {
 
     // Apart, since older hosts have no tasks, Bots, or cloud setting fields.
     let botsStartedAtEpoch = cache.botMutationEpoch
+    cache.listAsked(.tasks)
+    cache.listAsked(.bots)
     async let workRead = client.work()
     async let targetsList = try? client.botTargets()
     async let hostCloud = try? client.cloudEnabled()
