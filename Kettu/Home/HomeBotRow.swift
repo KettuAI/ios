@@ -141,6 +141,7 @@ struct HomeBotRow: View {
       }
     }
     .contextMenu { HomeBotMenu(item: item) }
+    .gesture(StraySwipe(leadingActions: bot.unread))
     .swipeActions(edge: .leading) {
       if bot.unread {
         SwipeButton(title: Text("Mark as read"), icon: .checkDouble, color: Palette.control) {
@@ -176,6 +177,37 @@ struct HomeBotRow: View {
     case .runs: .runs(live: host.state.isConnected, step: nil)
     case .done: .unread
     case .paused, .quiet: line.at.map { .time(RelativeTime.brief($0)) } ?? .none
+    }
+  }
+}
+
+/// Takes a sideways drag that no swipe action takes. Without it the row's button counts such a
+/// drag as a tap once the finger lifts.
+private struct StraySwipe: UIGestureRecognizerRepresentable {
+  /// The list swipes this row from the left, so that way is left to it.
+  let leadingActions: Bool
+
+  func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
+
+  func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
+    let pan = UIPanGestureRecognizer()
+    pan.delegate = context.coordinator
+    context.coordinator.leadingActions = leadingActions
+    return pan
+  }
+
+  func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+    context.coordinator.leadingActions = leadingActions
+  }
+
+  final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+    var leadingActions = false
+
+    func gestureRecognizerShouldBegin(_ recognizer: UIGestureRecognizer) -> Bool {
+      guard let pan = recognizer as? UIPanGestureRecognizer else { return false }
+      let speed = pan.velocity(in: pan.view)
+      // Up and down is the list's scroll.
+      return abs(speed.x) > abs(speed.y) && !(leadingActions && speed.x > 0)
     }
   }
 }
