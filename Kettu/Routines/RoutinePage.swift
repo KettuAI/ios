@@ -549,6 +549,7 @@ private struct RoutinePromptPage: View {
   let routine: Routine
   @State private var edit: RoutinePromptEdit
   @State private var pendingSaves = 0
+  @State private var saveTask: Task<Void, Never>?
   @FocusState private var focused: Bool
 
   init(store: RoutinesStore, host: HostModel, routine: Routine) {
@@ -586,21 +587,28 @@ private struct RoutinePromptPage: View {
     }
     .onChange(of: focused) { if !focused { save() } }
     .onDisappear(perform: save)
+    .routineFailure(store)
   }
 
   private func save() {
     let saved = current
     guard let attempt = edit.commit(remote: saved, canSync: pendingSaves == 0) else { return }
     pendingSaves += 1
+    let prior = saveTask
     let host = host
     let store = store
     let routineId = routine.id
-    Task {
-      defer { pendingSaves -= 1 }
+    saveTask = Task {
+      defer {
+        pendingSaves -= 1
+        if pendingSaves == 0 { saveTask = nil }
+      }
+      await prior?.value
       do {
         let updated = try await host.client.updateRoutine(routineId, [.prompt(attempt.prompt)])
-        edit.succeeded(id: attempt.id, prompt: updated.prompt)
-        store.put(host.id, updated)
+        if edit.succeeded(id: attempt.id, prompt: updated.prompt) {
+          store.put(host.id, updated)
+        }
       } catch {
         edit.failed(id: attempt.id)
         store.actionError = host.words(for: error)

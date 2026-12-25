@@ -53,15 +53,19 @@ public struct RoutinePromptEdit: Equatable, Sendable {
     return SaveAttempt(id: id, prompt: prompt)
   }
 
-  /// Records a confirmed save so a late failure from an earlier attempt cannot undo it.
-  public mutating func succeeded(id: Int, prompt: String) {
-    if id > lastConfirmedId {
+  /// Records a confirmed save so a late failure or response from an earlier attempt cannot undo it.
+  /// Returns true when this response is the newest confirmed save and may update the shared store.
+  @discardableResult
+  public mutating func succeeded(id: Int, prompt: String) -> Bool {
+    let isLatest = id > lastConfirmedId
+    if isLatest {
       lastConfirmedId = id
       confirmed = prompt
     }
     if lastSaveId == id {
       lastSaveId = nil
     }
+    return isLatest
   }
 
   /// Marks a failed save attempt so the latest unconfirmed text counts as unsaved again without

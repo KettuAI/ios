@@ -201,4 +201,32 @@ struct RoutinePromptEditTests {
     #expect(edit.text == "second")
     #expect(edit.commit(remote: "second", canSync: true) == nil)
   }
+
+  @Test("Late success of an earlier save is ignored and does not update the shared store")
+  func lateSuccessOfEarlierSaveIsIgnored() {
+    var edit = RoutinePromptEdit(prompt: "old")
+    edit.text = "first"
+    guard let first = edit.commit(remote: "old", canSync: true) else {
+      Issue.record("Expected first save attempt")
+      return
+    }
+
+    edit.text = "second"
+    guard let second = edit.commit(remote: "old", canSync: false) else {
+      Issue.record("Expected second save attempt")
+      return
+    }
+
+    let acceptedSecond = edit.succeeded(id: second.id, prompt: "second")
+    let acceptedFirst = edit.succeeded(id: first.id, prompt: "first")
+    #expect(acceptedSecond)
+    #expect(!acceptedFirst)
+    #expect(edit.base == "second")
+    #expect(edit.text == "second")
+
+    // Because the store was not overwritten with "first", subsequent sync keeps "second".
+    edit.sync(remote: "second", focused: false)
+    #expect(edit.text == "second")
+    #expect(edit.commit(remote: "second", canSync: true) == nil)
+  }
 }
