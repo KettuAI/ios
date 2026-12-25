@@ -7257,7 +7257,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@n@ on %@"
+            "value": "%#@n@ on %2$@"
           },
           "substitutions": {
             "n": {
@@ -53725,7 +53725,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Push %#@n@ to %@"
+            "value": "Push %#@n@ to %2$@"
           },
           "substitutions": {
             "n": {
