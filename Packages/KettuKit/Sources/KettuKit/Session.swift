@@ -545,6 +545,13 @@ public struct SubagentInfo: Codable, Hashable, Sendable {
   public var model: String?
   /// How hard that model thinks; nil from hosts before it and when the agent tells none.
   public var effort: String?
+  /// What its Swarm says of it; nil for a sub-agent of no Swarm.
+  public var swarmMember: SwarmMember?
+
+  public struct SwarmMember: Codable, Hashable, Sendable {
+    /// Its model, which can end with the effort.
+    public var model: String?
+  }
 }
 
 public enum ConfigValue: Codable, Hashable, Sendable {
