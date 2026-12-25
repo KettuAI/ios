@@ -282,14 +282,21 @@ extension BotDisplay {
 /// Copies a short text, and says so for a moment.
 struct BotCopyButton: View {
   let text: String
+  var sensitive = false
+  var onCopied: (() -> Void)? = nil
   @State private var copied = false
 
   var body: some View {
     Button {
-      UIPasteboard.general.string = text
+      if sensitive {
+        SensitiveClipboard.copy(text)
+      } else {
+        UIPasteboard.general.string = text
+      }
+      onCopied?()
       copied = true
       Task {
-        try? await Task.sleep(for: .seconds(1.6))
+        try? await Task.sleep(for: .seconds(sensitive ? 4.0 : 1.6))
         copied = false
       }
     } label: {
