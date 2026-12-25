@@ -20,6 +20,7 @@ struct TaskDocumentScreen: View {
   @State private var answered = false
   @State private var showingComments = false
   @State private var comparing = false
+  @State private var keyboard = KeyboardInsetObserver()
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
   let roundId: String
@@ -73,6 +74,8 @@ struct TaskDocumentScreen: View {
       }
     }
     .toolbarVisibility(.hidden, for: .tabBar)
+    .ignoresSafeArea(.keyboard, edges: .bottom)
+    .background { KeyboardInsetAnchor(observer: keyboard).ignoresSafeArea() }
     .task { await model.start() }
     .task(id: Reading(document: round?.document, attempt: attempt)) {
       guard let document = round?.document else { return }
@@ -182,11 +185,13 @@ struct TaskDocumentScreen: View {
     .navigationBarTitleDisplayMode(.inline)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if reviewing {
-        TaskReviewBar(view: view, round: round, model: model, comments: 0) {
-          answered = true
-          dismiss()
+        KeyboardSafeBottomBar(observer: keyboard) {
+          TaskReviewBar(view: view, round: round, model: model, comments: 0) {
+            answered = true
+            dismiss()
+          }
+          .holdsAnswers(round.id, answeredHere: { _ in false }, says: { nil })
         }
-        .holdsAnswers(round.id, answeredHere: { _ in false }, says: { nil })
       } else {
         settled(view, round)
       }
@@ -259,13 +264,15 @@ struct TaskDocumentScreen: View {
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if reviewing {
-        TaskReviewBar(
-          view: view, round: round, model: model, comments: threads.count, unread: loaded?.version != document.version
-        ) {
-          answered = true
-          dismiss()
+        KeyboardSafeBottomBar(observer: keyboard) {
+          TaskReviewBar(
+            view: view, round: round, model: model, comments: threads.count, unread: loaded?.version != document.version
+          ) {
+            answered = true
+            dismiss()
+          }
+          .holdsAnswers(round.id, answeredHere: { _ in false }, says: { nil })
         }
-        .holdsAnswers(round.id, answeredHere: { _ in false }, says: { nil })
       } else {
         settled(view, round)
       }
@@ -582,16 +589,7 @@ private struct TaskReviewBar: View {
       .padding(.horizontal, 16)
     }
     .padding(.top, 14)
-    .padding(.bottom, 2)
-    .background {
-      LinearGradient(
-        stops: [.init(color: Palette.app.opacity(0), location: 0), .init(color: Palette.app, location: 0.26)],
-        startPoint: .top, endPoint: .bottom
-      )
-      .padding(.top, -48)
-      .ignoresSafeArea(edges: .bottom)
-      .allowsHitTesting(false)
-    }
+    .padding(.bottom, 8)
   }
 
   @ViewBuilder private var goesBack: some View {

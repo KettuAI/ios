@@ -70,6 +70,7 @@ struct RoutinePage: View {
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if let routine { bar(routine) }
     }
+    .ignoresSafeArea(.keyboard, edges: .bottom)
     .navigationDestination(item: $setup) { page in
       if let routine {
         switch page {
