@@ -43,7 +43,16 @@ struct HomeBotLine: Equatable {
 
   /// The main chat's own title, once it has one.
   @MainActor private static func chatTitle(_ bot: BotView, _ host: HostModel) -> String? {
-    bot.mainSessionId.flatMap { host.summary($0)?.title }
+    if let chat = bot.defaultChat {
+      let summaryTitle = (chat.sessionId ?? bot.mainSessionId).flatMap { host.summary($0)?.title }
+      if let manual = chat.resolvedTitle(summaryTitle: summaryTitle, isDefault: true) { return manual }
+      if let summary = summaryTitle?.trimmingCharacters(in: .whitespacesAndNewlines), !summary.isEmpty {
+        return summary
+      }
+    }
+    return bot.mainSessionId
+      .flatMap { host.summary($0)?.title?.trimmingCharacters(in: .whitespacesAndNewlines) }
+      .flatMap { $0.isEmpty ? nil : $0 }
   }
 }
 

@@ -1623,9 +1623,14 @@ struct SessionScreen: View {
           titleFocused = true
         }
     } else if isStep {
+      let stepTitle =
+        summary?.task?.resolvedStepTitle(
+          stepName: step?.stepName,
+          sessionTitle: sessionTitle(summary: summary, session: model.session)
+        ) ?? step?.stepName ?? displayTitle
       PopButton(items: titleMenu) {
         StepTitleLabel(
-          title: step?.stepName ?? displayTitle,
+          title: stepTitle,
           branch: step?.summary?.branch ?? summary?.branch,
           projectName: project?.name,
           projectIcon: project?.icon,
