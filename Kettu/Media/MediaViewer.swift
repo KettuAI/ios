@@ -298,6 +298,7 @@ struct MediaViewer: View {
     .padding(.leading, 20)
     .padding(.trailing, 12)
     .padding(.top, 6)
+    .kettuClearsWindowControls()
   }
 
   /// Show in Files for a project's picture, then one strip: the previous and next item with the

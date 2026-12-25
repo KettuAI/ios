@@ -287,6 +287,26 @@
         }
       }
     },
+    "%@ has not answered yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 还没有回应。"
+          }
+        }
+      }
+    },
+    "%@ has not answered yet. It may be asking for permission on its screen; if so, click Allow on that computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 还没有回应。它的屏幕上可能有授权框；如果有，需要在电脑上点「允许」。"
+          }
+        }
+      }
+    },
     "%@ is asking you": {
       "localizations": {
         "zh-Hans": {
@@ -7257,7 +7277,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@n@ on %@"
+            "value": "%#@n@ on %2$@"
           },
           "substitutions": {
             "n": {
@@ -9601,26 +9621,6 @@
     "+%lld": {
       "shouldTranslate": false
     },
-    "+%lld min & continue": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加时 %lld 分钟并继续"
-          }
-        }
-      }
-    },
-    "+%lld rounds & continue": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "加 %lld 轮并继续"
-          }
-        }
-      }
-    },
     "+%lld this week": {
       "localizations": {
         "zh-Hans": {
@@ -10134,192 +10134,22 @@
         }
       }
     },
-    "Active runtime reached %lld min (limit %lld min). Execution is paused safely so you can decide whether to continue.": {
+    "Keep waiting": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "持续运行已达 %1$lld 分钟（上限 %2$lld 分钟）。任务已优雅暂停，等你决定是否继续。"
+            "value": "继续等"
           }
         }
       }
     },
-    "agent disabled": {
+    "Reply here and the step goes on.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "智能体已停用"
-          }
-        }
-      }
-    },
-    "agent removed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "智能体已移除"
-          }
-        }
-      }
-    },
-    "Allow 1 more round": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "允许再退回 1 轮"
-          }
-        }
-      }
-    },
-    "Auto off": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "未开启 Auto"
-          }
-        }
-      }
-    },
-    "cannot run steps": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不支持步骤执行"
-          }
-        }
-      }
-    },
-    "Completed %lld of %lld total rounds. Execution is paused safely so you can decide whether to continue.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已完成 %1$lld/%2$lld 轮步骤。任务已优雅暂停，等你决定是否继续。"
-          }
-        }
-      }
-    },
-    "default model": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "默认模型"
-          }
-        }
-      }
-    },
-    "Host “%@” is offline. The step starts once it reconnects.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主机“%@”当前离线，重新连上后自动开始。"
-          }
-        }
-      }
-    },
-    "Host “%@” isn't paired with this computer. Pair it or pin another host.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主机“%@”未与这台电脑配对，请先配对或固定到其他主机。"
-          }
-        }
-      }
-    },
-    "It changed files outside the paths it may change:": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它改动了允许路径之外的文件："
-          }
-        }
-      }
-    },
-    "It needs %@, which this computer doesn't have installed and on. Add it in the Marketplace, then retry.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "它要用 %@，这台电脑上没装或已关掉。在市场里装好后重试。"
-          }
-        }
-      }
-    },
-    "missing required tools": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "缺少所需工具"
-          }
-        }
-      }
-    },
-    "model unavailable": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "模型不可用"
-          }
-        }
-      }
-    },
-    "No candidate in this task's Auto pool is currently usable: %@.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本次任务的 Auto 候选池中当前没有可用组合：%@。"
-          }
-        }
-      }
-    },
-    "Optional note for resumed steps": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "给续跑步骤的补充说明（可选）"
-          }
-        }
-      }
-    },
-    "plan limit reached": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已达套餐限额"
-          }
-        }
-      }
-    },
-    "Project “%@” wasn't found on host “%@”. Check the step's remote project setting or add it on that host, then retry.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "主机“%2$@”上未找到项目“%1$@”。请核对步骤的远端项目配置，或在该主机上添加该项目后重试。"
-          }
-        }
-      }
-    },
-    "Reopen round": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "重开此轮次"
+            "value": "在这里回复后，这一步会接着做。"
           }
         }
       }
@@ -10374,6 +10204,26 @@
         }
       }
     },
+    "Still waiting for the computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还在等这台电脑"
+          }
+        }
+      }
+    },
+    "Stopped waiting for this folder.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已停止等待这个文件夹。"
+          }
+        }
+      }
+    },
     "The %@ limit is %lld%% used.": {
       "localizations": {
         "en": {
@@ -10406,86 +10256,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "主目录不是项目，这个终端开在了 %@。"
-          }
-        }
-      }
-    },
-    "This review step cannot reuse %@ (%@) from the reviewed step, and no other usable candidate exists in this task's Auto candidate pool.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "该审查步骤不能复用被审步骤使用的 %1$@（%2$@），且本次任务的 Auto 候选池中没有其他可用组合。"
-          }
-        }
-      }
-    },
-    "This step is pinned to %@ (%@), which is outside this task's locked Auto candidate pool. Adjust the pool, pin an in-pool model, or switch this step back to Auto.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "该步骤固定了 %1$@（%2$@），但不在本次任务锁定的 Auto 候选池中。请调整候选池、改选池内模型或切回 Auto。"
-          }
-        }
-      }
-    },
-    "This task's Auto candidate pool is empty. Add at least one Agent + Model or clear the pool restriction to continue.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本次任务的 Auto 候选池为空。请至少添加一个智能体 + 模型组合，或解除本次任务的候选池限制后继续。"
-          }
-        }
-      }
-    },
-    "To allow the same model or change the Auto pool, use your computer.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要允许同模型审查或调整候选池，请到电脑上处理。"
-          }
-        }
-      }
-    },
-    "To change the Auto pool or ignore the limit, use your computer.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要调整候选池或忽略限额，请到电脑上处理。"
-          }
-        }
-      }
-    },
-    "To change the Auto pool, use your computer.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要调整候选池，请到电脑上处理。"
-          }
-        }
-      }
-    },
-    "To ignore the limit and continue, use your computer.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要忽略限额继续，请到电脑上处理。"
-          }
-        }
-      }
-    },
-    "To run it locally instead, use your computer.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "要转到本机续跑，请到电脑上处理。"
           }
         }
       }
@@ -15070,16 +14840,6 @@
         }
       }
     },
-    "Answer a request": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "回应请求"
-          }
-        }
-      }
-    },
     "Answer in Bot chat": {
       "localizations": {
         "zh-Hans": {
@@ -18360,6 +18120,16 @@
         }
       }
     },
+    "Could not search conversations on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能搜索 %@ 上的对话。"
+          }
+        }
+      }
+    },
     "Couldn't read your paired computers": {
       "localizations": {
         "zh-Hans": {
@@ -21572,6 +21342,26 @@
         }
       }
     },
+    "Committed, but couldn't publish": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已提交，但没能发布"
+          }
+        }
+      }
+    },
+    "Committed, but couldn't push": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已提交，但没能推送"
+          }
+        }
+      }
+    },
     "Commit…": {
       "localizations": {
         "zh-Hans": {
@@ -24270,6 +24060,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "OMP 的会话记录"
+          }
+        }
+      }
+    },
+    "Only loaded messages were searched.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只查了已加载的消息。"
           }
         }
       }
@@ -35642,6 +35442,16 @@
         }
       }
     },
+    "Indexing conversations on %@ (%lld%%). What is built can be searched.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在为 %@ 上的对话建立索引（%lld%%），已建好的部分可以搜。"
+          }
+        }
+      }
+    },
     "Inherited": {
       "localizations": {
         "zh-Hans": {
@@ -46044,6 +45854,22 @@
         }
       }
     },
+    "artifacts.tile.none": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无"
+          }
+        }
+      }
+    },
     "None (local)": {
       "localizations": {
         "zh-Hans": {
@@ -49132,6 +48958,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "创建 PR"
+          }
+        }
+      }
+    },
+    "Open session to reply": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开会话回复"
           }
         }
       }
@@ -54015,7 +53851,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Push %#@n@ to %@"
+            "value": "Push %#@n@ to %2$@"
           },
           "substitutions": {
             "n": {
@@ -57124,6 +56960,16 @@
         }
       }
     },
+    "Reply size": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复字号"
+          }
+        }
+      }
+    },
     "Reply before it runs out and the cached part costs about a tenth as much.": {
       "localizations": {
         "zh-Hans": {
@@ -59854,6 +59700,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用 /swarm 启动蜂群后，可在此查看成员泳道和共享消息板。"
+          }
+        }
+      }
+    },
+    "Step waiting for a reply": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等你回复"
           }
         }
       }
@@ -64652,6 +64514,56 @@
         }
       }
     },
+    "Skipped.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过。"
+          }
+        }
+      }
+    },
+    "Skipped: its Bot can’t work right now.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：它的 Bot 目前无法工作。"
+          }
+        }
+      }
+    },
+    "Skipped: its Bot reached a limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：它的 Bot 已达上限。"
+          }
+        }
+      }
+    },
+    "Skipped: near the plan limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：接近套餐限额。"
+          }
+        }
+      }
+    },
+    "Skipped: the last run was still working.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：上次运行还在工作。"
+          }
+        }
+      }
+    },
     "Slash commands": {
       "localizations": {
         "zh-Hans": {
@@ -68040,6 +67952,16 @@
         }
       }
     },
+    "Terminal size": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "终端字号"
+          }
+        }
+      }
+    },
     "Terminal and apps": {
       "localizations": {
         "zh-Hans": {
@@ -68816,6 +68738,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "码已关闭"
+          }
+        }
+      }
+    },
+    "The commit is saved on this computer. Try publishing again from Changes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交已保存在这台电脑上，可以回更改页再发布。"
+          }
+        }
+      }
+    },
+    "The commit is saved on this computer. Try pushing again from Changes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "提交已保存在这台电脑上，可以回更改页再推送。"
           }
         }
       }
@@ -75444,6 +75386,16 @@
         }
       }
     },
+    "Updated `formatDate()` to keep the time zone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已更新 `formatDate()`，保留了原有时区。"
+          }
+        }
+      }
+    },
     "Updated to Kettu %@": {
       "localizations": {
         "zh-Hans": {
@@ -77317,7 +77269,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在等你 · %@"
+            "value": "等你回复 · %@"
           }
         }
       }
@@ -78308,6 +78260,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "收到调用时要执行的任务"
+          }
+        }
+      }
+    },
+    "What you attached is still on %@. Send it from there, or remove it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里添加的附件还在 %@ 上。切换过去发送，或者移除附件。"
           }
         }
       }
@@ -80180,12 +80142,12 @@
         }
       }
     },
-    "Your Kettu account has reached its signed-in device limit. Sign out an unused device or upgrade your plan to add this host.": {
+    "Your Kettu account has reached its signed-in device limit. Sign out an unused device to add this host.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的 Kettu 账号已达到设备数量上限。请先移除不用的设备或升级套餐后再添加这台主机。"
+            "value": "你的 Kettu 账号已达到设备数量上限。请先移除不用的设备，再添加这台主机。"
           }
         }
       }
@@ -80590,12 +80552,12 @@
         }
       }
     },
-    "Your plan allows up to %lld signed-in devices (%lld used). Sign out an unused device or upgrade your plan to add this host.": {
+    "Your account allows up to %lld signed-in devices (%lld used). Sign out an unused device to add this host.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your plan allows up to %#@n@ (%2$lld used). Sign out an unused device or upgrade your plan to add this host."
+            "value": "Your account allows up to %#@n@ (%2$lld used). Sign out an unused device to add this host."
           },
           "substitutions": {
             "n": {
@@ -80623,7 +80585,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前套餐最多支持 %1$lld 台已登录设备（已使用 %2$lld 台）。请先移除不用的设备或升级套餐后再添加这台主机。"
+            "value": "你的账号最多支持 %1$lld 台已登录设备（已使用 %2$lld 台）。请先移除不用的设备，再添加这台主机。"
           }
         }
       }
@@ -85008,6 +84970,16 @@
         }
       }
     },
+    "Code size": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "代码字号"
+          }
+        }
+      }
+    },
     "Colors": {
       "localizations": {
         "zh-Hans": {
@@ -88572,16 +88544,6 @@
         }
       }
     },
-    "Enable Official Relay (Pro) on the host for cross-network streaming.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在主机端开启官方中继（Pro）以支持跨网远程桌面串流。"
-          }
-        }
-      }
-    },
     "Enabled relays": {
       "localizations": {
         "zh-Hans": {
@@ -88648,16 +88610,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "免费 · 不限节点"
-          }
-        }
-      }
-    },
-    "Kettu Pro required · supports Remote Desktop": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需要 Kettu Pro · 支持远程桌面"
           }
         }
       }
@@ -88842,16 +88794,6 @@
         }
       }
     },
-    "Official Relay (Pro)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方中继（Pro）"
-          }
-        }
-      }
-    },
     "Official Relay regions": {
       "localizations": {
         "zh-Hans": {
@@ -88972,32 +88914,12 @@
         }
       }
     },
-    "Prefers Official Relay (Pro) on this %@ and falls back automatically if unavailable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本 %@ 优先使用官方中继（Pro），不可用时自动切换至备用路线。"
-          }
-        }
-      }
-    },
     "Priority": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "按优先级"
-          }
-        }
-      }
-    },
-    "Pro": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pro"
           }
         }
       }
@@ -89042,12 +88964,12 @@
         }
       }
     },
-    "Remote Desktop is not available over the Community Sponsored Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Official Relay (Pro), or a self-hosted relay.": {
+    "Remote Desktop is not available over the Community Sponsored Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Official Relay, or a self-hosted relay.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "远程桌面无法通过社区赞助池或主中继传输。请在同一局域网、VPN、P2P、官方中继（Pro）或自建中继下连接。"
+            "value": "远程桌面无法通过社区赞助池或主中继传输。请在同一局域网、VPN、P2P、官方中继或自建中继下连接。"
           }
         }
       }
@@ -89102,12 +89024,12 @@
         }
       }
     },
-    "Requires Kettu Pro. Supports Remote Desktop video streaming.": {
+    "Supports Remote Desktop. Unlock it with points or by sponsoring a quality server.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要 Kettu Pro 订阅，支持远程桌面视频流。"
+            "value": "支持远程桌面。可用积分兑换，或赞助优质节点解锁。"
           }
         }
       }
@@ -91154,6 +91076,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "跟随 iOS"
+          }
+        }
+      }
+    },
+    "Follow interface": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随界面"
           }
         }
       }
@@ -100082,12 +100014,12 @@
         }
       }
     },
-    "Needs Kettu Pro": {
+    "Unlock it with points": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要 Kettu Pro"
+            "value": "可用积分兑换解锁"
           }
         }
       }
@@ -101290,12 +101222,12 @@
         }
       }
     },
-    "Turn on the official relay on the computer. It comes with Pro.": {
+    "Turn on the official relay on the computer.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在电脑上开启官方中继（Pro 包含）。"
+            "value": "在电脑上开启官方中继。"
           }
         }
       }
@@ -105294,12 +105226,12 @@
         }
       }
     },
-    "%lld times: %@": {
+    "%lld times · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@n@: %2$@"
+            "value": "%#@n@ · %2$@"
           },
           "substitutions": {
             "n": {
@@ -105327,7 +105259,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 次：%2$@"
+            "value": "%1$lld 次 · %2$@"
           }
         }
       }
@@ -106464,26 +106396,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录已过期。重新登录后智能体才能使用。"
-          }
-        }
-      }
-    },
-    "Skipped, near the plan limit.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接近套餐限额，已跳过。"
-          }
-        }
-      }
-    },
-    "Skipped, the run before was still going.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一次还没结束，已跳过。"
           }
         }
       }
@@ -110716,6 +110628,286 @@
           "stringUnit": {
             "state": "translated",
             "value": "都在上面的「置顶」里。"
+          }
+        }
+      }
+    },
+    "+%lld min & continue": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加时 %lld 分钟并继续"
+          }
+        }
+      }
+    },
+    "+%lld rounds & continue": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加 %lld 轮并继续"
+          }
+        }
+      }
+    },
+    "Active runtime reached %lld min (limit %lld min). Execution is paused safely so you can decide whether to continue.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "持续运行已达 %1$lld 分钟（上限 %2$lld 分钟）。任务已优雅暂停，等你决定是否继续。"
+          }
+        }
+      }
+    },
+    "agent disabled": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体已停用"
+          }
+        }
+      }
+    },
+    "agent removed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体已移除"
+          }
+        }
+      }
+    },
+    "Allow 1 more round": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "允许再退回 1 轮"
+          }
+        }
+      }
+    },
+    "Auto off": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未开启 Auto"
+          }
+        }
+      }
+    },
+    "cannot run steps": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不支持步骤执行"
+          }
+        }
+      }
+    },
+    "Completed %lld of %lld total rounds. Execution is paused safely so you can decide whether to continue.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已完成 %1$lld/%2$lld 轮步骤。任务已优雅暂停，等你决定是否继续。"
+          }
+        }
+      }
+    },
+    "default model": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "默认模型"
+          }
+        }
+      }
+    },
+    "Host “%@” is offline. The step starts once it reconnects.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机“%@”当前离线，重新连上后自动开始。"
+          }
+        }
+      }
+    },
+    "Host “%@” isn't paired with this computer. Pair it or pin another host.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机“%@”未与这台电脑配对，请先配对或固定到其他主机。"
+          }
+        }
+      }
+    },
+    "It changed files outside the paths it may change:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它改动了允许路径之外的文件："
+          }
+        }
+      }
+    },
+    "It needs %@, which this computer doesn't have installed and on. Add it in the Marketplace, then retry.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它要用 %@，这台电脑上没装或已关掉。在市场里装好后重试。"
+          }
+        }
+      }
+    },
+    "missing required tools": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缺少所需工具"
+          }
+        }
+      }
+    },
+    "model unavailable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型不可用"
+          }
+        }
+      }
+    },
+    "No candidate in this task's Auto pool is currently usable: %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次任务的 Auto 候选池中当前没有可用组合：%@。"
+          }
+        }
+      }
+    },
+    "Optional note for resumed steps": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给续跑步骤的补充说明（可选）"
+          }
+        }
+      }
+    },
+    "plan limit reached": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已达套餐限额"
+          }
+        }
+      }
+    },
+    "Project “%@” wasn't found on host “%@”. Check the step's remote project setting or add it on that host, then retry.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主机“%2$@”上未找到项目“%1$@”。请核对步骤的远端项目配置，或在该主机上添加该项目后重试。"
+          }
+        }
+      }
+    },
+    "This review step cannot reuse %@ (%@) from the reviewed step, and no other usable candidate exists in this task's Auto candidate pool.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该审查步骤不能复用被审步骤使用的 %1$@（%2$@），且本次任务的 Auto 候选池中没有其他可用组合。"
+          }
+        }
+      }
+    },
+    "This step is pinned to %@ (%@), which is outside this task's locked Auto candidate pool. Adjust the pool, pin an in-pool model, or switch this step back to Auto.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该步骤固定了 %1$@（%2$@），但不在本次任务锁定的 Auto 候选池中。请调整候选池、改选池内模型或切回 Auto。"
+          }
+        }
+      }
+    },
+    "This task's Auto candidate pool is empty. Add at least one Agent + Model or clear the pool restriction to continue.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本次任务的 Auto 候选池为空。请至少添加一个智能体 + 模型组合，或解除本次任务的候选池限制后继续。"
+          }
+        }
+      }
+    },
+    "To allow the same model or change the Auto pool, use your computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要允许同模型审查或调整候选池，请到电脑上处理。"
+          }
+        }
+      }
+    },
+    "To change the Auto pool or ignore the limit, use your computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要调整候选池或忽略限额，请到电脑上处理。"
+          }
+        }
+      }
+    },
+    "To change the Auto pool, use your computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要调整候选池，请到电脑上处理。"
+          }
+        }
+      }
+    },
+    "To ignore the limit and continue, use your computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要忽略限额继续，请到电脑上处理。"
+          }
+        }
+      }
+    },
+    "To run it locally instead, use your computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要转到本机续跑，请到电脑上处理。"
           }
         }
       }

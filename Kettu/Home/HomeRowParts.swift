@@ -45,7 +45,7 @@ enum HomeRowEnd: Equatable {
     }
     if let pull = node.session?.pr { return .pull(pull, unread: node.unseen) }
     if node.unseen { return .unread }
-    return node.updatedAt > 0 ? .time(RelativeTime.brief(node.updatedAt)) : .none
+    return node.updatedAt > 0 ? .time(RelativeTime.brief(node.host.clock.local(node.updatedAt))) : .none
   }
 }
 

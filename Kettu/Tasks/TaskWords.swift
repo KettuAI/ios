@@ -293,7 +293,7 @@ enum TaskWords {
     case .duration:
       String(
         localized:
-          "Active runtime reached \(Int(limit.elapsedMs / 60_000)) min (limit \(limit.limit) min). Execution is paused safely so you can decide whether to continue."
+          "Active runtime reached \(max(0, Int(limit.elapsedMs / 60_000))) min (limit \(limit.limit) min). Execution is paused safely so you can decide whether to continue."
       )
     }
   }

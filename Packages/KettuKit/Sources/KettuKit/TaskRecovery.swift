@@ -6,7 +6,6 @@ public enum TaskRecovery: Hashable, Sendable {
   case extendMinutes(Int)
   /// One more send back for a step that was sent back as often as allowed.
   case allowSendBack
-  case reopenRound
 }
 
 extension TaskNeed {
@@ -17,12 +16,12 @@ extension TaskNeed {
     // A computer that says which limit paused the task has the request to extend it.
     case .paused(_, let limit?):
       return limit.kind == .rounds ? .extendRounds(5) : .extendMinutes(30)
-    // These two came with 0.1.53, after stuck steps did; a build from source says 0.0.0.
+    // Came with 0.1.53, after stuck steps did; a build from source says 0.0.0.
     case .stuck(_, _, let reason, _):
       guard let version = hostVersion,
         version == "0.0.0" || version.compare("0.1.53", options: .numeric) != .orderedAscending
       else { return nil }
-      return reason == .sendBackLimit ? .allowSendBack : .reopenRound
+      return reason == .sendBackLimit ? .allowSendBack : nil
     default:
       return nil
     }

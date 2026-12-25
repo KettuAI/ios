@@ -185,7 +185,8 @@ private struct PublishedPageRow: View {
 
   /// "Version 4 · 2 hours ago · Kettu".
   private var line: String {
-    let ago = Date(timeIntervalSince1970: page.publishedAt / 1000).formatted(.relative(presentation: .named))
+    let ago = Date(timeIntervalSince1970: host.clock.local(page.publishedAt) / 1000).formatted(
+      .relative(presentation: .named))
     let place = page.target == .cloudflare ? "Cloudflare" : "Kettu"
     return String(localized: "Version \(page.version) · \(ago) · \(place)")
   }

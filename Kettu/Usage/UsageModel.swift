@@ -65,14 +65,12 @@ final class UsagePageModel {
   }
 
   /// How the page's own read of an agent's plan limits goes.
-  enum LimitRead { case reading, failed }
+  typealias LimitRead = PlanLimitReadTracker.State
 
   @ObservationIgnored static var saved: [String: Saved] = [:]
   @ObservationIgnored private static var keptRange = UsageRange.days(30)
   @ObservationIgnored private static var keptMetric = UsageMetric.tokens
   @ObservationIgnored private static var keptGroup = UsageGroup.model
-  /// When opening the page last asked each host's agents for their plan limits.
-  @ObservationIgnored private static var limitsAsked: [String: Date] = [:]
   /// How long a host's read may take before the page goes on without it.
   private static let patience = Duration.seconds(5)
 
@@ -121,6 +119,11 @@ final class UsagePageModel {
   @ObservationIgnored private var caughtUp: [String: DayRange] = [:]
   @ObservationIgnored private var latest: String?
   @ObservationIgnored private var syncs: Set<String> = []
+  /// The connected hosts whose plan limits were asked while the page shows.
+  @ObservationIgnored private var limitsAsked: Set<String> = []
+  /// The limit reads under way, separating quiet and visible reads per key.
+  @ObservationIgnored private var readTracker = PlanLimitReadTracker()
+  @ObservationIgnored private var expired = ExpiredPlanReads()
 
   init() {
     range = Self.keptRange
@@ -241,9 +244,14 @@ final class UsagePageModel {
   }
 
   private func follow(_ host: HostModel) async {
-    for await event in host.events() {
+    for await update in host.updates() {
       // A closed page's stream still hands over what it holds; none of it is read.
       guard !Task.isCancelled, shows(host) else { return }
+      // Each host's follower hears the app come back; one of them reads for them all.
+      if case .foreground = update, host.id == hosts.first(where: \.state.isConnected)?.id {
+        Task { await readAgain() }
+      }
+      guard case .event(let event) = update else { continue }
       switch event["type"]?.stringValue {
       case "usage.changed": read(host)
       case "usage.status":
@@ -262,7 +270,7 @@ final class UsagePageModel {
   func refresh() async {
     let live = hosts.filter { $0.state.isConnected }
     await withTaskGroup(of: Void.self) { group in
-      group.addTask { await self.readLimits(live) }
+      group.addTask { await self.readLimits(live, force: true) }
       group.addTask { await QuotaSources.shared.read(live, again: true) }
       for host in live {
         group.addTask {
@@ -281,38 +289,66 @@ final class UsagePageModel {
   }
 
   /// Asks for the plan limits once the computers said which agents they have. The page opens again
-  /// each time a connection comes or goes; the limits are not asked each time.
+  /// each time a connection comes or goes; only a computer new to it is asked then.
   func openLimits(_ hosts: [HostModel]) async {
-    let due = hosts.filter { host in
-      host.state.isConnected && host.known.contains(.agents)
-        && Self.limitsAsked[host.id].map { Date.now.timeIntervalSince($0) > 60 } ?? true
+    let live = Self.readable(hosts)
+    limitsAsked.formIntersection(live.map(\.id))
+    await readLimits(live.filter { limitsAsked.insert($0.id).inserted })
+  }
+
+  /// The next time the page shows, it asks every computer again.
+  func leftPage() { limitsAsked = [] }
+
+  /// Reads again what may have changed while it was not looked at: after the app or the quota came
+  /// back to the front. The computers' own cooldown decides whether an agent is asked.
+  func readAgain() async {
+    let live = Self.readable(hosts)
+    let connected = hosts.filter { $0.state.isConnected }
+    async let sources: Void = QuotaSources.shared.read(connected)
+    await readLimits(live, quiet: true)
+    await sources
+  }
+
+  /// Reads the accounts with a window that reset since it was read.
+  func readExpired(_ cards: [ExpiredPlanReads.Card], of board: [QuotaCard]) async {
+    let due = expired.due(cards)
+    guard !due.isEmpty else { return }
+    let places = board.filter { due.contains($0.id) }.flatMap(\.card.places)
+    await readLimits(Self.readable(hosts), quiet: true) { host, agent in
+      places.contains { $0.hostId == host && $0.agentId == agent }
     }
-    await readLimits(due)
-    guard !Task.isCancelled else { return }
-    for host in due { Self.limitsAsked[host.id] = .now }
+  }
+
+  private static func readable(_ hosts: [HostModel]) -> [HostModel] {
+    hosts.filter { $0.state.isConnected && $0.known.contains(.agents) }
   }
 
   /// Asks one account's agents for its limits again.
   func retry(_ card: PlanCard) async {
     let places = card.places.map { ($0.hostId, $0.agentId) }
-    await readLimits(hosts.filter { $0.state.isConnected }) { host, agent in
+    await readLimits(hosts.filter { $0.state.isConnected }, force: true) { host, agent in
       places.contains { $0.0 == host && $0.1 == agent }
     }
   }
 
   /// Asks for the plan limits' current use; they arrive in the agents' status. An account is read
   /// once, through the first of its computers that manages to, an agent that runs before one only
-  /// installed; what cannot be told to be one account is read on each computer.
-  private func readLimits(_ hosts: [HostModel], only: (String, String) -> Bool = { _, _ in true }) async {
+  /// installed; what cannot be told to be one account is read on each computer. `force` skips the
+  /// computers' cooldown. A `quiet` read shows no progress and no failure, and like every read not
+  /// forced leaves out what is being read already.
+  private func readLimits(
+    _ hosts: [HostModel], force: Bool = false, quiet: Bool = false,
+    only: (String, String) -> Bool = { _, _ in true }
+  ) async {
     var own: [(key: String, client: HostClient, agentId: String)] = []
     var accounts: [(key: String, through: [(running: Bool, client: HostClient, agentId: String)])] = []
-    let keys =
+    let identities =
       hosts.first?.app?.planReadings.accounts ?? AccountKeys(hosts.flatMap(\.agents).map(\.accountIdentity))
     for host in hosts {
       for agent in host.agents.listedAgents where only(host.id, agent.id) {
         if agent.providers != nil {
           own.append((PlanCard.readKey(host.id, agent.id), host.client, agent.id))
-        } else if let account = keys.key(of: agent.accountIdentity),
+        } else if let account = identities.key(of: agent.accountIdentity),
           agent.state == "ready" || agent.state == "available",
           !agent.limits.isEmpty || agent.capabilities?.reports == true
         {
@@ -328,24 +364,28 @@ final class UsagePageModel {
         }
       }
     }
+    let started = Set(readTracker.start(own.map(\.key) + accounts.map(\.key), force: force, quiet: quiet))
+    own.removeAll { !started.contains($0.key) }
+    accounts.removeAll { !started.contains($0.key) }
     // Marked in one go: each change draws the accounts again.
-    var reads = limitReads
-    for key in own.map(\.key) + accounts.map(\.key) { reads[key] = .reading }
-    if reads != limitReads { limitReads = reads }
+    if readTracker.states != limitReads { limitReads = readTracker.states }
     await withTaskGroup(of: (String, Bool).self) { group in
       for read in own {
-        group.addTask { (read.key, (try? await read.client.refreshLimits(read.agentId)) != nil) }
+        group.addTask { (read.key, (try? await read.client.refreshLimits(read.agentId, force: force)) != nil) }
       }
       for account in accounts {
         let ways = account.through.filter(\.running) + account.through.filter { !$0.running }
         group.addTask {
           for way in ways where !Task.isCancelled {
-            if (try? await way.client.refreshLimits(way.agentId)) != nil { return (account.key, true) }
+            if (try? await way.client.refreshLimits(way.agentId, force: force)) != nil { return (account.key, true) }
           }
           return (account.key, false)
         }
       }
-      for await (key, ok) in group { limitReads[key] = ok || Task.isCancelled ? nil : .failed }
+      for await (key, ok) in group {
+        readTracker.finish(key, ok: ok, quiet: quiet, cancelled: Task.isCancelled)
+        if readTracker.states != limitReads { limitReads = readTracker.states }
+      }
     }
   }
 

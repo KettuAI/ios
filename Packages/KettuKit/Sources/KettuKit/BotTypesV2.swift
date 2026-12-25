@@ -448,6 +448,18 @@ public struct BotChat: Codable, Hashable, Sendable, Identifiable {
     kind == .channel && channel?.direct != true
   }
 
+  /// Resolves the chat's display title: its own title, then its session summary title, then its
+  /// channel's chat title, returning nil when all three are empty.
+  public func resolvedTitle(summaryTitle: String? = nil) -> String? {
+    for candidate in [title, summaryTitle, channel?.chatTitle] {
+      guard let trimmed = candidate?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+        continue
+      }
+      return trimmed
+    }
+    return nil
+  }
+
   public init(
     id: String, kind: BotChatKind, sessionId: String? = nil, title: String = "",
     archived: Bool = false, createdAt: Double = 0, updatedAt: Double = 0,

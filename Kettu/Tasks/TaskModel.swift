@@ -213,8 +213,6 @@ final class TaskPageModel {
         return note == nil
           ? try await client.extendSendBackLimit(taskId: id, stepId: step)
           : try await client.retryStep(taskId: id, stepId: step, note: note)
-      case (.reopenRound, .stuck(_, let round, _, _)):
-        return try await client.reopenRound(taskId: id, roundId: round, note: note)
       default:
         return try await client.task(id)
       }

@@ -52,12 +52,6 @@ extension HostClient {
     try await call("tasks.extendSendBackLimit", ["taskId": .string(taskId), "stepId": .string(stepId)])
   }
 
-  public func reopenRound(taskId: String, roundId: String, note: String?) async throws -> TaskView {
-    var params: JSONObject = ["taskId": .string(taskId), "roundId": .string(roundId)]
-    if let note { params["note"] = .string(note) }
-    return try await call("tasks.reopenRound", .object(params))
-  }
-
   public func cancelTask(_ taskId: String) async throws -> TaskView {
     try await call("tasks.cancel", ["taskId": .string(taskId)])
   }
