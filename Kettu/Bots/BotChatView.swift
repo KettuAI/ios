@@ -593,7 +593,7 @@ struct BotChatView: View {
     if let sessionId = resolvedSessionId {
       items.append(
         .row(String(localized: "Copy session ID"), icon: .copy) {
-          app.copySessionID(host.summary(sessionId)?.copyableID ?? sessionId)
+          app.copySessionID(sessionId)
         })
     }
     if canDismissCurrentChat {

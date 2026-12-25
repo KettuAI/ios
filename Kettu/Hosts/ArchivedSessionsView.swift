@@ -451,7 +451,7 @@ struct ArchivedSessionsView: View {
           }
           .disabled(!online)
           Button {
-            app.copySessionID(summary.copyableID)
+            app.copySessionID(summary.id)
           } label: {
             Label("Copy session ID", image: .copy)
           }
