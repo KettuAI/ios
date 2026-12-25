@@ -2496,6 +2496,8 @@ final class HostModel: Identifiable {
   private func startReload(generation: Int, inPlace: Bool = false) {
     reloadTask?.cancel()
     readingLists = true
+    // Now, not in the task: the connection's first events may be right behind it.
+    cache.sessionsAsked()
     reloadTask = Task { [weak self] in
       guard let self else { return }
       if inPlace {

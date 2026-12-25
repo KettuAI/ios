@@ -27,6 +27,9 @@ public struct HostCache: Sendable {
   public var loaded: Bool { known.contains(.sessions) }
   /// 主机会话列表的增量同步修订号（仅在收到支持 `session-list-delta` 的响应或带 `rev` 的事件后维护）。
   public private(set) var sessionsRevision: Int?
+  /// The latest event of each session since the list was asked for, nil once a list is in. The list
+  /// may be older than these, and until it is in they say nothing of what changed before them.
+  private var sinceAsked: [String: HostEvent]?
   /// Sessions archived here that the host has not answered for yet, with when and any cleared pin.
   private var archiving: [String: (at: Double, pinnedAt: Double?, pinScope: PinScope?)] = [:]
   /// Sub-sessions an archive here leaves in the list, by that archive's time, with their parent and
@@ -128,6 +131,7 @@ public struct HostCache: Sendable {
         resetSessionsRevision()
         replace(sessions: sync.sessions, keeping: sync.unread)
       }
+      sessionsAnswered(upTo: sync.delta?.revision)
       known.insert(.sessions)
     }
     if case .success(let items) = reply.projects {
@@ -199,6 +203,26 @@ public struct HostCache: Sendable {
     }
   }
 
+  /// The sessions are about to be asked for, before any event of the connection that asks is applied.
+  /// Until their list is in, `sessionsRevision` stays where the last one, or the events after it,
+  /// brought it: were it moved on by an event now, what changed while this device was away would
+  /// never be asked for again.
+  public mutating func sessionsAsked() { sinceAsked = [:] }
+
+  /// The list asked for is in, up to `revision`: what came since is newer, and goes on top again.
+  private mutating func sessionsAnswered(upTo revision: Int?) {
+    let events = sinceAsked ?? [:]
+    sinceAsked = nil
+    for event in events.values {
+      switch event {
+      case .sessionSummary(_, let rev?), .sessionRemoved(_, let rev?):
+        if let revision, rev <= revision { continue }
+      default: break
+      }
+      apply(event)
+    }
+  }
+
   /// 清空会话列表增量修订号（用于切换账号、重置缓存或强制下次全量基线拉取）。
   public mutating func resetSessionsRevision() {
     sessionsRevision = nil
@@ -206,7 +230,7 @@ public struct HostCache: Sendable {
 
   /// 推进本地记录的主机列表修订号，仅在事件携带更高的 `rev` 时前移。
   private mutating func advanceSessionsRevision(_ rev: Int?) {
-    guard let rev, rev > (sessionsRevision ?? 0) else { return }
+    guard sinceAsked == nil, let rev, rev > (sessionsRevision ?? 0) else { return }
     sessionsRevision = rev
   }
 
@@ -617,6 +641,7 @@ public struct HostCache: Sendable {
         if newer && summary.status == .ready { prepared = summary }
       } else {
         if prepared?.id == summary.id { prepared = nil }
+        sinceAsked?[summary.id] = event
         guard !isDeletingSession(summary.id) else { return }
         let shown = listed(summary)
         updateHoldingSnapshot(shown)
@@ -626,6 +651,7 @@ public struct HostCache: Sendable {
       }
     case .sessionRemoved(let id, let rev):
       advanceSessionsRevision(rev)
+      sinceAsked?[id] = event
       if prepared?.id == id { prepared = nil }
       if interceptHoldingRemoval(sessionId: id) { return }
       summaries[id] = nil
