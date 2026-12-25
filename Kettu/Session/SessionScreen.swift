@@ -496,6 +496,9 @@ struct SessionScreen: View {
     .modifier(
       SessionKeyboardShortcutsModifier(
         model: model,
+        app: app,
+        suggestions: suggestions,
+        botWorkDockRequest: botWorkDockRequest,
         isActiveScreen: isActiveScreen,
         hasTabletWorkbench: tabletWorkbench != nil,
         drawer: $drawer,
@@ -2267,18 +2270,33 @@ private struct SessionLinksModifier: ViewModifier {
   }
 }
 
-/// Tells when UIKit dims what lies under a presented sheet, popover or alert.
+/// Tracks UIKit dimming (for modal sheets/alerts) and the hosting window (for non-dimmed popovers).
 private struct DimWatch: UIViewRepresentable {
   @Binding var isDimmed: Bool
+  let windowBox: WindowBox
 
   func makeUIView(context: Context) -> Watch { Watch() }
 
   func updateUIView(_ view: Watch, context: Context) {
     view.changed = { isDimmed = $0 }
+    view.windowBox = windowBox
+    windowBox.window = view.window
+  }
+
+  final class WindowBox {
+    weak var window: UIWindow?
   }
 
   final class Watch: UIView {
     var changed: (Bool) -> Void = { _ in }
+    weak var windowBox: WindowBox?
+
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      windowBox?.window = window
+      let dimmed = tintAdjustmentMode == .dimmed
+      DispatchQueue.main.async { self.changed(dimmed) }
+    }
 
     override func tintColorDidChange() {
       super.tintColorDidChange()
@@ -2292,6 +2310,9 @@ private struct DimWatch: UIViewRepresentable {
 /// Wires iPadOS/iOS hardware keyboard shortcut notifications to the active `SessionScreen`.
 private struct SessionKeyboardShortcutsModifier: ViewModifier {
   let model: SessionModel
+  let app: AppModel
+  let suggestions: SuggestionCards
+  let botWorkDockRequest: OpenRequest?
   let isActiveScreen: Bool
   let hasTabletWorkbench: Bool
   @Binding var drawer: SessionDrawer?
@@ -2300,42 +2321,182 @@ private struct SessionKeyboardShortcutsModifier: ViewModifier {
   @Environment(\.popState) private var pop
   /// A sheet or dialog dims the page: `esc` is its to take.
   @State private var isDimmed = false
+  @State private var windowBox = DimWatch.WindowBox()
 
-  /// Puts away what lies over the thread first, and only then stops the running turn.
-  private func escape() {
-    if pop?.open == true {
-      pop?.close()
-    } else if model.historyOpen {
-      model.historyOpen = false
-    } else if model.finding {
-      closeFind()
-    } else if drawer != nil {
-      drawer = nil
-    } else if !isCovered {
-      model.stop()
+  /// The active blocking request to decline on `esc`, paired with the answerer that owns it.
+  private var waitingRequestTarget: (request: OpenRequest, answerer: RequestAnswerer)? {
+    guard let session = model.session, session.heldOutside != true else { return nil }
+    if session.origin == .botWork {
+      let approval = BotWorkApprovalContext.resolve(model: model, app: app)
+      guard case .direct = approval.route, let request = botWorkDockRequest else { return nil }
+      return (request, approval.answerer)
+    }
+    let request =
+      if let dock = model.dockRequest, !dock.calm {
+        dock
+      } else {
+        model.openRequests.first { !$0.calm }
+      }
+    guard let request else { return nil }
+    return (request, model.answerer)
+  }
+
+  /// Whether any blocking request is waiting in this session (including read-only bot work sessions).
+  private var hasWaitingRequest: Bool {
+    guard let session = model.session else { return false }
+    if session.origin == .botWork {
+      return botWorkDockRequest != nil || session.status == .awaitingPermission
+    }
+    return waitingRequestTarget != nil || session.status == .awaitingPermission
+  }
+
+  /// Resolves the decline action for a waiting request without stopping the turn, matching desktop.
+  private func declineAction(for request: OpenRequest, answerer: RequestAnswerer) -> (() -> Void)? {
+    guard answerer.host.state.isConnected else { return nil }
+    if let decline = request.answers(answerer, drafts: model.requestDrafts).first(where: { $0.role == .decline }) {
+      return decline.action
+    }
+    switch request {
+    case .plan(let tool):
+      guard let permission = tool.permission,
+        let option = SessionEscapePolicy.declineOption(in: permission.options, preferNote: true)
+      else { return nil }
+      return { answerer.permission(permission.requestId, option, note: nil) }
+    case .mcpAsk(let tool):
+      guard let permission = tool.permission,
+        let option = SessionEscapePolicy.declineOption(in: permission.options)
+      else { return nil }
+      return { answerer.permission(permission.requestId, option) }
+    case .publish(let entry):
+      return {
+        Task {
+          try? await model.host.client.answerPublish(
+            model.id, entryId: entry.id, decision: .later, visibility: nil, notes: nil, handle: nil)
+        }
+      }
+    case .report(let entry):
+      return {
+        Task { try? await model.host.client.answerReport(model.id, entryId: entry.id, outcome: .skipped) }
+      }
+    case .suggestion(let card):
+      guard !card.answer.isStarting else { return nil }
+      let reply: KettuKit.WorkflowSuggestion.Reply = card.purpose == .save ? .notSave : .decline
+      return {
+        Task { try? await suggestions.answer(card, reply, session: model.session) }
+      }
+    case .genui(let entry):
+      return {
+        Task { try? await model.genUiDismiss(entryId: entry.id) }
+      }
+    case .questions, .decision:
+      return nil
+    default:
+      return nil
     }
   }
 
-  /// A sheet, drawer, dialog or full-screen page lies over the window.
-  private var isCovered: Bool {
-    UIApplication.shared.connectedScenes.contains {
-      ($0 as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController != nil
+  /// Puts away any presented cover or in-session overlay first, declines a waiting request without
+  /// stopping the turn, and only stops the running turn when no request is waiting.
+  private func escape() {
+    let presented = topmostPresentedViewController
+    let target = waitingRequestTarget
+    let decline = target.flatMap { declineAction(for: $0.request, answerer: $0.answerer) }
+    let action = SessionEscapePolicy.resolve(
+      SessionEscapePolicy.State(
+        status: model.session?.status,
+        hasPresentedCover: presented != nil,
+        canDismissPresented: presented.map(Self.canDismissPresented) ?? false,
+        isPopMenuOpen: pop?.open == true,
+        isHistoryOpen: model.historyOpen,
+        isFinding: model.finding,
+        hasDrawer: drawer != nil,
+        hasWaitingRequest: hasWaitingRequest,
+        canDenyWaitingRequest: decline != nil,
+        hasActiveComposerDraft: model.composing && model.hasDraftContent
+      )
+    )
+    switch action {
+    case .dismissPresented:
+      presented?.dismiss(animated: true)
+    case .closePopMenu:
+      pop?.close()
+    case .closeHistory:
+      model.historyOpen = false
+    case .closeFind:
+      closeFind()
+    case .closeDrawer:
+      drawer = nil
+    case .denyWaitingRequest:
+      if let target, let decline {
+        model.answeredInDock(target.request.id)
+        decline()
+      }
+    case .stopTurn:
+      model.stop()
+    case .ignore:
+      break
     }
+  }
+
+  /// Topmost presented view controller over this session's window, including non-dimmed popovers
+  /// presented from child navigation or split view controllers.
+  private var topmostPresentedViewController: UIViewController? {
+    let root =
+      windowBox.window?.rootViewController
+      ?? UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .first { $0.activationState == .foregroundActive }?
+      .keyWindow?.rootViewController
+      ?? UIApplication.shared.connectedScenes
+      .compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }
+      .first
+    return root.flatMap(Self.topmostPresented(from:))
+  }
+
+  private static func topmostPresented(from controller: UIViewController) -> UIViewController? {
+    if let presented = controller.presentedViewController, !presented.isBeingDismissed {
+      return topmostPresented(from: presented) ?? presented
+    }
+    for child in controller.children {
+      if let presented = topmostPresented(from: child) {
+        return presented
+      }
+    }
+    return nil
+  }
+
+  private static func canDismissPresented(_ controller: UIViewController) -> Bool {
+    guard !(controller is UIAlertController), !controller.isModalInPresentation else { return false }
+    if let presentation = controller.presentationController,
+      presentation.delegate?.presentationControllerShouldDismiss?(presentation) == false
+    {
+      return false
+    }
+    return true
   }
 
   func body(content: Content) -> some View {
+    let enabled = SessionEscapePolicy.isShortcutEnabled(
+      isActiveScreen: isActiveScreen,
+      isDimmed: isDimmed,
+      status: model.session?.status,
+      hasWaitingRequest: hasWaitingRequest
+    )
     content
-      // Registered only while there is a turn to stop, so `esc` is otherwise left to the system.
+      // Registered only while there is a turn to stop or a waiting request to decline, so `esc` is
+      // otherwise left to the system.
       .background {
         Button("Stop active session", action: escape)
           .keyboardShortcut(.escape, modifiers: [])
-          .disabled(!(isActiveScreen && !isDimmed && model.session?.status.isRunning == true))
+          .disabled(!enabled)
           .opacity(0.001)
           .frame(width: 0, height: 0)
           .allowsHitTesting(false)
           .accessibilityHidden(true)
       }
-      .background { DimWatch(isDimmed: $isDimmed).frame(width: 0, height: 0).accessibilityHidden(true) }
+      .background {
+        DimWatch(isDimmed: $isDimmed, windowBox: windowBox).frame(width: 0, height: 0).accessibilityHidden(true)
+      }
       .onReceive(NotificationCenter.default.publisher(for: .kettuFocusComposer)) { _ in
         guard isActiveScreen else { return }
         model.focusComposer = true
