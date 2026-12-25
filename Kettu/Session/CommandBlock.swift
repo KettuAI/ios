@@ -33,6 +33,16 @@ enum ShellBlock {
     return (String(text[id]), String(text[command]))
   }
 
+  /// The command's first line in a run's message, which the outline lists: the computer cuts a long
+  /// message off before its closing fence, so `runNotice(_:)` would not read it.
+  static func runNoticeFirstLine(_ text: String) -> String? {
+    guard text.hasPrefix("I ran this from your reply in terminal `"),
+      let intro = text.range(of: "`, beside our conversation:\n\n```"),
+      let match = text[intro.upperBound...].firstMatch(of: /^`*sh\n([^\n]+)/)
+    else { return nil }
+    return String(match.1)
+  }
+
   /// The reply's last fence is still open, as while the agent writes it.
   static func fenceOpen(_ markdown: String) -> Bool {
     let fences = markdown.split(separator: "\n").count { line in

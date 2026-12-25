@@ -262,8 +262,11 @@ enum Typography {
   static var code: Font { mono(13, relativeTo: .footnote) }
 
   /// The system font at a size the text styles do not have, scaled like `style`.
-  static func scaled(_ size: CGFloat, _ weight: UIFont.Weight = .regular, relativeTo style: Font.TextStyle) -> Font {
-    scaledFont(size, weight, like: style.uiStyle).font
+  static func scaled(
+    _ size: CGFloat, _ weight: UIFont.Weight = .regular, relativeTo style: Font.TextStyle,
+    maximumPointSize: CGFloat? = nil
+  ) -> Font {
+    scaledFont(size, weight, like: style.uiStyle, maximumPointSize: maximumPointSize).font
   }
 
   // MARK: Icons

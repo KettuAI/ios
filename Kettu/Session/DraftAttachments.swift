@@ -12,6 +12,9 @@ final class DraftAttachments {
   private(set) var items: [DraftAttachment] = [] {
     didSet { changed?() }
   }
+  /// The names of attachments that left with a message still on its way, which may come back, so
+  /// what is added meanwhile is numbered past them.
+  @ObservationIgnored var namesOut: [String] = []
   /// Weak, since a session's model holds these and the host holds the model.
   @ObservationIgnored private(set) weak var host: HostModel?
   /// Told whenever what the draft holds changes, so a session can keep it on disk.
@@ -461,8 +464,8 @@ final class DraftAttachments {
 
   /// One past the highest "Video N.<ext>" the draft holds.
   private var nextVideoNumber: Int {
-    let numbers = items.compactMap { tile -> Int? in
-      let base = (tile.name as NSString).deletingPathExtension
+    let numbers = (items.map(\.name) + namesOut).compactMap { name -> Int? in
+      let base = (name as NSString).deletingPathExtension
       guard let last = base.split(separator: " ").last, let number = Int(last) else { return nil }
       return base == String(localized: "Video \(number)") ? number : nil
     }
@@ -471,10 +474,10 @@ final class DraftAttachments {
 
   /// One past the highest "Image N" or "Pasted text N" the draft holds.
   private func nextNumber(of kind: String) -> Int {
-    let numbers = items.compactMap { tile -> Int? in
-      guard let last = tile.name.split(separator: " ").last, let number = Int(last) else { return nil }
+    let numbers = (items.map(\.name) + namesOut).compactMap { held -> Int? in
+      guard let last = held.split(separator: " ").last, let number = Int(last) else { return nil }
       let name = kind == "Image" ? String(localized: "Image \(number)") : String(localized: "Pasted text \(number)")
-      return tile.name == name ? number : nil
+      return held == name ? number : nil
     }
     return (numbers.max() ?? 0) + 1
   }

@@ -7257,7 +7257,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@n@ on %@"
+            "value": "%#@n@ on %2$@"
           },
           "substitutions": {
             "n": {
@@ -10110,6 +10110,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "终端要开在项目文件夹里，%@ 上没有可用的项目。"
+          }
+        }
+      }
+    },
+    "Reply here and the step goes on.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这里回复后，这一步会接着做。"
           }
         }
       }
@@ -18070,6 +18080,16 @@
         }
       }
     },
+    "Could not search conversations on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能搜索 %@ 上的对话。"
+          }
+        }
+      }
+    },
     "Couldn't read your paired computers": {
       "localizations": {
         "zh-Hans": {
@@ -23980,6 +24000,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "OMP 的会话记录"
+          }
+        }
+      }
+    },
+    "Only loaded messages were searched.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只查了已加载的消息。"
           }
         }
       }
@@ -35352,6 +35382,16 @@
         }
       }
     },
+    "Indexing conversations on %@ (%lld%%). What is built can be searched.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在为 %@ 上的对话建立索引（%lld%%），已建好的部分可以搜。"
+          }
+        }
+      }
+    },
     "Inherited": {
       "localizations": {
         "zh-Hans": {
@@ -45754,6 +45794,22 @@
         }
       }
     },
+    "artifacts.tile.none": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无"
+          }
+        }
+      }
+    },
     "None (local)": {
       "localizations": {
         "zh-Hans": {
@@ -48842,6 +48898,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "创建 PR"
+          }
+        }
+      }
+    },
+    "Open session to reply": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开会话回复"
           }
         }
       }
@@ -53725,7 +53791,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Push %#@n@ to %@"
+            "value": "Push %#@n@ to %2$@"
           },
           "substitutions": {
             "n": {
@@ -59578,6 +59644,22 @@
         }
       }
     },
+    "Step waiting for a reply": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等你回复"
+          }
+        }
+      }
+    },
     "Supports %@": {
       "localizations": {
         "zh-Hans": {
@@ -64368,6 +64450,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "已跳过：%@"
+          }
+        }
+      }
+    },
+    "Skipped.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过。"
+          }
+        }
+      }
+    },
+    "Skipped: its Bot can’t work right now.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：它的 Bot 目前无法工作。"
+          }
+        }
+      }
+    },
+    "Skipped: its Bot reached a limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：它的 Bot 已达上限。"
+          }
+        }
+      }
+    },
+    "Skipped: near the plan limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：接近套餐限额。"
+          }
+        }
+      }
+    },
+    "Skipped: the last run was still working.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：上次运行还在工作。"
           }
         }
       }
@@ -77057,7 +77189,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在等你 · %@"
+            "value": "等你回复 · %@"
           }
         }
       }
@@ -78048,6 +78180,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "收到调用时要执行的任务"
+          }
+        }
+      }
+    },
+    "What you attached is still on %@. Send it from there, or remove it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里添加的附件还在 %@ 上。切换过去发送，或者移除附件。"
           }
         }
       }
@@ -105004,12 +105146,12 @@
         }
       }
     },
-    "%lld times: %@": {
+    "%lld times · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@n@: %2$@"
+            "value": "%#@n@ · %2$@"
           },
           "substitutions": {
             "n": {
@@ -105037,7 +105179,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 次：%2$@"
+            "value": "%1$lld 次 · %2$@"
           }
         }
       }
@@ -106174,26 +106316,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录已过期。重新登录后智能体才能使用。"
-          }
-        }
-      }
-    },
-    "Skipped, near the plan limit.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接近套餐限额，已跳过。"
-          }
-        }
-      }
-    },
-    "Skipped, the run before was still going.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一次还没结束，已跳过。"
           }
         }
       }

@@ -186,7 +186,7 @@ struct TaskScreen: View {
     let taskRef = TaskRef(hostId: hostId, taskId: model.taskId)
     return TaskActions(
       openSession: { stepOpened = StepOpened(id: $0) },
-      openDocument: { app.openDocument(of: taskRef, roundId: $0) },
+      openDocument: { app.openDocument(of: taskRef, roundId: $0, toReview: model.view?.waitsForReview($0) == true) },
       openReview: { openReview($0) },
       pick: { picking = PickTarget(stepId: $0) },
       removeWorktree: { kept in
