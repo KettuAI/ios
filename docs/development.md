@@ -133,7 +133,7 @@ xcodebuild -exportArchive -archivePath build/Kettu.xcarchive -exportPath build/e
 - The export signs the archive for distribution, creating the Apple Distribution certificate and the App Store profiles the first time, and uploads it.
 - The project keeps build number 1: the export (`manageAppVersionAndBuildNumber`) numbers the uploaded build past the last one App Store Connect has, so an upload changes nothing in the project. `MARKETING_VERSION` is the release's version.
 - The app target sets `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`, so App Store Connect does not ask about export compliance for each build: the channel's encryption is CryptoKit's alone (Curve25519, AES-GCM and SHA-256), which needs no documentation. Revisit it if the app ever carries cryptography of its own.
-- App Store Connect refuses a build whose binaries use a required-reason API (user defaults, file timestamps, system boot time, disk space, active keyboards) that their bundle's `PrivacyInfo.xcprivacy` leaves out. The app and each extension carry their own; when code starts using one of these APIs, declare it in the manifest of every bundle whose binary uses it, KettuKit's code included.
+- App Store Connect refuses a build whose binaries use a required-reason API (user defaults, file timestamps, system boot time, disk space, active keyboards) that their bundle's `PrivacyInfo.xcprivacy` leaves out. The app and each extension carry their own; when code starts using one of these APIs, declare it in the manifest of every bundle whose binary uses it, KettuKit's code included. Run `node tools/check-privacy.mjs` to verify every target's manifest against its compiled and linked Swift sources.
 
 Then send the build to the public group, which waits until App Store Connect has processed it, sets its What to Test, adds it to the group and submits it for Beta App Review:
 
@@ -152,8 +152,8 @@ The TestFlight workflow (`.github/workflows/testflight.yml`, run by hand) does a
 
 When a run fails after the upload, do not run it again as it was, since App Store Connect takes a build number once. Run it with `distribute_only` on, that build's number in `build`, its version in `version` when the project has moved on, and the corrected notes. It builds, uploads and tags nothing. When the failed run did not push the tag `v<version>+<build>`, push it by hand, on the commit that run built.
 
-The scripts need Node.js 24.2 or later. Test both, without App Store Connect or a key, with:
+The scripts need Node.js 24.2 or later. Test them, without App Store Connect or a key, with:
 
 ```sh
-node --test tools/testflight.test.mjs
+node --test tools/testflight.test.mjs tools/check-privacy.test.mjs
 ```
