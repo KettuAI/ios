@@ -33,4 +33,17 @@ struct RoutineHostSelectionTests {
     let hosts: [(id: String, isConnected: Bool)] = [("a", false), ("b", true), ("c", true)]
     #expect(Routine.selectedHostId(chosenId: nil, hosts: hosts) == "b")
   }
+
+  @Test("Does not reset place on reconnect after user picked values while offline")
+  func keepsManualOfflineChoicesOnReconnect() {
+    // Opened on offline host: no reset yet.
+    #expect(!Routine.shouldResetPlace(hostId: "b", isConnected: false, placedHostId: nil))
+    // User manually chose project/agent/option while offline -> placedHostId becomes "b".
+    // When host reconnects, manual choices are preserved.
+    #expect(!Routine.shouldResetPlace(hostId: "b", isConnected: true, placedHostId: "b"))
+    // If nothing was picked while offline, reconnecting populates defaults.
+    #expect(Routine.shouldResetPlace(hostId: "b", isConnected: true, placedHostId: nil))
+    // Switching to another connected host still resets defaults.
+    #expect(Routine.shouldResetPlace(hostId: "a", isConnected: true, placedHostId: "b"))
+  }
 }

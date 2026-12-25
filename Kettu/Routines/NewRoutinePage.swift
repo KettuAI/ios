@@ -76,9 +76,16 @@ struct NewRoutinePage: View {
         RoutineWhereRows(
           hosts: app.hosts, host: host, pickHost: { pickHost($0) }, projectPath: draft.projectPath,
           agentId: draft.agentId, options: draft.options,
-          setProject: { draft.projectPath = $0 },
-          setAgent: { setAgent($0) },
+          setProject: {
+            if let host { placedHostId = host.id }
+            draft.projectPath = $0
+          },
+          setAgent: {
+            if let host { placedHostId = host.id }
+            setAgent($0)
+          },
           setOption: { id, value in
+            if let host { placedHostId = host.id }
             draft.options.removeAll { $0.id == id }
             draft.options.append(RoutineOption(id: id, value: .string(value)))
           }
@@ -167,7 +174,7 @@ struct NewRoutinePage: View {
       return
     }
     if hostId != host.id { hostId = host.id }
-    if host.state.isConnected, placedHostId != host.id {
+    if Routine.shouldResetPlace(hostId: host.id, isConnected: host.state.isConnected, placedHostId: placedHostId) {
       resetPlace(on: host)
     }
   }

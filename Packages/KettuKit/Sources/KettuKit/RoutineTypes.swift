@@ -373,6 +373,11 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
     return hosts.first(where: \.isConnected)?.id
   }
 
+  /// Whether syncing a host should fill in default project and agent values for `hostId`.
+  public static func shouldResetPlace(hostId: String, isConnected: Bool, placedHostId: String?) -> Bool {
+    isConnected && placedHostId != hostId
+  }
+
   public var schedule: Schedule { trigger.schedule }
 
   /// What it is doing, by the priority its row and page show: its run first.
