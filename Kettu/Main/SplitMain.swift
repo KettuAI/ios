@@ -249,7 +249,13 @@ struct SplitMain: View {
       }
       .environment(\.isSplitRoot, true)
       .toolbar {
-        if !isArtifactFullScreen && !(hasSideBar && plan.showsDockedSidebar)
+        // An artifact opened as the root hides the list, and the system gives a root no way back.
+        if case .artifact = first {
+          ToolbarItem(placement: .topBarLeading) {
+            SessionBackButton(count: 0) { app.goBack() }
+          }
+          .kettuSharedBackgroundHidden()
+        } else if !isArtifactFullScreen && !(hasSideBar && plan.showsDockedSidebar)
           && !(nothingOpen && !plan.canDockTwoColumns)
         {
           ToolbarItem(placement: .topBarLeading) {
