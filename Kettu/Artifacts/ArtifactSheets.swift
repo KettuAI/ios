@@ -57,6 +57,7 @@ struct VersionsSheet: View {
           }
         }
         .buttonStyle(.primary(.large, fill: true))
+        .disabled(!model.canRestore)
       } else if model.versions.count > 1 {
         Text("Tap a version to show it on the page above.").modifier(SheetNote())
       }

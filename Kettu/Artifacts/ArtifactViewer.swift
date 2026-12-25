@@ -84,6 +84,8 @@ final class ArtifactViewerModel {
   private var watchedOnConnection = false
   /// Set when the viewer leaves so in-flight watch calls immediately unwatch instead of leaking.
   private var stoppedWatching = false
+  private var readOrder = ArtifactVersionOrder()
+  private(set) var restoring = false
 
   init(host: HostModel, id: String) {
     self.host = host
@@ -173,7 +175,13 @@ final class ArtifactViewerModel {
   }
 
   var head: Int? { max(summary?.version ?? 0, announced) > 0 ? max(summary?.version ?? 0, announced) : nil }
-  var earlier: Int? { picked.flatMap { head != nil && $0 < head! ? $0 : nil } }
+  var earlier: Int? {
+    ArtifactVersionOrder.earlierShown(picked: picked, shown: shown?.version, head: head, failed: failure != nil)
+  }
+  var restorableVersion: Int? {
+    ArtifactVersionOrder.restorableVersion(picked: picked, shown: shown?.version, head: head, failed: failure != nil)
+  }
+  var canRestore: Bool { restorableVersion != nil && !restoring }
   var title: String { summary?.title ?? shown?.title ?? "" }
   var inTrash: Bool { summary?.deletedAt != nil && openedDeleted == true }
   /// Deleted while it showed here.
@@ -307,12 +315,18 @@ final class ArtifactViewerModel {
   }
 
   func read() async {
+    let token = readOrder.beginRead()
+    let isLatest = picked == nil
+    let requested = picked ?? head
     do {
       let wasStrict = handler.isStrict
-      let content = try await host.client.readArtifact(id, version: picked ?? head)
+      let content = try await host.client.readArtifact(id, version: requested)
+      guard readOrder.isCurrent(token) else { return }
       handler.remember(content)
       if handler.isStrict, let configuration {
-        guard await handler.enforceStrict(on: configuration) else {
+        let enforced = await handler.enforceStrict(on: configuration)
+        guard readOrder.isCurrent(token) else { return }
+        guard enforced else {
           self.configuration = nil
           shown = nil
           failure = .failed(String(localized: "The page's sandbox could not be set up."))
@@ -320,20 +334,26 @@ final class ArtifactViewerModel {
         }
         if !wasStrict { reloads += 1 }
       } else if configuration == nil {
-        configuration = await ArtifactWeb.viewerConfiguration(handler)
+        let created = await ArtifactWeb.viewerConfiguration(handler)
+        guard readOrder.isCurrent(token) else { return }
+        configuration = created
         if configuration == nil {
           failure = .failed(String(localized: "The page's sandbox could not be set up."))
           return
         }
       }
-      shown = Shown(version: content.version, title: content.title, kind: try await kind(of: content))
+      let kind = try await kind(of: content)
+      guard readOrder.isCurrent(token) else { return }
+      shown = Shown(version: content.version, title: content.title, kind: kind)
       applyDesktopView()
-      announced = max(announced, picked == nil ? content.version : 0)
+      if isLatest { announced = max(announced, content.version) }
       layOut()
       failure = nil
     } catch let error as HostRequestError where error.code == "not_found" {
+      guard readOrder.isCurrent(token) else { return }
       failure = .notFound
     } catch {
+      guard readOrder.isCurrent(token) else { return }
       if let words = host.words(for: error) { failure = .failed(words) }
     }
   }
@@ -431,9 +451,11 @@ final class ArtifactViewerModel {
   }
 
   func restoreShown() async {
-    guard let earlier, let head else { return }
+    guard !restoring, let target = restorableVersion, let head else { return }
+    restoring = true
+    defer { restoring = false }
     do {
-      let version = try await host.client.restoreArtifactVersion(id, version: earlier, baseVersion: head)
+      let version = try await host.client.restoreArtifactVersion(id, version: target, baseVersion: head)
       announced = max(announced, version)
       picked = nil
       await read()
