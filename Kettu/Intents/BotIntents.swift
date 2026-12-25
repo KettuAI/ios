@@ -63,7 +63,10 @@ struct ProjectSessionsIntent: AppIntent {
 
   @MainActor
   func perform() async throws -> some IntentResult & ReturnsValue<[String]> & ProvidesDialog & ShowsSnippetView {
-    guard let card = Glance.sessions()?.projects?.first(where: { $0.id == project.id }) else {
+    guard let snapshot = Glance.sessions() else {
+      throw Glance.isLocked ? HostActions.Failure.locked : HostActions.Failure.gone(project.name)
+    }
+    guard let card = snapshot.projects?.first(where: { $0.id == project.id }) else {
       throw HostActions.Failure.gone(project.name)
     }
     let dialog: IntentDialog =
@@ -86,7 +89,7 @@ struct ProjectSessionsIntent: AppIntent {
 @MainActor
 enum HostActions {
   enum Failure: LocalizedError {
-    case gone(String), offline(String), unsure(String)
+    case gone(String), offline(String), unsure(String), locked
 
     /// Why a message did not go, or that it may have.
     init(_ error: any Error, to name: String) {
@@ -100,6 +103,7 @@ enum HostActions {
       case .unsure(let name):
         String(
           localized: "\(name) didn't answer, so your message may have arrived. Look in Kettu before you send it again.")
+      case .locked: String(localized: "Kettu can't read your sessions while locked. Unlock to check again.")
       }
     }
   }

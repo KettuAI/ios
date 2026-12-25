@@ -83,7 +83,14 @@ struct WhatNeedsMeIntent: AppIntent {
 
   @MainActor
   func perform() async throws -> some IntentResult & ReturnsValue<[String]> & ProvidesDialog & ShowsSnippetView {
-    let snapshot = Glance.sessions() ?? SessionsSnapshot()
+    let snapshot: SessionsSnapshot
+    if let read = Glance.sessions() {
+      snapshot = read
+    } else if Glance.isLocked {
+      throw HostActions.Failure.locked
+    } else {
+      snapshot = SessionsSnapshot()
+    }
     let dialog: IntentDialog =
       switch snapshot.needs {
       case 0:

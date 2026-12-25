@@ -107402,6 +107402,16 @@
         }
       }
     },
+    "Kettu can't read your sessions while locked. Unlock to check again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 在锁定时无法读取会话。请解锁后再看。"
+          }
+        }
+      }
+    },
     "Let Dev change habits-web?": {
       "localizations": {
         "zh-Hans": {
