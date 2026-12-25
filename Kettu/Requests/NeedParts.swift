@@ -172,7 +172,7 @@ enum TaskNeedWords {
     case .stuck(let id, _, _, _): Text("\(name(id)) is stuck")
     case .blocked(let id, _): Text("\(name(id)) can't start")
     case .endMerge: Text("The task's branch didn't merge at the end")
-    case .paused(let id): Text("\(name(id)) is paused at the workflow's limit")
+    case .paused(let id, _): Text("\(name(id)) is paused at the workflow's limit")
     case .asking(let id, _, _, .some): Text("Waiting for you · \(name(id))")
     case .asking(let id, _, _, nil): Text("\(name(id)) is asking you")
     default: host.state.isConnected ? Text("Reading what it waits for…") : Text("Waiting for you")
@@ -232,8 +232,11 @@ struct TaskNeedBody: View {
       }
     case .asking(_, _, _, let question?):
       AskFact(icon: .message, text: Text(TaskText.inline(question)), lines: 12)
-    case .paused:
-      AskFact(icon: .clock, text: Text("Continue it on your computer."))
+    case .paused(_, let limit):
+      // Continuing is on the task's page, which also says when this computer can't.
+      AskFact(
+        icon: .clock,
+        text: Text(limit.map(TaskWords.paused) ?? String(localized: "Continue it on your computer.")), lines: 4)
     default: EmptyView()
     }
   }
