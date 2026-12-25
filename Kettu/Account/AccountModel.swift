@@ -70,21 +70,41 @@ final class AccountModel {
   let relayAccess: RemoteChannel.RelayAccess
   nonisolated static let relayKey = "relayOn"
   nonisolated static let preferredRelayKey = "preferredRelay"
+  /// Explicit `relayOn` toggle made while preferences could not be read, readable off the main actor.
+  nonisolated private final class PendingRelayChoice: Sendable {
+    private let value = Mutex<Bool?>(nil)
+    func get() -> Bool? { value.withLock { $0 } }
+    func set(_ next: Bool?) { value.withLock { $0 = next } }
+  }
+
   /// Whether this iPhone uses the Kettu relay, kept on it; off, only its own network, VPN, or
   /// owner-hosted relays reach the computers.
-  var relayOn = UserDefaults.standard.object(forKey: AccountModel.relayKey) as? Bool ?? true {
-    didSet { UserDefaults.standard.set(relayOn, forKey: Self.relayKey) }
+  var relayOn = true {
+    didSet {
+      guard !restoringRelay else { return }
+      if relayOnUnread {
+        relayOnEdited = true
+        relayPending.set(relayOn)
+        return
+      }
+      UserDefaults.standard.set(relayOn, forKey: Self.relayKey)
+    }
   }
   /// User-selected relay preference across automatic, official regions, and owner-hosted relays.
-  var preferredRelay = RelayPreference(
-    rawValue: UserDefaults.standard.string(forKey: AccountModel.preferredRelayKey)
-  ) {
+  var preferredRelay: RelayPreference = .automatic {
     didSet {
-      UserDefaults.standard.set(preferredRelay.rawValue, forKey: Self.preferredRelayKey)
+      guard !restoringRelay else { return }
+      if preferredRelayUnread {
+        preferredRelayEdited = true
+      } else {
+        UserDefaults.standard.set(preferredRelay.rawValue, forKey: Self.preferredRelayKey)
+      }
       let choice = preferredRelay
       Task { await regions.setPreference(choice) }
     }
   }
+  /// Whether any relay preference could not be read at launch and awaits unlock.
+  var hasUnreadRelayPreferences: Bool { relayOnUnread || preferredRelayUnread }
   /// The relay regions: the signed list, this device's round trips, the relay token and the
   /// day's report.
   let regions: RelayRegionService
@@ -95,6 +115,13 @@ final class AccountModel {
 
   @ObservationIgnored let services: CloudServices
   @ObservationIgnored private let core: KettuAccount
+  /// Explicit toggle made while `relayOn` could not be read, readable off the main actor.
+  @ObservationIgnored private let relayPending = PendingRelayChoice()
+  @ObservationIgnored private var relayOnUnread = false
+  @ObservationIgnored private var relayOnEdited = false
+  @ObservationIgnored private var preferredRelayUnread = false
+  @ObservationIgnored private var preferredRelayEdited = false
+  @ObservationIgnored private var restoringRelay = false
   @ObservationIgnored private var signing: Task<AccountStatus, Never>?
   @ObservationIgnored private var watching: Task<Void, Never>?
 
@@ -106,8 +133,13 @@ final class AccountModel {
     // The kept sign-in at once, so the hosts of another account are folded from the first frame.
     status = core.launchStatus
     signedInId = SignedInAccountId(core.launchStatus.account?.profile.id)
-    let initialPreference = RelayPreference(
-      rawValue: UserDefaults.standard.string(forKey: AccountModel.preferredRelayKey))
+    let initialRelay = PreferenceLookup<Bool>.read(Self.relayKey)
+    relayOnUnread = initialRelay == .unreadable
+    relayOn = initialRelay == .unreadable ? false : (initialRelay.value ?? true)
+    let initialPreferenceLookup = PreferenceLookup<String>.read(Self.preferredRelayKey)
+    preferredRelayUnread = initialPreferenceLookup == .unreadable
+    let initialPreference = initialPreferenceLookup.value.map(RelayPreference.init(rawValue:)) ?? .automatic
+    preferredRelay = initialPreference
     let regions = RelayRegionService(
       main: services.relay, keys: services.regionKeys,
       file: (AppGroup.container ?? URL.applicationSupportDirectory).appending(path: "relay-regions.json"),
@@ -115,9 +147,12 @@ final class AccountModel {
       preference: initialPreference)
     self.regions = regions
     regionStatus = RelayRegionStatus(regions)
+    let relayPending = self.relayPending
     relayAccess = RemoteChannel.RelayAccess(
       main: services.relay, token: { await regions.token(refused: $0) }, regions: regions,
-      allowed: { UserDefaults.standard.object(forKey: AccountModel.relayKey) as? Bool ?? true })
+      allowed: {
+        relayPending.get() ?? PreferenceLookup<Bool>.read(AccountModel.relayKey).relayAllowed
+      })
     watching = Task { [weak self] in
       for await status in core.statuses() {
         #if DEBUG
@@ -127,6 +162,51 @@ final class AccountModel {
         self?.status = status
       }
     }
+  }
+
+  /// Re-reads relay preferences that could not be read before unlock without overwriting stored
+  /// values, and pushes restored `preferredRelay` to `RelayRegionService`. Returns `true` when
+  /// `relayOn` changed so callers can update region probing and reconnect hosts.
+  @discardableResult
+  func restoreRelayPreferences() -> Bool {
+    var relayChanged = false
+    if relayOnUnread {
+      let lookup = PreferenceLookup<Bool>.read(Self.relayKey)
+      if lookup != .unreadable {
+        relayOnUnread = false
+        if relayOnEdited {
+          UserDefaults.standard.set(relayOn, forKey: Self.relayKey)
+          relayOnEdited = false
+          relayPending.set(nil)
+        } else {
+          let next = lookup.value ?? true
+          if relayOn != next {
+            restoringRelay = true
+            relayOn = next
+            restoringRelay = false
+            relayChanged = true
+          }
+        }
+      }
+    }
+    if preferredRelayUnread {
+      let lookup = PreferenceLookup<String>.read(Self.preferredRelayKey)
+      if lookup != .unreadable {
+        preferredRelayUnread = false
+        let next =
+          preferredRelayEdited ? preferredRelay : (lookup.value.map(RelayPreference.init(rawValue:)) ?? .automatic)
+        if preferredRelayEdited {
+          UserDefaults.standard.set(next.rawValue, forKey: Self.preferredRelayKey)
+          preferredRelayEdited = false
+        } else if preferredRelay != next {
+          restoringRelay = true
+          preferredRelay = next
+          restoringRelay = false
+        }
+        Task { await regions.setPreference(next) }
+      }
+    }
+    return relayChanged
   }
 
   /// The status now, then each change, for what follows the account beside the screens.

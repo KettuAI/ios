@@ -114,7 +114,9 @@ enum BackgroundResponder {
     let core = KettuAccount(
       service: AccountService(base: services.account), client: accountClient, language: language)
     let accountId = core.launchStatus.account?.profile.id
-    let preference = RelayPreference(rawValue: UserDefaults.standard.string(forKey: AccountModel.preferredRelayKey))
+    let preference =
+      PreferenceLookup<String>.read(AccountModel.preferredRelayKey)
+      .value.map(RelayPreference.init(rawValue:)) ?? .automatic
     let regions = RelayRegionService(
       main: services.relay, keys: services.regionKeys,
       file: (AppGroup.container ?? URL.applicationSupportDirectory).appending(path: "relay-regions.json"),
@@ -125,7 +127,7 @@ enum BackgroundResponder {
       main: services.relay,
       token: { await regions.token(refused: $0) },
       regions: regions,
-      allowed: { UserDefaults.standard.object(forKey: AccountModel.relayKey) as? Bool ?? true })
+      allowed: { PreferenceLookup<Bool>.read(AccountModel.relayKey).relayAllowed })
     let clientInfo = ClientInfo(version: version ?? "0.0.0", platform: platform)
     let deviceKeys = DeviceKeyStore.shared
     return RemoteChannel(

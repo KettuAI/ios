@@ -210,6 +210,16 @@ public struct UsageSnapshot: Codable, Hashable, Sendable {
     return a.key < b.key
   }
 
+  /// Reads `file` once and reports whether an existing file could not be read.
+  /// Callers skip writing when `locked` is true so an unreadable snapshot is not overwritten.
+  public static func readForUpdate(
+    _ file: AppGroupFile<UsageSnapshot>
+  ) -> (snapshot: UsageSnapshot?, locked: Bool) {
+    guard FileManager.default.fileExists(atPath: file.url.path) else { return (nil, false) }
+    guard let data = try? Data(contentsOf: file.url) else { return (nil, true) }
+    return (try? JSONDecoder().decode(UsageSnapshot.self, from: data), false)
+  }
+
   /// 供小组件画廊与占位视图使用的多窗口高保真样例数据。
   public static func sample(now: Date) -> UsageSnapshot {
     let ms = now.timeIntervalSince1970 * 1000
