@@ -106,6 +106,9 @@ final class AccountModel {
     // The kept sign-in at once, so the hosts of another account are folded from the first frame.
     status = core.launchStatus
     signedInId = SignedInAccountId(core.launchStatus.account?.profile.id)
+    AccountAvatars.shared.syncAccount(
+      accountId: core.launchStatus.account?.profile.id,
+      avatarURL: core.launchStatus.account?.profile.avatarURL)
     let initialPreference = RelayPreference(
       rawValue: UserDefaults.standard.string(forKey: AccountModel.preferredRelayKey))
     let regions = RelayRegionService(
@@ -124,6 +127,9 @@ final class AccountModel {
           if self?.gallery != nil { continue }
         #endif
         self?.signedInId.set(status.account?.profile.id)
+        AccountAvatars.shared.syncAccount(
+          accountId: status.account?.profile.id,
+          avatarURL: status.account?.profile.avatarURL)
         self?.status = status
       }
     }
@@ -199,6 +205,9 @@ final class AccountModel {
     func showGallery(_ account: SignedInAccount?, clients: [AccountClient]) {
       gallery = clients
       signedInId.set(account?.profile.id)
+      AccountAvatars.shared.syncAccount(
+        accountId: account?.profile.id,
+        avatarURL: account?.profile.avatarURL)
       status = account.map { .signedIn($0) } ?? .signedOut(reason: nil, failure: nil)
     }
   #endif
