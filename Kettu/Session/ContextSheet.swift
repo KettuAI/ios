@@ -81,7 +81,7 @@ struct ContextSheet: View {
     .task(id: readKey) { await read() }
     .task { await readExtras() }
     // The account's windows below may be old; the desktop asks for them when its panel opens.
-    .task { if let agent, session.host.state.isConnected { try? await session.host.client.refreshLimits(agent.id) } }
+    .task { if let agent { await UsagePageModel.refreshLimitsIfDue(for: agent, on: session.host) } }
   }
 
   /// The context the breakdown was read for; a new one reads it again once the turn is over.

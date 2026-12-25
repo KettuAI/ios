@@ -92,6 +92,9 @@ struct UsageView: View {
       .frame(maxWidth: UsageGallery.width ?? .infinity)
       .task { await stage() }
     #endif
+    .onChange(of: app.foreground) { _, front in
+      if front { now = .now }
+    }
     .onChange(of: quota.cards.map(\.id), initial: true) { find(quota) }
     .onChange(of: hostId) { opened = nil }
     .onChange(of: sort) { old, new in
