@@ -362,17 +362,28 @@ extension AppModel {
 
   private var shareLists:
     [(
-      info: HostInfo, lists: (projects: [Project], sessions: [ShareChoices.Session], agents: [ShareChoices.Agent])?,
+      info: HostInfo,
+      lists: (
+        projects: [Project], sessions: [ShareChoices.Session], agents: [ShareChoices.Agent],
+        projectAgents: [String: String]
+      )?,
       offline: Bool
     )]
   {
     hosts.filter { !$0.wasRemoved }.map { host in
       let offline = if case .hostOffline = host.state { true } else { false }
       guard host.loaded else { return (host.info, nil, offline) }
-      let sessions = host.visibleSessions.map {
+      let visible = host.visibleSessions
+      let sessions = visible.map {
         ShareChoices.Session(hostId: host.id, summary: $0, projectName: host.projectName($0.projectPath))
       }
-      return (host.info, (host.projects, sessions, ShareChoices.Agent.offered(host.agents)), offline)
+      return (
+        host.info,
+        (
+          host.projects, sessions, ShareChoices.Agent.offered(host.agents),
+          ShareChoices.projectAgents(from: visible)
+        ), offline
+      )
     }
   }
 
