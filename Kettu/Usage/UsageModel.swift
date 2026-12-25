@@ -65,7 +65,7 @@ final class UsagePageModel {
   }
 
   /// How the page's own read of an agent's plan limits goes.
-  enum LimitRead { case reading, failed }
+  typealias LimitRead = PlanLimitReadTracker.State
 
   @ObservationIgnored static var saved: [String: Saved] = [:]
   @ObservationIgnored private static var keptRange = UsageRange.days(30)
@@ -121,8 +121,8 @@ final class UsagePageModel {
   @ObservationIgnored private var syncs: Set<String> = []
   /// The connected hosts whose plan limits were asked while the page shows.
   @ObservationIgnored private var limitsAsked: Set<String> = []
-  /// The limit reads under way, by their keys.
-  @ObservationIgnored private var asking: Set<String> = []
+  /// The limit reads under way, separating quiet and visible reads per key.
+  @ObservationIgnored private var readTracker = PlanLimitReadTracker()
   @ObservationIgnored private var expired = ExpiredPlanReads()
 
   init() {
@@ -364,18 +364,11 @@ final class UsagePageModel {
         }
       }
     }
-    if !force {
-      own.removeAll { asking.contains($0.key) }
-      accounts.removeAll { asking.contains($0.key) }
-    }
-    let keys = own.map(\.key) + accounts.map(\.key)
-    asking.formUnion(keys)
+    let started = Set(readTracker.start(own.map(\.key) + accounts.map(\.key), force: force, quiet: quiet))
+    own.removeAll { !started.contains($0.key) }
+    accounts.removeAll { !started.contains($0.key) }
     // Marked in one go: each change draws the accounts again.
-    if !quiet {
-      var reads = limitReads
-      for key in keys { reads[key] = .reading }
-      if reads != limitReads { limitReads = reads }
-    }
+    if readTracker.states != limitReads { limitReads = readTracker.states }
     await withTaskGroup(of: (String, Bool).self) { group in
       for read in own {
         group.addTask { (read.key, (try? await read.client.refreshLimits(read.agentId, force: force)) != nil) }
@@ -390,8 +383,8 @@ final class UsagePageModel {
         }
       }
       for await (key, ok) in group {
-        asking.remove(key)
-        if ok || !quiet { limitReads[key] = ok || Task.isCancelled ? nil : .failed }
+        readTracker.finish(key, ok: ok, quiet: quiet, cancelled: Task.isCancelled)
+        if readTracker.states != limitReads { limitReads = readTracker.states }
       }
     }
   }

@@ -40,3 +40,61 @@ public struct ExpiredPlanReads: Sendable {
     return due
   }
 }
+
+/// Tracks overlapping quiet and visible plan-limit reads per account key so a quiet cooldown
+/// answer cannot clear an active forced refresh's progress state early.
+public struct PlanLimitReadTracker: Sendable {
+  public enum State: Equatable, Sendable { case reading, failed }
+
+  private struct Entry: Sendable {
+    var quiet = 0
+    var visible = 0
+  }
+
+  private var inFlight: [String: Entry] = [:]
+  public private(set) var states: [String: State] = [:]
+
+  public init() {}
+
+  public func isAsking(_ key: String) -> Bool {
+    guard let entry = inFlight[key] else { return false }
+    return entry.quiet + entry.visible > 0
+  }
+
+  /// Marks eligible keys as started and returns the keys that should be requested. Non-forced
+  /// reads skip keys already in flight; visible reads mark their keys `.reading`.
+  public mutating func start(_ keys: [String], force: Bool, quiet: Bool) -> [String] {
+    var started: [String] = []
+    for key in keys {
+      if !force, isAsking(key) { continue }
+      var entry = inFlight[key] ?? Entry()
+      if quiet { entry.quiet += 1 } else { entry.visible += 1 }
+      inFlight[key] = entry
+      if !quiet { states[key] = .reading }
+      started.append(key)
+    }
+    return started
+  }
+
+  /// Records completion of one started read for `key`. A quiet read never clears `.reading` while
+  /// a visible read is still in flight.
+  public mutating func finish(_ key: String, ok: Bool, quiet: Bool, cancelled: Bool) {
+    var entry = inFlight[key] ?? Entry()
+    if quiet {
+      entry.quiet = max(0, entry.quiet - 1)
+    } else {
+      entry.visible = max(0, entry.visible - 1)
+    }
+    if entry.quiet == 0 && entry.visible == 0 {
+      inFlight.removeValue(forKey: key)
+    } else {
+      inFlight[key] = entry
+    }
+    if entry.visible > 0 { return }
+    if quiet {
+      if ok { states[key] = nil }
+    } else {
+      states[key] = ok || cancelled ? nil : .failed
+    }
+  }
+}

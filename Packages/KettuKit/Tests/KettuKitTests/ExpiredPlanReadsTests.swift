@@ -45,3 +45,42 @@ private func card(_ limits: [PlanLimit], reachable: Bool = true, now: Double = 1
   #expect(reads.due([away]).isEmpty)
   #expect(reads.due([back]).isEmpty)
 }
+
+@Test func quietReadFinishingFirstDoesNotClearForcedReadingState() {
+  var tracker = PlanLimitReadTracker()
+  let quietKeys = tracker.start(["account:a"], force: false, quiet: true)
+  #expect(quietKeys == ["account:a"])
+  #expect(tracker.states["account:a"] == nil)
+
+  // A user-triggered forced refresh overlaps the quiet read.
+  let forcedKeys = tracker.start(["account:a"], force: true, quiet: false)
+  #expect(forcedKeys == ["account:a"])
+  #expect(tracker.states["account:a"] == .reading)
+
+  // The quiet read returns early from cooldown; the forced refresh must keep showing .reading.
+  tracker.finish("account:a", ok: true, quiet: true, cancelled: false)
+  #expect(tracker.states["account:a"] == .reading)
+  #expect(tracker.isAsking("account:a"))
+
+  // Once the forced refresh finishes, .reading clears.
+  tracker.finish("account:a", ok: true, quiet: false, cancelled: false)
+  #expect(tracker.states["account:a"] == nil)
+  #expect(!tracker.isAsking("account:a"))
+}
+
+@Test func overlappingVisibleReadsWaitForLastVisibleReadToFinish() {
+  var tracker = PlanLimitReadTracker()
+  let first = tracker.start(["account:a"], force: true, quiet: false)
+  let second = tracker.start(["account:a"], force: true, quiet: false)
+  #expect(first == ["account:a"])
+  #expect(second == ["account:a"])
+  tracker.finish("account:a", ok: true, quiet: false, cancelled: false)
+  #expect(tracker.states["account:a"] == .reading)
+  tracker.finish("account:a", ok: false, quiet: false, cancelled: false)
+  #expect(tracker.states["account:a"] == .failed)
+  // A subsequent quiet read that succeeds clears the failure state.
+  let quietRetry = tracker.start(["account:a"], force: false, quiet: true)
+  #expect(quietRetry == ["account:a"])
+  tracker.finish("account:a", ok: true, quiet: true, cancelled: false)
+  #expect(tracker.states["account:a"] == nil)
+}
