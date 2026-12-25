@@ -167,6 +167,7 @@ struct SplitMain: View {
     }
     .onChange(of: app.selection) { hideListOver() }
     .onChange(of: app.paths[.home]) { hideListOver() }
+    .onChange(of: app.botChatAsked) { hideListOver() }
     .onGeometryChange(for: CGRect.self) {
       $0.frame(in: .global)
     } action: { next in
