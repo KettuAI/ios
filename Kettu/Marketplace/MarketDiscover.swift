@@ -109,6 +109,18 @@ enum DiscoverEntry: Identifiable, Hashable {
     }
   }
 
+  /// Whether every word of `query` is in the item's original text or a translation of it.
+  func matches(_ query: String) -> Bool {
+    let parts: [String?] =
+      switch self {
+      case .server(let server): server.searchParts
+      case .skill(let skill): skill.searchParts + [MarketText.title(skill.name)]
+      case .community(let item): item.searchParts
+      case .officialWorkflow: [searchableText]
+      }
+    return MarketTextMatch.matches(parts, query: query)
+  }
+
   /// Normalized slug or key used to deduplicate official items across local and cloud sources.
   var dedupeKey: String {
     switch self {
@@ -188,7 +200,6 @@ enum DiscoverCatalog {
   @MainActor static func searchMatches(model: MarketplaceModel, library: WorkflowLibrary) -> [DiscoverEntry] {
     let text = model.query.trimmingCharacters(in: .whitespaces)
     guard !text.isEmpty else { return [] }
-    let needle = text.lowercased()
     var result: [DiscoverEntry] = []
     var seen: Set<String> = []
 
@@ -196,10 +207,24 @@ enum DiscoverCatalog {
       if seen.insert(entry.dedupeKey).inserted { result.append(entry) }
     }
 
-    // Community hits returned for the query.
+    // What the Marketplace found for the query, then what the pages browsed before hold of it: the
+    // service may not search every translation.
     for item in combinedCommunityItems(model: model) where item.kind != "plugin" {
+      append(.community(item))
+    }
+    let browsed = model.communityPages[
+      CommunityScope(kind: nil, query: nil, category: nil, publisher: nil, sort: .popular)]
+    for item in (browsed?.yours ?? []) + (browsed?.items ?? []) where item.kind != "plugin" {
       let entry = DiscoverEntry.community(item)
-      if entry.searchableText.contains(needle) { append(entry) }
+      if entry.matches(text) { append(entry) }
+    }
+
+    // Catalog MCP servers that match here, before the registry's so their translations show.
+    for section in model.catalog?.sections ?? [] {
+      for server in section.items {
+        let entry = DiscoverEntry.server(server)
+        if entry.matches(text) { append(entry) }
+      }
     }
 
     // Remote MCP Registry search results when available (query >= 3 chars).
@@ -207,25 +232,18 @@ enum DiscoverCatalog {
       for server in remote.items {
         append(.server(server))
       }
-    } else {
-      for section in model.catalog?.sections ?? [] {
-        for server in section.items {
-          let entry = DiscoverEntry.server(server)
-          if entry.searchableText.contains(needle) { append(entry) }
-        }
-      }
     }
 
     // Catalog skills.
     for skill in model.skills?.catalog ?? [] {
       let entry = DiscoverEntry.skill(skill)
-      if entry.searchableText.contains(needle) { append(entry) }
+      if entry.matches(text) { append(entry) }
     }
 
     // Official workflows.
     for workflow in library.entries where workflow.group == .official {
       let entry = DiscoverEntry.officialWorkflow(workflow)
-      if entry.searchableText.contains(needle) { append(entry) }
+      if entry.matches(text) { append(entry) }
     }
 
     return result
