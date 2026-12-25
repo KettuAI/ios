@@ -232,7 +232,7 @@ public enum BotGrant: Codable, Hashable, Sendable, Identifiable {
       if let intVal = try? c.decodeIfPresent(Int64.self, forKey: .grantedAt) {
         grantedAt = intVal
       } else if let doubleVal = try? c.decodeIfPresent(Double.self, forKey: .grantedAt) {
-        grantedAt = Int64(doubleVal.rounded())
+        grantedAt = GeometrySafety.finiteInt64(doubleVal, rounding: .toNearestOrAwayFromZero)
       } else {
         grantedAt = nil
       }

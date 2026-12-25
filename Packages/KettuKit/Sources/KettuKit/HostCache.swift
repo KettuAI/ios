@@ -159,7 +159,8 @@ public struct HostCache: Sendable {
       guard !isDeletingSession(item.id) else { return nil }
       return listed(item)
     }
-    var next = Dictionary(uniqueKeysWithValues: shown.map { ($0.id, $0) }).merging(kept) { listed, _ in listed }
+    var next = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+      .merging(kept) { listed, _ in listed }
     reapplyHoldingSessions(into: &next)
     for id in Set(summaries.keys).union(next.keys) { countRequests(of: id, now: next[id]) }
     summaries = next

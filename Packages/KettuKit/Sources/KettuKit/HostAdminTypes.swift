@@ -404,8 +404,10 @@ public struct HostSettings: Codable, Hashable, Sendable {
 
     /// Whole hours remaining while detailed records are on, rounded up; nil when off.
     public func verboseHoursLeft(at nowMs: Double) -> Int? {
-      guard let verboseUntil, verboseUntil.isFinite, verboseUntil > nowMs else { return nil }
-      return max(1, Int(ceil((verboseUntil - nowMs) / (60 * 60 * 1000))))
+      guard let verboseUntil, verboseUntil.isFinite, nowMs.isFinite, verboseUntil > nowMs else { return nil }
+      let hours = ceil((verboseUntil - nowMs) / (60 * 60 * 1000))
+      guard let whole = GeometrySafety.finiteInt(hours) else { return nil }
+      return max(1, whole)
     }
   }
 
@@ -804,7 +806,7 @@ public struct RelayRegionStatus: Hashable, Sendable, Identifiable {
           if let label = val.stringValue, !label.isEmpty { localizedNames[locale] = label }
         }
       }
-      let rtt = item["rtt"]?.numberValue.map { Int($0.rounded()) }
+      let rtt = item["rtt"]?.numberValue.flatMap { GeometrySafety.finiteInt($0, rounding: .toNearestOrAwayFromZero) }
       let group = item["group"]?.stringValue.flatMap(RelayGroup.init(rawValue:))
       return RelayRegionStatus(
         id: id,
@@ -872,7 +874,7 @@ public struct OwnRelayReport: Hashable, Sendable {
     enabled = json["enabled"]?.boolValue ?? true
     pinned = json["pinned"]?.boolValue ?? false
     version = json["version"]?.stringValue
-    rtt = json["rtt"]?.numberValue.map { Int($0.rounded()) }
+    rtt = json["rtt"]?.numberValue.flatMap { GeometrySafety.finiteInt($0, rounding: .toNearestOrAwayFromZero) }
     web = json["web"]?.boolValue ?? false
     keyEnd = json["keyEnd"]?.stringValue
     if let conn = json["connection"], let state = conn["state"]?.stringValue {

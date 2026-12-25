@@ -2024,7 +2024,7 @@ final class HostModel: Identifiable {
   }
 
   private func invalidateChangedBotAvatars(incoming list: BotList) {
-    let incomingById = Dictionary(uniqueKeysWithValues: list.bots.map { ($0.id, $0) })
+    let incomingById = Dictionary(list.bots.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
     for (botId, previous) in cache.bots {
       if let next = incomingById[botId] {
         invalidateBotAvatarIfChanged(previous: previous, incoming: next)

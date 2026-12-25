@@ -868,7 +868,7 @@ public actor RelayRegionService {
     guard !configured.isEmpty, let live = hostOwn[hostId], !live.entries.isEmpty else {
       return configured
     }
-    let liveByUrl = Dictionary(uniqueKeysWithValues: live.entries.map { ($0.url, $0.endpoint) })
+    let liveByUrl = Dictionary(live.entries.map { ($0.url, $0.endpoint) }, uniquingKeysWith: { _, last in last })
     return configured.map { ep in
       guard let liveEp = liveByUrl[ep.url] else { return ep }
       return OwnRelayEndpoint(
