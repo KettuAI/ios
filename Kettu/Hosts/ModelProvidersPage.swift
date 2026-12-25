@@ -896,6 +896,10 @@ private struct AddCustomModelDrawer: View {
 
   private func save() {
     guard let id = modelId.trimmedOrNil else { return }
+    if provider.models.contains(where: { $0.id == id }) {
+      failure = String(localized: "A model with this ID already exists.")
+      return
+    }
     saving = true
     Task {
       defer { saving = false }
@@ -904,7 +908,8 @@ private struct AddCustomModelDrawer: View {
           id: id, name: name.trimmedOrNil, contextWindow: context, enabled: true, source: .custom)
         onUpdated(
           try await host.client.updateProvider(
-            provider.id, patch: ProviderUpdatePatch(models: provider.models.filter { $0.id != id } + [model])))
+            provider.id,
+            patch: ProviderUpdatePatch(models: provider.models + [model], addedModelIds: [id])))
         putAway()
       } catch {
         failure = error.localizedDescription
