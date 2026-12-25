@@ -11,6 +11,15 @@ struct ModelTitle: Equatable {
   var words: String { [origin?.words, name].compactMap(\.self).joined(separator: " \u{00B7} ") }
 }
 
+/// A model with the effort it ran at.
+struct RanModel: Equatable {
+  var title: ModelTitle
+  var effort: String?
+
+  /// The whole of it, for places of plain text and for VoiceOver.
+  var words: String { [title.words, effort].compactMap(\.self).joined(separator: " ") }
+}
+
 /// The models an agent lists itself, with where each comes from.
 struct ListedModels {
   let choices: [ConfigOption.Choice]
@@ -89,21 +98,44 @@ extension HostModel {
     return modelTitle(value, agentId: agentId, choices: option.choices)
   }
 
-  /// What a sub-agent ran, by the models of the session it works for.
-  func modelTitle(_ ran: SubagentModel, in config: [ConfigOption], provider: SessionProviderView?, agentId: String)
-    -> ModelTitle?
-  {
-    guard let id = ran.model else { return nil }
-    let choice = ran.choice(in: config)
-    if let provider, let record = self.provider(id: provider.providerId),
-      let served = [choice?.value, choice?.modelId, id].lazy.compactMap(\.self).first(where: { one in
-        record.models.contains { $0.id == one }
-      })
-    {
-      return modelTitle(SessionProviderView(providerId: provider.providerId, model: served), agentId: agentId)
+  /// What names a session's models, from its thread here or as read for its sub-agents; nil until then.
+  func modelMenus(of id: String) -> ModelMenus? {
+    if let own = loadedThread(id)?.session, !own.config.isEmpty {
+      return ModelMenus(config: own.config, provider: own.provider)
     }
-    guard let choice else { return ModelTitle(name: id) }
-    return modelTitle(choice.value, agentId: agentId, choices: config.first { $0.category == .model }?.choices)
+    return subSessionDetails.menus[id]
+  }
+
+  /// What a sub-agent ran, by the models of the session it works for.
+  func ranModel(_ info: SubagentInfo?, in menus: ModelMenus, agentId: String) -> RanModel? {
+    ranModel(SubagentModel(info, in: menus.config) { serves($0, menus.provider) }, in: menus, agentId: agentId)
+  }
+
+  /// What a Swarm member runs, by the models of its Coordinator; nil until those are read, so an id
+  /// does not turn into a name.
+  func ranModel(swarm id: String?, coordinator: String) -> RanModel? {
+    guard let menus = modelMenus(of: coordinator) else { return nil }
+    let ran = SubagentModel(swarm: id, in: menus.config) { serves($0, menus.provider) }
+    return ranModel(ran, in: menus, agentId: summary(coordinator)?.agentId ?? "")
+  }
+
+  private func serves(_ model: String, _ view: SessionProviderView?) -> Bool {
+    view.flatMap { provider(id: $0.providerId) }?.models.contains { $0.id == model } ?? false
+  }
+
+  private func ranModel(_ ran: SubagentModel, in menus: ModelMenus, agentId: String) -> RanModel? {
+    guard let id = ran.model else { return nil }
+    let choice = ran.choice(in: menus.config)
+    let served = [choice?.value, choice?.modelId, id].compactMap(\.self).first { serves($0, menus.provider) }
+    let title =
+      if let provider = menus.provider, let served {
+        modelTitle(SessionProviderView(providerId: provider.providerId, model: served), agentId: agentId)
+      } else if let choice {
+        modelTitle(choice.value, agentId: agentId, choices: menus.config.first { $0.category == .model }?.choices)
+      } else {
+        ModelTitle(name: id)
+      }
+    return RanModel(title: title, effort: ran.effortName(in: menus.config))
   }
 
   /// A menu's rows for the agent's own models: under their sources when they have several, each with

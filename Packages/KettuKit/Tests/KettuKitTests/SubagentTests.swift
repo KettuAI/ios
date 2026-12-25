@@ -61,6 +61,29 @@ struct SubagentModels {
     #expect(try ran(["model": "claude-haiku-5-5"]).effortName(in: config) == nil)
     #expect(try ran(["effort": "high"]).effortName(in: config) == nil)
   }
+
+  @Test func readsASwarmMembersEffortAtTheEndOfItsModel() throws {
+    let config = try config()
+    let served: Set = ["opencode/deepseek-v4.1-flash", "vendor/model-high"]
+    func ran(_ id: String?) -> SubagentModel { SubagentModel(swarm: id, in: config) { served.contains($0) } }
+
+    #expect(ran("claude-haiku-5-5-max").choice(in: config)?.name == "Haiku 5.5")
+    #expect(ran("claude-haiku-5-5-max").effortName(in: config) == "Maximum")
+    #expect(ran("opencode/deepseek-v4.1-flash-high").model == "opencode/deepseek-v4.1-flash")
+    #expect(ran("opencode/deepseek-v4.1-flash-high").effort == "high")
+    // A model's own name can end so, and an unknown one keeps its whole id.
+    #expect(ran("vendor/model-high").model == "vendor/model-high")
+    #expect(ran("vendor/model-high").effort == nil)
+    #expect(ran("other/model-high").model == "other/model-high")
+    #expect(ran("other/model-high").effort == nil)
+    #expect(ran(" ").model == nil)
+
+    let member: JSONObject = ["model": "old", "swarmMember": ["name": "w", "model": "claude-haiku-5-5-high"]]
+    let base: JSONObject = ["description": nil, "canCancel": true, "stateKnown": true]
+    let info: SubagentInfo = try JSONValue.object(base.merging(member) { $1 }).decode()
+    #expect(SubagentModel(info, in: config).model == "claude-haiku-5-5")
+    #expect(SubagentModel(info, in: config).effort == "high")
+  }
 }
 
 struct SubagentCounts {

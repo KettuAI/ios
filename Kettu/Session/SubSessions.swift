@@ -87,16 +87,16 @@ struct SubSessionDetail {
   var durationMs: Double?
   var cancelled: Bool?
 
-  /// `config` is the options of the session a sub-agent works for, which name its model.
-  init(thread: ThreadState, whole: Bool, config: [ConfigOption], above provider: SessionProviderView?, host: HostModel)
-  {
+  /// `above` names the models of the session a sub-agent works for, and so its own.
+  init(thread: ThreadState, whole: Bool, above: ModelMenus?, host: HostModel) {
     let entries = thread.entries
     mode = thread.session.config.first { $0.category == .mode }?.valueName
     turnStartedAt = thread.session.turnStartedAt
     if thread.session.origin == .subagent {
-      let ran = SubagentModel(thread.session.subagent)
-      model = host.modelTitle(ran, in: config, provider: provider, agentId: thread.session.agentId)
-      effort = ran.effortName(in: config)
+      let ran = host.ranModel(
+        thread.session.subagent, in: above ?? ModelMenus(config: []), agentId: thread.session.agentId)
+      model = ran?.title
+      effort = ran?.effort
     } else {
       model = host.modelTitle(
         thread.session.config, provider: thread.session.provider, agentId: thread.session.agentId)
@@ -127,12 +127,12 @@ struct SubSessionDetail {
 @Observable
 final class SubSessionDetails {
   private(set) var details: [String: SubSessionDetail] = [:]
-  /// The options of the sessions that sub-agents work for, by session.
-  private(set) var configs: [String: [ConfigOption]] = [:]
+  /// What names the models of the sessions that sub-agents work for, by session.
+  private(set) var menus: [String: ModelMenus] = [:]
   @ObservationIgnored private var readAt: [String: String] = [:]
   @ObservationIgnored private var lastRead: [String: Date] = [:]
   @ObservationIgnored private var reading: [String: Task<Void, Never>] = [:]
-  @ObservationIgnored private var configReading: [String: Task<Void, Never>] = [:]
+  @ObservationIgnored private var menusReading: [String: Task<Void, Never>] = [:]
   @ObservationIgnored private var active = 0
   @ObservationIgnored private var queue: [CheckedContinuation<Void, Never>] = []
   private static let atOnce = 4
@@ -197,12 +197,10 @@ final class SubSessionDetails {
       defer { finish() }
       guard let snapshot = try? await host.client.snapshot(id), let thread = try? ThreadState(snapshot: snapshot)
       else { return }
-      var config: [ConfigOption] = []
-      var provider: SessionProviderView?
-      if summary.origin == .subagent, let above = host.session(aboveSubagent: id) {
-        await readConfig(host, of: above)
-        config = configs[above] ?? []
-        provider = host.loadedThread(above)?.session.provider
+      var above: ModelMenus?
+      if summary.origin == .subagent, let parent = host.session(aboveSubagent: id) {
+        await readMenus(host, of: parent)
+        above = host.modelMenus(of: parent)
       }
       if details[id] == nil, details.count >= Self.kept, let oldest = lastRead.min(by: { $0.value < $1.value })?.key {
         details[oldest] = nil
@@ -212,28 +210,30 @@ final class SubSessionDetails {
       readAt[id] = key
       lastRead[id] = .now
       details[id] = SubSessionDetail(
-        thread: thread, whole: snapshot.older == nil, config: config, above: provider, host: host)
+        thread: thread, whole: snapshot.older == nil, above: above, host: host)
     }
     reading[id] = task
     await task.value
     reading[id] = nil
   }
 
-  /// Reads the options of the session a sub-agent works for, from its thread here when there is one.
-  func readConfig(_ host: HostModel, of id: String) async {
-    if let own = host.loadedThread(id)?.session.config, !own.isEmpty {
-      if configs[id] != own { configs[id] = own }
+  /// Reads what names the models of the session a sub-agent works for, from its thread here when
+  /// there is one.
+  func readMenus(_ host: HostModel, of id: String) async {
+    if let own = host.loadedThread(id)?.session, !own.config.isEmpty {
+      let own = ModelMenus(config: own.config, provider: own.provider)
+      if menus[id] != own { menus[id] = own }
       return
     }
-    guard configs[id]?.isEmpty != false, host.state.isConnected else { return }
-    if let other = configReading[id] { return await other.value }
+    guard menus[id]?.config.isEmpty != false, host.state.isConnected else { return }
+    if let other = menusReading[id] { return await other.value }
     let task = Task {
-      let read = try? await host.client.config(id)
-      if configs[id] == nil || read != nil { configs[id] = read ?? [] }
+      let read = try? await host.client.modelMenus(id)
+      if menus[id] == nil || read != nil { menus[id] = read ?? ModelMenus(config: []) }
     }
-    configReading[id] = task
+    menusReading[id] = task
     await task.value
-    configReading[id] = nil
+    menusReading[id] = nil
   }
 
   private func turn() async {

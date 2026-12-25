@@ -118,14 +118,11 @@ struct SubagentRan {
 
   init(_ session: SessionModel) {
     let host = session.host
-    guard let above = host.session(aboveSubagent: session.id), let config = host.subSessionDetails.configs[above] else {
-      return
-    }
-    let ran = SubagentModel(session.session?.subagent)
+    guard let above = host.session(aboveSubagent: session.id), let menus = host.modelMenus(of: above) else { return }
     let agentId = host.summary(above)?.agentId ?? session.session?.agentId ?? ""
-    let provider = host.loadedThread(above)?.session.provider
-    model = host.modelTitle(ran, in: config, provider: provider, agentId: agentId)
-    effort = ran.effortName(in: config)
+    let ran = host.ranModel(session.session?.subagent, in: menus, agentId: agentId)
+    model = ran?.title
+    effort = ran?.effort
   }
 }
 
@@ -160,7 +157,7 @@ private struct SubagentTrayRow: View {
     .accessibilityHint("Opens session info")
     .task(id: host.state.isConnected) {
       if let above = host.session(aboveSubagent: model.id) {
-        await host.subSessionDetails.readConfig(host, of: above)
+        await host.subSessionDetails.readMenus(host, of: above)
       }
     }
   }
