@@ -45754,6 +45754,22 @@
         }
       }
     },
+    "artifacts.tile.none": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无"
+          }
+        }
+      }
+    },
     "None (local)": {
       "localizations": {
         "zh-Hans": {
