@@ -10134,6 +10134,26 @@
         }
       }
     },
+    "Goes to %@ after this turn": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这一轮结束后发给 %@"
+          }
+        }
+      }
+    },
+    "Goes to %@ when it is back": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复连接后发给 %@"
+          }
+        }
+      }
+    },
     "Keep waiting": {
       "localizations": {
         "zh-Hans": {
