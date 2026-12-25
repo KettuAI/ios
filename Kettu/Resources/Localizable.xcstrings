@@ -7277,7 +7277,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@n@ on %@"
+            "value": "%#@n@ on %2$@"
           },
           "substitutions": {
             "n": {
@@ -10140,6 +10140,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续等"
+          }
+        }
+      }
+    },
+    "Reply here and the step goes on.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这里回复后，这一步会接着做。"
           }
         }
       }
@@ -18120,6 +18130,16 @@
         }
       }
     },
+    "Could not search conversations on %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能搜索 %@ 上的对话。"
+          }
+        }
+      }
+    },
     "Couldn't read your paired computers": {
       "localizations": {
         "zh-Hans": {
@@ -24030,6 +24050,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "OMP 的会话记录"
+          }
+        }
+      }
+    },
+    "Only loaded messages were searched.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只查了已加载的消息。"
           }
         }
       }
@@ -35402,6 +35432,16 @@
         }
       }
     },
+    "Indexing conversations on %@ (%lld%%). What is built can be searched.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在为 %@ 上的对话建立索引（%lld%%），已建好的部分可以搜。"
+          }
+        }
+      }
+    },
     "Inherited": {
       "localizations": {
         "zh-Hans": {
@@ -45804,6 +45844,22 @@
         }
       }
     },
+    "artifacts.tile.none": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "None"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂无"
+          }
+        }
+      }
+    },
     "None (local)": {
       "localizations": {
         "zh-Hans": {
@@ -48892,6 +48948,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "创建 PR"
+          }
+        }
+      }
+    },
+    "Open session to reply": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开会话回复"
           }
         }
       }
@@ -53775,7 +53841,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Push %#@n@ to %@"
+            "value": "Push %#@n@ to %2$@"
           },
           "substitutions": {
             "n": {
@@ -59618,6 +59684,22 @@
         }
       }
     },
+    "Step waiting for a reply": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等你回复"
+          }
+        }
+      }
+    },
     "Supports %@": {
       "localizations": {
         "zh-Hans": {
@@ -64408,6 +64490,56 @@
           "stringUnit": {
             "state": "translated",
             "value": "已跳过：%@"
+          }
+        }
+      }
+    },
+    "Skipped.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过。"
+          }
+        }
+      }
+    },
+    "Skipped: its Bot can’t work right now.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：它的 Bot 目前无法工作。"
+          }
+        }
+      }
+    },
+    "Skipped: its Bot reached a limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：它的 Bot 已达上限。"
+          }
+        }
+      }
+    },
+    "Skipped: near the plan limit.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：接近套餐限额。"
+          }
+        }
+      }
+    },
+    "Skipped: the last run was still working.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已跳过：上次运行还在工作。"
           }
         }
       }
@@ -77077,7 +77209,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在等你 · %@"
+            "value": "等你回复 · %@"
           }
         }
       }
@@ -78068,6 +78200,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "收到调用时要执行的任务"
+          }
+        }
+      }
+    },
+    "What you attached is still on %@. Send it from there, or remove it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里添加的附件还在 %@ 上。切换过去发送，或者移除附件。"
           }
         }
       }
@@ -79940,12 +80082,12 @@
         }
       }
     },
-    "Your Kettu account has reached its signed-in device limit. Sign out an unused device or upgrade your plan to add this host.": {
+    "Your Kettu account has reached its signed-in device limit. Sign out an unused device to add this host.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的 Kettu 账号已达到设备数量上限。请先移除不用的设备或升级套餐后再添加这台主机。"
+            "value": "你的 Kettu 账号已达到设备数量上限。请先移除不用的设备，再添加这台主机。"
           }
         }
       }
@@ -80350,12 +80492,12 @@
         }
       }
     },
-    "Your plan allows up to %lld signed-in devices (%lld used). Sign out an unused device or upgrade your plan to add this host.": {
+    "Your account allows up to %lld signed-in devices (%lld used). Sign out an unused device to add this host.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your plan allows up to %#@n@ (%2$lld used). Sign out an unused device or upgrade your plan to add this host."
+            "value": "Your account allows up to %#@n@ (%2$lld used). Sign out an unused device to add this host."
           },
           "substitutions": {
             "n": {
@@ -80383,7 +80525,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当前套餐最多支持 %1$lld 台已登录设备（已使用 %2$lld 台）。请先移除不用的设备或升级套餐后再添加这台主机。"
+            "value": "你的账号最多支持 %1$lld 台已登录设备（已使用 %2$lld 台）。请先移除不用的设备，再添加这台主机。"
           }
         }
       }
@@ -88332,16 +88474,6 @@
         }
       }
     },
-    "Enable Official Relay (Pro) on the host for cross-network streaming.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "在主机端开启官方中继（Pro）以支持跨网远程桌面串流。"
-          }
-        }
-      }
-    },
     "Enabled relays": {
       "localizations": {
         "zh-Hans": {
@@ -88408,16 +88540,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "免费 · 不限节点"
-          }
-        }
-      }
-    },
-    "Kettu Pro required · supports Remote Desktop": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "需要 Kettu Pro · 支持远程桌面"
           }
         }
       }
@@ -88602,16 +88724,6 @@
         }
       }
     },
-    "Official Relay (Pro)": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "官方中继（Pro）"
-          }
-        }
-      }
-    },
     "Official Relay regions": {
       "localizations": {
         "zh-Hans": {
@@ -88732,32 +88844,12 @@
         }
       }
     },
-    "Prefers Official Relay (Pro) on this %@ and falls back automatically if unavailable.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "本 %@ 优先使用官方中继（Pro），不可用时自动切换至备用路线。"
-          }
-        }
-      }
-    },
     "Priority": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "按优先级"
-          }
-        }
-      }
-    },
-    "Pro": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Pro"
           }
         }
       }
@@ -88802,12 +88894,12 @@
         }
       }
     },
-    "Remote Desktop is not available over the Community Sponsored Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Official Relay (Pro), or a self-hosted relay.": {
+    "Remote Desktop is not available over the Community Sponsored Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Official Relay, or a self-hosted relay.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "远程桌面无法通过社区赞助池或主中继传输。请在同一局域网、VPN、P2P、官方中继（Pro）或自建中继下连接。"
+            "value": "远程桌面无法通过社区赞助池或主中继传输。请在同一局域网、VPN、P2P、官方中继或自建中继下连接。"
           }
         }
       }
@@ -88862,12 +88954,12 @@
         }
       }
     },
-    "Requires Kettu Pro. Supports Remote Desktop video streaming.": {
+    "Supports Remote Desktop. Unlock it with points or by sponsoring a quality server.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要 Kettu Pro 订阅，支持远程桌面视频流。"
+            "value": "支持远程桌面。可用积分兑换，或赞助优质节点解锁。"
           }
         }
       }
@@ -99842,12 +99934,12 @@
         }
       }
     },
-    "Needs Kettu Pro": {
+    "Unlock it with points": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要 Kettu Pro"
+            "value": "可用积分兑换解锁"
           }
         }
       }
@@ -101050,12 +101142,12 @@
         }
       }
     },
-    "Turn on the official relay on the computer. It comes with Pro.": {
+    "Turn on the official relay on the computer.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在电脑上开启官方中继（Pro 包含）。"
+            "value": "在电脑上开启官方中继。"
           }
         }
       }
@@ -105054,12 +105146,12 @@
         }
       }
     },
-    "%lld times: %@": {
+    "%lld times · %@": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%#@n@: %2$@"
+            "value": "%#@n@ · %2$@"
           },
           "substitutions": {
             "n": {
@@ -105087,7 +105179,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 次：%2$@"
+            "value": "%1$lld 次 · %2$@"
           }
         }
       }
@@ -106224,26 +106316,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "登录已过期。重新登录后智能体才能使用。"
-          }
-        }
-      }
-    },
-    "Skipped, near the plan limit.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "接近套餐限额，已跳过。"
-          }
-        }
-      }
-    },
-    "Skipped, the run before was still going.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "上一次还没结束，已跳过。"
           }
         }
       }

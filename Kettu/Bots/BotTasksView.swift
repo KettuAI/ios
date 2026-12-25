@@ -626,23 +626,13 @@ private struct BotNotDoneStatusDot: View {
 }
 
 @MainActor
-private func botChatDisplayTitle(_ chat: BotChat, host: HostModel) -> String {
-  if let chTitle = chat.channel?.chatTitle, !chTitle.isEmpty { return chTitle }
-  if !chat.title.isEmpty { return chat.title }
-  if let sid = chat.sessionId, let summaryTitle = host.summary(sid)?.title, !summaryTitle.isEmpty {
-    return summaryTitle
-  }
-  return chat.kind == .main ? String(localized: "Main chat") : String(localized: "New chat")
-}
-
-@MainActor
 func resolveDoneChatOrigin(for req: BotRequest, bot: BotView, host: HostModel) -> (id: String, title: String) {
   let source = req.source
   if source.kind == .channel {
     if let chat = bot.allChats.first(where: {
       $0.channel?.channelKey == source.channelKey && $0.channel?.chatId == source.chatId
     }) {
-      return (chat.id, botChatDisplayTitle(chat, host: host))
+      return (chat.id, BotDisplay.chatTitle(chat, bot: bot, on: host))
     }
     let title = source.channelTitle?.isEmpty == false ? source.channelTitle! : String(localized: "Channel")
     return ("channel:\(source.channelKey ?? title)", title)
@@ -660,10 +650,10 @@ func resolveDoneChatOrigin(for req: BotRequest, bot: BotView, host: HostModel) -
     return ("mention", String(localized: "Mentioned"))
   }
   if let sid = source.sessionId, let chat = bot.chat(forSessionId: sid) {
-    return (chat.id, botChatDisplayTitle(chat, host: host))
+    return (chat.id, BotDisplay.chatTitle(chat, bot: bot, on: host))
   }
   if let def = bot.defaultChat {
-    return (def.id, botChatDisplayTitle(def, host: host))
+    return (def.id, BotDisplay.chatTitle(def, bot: bot, on: host))
   }
   return ("main", String(localized: "Main chat"))
 }

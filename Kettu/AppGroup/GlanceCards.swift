@@ -241,7 +241,11 @@ extension AppModel {
           guard
             let summary = try? await host.client.usageSummary(
               dayStarts: starts, from: range.from, to: range.to, scope: .computer)
-          else { continue }
+          else {
+            // A computer read before keeps its numbers and is asked again a quarter hour later.
+            read[host.id]?.at = .now
+            continue
+          }
           read[host.id] = (summary, .now)
           changed = true
         }
@@ -255,12 +259,8 @@ extension AppModel {
           WidgetCenter.shared.reloadTimelines(ofKind: "usage")
         }
       }
-      let connected = Set(hosts.filter { $0.state == .connected }.map(\.id))
-      if connected.subtracting(read.keys).isEmpty {
-        try? await Task.sleep(for: .seconds(900))
-      } else {
-        try? await Task.sleep(for: .seconds(20))
-      }
+      // A computer may connect at any time; one already read is not asked until its quarter hour is over.
+      try? await Task.sleep(for: .seconds(20))
     }
   }
 
