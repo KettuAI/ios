@@ -92,6 +92,20 @@ public struct SessionDraft: Codable, Hashable, Sendable {
   }
 
   public var isEmpty: Bool { text.isEmpty && items.isEmpty && surfaces.isEmpty && held.isEmpty }
+
+  /// A box's text once one that did not go is back: ahead of anything written since.
+  public static func text(_ unsent: String, aheadOf written: String) -> String {
+    if unsent.isEmpty { return written }
+    return written.isEmpty ? unsent : "\(unsent)\n\(written)"
+  }
+
+  /// Puts a message that did not go back in the draft, ahead of what was written since, with its
+  /// send. A draft that is no longer what was sent goes as a new message.
+  public mutating func putBack(text unsent: String, items taken: [Item], pending: PendingSend?) {
+    text = Self.text(unsent, aheadOf: text)
+    items = taken + items.filter { item in !taken.contains { $0.attachment.id == item.attachment.id } }
+    self.pending = pending ?? self.pending
+  }
 }
 
 /// Each session's draft on this device, and New session's, kept on disk until it is sent or
