@@ -80,6 +80,7 @@ extension AppModel {
   private func place(_ pending: [PendingShareEntry], from store: PendingShareStore) {
     // One New session at a time; the others wait for the next return to the foreground.
     let newSession = PendingSharePlanner.newSessionToOpen(pending)
+    var sawEmptyBotShare = false
     for entry in pending {
       let share = entry.share
       guard let host = host(share.destination.hostId), !host.wasRemoved else {
@@ -91,23 +92,36 @@ extension AppModel {
       switch share.destination {
       case .session(let hostId, let sessionId):
         host.session(sessionId).applyShared(entry, from: store)
-        if !isOpeningNewSession, openedShareIds.insert(share.id).inserted {
+        if PendingSharePlanner.shouldOpenShare(
+          entry, isOpeningNewSession: isOpeningNewSession, openedShareIds: openedShareIds)
+        {
+          openedShareIds.insert(share.id)
+          store.markOpened(share.id)
           shared = .session(SessionRef(hostId: hostId, sessionId: sessionId))
         }
       case .bot(let hostId, let botId):
         if let chat = host.bot(botId).flatMap({ $0.mainSessionId ?? $0.defaultChat?.sessionId }) {
           host.session(chat).applyShared(entry, from: store)
-          if !isOpeningNewSession, openedShareIds.insert(share.id).inserted {
+          if PendingSharePlanner.shouldOpenShare(
+            entry, isOpeningNewSession: isOpeningNewSession, openedShareIds: openedShareIds)
+          {
+            openedShareIds.insert(share.id)
+            store.markOpened(share.id)
             shared = .bot(BotRef(hostId: hostId, botId: botId), text: nil)
           }
-        } else if PendingSharePlanner.shouldOpenEmptyBotShare(
-          entry, isOpeningNewSession: isOpeningNewSession, openedShareIds: openedShareIds)
-        {
-          // Keep any files in `PendingShareStore` for the empty-Bot-chat follow-up without re-opening or re-appending text.
-          openedShareIds.insert(share.id)
-          let text = entry.needsText ? share.text : nil
-          store.markOpened(share.id, textPlaced: text != nil)
-          shared = .bot(BotRef(hostId: hostId, botId: botId), text: text)
+        } else if host.bot(botId) != nil {
+          sawEmptyBotShare = true
+          if PendingSharePlanner.shouldOpenEmptyBotShare(
+            entry, isOpeningNewSession: isOpeningNewSession, openedShareIds: openedShareIds)
+          {
+            openedShareIds.insert(share.id)
+            // Keep `textPlaced` false until `BotChatView` saves the first-message draft on disk.
+            store.markOpened(share.id)
+            shared = .bot(BotRef(hostId: hostId, botId: botId), text: nil)
+          }
+        } else {
+          // Bots may still be loading on cold launch or while offline; keep the share intact.
+          hasDeferredBotShares = true
         }
       case .newSession(let hostId, let projectPath, let agentId):
         guard openedShareIds.insert(share.id).inserted else { continue }
@@ -116,6 +130,7 @@ extension AppModel {
             id: share.id, hostId: hostId, projectPath: projectPath, agentId: agentId, draft: share.text))
       }
     }
+    if sawEmptyBotShare { sharedInboxRevision &+= 1 }
   }
 
   /// Releases a share that New session deferred so the next foreground read can open it again.

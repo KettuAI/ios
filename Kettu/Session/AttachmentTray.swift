@@ -44,20 +44,49 @@ struct AttachmentTray: View {
           .foregroundStyle(Palette.ink3)
           .fixedSize(horizontal: false, vertical: true)
       }
-      ForEach(attachments.items.filter { $0.failure != nil }) { attachment in
-        Text("“\(attachment.name)” wasn't added. \(attachment.failure ?? "")")
+      ForEach(failureNotes, id: \.id) { note in
+        Text(note.text)
           .font(.footnote)
           .foregroundStyle(Palette.danger)
           .fixedSize(horizontal: false, vertical: true)
       }
-      ForEach(Array(attachments.overflows.enumerated()), id: \.offset) { _, name in
+      if attachments.overflows.count == 1, let name = attachments.overflows.first {
         Text(
           "“\(name)” wasn't added. \(String(localized: "You can attach up to \(AttachmentLimits.count) attachments per message."))"
         )
         .font(.footnote)
         .foregroundStyle(Palette.danger)
         .fixedSize(horizontal: false, vertical: true)
+      } else if attachments.overflows.count > 1 {
+        Text(
+          "\(attachments.overflows.count) attachments weren't added. \(String(localized: "You can attach up to \(AttachmentLimits.count) attachments per message."))"
+        )
+        .font(.footnote)
+        .foregroundStyle(Palette.danger)
+        .fixedSize(horizontal: false, vertical: true)
       }
+    }
+  }
+
+  /// Summarizes failed attachments that share the same reason into a single line.
+  private var failureNotes: [(id: String, text: String)] {
+    var groups: [(message: String, names: [String])] = []
+    for item in attachments.items {
+      guard let message = item.failure else { continue }
+      if let index = groups.firstIndex(where: { $0.message == message }) {
+        groups[index].names.append(item.name)
+      } else {
+        groups.append((message, [item.name]))
+      }
+    }
+    return groups.map { group in
+      let text: String
+      if group.names.count == 1, let name = group.names.first {
+        text = String(localized: "“\(name)” wasn't added. \(group.message)")
+      } else {
+        text = String(localized: "\(group.names.count) attachments weren't added. \(group.message)")
+      }
+      return (group.message, text)
     }
   }
 

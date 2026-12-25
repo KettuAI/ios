@@ -1,4 +1,5 @@
 import AVFoundation
+import ImageIO
 import KettuKit
 import Observation
 import SwiftUI
@@ -102,6 +103,9 @@ final class DraftAttachments {
 
     /// The full host attachment records held in this snapshot.
     var attachmentRecords: [Attachment] { items.compactMap(\.record) }
+
+    /// The uploaded shared files carried by this snapshot so a completed send can remove local copies.
+    var uploadedShares: [SharedFile] { items.filter(\.isReady).compactMap(\.shared) }
 
     /// `@file` mention tokens keyed by host record id.
     var mentionsByRecordId: [String: String] {
@@ -466,8 +470,28 @@ final class DraftAttachments {
       tile.shareKey = file.shareKey
       tile.shared = file
       items.append(tile)
+      if picture {
+        let tileId = tile.id
+        let fileURL = file.url
+        Task { [weak self] in
+          let thumb = await Task.detached(priority: .utility) { Self.imageThumbnail(at: fileURL) }.value
+          guard let thumb else { return }
+          self?.update(tileId) { if $0.thumb == nil { $0.thumb = thumb } }
+        }
+      }
     }
     uploadShared()
+  }
+
+  /// Generates a small upright thumbnail directly from a local image URL without loading full bytes.
+  private nonisolated static func imageThumbnail(at url: URL) -> UIImage? {
+    guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+    let options: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true,
+      kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: AttachmentLimits.thumbSide,
+    ]
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map(UIImage.init(cgImage:))
   }
 
   /// Marks shared files done, which deletes their local copies.
@@ -490,6 +514,12 @@ final class DraftAttachments {
         guard !Task.isCancelled else { return }
         self?.waitTask = nil
         self?.uploadShared()
+      }
+      return
+    }
+    guard host.carriesBytes else {
+      for tile in items where tile.isWaiting {
+        fail(tile.id, message: String(localized: "Update Kettu on \(host.displayName) to attach files."))
       }
       return
     }

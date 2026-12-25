@@ -207,6 +207,15 @@ final class AppModel {
   @ObservationIgnored var receivingShares = false
   @ObservationIgnored var receivesSharesAgain = false
   @ObservationIgnored var openedShareIds: Set<UUID> = []
+  @ObservationIgnored var hasDeferredBotShares = false
+  /// Bumped when shares for an empty Bot chat arrive so an open `BotChatView` applies them at once.
+  var sharedInboxRevision = 0
+
+  func retryDeferredBotShares() {
+    guard hasDeferredBotShares else { return }
+    hasDeferredBotShares = false
+    receiveShares()
+  }
   @ObservationIgnored let draftStore = DraftStore()
   @ObservationIgnored private let network = NWPathMonitor()
   /// The interfaces and gateways of the last network path, empty while there is none.

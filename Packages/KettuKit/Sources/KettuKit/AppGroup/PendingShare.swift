@@ -125,6 +125,24 @@ public enum PendingSharePlanner {
     )
   }
 
+  /// Whether a session or Bot share should navigate into its destination now. Persisting `opened`
+  /// prevents a share whose files are waiting offline from popping open on every relaunch.
+  public static func shouldOpenShare(
+    _ entry: PendingShareEntry, isOpeningNewSession: Bool, openedShareIds: Set<UUID>
+  ) -> Bool {
+    !entry.progress.opened && !isOpeningNewSession && !openedShareIds.contains(entry.id)
+  }
+
+  /// Shares targeting a Bot that has no chat session yet, including records left open across an
+  /// app restart or upgrade while their files waited.
+  public static func emptyBotEntries(
+    _ entries: [PendingShareEntry], hostId: String, botId: String
+  ) -> [PendingShareEntry] {
+    entries.filter { entry in
+      if case .bot(hostId, botId) = entry.share.destination { true } else { false }
+    }
+  }
+
   /// The latest share for New session that the page has not taken over yet, to open it with.
   public static func newSessionToOpen(_ entries: [PendingShareEntry]) -> PendingShareEntry? {
     entries.last { entry in

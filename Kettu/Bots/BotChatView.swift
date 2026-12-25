@@ -60,6 +60,8 @@ struct BotChatView: View {
   @State private var selectedWaitingId: String?
   @State private var messageInstead = false
   @State private var firstDraft = ""
+  /// Share IDs whose text has already been placed into `firstDraft`.
+  @State private var firstAppliedShares: Set<UUID> = []
   /// The chat `firstDraft` and `firstAttachments` were written for, which they are kept under.
   @State private var firstDraftTarget: BotFirstMessageTarget?
   @State private var firstAttachments: DraftAttachments?
@@ -332,7 +334,11 @@ struct BotChatView: View {
       await asks.refresh(askSources)
     }
     .onAppear {
-      if firstDraftTarget == nil { restoreFirstDraft(for: currentFirstMessageTarget) }
+      if firstDraftTarget == nil {
+        restoreFirstDraft(for: currentFirstMessageTarget)
+      } else {
+        applyEmptyBotShares()
+      }
       if let draftQuote, !didApplyQuote, resolvedSessionId == nil {
         firstDraft = firstDraft.isEmpty ? draftQuote : "\(draftQuote)\n\n\(firstDraft)"
         let endOffset = (draftQuote as NSString).length
@@ -341,6 +347,9 @@ struct BotChatView: View {
         didApplyQuote = true
         firstFocused = true
       }
+    }
+    .onChange(of: app.sharedInboxRevision) { _, _ in
+      applyEmptyBotShares()
     }
     .onChange(of: host.id, initial: true) { oldId, newId in
       if oldId != newId {
@@ -420,9 +429,17 @@ struct BotChatView: View {
 
   private func keepFirstDraft() {
     guard let target = firstDraftTarget else { return }
-    if firstDraft.isEmpty, firstAttachments?.isEmpty ?? true { firstPending = nil }
+    if firstDraft.isEmpty, firstAttachments?.isEmpty ?? true {
+      firstPending = nil
+      firstAppliedShares = []
+    }
     app.draftStore.save(
-      SessionDraft(text: firstDraft, items: firstAttachments?.saved.items ?? [], pending: firstPending),
+      SessionDraft(
+        text: firstDraft,
+        items: firstAttachments?.saved.items ?? [],
+        pending: firstPending,
+        appliedShares: firstAppliedShares.isEmpty ? nil : Array(firstAppliedShares)
+      ),
       for: target.draftKey, on: target.hostId)
   }
 
@@ -460,11 +477,70 @@ struct BotChatView: View {
     attachments.namesOut = outNames[target] ?? []
     firstDraftTarget = target
     firstDraft = saved?.text ?? ""
+    firstAppliedShares = Set(saved?.appliedShares ?? [])
     firstAttachments = attachments
     firstPending = saved?.pending
     starterPending = nil
     firstCaret = (firstDraft as NSString).length
     firstMoveCaret = saved == nil ? nil : firstCaret
+    attachments.persistNow = {
+      if firstDraftTarget == target {
+        keepFirstDraft()
+      } else {
+        var existing = app.draftStore.draft(target.draftKey, on: target.hostId) ?? SessionDraft(text: "")
+        existing.items = attachments.saved.items
+        app.draftStore.save(existing, for: target.draftKey, on: target.hostId, immediate: true)
+      }
+      await app.draftStore.flushAndWait()
+    }
+    applyEmptyBotShares(using: attachments, target: target)
+  }
+
+  /// Places pending shares targeting this Bot into its empty main chat draft and attachments,
+  /// keeping files on disk until uploaded and persisted (or sent in the first message).
+  private func applyEmptyBotShares(
+    using attachments: DraftAttachments? = nil,
+    target: BotFirstMessageTarget? = nil
+  ) {
+    guard resolvedSessionId == nil, let store = PendingShareStore.appGroup else { return }
+    let activeTarget = target ?? firstDraftTarget ?? currentFirstMessageTarget
+    let defaultChatId = bot?.defaultChat?.id ?? "main"
+    guard activeTarget.chatId == defaultChatId else { return }
+    guard let attachments = attachments ?? activeFirstAttachments else { return }
+    let entries = PendingSharePlanner.emptyBotEntries(store.pendingEntries(), hostId: host.id, botId: botId)
+    guard !entries.isEmpty else { return }
+    for entry in entries {
+      let plan = PendingSharePlanner.plan(
+        entry: entry,
+        appliedShareIds: firstAppliedShares,
+        uploadedShareKeys: attachments.uploadedShareKeys,
+        attachedShareKeys: attachments.shareKeys,
+        existingAttachmentCount: attachments.items.count
+      )
+      if plan.addText {
+        firstAppliedShares.insert(entry.share.id)
+        firstDraft = firstDraft.isEmpty ? entry.share.text : firstDraft + "\n\n" + entry.share.text
+        firstCaret = (firstDraft as NSString).length
+        firstMoveCaret = firstCaret
+        keepFirstDraft()
+        let shareId = entry.share.id
+        Task {
+          await app.draftStore.flushAndWait()
+          store.markTextPlaced(shareId)
+        }
+      } else if plan.markTextAlreadyPlaced {
+        store.markTextPlaced(entry.share.id)
+      }
+      if !plan.alreadyUploadedFiles.isEmpty {
+        let shareId = entry.id
+        let indices = plan.alreadyUploadedFiles
+        Task {
+          await app.draftStore.flushAndWait()
+          for index in indices { store.markFileCompleted(shareId, index: index) }
+        }
+      }
+      attachments.addShared((plan.filesToAttach + plan.overflowFiles).map { SharedFile(entry, $0) })
+    }
   }
 
   /// The computer may only now have said which chat this is. What was written goes along, unless
@@ -1300,7 +1376,11 @@ struct BotChatView: View {
             requestId: made.requestId)
         }
         firstSendState.completeSend(token, sessionId: result.sessionId)
-        if includeAttachments { forgetNamesOut(of: target) }
+        if includeAttachments {
+          attachments?.finishShares(taken.uploadedShares)
+          if firstDraftTarget == target { firstAppliedShares = [] }
+          forgetNamesOut(of: target)
+        }
       } catch {
         let pending = made.failed(with: error)
         let unsure = PendingSend.mayHaveArrived(error) || pending != nil && !requestHost.state.isConnected
