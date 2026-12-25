@@ -124,6 +124,7 @@ final class SessionModel {
   }
   /// What goes with the draft.
   let attachments: DraftAttachments
+  @ObservationIgnored var appliedShares: Set<UUID> = []
   /// The send of the draft that got no answer, which the same message sent again goes on from; kept
   /// as long as the draft holds something.
   @ObservationIgnored private var pendingSend: PendingSend?
@@ -330,29 +331,35 @@ final class SessionModel {
     if let saved = host.savedDraft(id) {
       attachments.restore(saved)
       draft = saved.text
+      appliedShares = Set(saved.appliedShares ?? [])
       let options = runsWith
       heldQueue.restore(saved.held.map { HeldMessage(saved: $0, in: id, options: options) })
       pendingSend = saved.pending
       if saved.pending?.unsure == true { actionFailure = .unsure(host.unsureWords) }
     }
     attachments.changed = { [weak self] in self?.keepDraft() }
+    attachments.persistNow = { [weak self] in await self?.persistDraftNow() }
     checkPendingSend()
   }
 
   private func currentSessionDraft() -> SessionDraft {
     let (items, surfaces) = attachments.saved
     return SessionDraft(
-      text: draft, items: items, surfaces: surfaces, held: held.map(\.saved), pending: pendingSend)
+      text: draft, items: items, surfaces: surfaces, held: held.map(\.saved), pending: pendingSend,
+      appliedShares: appliedShares.isEmpty ? nil : Array(appliedShares))
   }
 
   /// Keeps what the box holds and the messages held on disk, so they outlive the app.
   private func keepDraft(immediate: Bool = false) {
-    if !hasDraftContent { pendingSend = nil }
+    if !hasDraftContent {
+      pendingSend = nil
+      appliedShares = []
+    }
     host.keepDraft(currentSessionDraft(), for: id, immediate: immediate)
   }
 
   /// Saves the draft and held queue and waits until `DraftStore` writes them to disk.
-  private func persistDraftNow() async {
+  func persistDraftNow() async {
     await host.saveAndFlushDraft(currentSessionDraft(), for: id)
   }
 

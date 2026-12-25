@@ -5011,6 +5011,16 @@
         }
       }
     },
+    "%@, waiting for connection": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，等待连接"
+          }
+        }
+      }
+    },
     "%@, after %@": {
       "localizations": {
         "zh-Hans": {
@@ -76940,6 +76950,16 @@
         }
       }
     },
+    "Waiting for %@ to connect": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等待 %@ 连接"
+          }
+        }
+      }
+    },
     "Waiting for %@…": {
       "localizations": {
         "zh-Hans": {
@@ -79770,6 +79790,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 回来后才能补充"
+          }
+        }
+      }
+    },
+    "You can attach up to %lld attachments per message.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "每条消息最多添加 %lld 个附件。"
           }
         }
       }

@@ -840,11 +840,17 @@ struct SessionScreen: View {
         } else if session.status == .authRequired {
           SignInNeededCard(model: model, agentId: session.agentId)
         } else if !model.host.state.isConnected && model.host.signal == .offline {
-          AwayBar(
-            host: model.host,
-            since: model.host.cachedAt ?? model.cachedAt,
-            continueOnAnother: hasOtherOnlineHost ? { open(.delegate) } : nil
-          )
+          VStack(alignment: .leading, spacing: 8) {
+            if AttachmentTray.shows(model.attachments) {
+              AttachmentTray(attachments: model.attachments)
+                .padding(.horizontal, 16)
+            }
+            AwayBar(
+              host: model.host,
+              since: model.host.cachedAt ?? model.cachedAt,
+              continueOnAnother: hasOtherOnlineHost ? { open(.delegate) } : nil
+            )
+          }
         } else if session.heldOutside == true {
           HeldOutsideBar()
         } else if session.origin == .botWork {

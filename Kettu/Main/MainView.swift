@@ -292,7 +292,7 @@ extension MainView {
       app.startNewSession(
         NewSessionTarget(
           hostId: share.hostId, projectPath: share.projectPath, agentId: share.agentId, draft: share.draft,
-          files: share.files))
+          shareId: share.id))
     }
   }
 }
