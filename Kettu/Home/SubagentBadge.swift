@@ -45,8 +45,8 @@ struct SubagentBadge: View {
   }
 }
 
-/// The sub-agents behind a badge: the running ones, the latest started first, then with the
-/// switch on the finished ones, the latest finished first.
+/// The sub-agents behind a badge: the running ones, those that wait for an answer before the others
+/// and the latest started first, then with the switch on the finished ones, the latest finished first.
 struct SubagentList: View {
   static let showFinishedKey = "showFinishedSubagents"
 
@@ -59,7 +59,9 @@ struct SubagentList: View {
   @Environment(\.splitCanDockColumns) private var splitCanDockColumns
 
   private var listed: [SessionSummary] {
-    let running = subagents.filter(\.working).sorted { $0.createdAt > $1.createdAt }
+    let running = subagents.filter(\.working).sorted {
+      $0.needsAnswer == $1.needsAnswer ? $0.createdAt > $1.createdAt : $0.needsAnswer
+    }
     guard showFinished else { return running }
     return running + subagents.filter { !$0.working }.sorted { $0.updatedAt > $1.updatedAt }
   }
