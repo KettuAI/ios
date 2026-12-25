@@ -50686,12 +50686,12 @@
         }
       }
     },
-    "Owner-hosted relays are configured per computer. Open any computer's page to adjust its relay route preference.": {
+    "Owner-hosted relays are configured per computer. Open a computer to see how this %@ reaches it and, when it has more than one relay, which to prefer.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "全局不再混排自建中继选项。若某台电脑配置了自建中继，请点击进入该电脑详情页调整单机路线偏好。"
+            "value": "自建中继按电脑分别配置。点开某台电脑可查看这台 %@ 如何连到它；有多个中继时，还可以选择优先用哪个。"
           }
         }
       }

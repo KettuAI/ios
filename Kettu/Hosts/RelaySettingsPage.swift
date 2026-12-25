@@ -54,9 +54,11 @@ struct RelaySettingsPage: View {
           }
         }
         if editable { older(settings) }
+        thisDevice
         if settings.remote.kettuRelayEnabled { regions(settings, status) }
       } else {
         Section { LoadingRow(host: host) }
+        thisDevice
       }
     }
     .formPage(Text("Relay"), computer: host)
@@ -85,6 +87,17 @@ struct RelaySettingsPage: View {
     return auto
       ? Text("Used when a device can’t reach this computer directly. Kettu picks the fastest that works.")
       : Text("Used when a device can’t reach this computer directly. Kettu tries them from the top.")
+  }
+
+  /// Which relay this device prefers is its own choice, kept on the Connection page.
+  private var thisDevice: some View {
+    Section {
+      NavigationLink(value: AppRoute.manage(host.id, .connection)) {
+        Label(
+          host.hasMultipleRelays ? String(localized: "Relay for this \(model)") : String(localized: "Connection"),
+          image: .relay)
+      }
+    }
   }
 
   // MARK: The relays
