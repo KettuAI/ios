@@ -78088,6 +78088,16 @@
         }
       }
     },
+    "What you attached is still on %@. Send it from there, or remove it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这里添加的附件还在 %@ 上。切换过去发送，或者移除附件。"
+          }
+        }
+      }
+    },
     "What you answer or archive shows up here, with what you chose.": {
       "localizations": {
         "zh-Hans": {
