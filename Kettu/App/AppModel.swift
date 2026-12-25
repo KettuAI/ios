@@ -271,10 +271,11 @@ final class AppModel {
     if defaults.bool(forKey: "welcomeFinished") { phase = .main }
     startKnownHosts()
     // A launch before the first unlock could not read the known hosts.
+    // Nor the sign-in and the settings.
     NotificationCenter.default.addObserver(
       forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main
     ) { [weak self] _ in
-      MainActor.assumeIsolated { self?.readKnownHosts() }
+      MainActor.assumeIsolated { self?.readAgain() }
     }
     followAccount()
     followNetwork()
@@ -537,6 +538,23 @@ final class AppModel {
     addKnownHosts()
     startHosts()
     NotificationsModel.shared.syncAll()
+  }
+
+  /// Reads again what a launch before the first unlock could not, once the device is unlocked or
+  /// the app is in front, should the notice of the unlock have been missed.
+  private func readAgain() {
+    readKnownHosts()
+    #if DEBUG
+      if WelcomeGallery.isOn { return }
+    #endif
+    if !localMode && defaults.bool(forKey: "localMode") { localMode = true }
+    if phase == .welcome && defaults.bool(forKey: "welcomeFinished") { phase = .main }
+    Task {
+      // A sign-in that was there all along ends the welcome page, whatever the settings say.
+      guard await account.readStored() else { return }
+      phase = .main
+      if foreground { await account.refresh() }
+    }
   }
 
   /// Starts a new file of known hosts in place of one that does not decode, or takes the old one
@@ -864,7 +882,7 @@ final class AppModel {
     Task { [regions = account.regions] in await regions.setForeground(foreground) }
     if foreground {
       allHosts.forEach { $0.requestsMayDiffer() }
-      readKnownHosts()
+      readAgain()
       startHosts()
       receiveShares()
       if account.isSignedIn { Task { await account.refresh() } }
