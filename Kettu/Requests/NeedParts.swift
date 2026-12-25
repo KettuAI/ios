@@ -173,7 +173,8 @@ enum TaskNeedWords {
     case .blocked(let id, _): Text("\(name(id)) can't start")
     case .endMerge: Text("The task's branch didn't merge at the end")
     case .paused(let id): Text("\(name(id)) is paused at the workflow's limit")
-    case .asking(let id, _, _): Text("\(name(id)) is asking you")
+    case .asking(let id, _, _, .some): Text("Waiting for you · \(name(id))")
+    case .asking(let id, _, _, nil): Text("\(name(id)) is asking you")
     default: host.state.isConnected ? Text("Reading what it waits for…") : Text("Waiting for you")
     }
   }
@@ -229,6 +230,8 @@ struct TaskNeedBody: View {
         }
         ForEach(view.rounds(leadingTo: stepId)) { handed($0) }
       }
+    case .asking(_, _, _, let question?):
+      AskFact(icon: .message, text: Text(TaskText.inline(question)), lines: 12)
     case .paused:
       AskFact(icon: .clock, text: Text("Continue it on your computer."))
     default: EmptyView()
@@ -288,7 +291,7 @@ struct TaskNeedBody: View {
         .buttonStyle(AnswerCapsule(tone: .allow))
       }
       AnswerLine(title: Text("Read it first"), icon: .doc) {
-        app.openDocument(of: TaskRef(hostId: host.id, taskId: task.id), roundId: roundId)
+        app.openDocument(of: TaskRef(hostId: host.id, taskId: task.id), roundId: roundId, toReview: true)
       }
       .padding(.top, 2)
       AnswerLine(title: Text("Open task"), icon: .external, action: open)
@@ -333,8 +336,8 @@ struct TaskNeedBody: View {
           AnswerLine(title: Text("Open task"), icon: .external, action: open)
         }
       }
-    case .asking(_, _, let sessionId):
-      OpenCapsule(title: Text("Open session")) {
+    case .asking(_, _, let sessionId, let question):
+      OpenCapsule(title: question == nil ? Text("Open session") : Text("Open session to reply")) {
         app.open(SessionRef(hostId: host.id, sessionId: sessionId), regular: app.usesSplitSelection)
       }
     default: openTask

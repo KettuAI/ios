@@ -636,8 +636,9 @@ public enum TaskNeed: Hashable, Sendable, Decodable {
   case person(stepId: String, roundId: String)
   /// What a step handed in waits for the person's review.
   case review(stepId: String, roundId: String)
-  /// A step's session asks a permission, a question or a plan.
-  case asking(stepId: String, roundId: String, sessionId: String)
+  /// A step's session asks a permission, a question or a plan, or the step itself stopped to ask
+  /// `question`, which a message in its session answers. Nil from a host before 0.1.103.
+  case asking(stepId: String, roundId: String, sessionId: String, question: String?)
   case blocked(stepId: String, reason: BlockedReason)
   case stuck(stepId: String, roundId: String, reason: StuckReason, detail: String?)
   /// Merging the branches at the end conflicted or failed.
@@ -646,7 +647,9 @@ public enum TaskNeed: Hashable, Sendable, Decodable {
   case paused(stepId: String)
   case unknown
 
-  private enum Keys: String, CodingKey { case kind, stepId, roundId, sessionId, reason, detail, conflicts, error }
+  private enum Keys: String, CodingKey {
+    case kind, stepId, roundId, sessionId, question, reason, detail, conflicts, error
+  }
 
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
@@ -656,7 +659,10 @@ public enum TaskNeed: Hashable, Sendable, Decodable {
     case "person": self = .person(stepId: try step(), roundId: try round())
     case "review": self = .review(stepId: try step(), roundId: try round())
     case "asking":
-      self = .asking(stepId: try step(), roundId: try round(), sessionId: try c.decode(String.self, forKey: .sessionId))
+      let question = try c.decodeIfPresent(String.self, forKey: .question)
+      self = .asking(
+        stepId: try step(), roundId: try round(), sessionId: try c.decode(String.self, forKey: .sessionId),
+        question: question?.isEmpty == true ? nil : question)
     case "blocked": self = .blocked(stepId: try step(), reason: try c.decode(BlockedReason.self, forKey: .reason))
     case "stuck":
       self = .stuck(
@@ -674,7 +680,7 @@ public enum TaskNeed: Hashable, Sendable, Decodable {
   /// The step it is about; nil for one this version does not know.
   public var stepId: String? {
     switch self {
-    case .person(let id, _), .review(let id, _), .asking(let id, _, _), .blocked(let id, _), .stuck(let id, _, _, _),
+    case .person(let id, _), .review(let id, _), .asking(let id, _, _, _), .blocked(let id, _), .stuck(let id, _, _, _),
       .endMerge(let id, _, _), .paused(let id):
       id
     case .unknown: nil
@@ -723,6 +729,8 @@ public struct TaskSummary: Codable, Hashable, Sendable, Identifiable {
   /// The step furthest along the workflow that started, 1-based, for step/total; nil before any.
   public var at: Int?
   public var needsYou: Bool
+  /// The kinds of what waits for the user on it; nil from an older host.
+  public var needKinds: [String]?
   public var error: Bool
   public var running: Bool
   /// The task's own branch and worktree; nil outside Git.
@@ -748,7 +756,7 @@ public struct TaskSummary: Codable, Hashable, Sendable, Identifiable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case id, projectPath, title, workflowId, workflowName, status, end, steps, at, needsYou, error, running
+    case id, projectPath, title, workflowId, workflowName, status, end, steps, at, needsYou, needKinds, error, running
     case branch, worktreePath, agents, pinnedAt, pinScope, archivedAt, unread, createdAt, updatedAt, endedAt, from
   }
 
@@ -764,6 +772,7 @@ public struct TaskSummary: Codable, Hashable, Sendable, Identifiable {
     steps = try container.decode([TaskStepSummary].self, forKey: .steps)
     at = try container.decodeIfPresent(Int.self, forKey: .at)
     needsYou = try container.decode(Bool.self, forKey: .needsYou)
+    needKinds = try container.decodeIfPresent([String].self, forKey: .needKinds)
     error = try container.decode(Bool.self, forKey: .error)
     running = try container.decode(Bool.self, forKey: .running)
     branch = try container.decodeIfPresent(String.self, forKey: .branch)
@@ -982,6 +991,8 @@ public enum CheckNext: Hashable, Sendable, Decodable {
   case retry
   /// Refused too often: the task waits for the person.
   case stuck
+  /// The step asked the person something and waits for the reply.
+  case user
   case unknown
 
   private enum Keys: String, CodingKey { case kind, steps, end }
@@ -998,6 +1009,7 @@ public enum CheckNext: Hashable, Sendable, Decodable {
     case "end": self = .end(try c.decode(TaskEnd.self, forKey: .end))
     case "retry": self = .retry
     case "stuck": self = .stuck
+    case "user": self = .user
     default: self = .unknown
     }
   }

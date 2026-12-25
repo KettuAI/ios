@@ -35,6 +35,8 @@ struct SurfacesPage: View {
   @State private var devices: MobileDevicesModel
   @State private var choice: SessionSurface?
   @State private var lock = TerminalLock()
+  /// This page among those that show the computer's terminals.
+  @State private var pageId = UUID()
   @State private var adding = false
   @State private var renaming: TerminalInfo?
   @State private var newName = ""
@@ -95,11 +97,13 @@ struct SurfacesPage: View {
     if let initialFocus {
       switch initialFocus {
       case .device:
-        if let firstDevice = deviceList.first { return .device(firstDevice.id) }
+        // The one tapped or shown last, so a page built again as an iPad turns stays on it.
+        if let device = devices.selected(in: sessionId) { return .device(device.id) }
         if let opening { return opening }
         if devicesOffered { return nil }
       case .terminal:
-        if let firstTerminal = terminalList.first { return .terminal(firstTerminal.id) }
+        // The one shown last, so a page built again as an iPad turns stays on it with its keyboard.
+        if let terminal = terminals?.selected(of: sessionId) { return .terminal(terminal.id) }
       case .chatTerminals:
         // No device or browser in a terminal's place: those are a tap away in the row of tabs.
         var last: String?
@@ -243,11 +247,11 @@ struct SurfacesPage: View {
     .onChange(of: shown, initial: true) { _, surface in
       if let surface { lastShown[sessionId] = surface }
       switch surface {
-      case .terminal(let id): terminals?.show(id, in: sessionId)
+      case .terminal(let id): terminals?.show(id, in: sessionId, by: pageId)
       case .device(let id):
-        terminals?.show(nil, in: sessionId)
+        terminals?.show(nil, in: sessionId, by: pageId)
         devices.select(id, in: sessionId)
-      case .browser, nil: terminals?.show(nil, in: sessionId)
+      case .browser, nil: terminals?.show(nil, in: sessionId, by: pageId)
       }
     }
     .onChange(of: streaming?.id, initial: true) { _, id in
@@ -297,7 +301,7 @@ struct SurfacesPage: View {
       isOnScreen = false
       devices.listWatcher.release(deviceListWatchToken)
       lock.leave()
-      terminals?.show(nil, in: sessionId)
+      terminals?.show(nil, in: sessionId, by: pageId)
       if recordingSince != nil { stopRecording() }
       devices.endStream()
     }
@@ -347,7 +351,7 @@ struct SurfacesPage: View {
           .padding(.horizontal, 12)
         }
         .scrollIndicators(.hidden)
-        .onChange(of: shown) { _, surface in
+        .onChange(of: shown, initial: true) { _, surface in
           if let surface { withAnimation { proxy.scrollTo(surface) } }
         }
       }
@@ -684,7 +688,8 @@ struct SurfacesPage: View {
       // takes no typing until they unlock.
       TerminalScreen(
         session: model.session(for: info.id),
-        focus: !lock.locked && canType && info.exitCode == nil && !model.stale.contains(info.id) && !agentHolds
+        focus: !lock.locked && canType && info.exitCode == nil && !model.stale.contains(info.id) && !agentHolds,
+        locked: lock.locked
       )
       .padding(.horizontal, 12)
       .padding(.top, 10)

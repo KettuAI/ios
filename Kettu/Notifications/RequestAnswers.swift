@@ -41,7 +41,8 @@ extension NotificationsModel {
         notice: notice,
         tone: allow ? "allow" : "deny",
         heading: allow ? String(localized: "Allowed once") : String(localized: "Denied"),
-        pill: String(localized: "Sent"))
+        pill: String(localized: "Sent"),
+        previousWaitingCount: previousCount > 0 ? previousCount : nil)
       await finishAnswered(
         notice, sessionId: sessionId, feedbackShownAt: feedbackShownAt, previousWaitingCount: previousCount)
     } catch let error as HostRequestError where error.code == "not_found" {
@@ -91,7 +92,8 @@ extension NotificationsModel {
         }
       }
       await showFeedbackIfActive(
-        notice: notice, tone: tone, heading: heading, pill: String(localized: "Sent"))
+        notice: notice, tone: tone, heading: heading, pill: String(localized: "Sent"),
+        previousWaitingCount: previousCount > 0 ? previousCount : nil)
       await finishAnswered(
         notice, sessionId: sessionId, feedbackShownAt: feedbackShownAt, previousWaitingCount: previousCount)
     } catch let error as HostRequestError where error.code == "not_found" {
@@ -127,7 +129,8 @@ extension NotificationsModel {
         try await client.respondToQuestions(sessionId, requestId: requestId, answers: [answer])
       }
       await showFeedbackIfActive(
-        notice: notice, tone: "option", heading: heading, pill: String(localized: "Sent"))
+        notice: notice, tone: "option", heading: heading, pill: String(localized: "Sent"),
+        previousWaitingCount: previousCount > 0 ? previousCount : nil)
       await finishAnswered(
         notice, sessionId: sessionId, feedbackShownAt: feedbackShownAt, previousWaitingCount: previousCount)
     } catch let error as HostRequestError where error.code == "not_found" {
@@ -200,7 +203,9 @@ extension NotificationsModel {
     guard let sessionId = notice.sessionId else { return }
     let background = UIApplication.shared.beginBackgroundTask(withName: "Mute session")
     defer { UIApplication.shared.endBackgroundTask(background) }
-    if let liveHost = host(signedAs: notice.host), liveHost.state == .connected, states[liveHost.id] != nil {
+    if app?.foreground == true, let liveHost = host(signedAs: notice.host), liveHost.state == .connected,
+      states[liveHost.id] != nil
+    {
       do {
         try await setMuted(true, session: sessionId, on: liveHost)
         await removeDelivered(host: notice.host, sessionId: sessionId)
@@ -221,7 +226,8 @@ extension NotificationsModel {
         _ = try await channel.setNotifications(NotificationsUpdate(muted: list))
       }
       await removeDelivered(host: notice.host, sessionId: sessionId)
-      syncLiveActivitiesNow(force: true)
+      // From the background the card is the host's: the app's own lists may have what is over.
+      if app?.foreground == true { syncLiveActivitiesNow(force: true) }
     } catch {
       Logger.notifications.error("Could not mute session from notification: \(error.localizedDescription)")
     }
@@ -234,13 +240,16 @@ extension NotificationsModel {
 
   @discardableResult
   private func showFeedbackIfActive(
-    notice: PushNotice, tone: String, heading: String, pill: String
+    notice: PushNotice, tone: String, heading: String, pill: String, previousWaitingCount: Int? = nil
   ) async -> Int {
     guard activities.hasActive else { return 0 }
+    let details = notice.feedbackDetails(showDetails: showDetails)
     return await activities.showOptimisticFeedback(
       signingHostId: notice.host,
       hostName: notice.hostName,
-      agentId: notice.agentId,
+      agentId: details.agentId,
+      requestText: details.requestText,
+      knownPreviousCount: previousWaitingCount,
       tone: tone,
       heading: heading,
       pill: pill)
@@ -264,11 +273,12 @@ extension NotificationsModel {
       try? await Task.sleep(for: Self.feedbackHold - elapsed)
     }
 
-    if app != nil {
+    if app?.foreground == true {
       syncLiveActivitiesNow(force: true)
     } else if previousWaitingCount <= 1 {
-      // Cold background wake for the last pending request: dismiss the island cleanly instead of
-      // leaving the optimistic confirmation card hanging until APNs arrives.
+      // In the background the app's own lists may still have the request, whose card would come back.
+      // For the last pending request, dismiss the island cleanly instead of leaving the optimistic
+      // confirmation card hanging until APNs arrives.
       await activities.dismissCurrent(dismissKey: nil)
     }
   }

@@ -24,6 +24,7 @@ struct RequestCard: View {
   /// a publish or a problem report.
   let open: () -> Void
   @State private var answered = 0
+  @State private var gate = AskGate()
 
   var body: some View {
     VStack(alignment: .leading, spacing: 10) {
@@ -41,6 +42,12 @@ struct RequestCard: View {
     .accessibilityLabel(Text("Request"))
   }
 
+  /// Opens a folded command over SSH in place of running it.
+  private func showsFirst() -> Bool {
+    if case .sshExec = request { return gate.openFirst() }
+    return false
+  }
+
   @ViewBuilder private var card: some View {
     switch request {
     case .questions(let tool):
@@ -56,10 +63,11 @@ struct RequestCard: View {
       }
     default:
       VStack(spacing: 14) {
-        RequestAsk(request: request, host: answerer.host, computer: computer, folder: folder, drafts: drafts)
+        RequestAsk(
+          request: request, host: answerer.host, computer: computer, folder: folder, gate: $gate, drafts: drafts)
         RequestAnswers(
           answers: request.answers(answerer, drafts: drafts), askedEveryTime: request.asksEveryTime,
-          given: { answered += 1 }, open: request.isMissing ? open : nil)
+          given: { answered += 1 }, open: request.isMissing ? open : nil, showsFirst: showsFirst)
       }
     }
   }
@@ -110,8 +118,13 @@ struct RequestAsk: View {
   let host: HostModel
   let computer: String
   var folder: String?
+  /// For the command a card's own answers run.
+  var gate: Binding<AskGate>?
   let drafts: RequestDrafts
   @State private var wholeDiff: WholeDiff?
+  /// The room for a changed file's path, and what it takes uncut.
+  @State private var pathRoom: CGFloat = 0
+  @State private var pathWidth: CGFloat = .infinity
 
   private struct WholeDiff: Identifiable {
     let id: String
@@ -267,7 +280,7 @@ struct RequestAsk: View {
       if e.hasProduction { AskFact(icon: .alert, text: Text("A production server")) }
       reason(e.reason)
     case .sshExec(let e):
-      AskCode(text: e.command)
+      AskCode(text: e.command, gate: gate)
       if let cwd = e.cwd, !cwd.isEmpty { AskFact(icon: .folder, text: Text(verbatim: cwd), lines: 1, quiet: true) }
       if e.hasProduction { AskFact(icon: .alert, text: Text("A production server")) }
       if e.fullAccessOverride {
@@ -315,6 +328,13 @@ struct RequestAsk: View {
           HStack(spacing: 7) {
             Text(verbatim: path).font(Typography.mono(13, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
               .lineLimit(1).truncationMode(.head)
+              .onGeometryChange(for: CGFloat.self, of: \.size.width) { pathRoom = $0 }
+              .background(alignment: .leading) {
+                Text(verbatim: path).font(Typography.mono(13, relativeTo: .footnote)).fixedSize()
+                  .onGeometryChange(for: CGFloat.self, of: \.size.width) { pathWidth = $0 }
+                  .hidden()
+                  .accessibilityHidden(true)
+              }
             LineCounts(added: counts.added, removed: counts.removed, size: 13)
             Spacer(minLength: 0)
             Image(icon: .chevronRight).font(Typography.icon(12)).foregroundStyle(Palette.faint)
@@ -333,9 +353,13 @@ struct RequestAsk: View {
       .buttonStyle(.plain)
       .accessibilityLabel(Text(verbatim: path))
       .accessibilityHint(Text("Show full diff"))
-      .background(AskedSpot(requestId: tool.permission?.requestId))
+      // The card names the first file alone, and cuts the start of a long path.
+      .background(
+        AskedSpot(
+          requestId: tool.permission?.requestId,
+          whole: subject.text.map(VisibleText.marked) == path && pathWidth <= pathRoom + 0.5))
     } else {
-      AskSubject(subject: subject).background(AskedSpot(requestId: tool.permission?.requestId))
+      AskSubject(subject: subject, requestId: tool.permission?.requestId)
     }
     if risk != .safe, let truth = words.truth { AskFact(icon: truth.icon, text: truth.text) }
     if let why = subject.reason {

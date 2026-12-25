@@ -111,6 +111,11 @@ struct NewSessionView: View {
   private var agent: String? { agents.contains { $0.id == agentId } ? agentId : agents.first?.id }
   /// The draft's attachments while their host is the one the session starts on.
   private var attachments: DraftAttachments? { drafts?.host === host ? drafts : nil }
+  /// The computer still holding what was attached, while the page shows another one.
+  private var holder: HostModel? {
+    guard let drafts, !drafts.isEmpty, drafts.host !== place else { return nil }
+    return drafts.host
+  }
   private var isEmpty: Bool { prompt.isEmpty && (drafts?.isEmpty ?? true) }
   /// The computer, agent and folder the session would start with.
   private var startKey: String { "\(host?.id ?? "")\n\(agent ?? "")\n\(project ?? "")" }
@@ -250,6 +255,7 @@ struct NewSessionView: View {
       }
       .onAppear(perform: opened)
       .onChange(of: hosts.map(\.id)) { settle() }
+      .onChange(of: paired.map(\.id)) { dropRemoved() }
   }
 
   private var title: Text {
@@ -467,11 +473,13 @@ struct NewSessionView: View {
   }
 
   /// Takes another computer: the same agent when it has one, else its first. What was attached
-  /// stays on the computer it was added on.
+  /// on the computer the page leaves goes; what another one still holds stays there.
   private func switchHost(to next: HostModel) {
     let harness = agent.map(AgentMark.harness)
-    drafts?.removeAll()
-    drafts = nil
+    if holder == nil {
+      drafts?.removeAll()
+      drafts = nil
+    }
     values = [:]
     picks = [:]
     draftProvider = nil
@@ -486,6 +494,26 @@ struct NewSessionView: View {
     {
       agentId = same.id
     }
+  }
+
+  private func goBack(to owner: HostModel) {
+    switchHost(to: owner)
+    let last = app.lastSessionPlace
+    projectPath = last?.host.id == owner.id ? last?.projectPath : nil
+    noProject = false
+  }
+
+  private func removeHeld() {
+    drafts?.removeAll()
+    drafts = nil
+    followHost()
+  }
+
+  /// A computer this device no longer pairs with takes what it held with it.
+  private func dropRemoved() {
+    guard drafts?.host?.wasRemoved ?? true else { return }
+    drafts = nil
+    followHost()
   }
 
   private func choose(agent id: String, values chosen: [String: ConfigValue] = [:]) {
@@ -533,8 +561,10 @@ struct NewSessionView: View {
   private var composer: some View {
     ComposerTray {
       VStack(alignment: .leading, spacing: 10) {
-        if let attachments, AttachmentTray.shows(attachments) {
-          AttachmentTray(attachments: attachments).padding(.horizontal, 8)
+        if let holder {
+          heldNotice(holder).padding(.horizontal, 8)
+        } else if let drafts, AttachmentTray.shows(drafts) {
+          AttachmentTray(attachments: drafts).padding(.horizontal, 8)
         }
         field.padding(.horizontal, 8)
         controls
@@ -544,6 +574,20 @@ struct NewSessionView: View {
     }
     .typing($focused)
     .keyboardAway(while: choosingAgent || choosingProject || choosingWorktree, focused: $focused)
+  }
+
+  private func heldNotice(_ owner: HostModel) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Text("What you attached is still on \(owner.displayName). Send it from there, or remove it.")
+        .font(Typography.facts)
+        .foregroundStyle(Palette.warning)
+        .fixedSize(horizontal: false, vertical: true)
+      HStack(spacing: 8) {
+        Button("Switch to \(owner.displayName)") { goBack(to: owner) }.buttonStyle(.secondary(.small))
+        Button("Remove", action: removeHeld).buttonStyle(.quiet(.small))
+      }
+      .lineLimit(1)
+    }
   }
 
   private var field: some View {
@@ -629,24 +673,17 @@ struct NewSessionView: View {
 
   private func agentButton(_ agent: String, on place: HostModel) -> some View {
     let provider = effectiveProviderArg(for: agent, on: place)?.view
-    let providerName = providerName(for: provider, on: place)
-    let providerModel = providerModelName(for: provider, on: place)
-    let hideOfficial = provider == nil && place.isOfficialDisabled(for: agent)
+    let chip = ModelChipLabel(
+      host: place, agentId: agent, options: options, provider: provider, role: role?.title,
+      hideOfficialModel: provider == nil && place.isOfficialDisabled(for: agent))
     return Button {
       choosingAgent = true
     } label: {
-      ModelChipLabel(
-        agentId: agent, options: options, fallback: place.agentName(agent), role: role?.title,
-        providerName: providerName, modelOverride: providerModel, hideOfficialModel: hideOfficial
-      )
+      chip
     }
     .buttonStyle(ComposerChipStyle(open: choosingAgent, inset: 10))
     .layoutPriority(2)
-    .accessibilityLabel(
-      ComposerOptions.modelLabel(
-        options, fallback: place.agentName(agent), providerName: providerName, modelOverride: providerModel,
-        hideOfficialModel: hideOfficial)
-    )
+    .accessibilityLabel(chip.words)
     .drawer(isPresented: $choosingAgent) {
       AgentPanel(
         host: place, agentId: agent, options: options, activeProvider: provider, baseProvider: provider,
@@ -688,7 +725,8 @@ struct NewSessionView: View {
         .accessibilityHint("Chooses the project and the computer")
         .drawer(isPresented: $choosingProject) {
           ProjectDrawer(
-            hosts: paired, selectedHost: place.id, selectedPath: project, hasAttachments: !(drafts?.isEmpty ?? true),
+            hosts: paired, selectedHost: place.id, selectedPath: project,
+            hasAttachments: holder == nil && drafts?.isEmpty == false,
             pick: { choose(project: $1, on: $0) },
             openFolder: { host in next = { openingFolder = host } },
             importSessions: chosenProject.map { chosen in { next = { importingProject = chosen } } })
@@ -836,16 +874,6 @@ struct NewSessionView: View {
       return draftProvider
     }
     return host.defaultProviderView(for: agent).map(SessionProviderArg.provider)
-  }
-
-  private func providerName(for view: SessionProviderView?, on host: HostModel) -> String? {
-    view.map { host.provider(id: $0.providerId)?.name ?? $0.providerId }
-  }
-
-  private func providerModelName(for view: SessionProviderView?, on host: HostModel) -> String? {
-    guard let view else { return nil }
-    let entry = host.provider(id: view.providerId)?.models.first { $0.id == view.model }
-    return AgentProviderRouting.displayModelName(modelId: view.model, modelName: entry?.name)
   }
 
   private func pickProvider(_ selection: ModelMenuProviderSelection, agent: String, host: HostModel) {
@@ -1113,7 +1141,7 @@ struct NewSessionView: View {
   }
 
   private var canStart: Bool {
-    guard !starting, host != nil, agent != nil else { return false }
+    guard !starting, holder == nil, host != nil, agent != nil else { return false }
     let hasText = !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     let attached = attachments.map { !$0.isEmpty } ?? false
     if workflow != nil { return hasText && !attached && !firstOff }
@@ -1131,12 +1159,9 @@ struct NewSessionView: View {
     guard !saved.draft.items.isEmpty, let owner = saved.hostId.flatMap(app.host) else { return }
     let restored = DraftAttachments(host: owner, kept: true)
     restored.restore(saved.draft)
-    if let other = target.hostId, other != owner.id {
-      restored.removeAll()
-      return
-    }
     drafts = restored
-    hostId = owner.id
+    // Asked for on another computer, the page shows that one and the attachments wait on theirs.
+    hostId = target.hostId ?? owner.id
   }
 
   private func keepDraft() {

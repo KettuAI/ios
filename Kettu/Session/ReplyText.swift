@@ -319,26 +319,62 @@ struct ReplyAttributes {
   /// by identity, so a text built again with the same icons reads as unchanged to its text view.
   nonisolated final class KeyedTextAttachment: NSTextAttachment, @unchecked Sendable {
     let cacheKey: String
+    /// When true (inline math), scales down proportionally only if wider than the available line
+    /// width so large-font or narrow-column inline formulas never clip off the trailing edge.
+    let fitsLineWidth: Bool
 
-    init(image: UIImage, cacheKey: String) {
+    init(image: UIImage, cacheKey: String, fitsLineWidth: Bool = false) {
       self.cacheKey = cacheKey
+      self.fitsLineWidth = fitsLineWidth
       super.init(data: nil, ofType: nil)
       self.image = image
     }
 
     override init(data contentData: Data?, ofType uti: String?) {
       cacheKey = ""
+      fitsLineWidth = false
       super.init(data: contentData, ofType: uti)
     }
 
     required init?(coder: NSCoder) {
       cacheKey = ""
+      fitsLineWidth = false
       super.init(coder: coder)
+    }
+
+    override func attachmentBounds(
+      for attributes: [NSAttributedString.Key: Any],
+      location: any NSTextLocation,
+      textContainer: NSTextContainer?,
+      proposedLineFragment: CGRect,
+      position: CGPoint
+    ) -> CGRect {
+      let base = super.attachmentBounds(
+        for: attributes,
+        location: location,
+        textContainer: textContainer,
+        proposedLineFragment: proposedLineFragment,
+        position: position
+      )
+      guard fitsLineWidth, base.width > 0 else { return base }
+      let containerWidth = textContainer?.size.width ?? 0
+      guard containerWidth.isFinite, containerWidth > 0, containerWidth < 100_000 else { return base }
+      let style = attributes[.paragraphStyle] as? NSParagraphStyle
+      let indent = max(style?.firstLineHeadIndent ?? 0, style?.headIndent ?? 0)
+      let available = max(24, containerWidth - indent)
+      guard base.width > available else { return base }
+      let scale = available / base.width
+      return CGRect(
+        x: base.origin.x,
+        y: base.origin.y * scale,
+        width: available,
+        height: base.height * scale
+      )
     }
 
     override func isEqual(_ object: Any?) -> Bool {
       guard let other = object as? KeyedTextAttachment else { return false }
-      return cacheKey == other.cacheKey && bounds == other.bounds
+      return cacheKey == other.cacheKey && bounds == other.bounds && fitsLineWidth == other.fitsLineWidth
     }
 
     override var hash: Int {
@@ -346,6 +382,7 @@ struct ReplyAttributes {
       hasher.combine(cacheKey)
       hasher.combine(bounds.width)
       hasher.combine(bounds.height)
+      hasher.combine(fitsLineWidth)
       return hasher.finalize()
     }
   }
@@ -520,7 +557,8 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
   {
     guard case .link(let url) = textItem.content else { return .init(menu: defaultMenu) }
     if let card = threadRefs?.card(url) { return referenceMenu(card, url, in: textView.window) }
-    guard opens(url) else { return nil }
+    // An artifact link has no menu: the default one would hand its address to the system.
+    guard opens(url), Artifacts.id(link: url.absoluteString) == nil else { return nil }
     if LocalFileLink.isLocalURL(url) {
       var actions: [UIMenuElement] = []
       if let openURL {
@@ -540,9 +578,12 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
     return .init(menu: defaultMenu)
   }
 
-  /// A link this reply opens: a web, mail or file link, or a session or request the device lists.
+  /// A link this reply opens: a web, mail or file link, a session or request the device lists, or
+  /// an artifact.
   func opens(_ url: URL) -> Bool {
-    ReplyTextView.opens(url) || threadRefs != nil && ThreadRefs.parse(link: url.absoluteString) != nil
+    ReplyTextView.opens(url)
+      || threadRefs != nil
+        && (ThreadRefs.parse(link: url.absoluteString) != nil || Artifacts.id(link: url.absoluteString) != nil)
   }
 
   private func referenceMenu(_ card: ThreadRefCard, _ url: URL, in window: UIWindow?) -> UITextItem.MenuConfiguration {

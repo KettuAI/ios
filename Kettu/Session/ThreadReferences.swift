@@ -70,9 +70,15 @@ final class ThreadRefDirectory {
 
   // MARK: Opening
 
-  /// Opens the session or the job a link names, when this device lists it. The link is an agent's:
-  /// it can lead to a page of a listed record and do nothing else.
+  /// Opens the session or the job a link names, when this device lists it, or the artifact one
+  /// names, whose viewer says so when the computer has none. The link is an agent's: it can lead
+  /// to such a page and do nothing else.
   func open(_ url: URL) -> Bool {
+    if let id = Artifacts.id(link: url.absoluteString), let app = host.app {
+      Self.dismissSheets()
+      app.open(.artifact(hostId: host.id, id: id, sheet: nil))
+      return true
+    }
     guard let target = ThreadRefs.parse(link: url.absoluteString), let record = find(target), let app = host.app else {
       return false
     }
@@ -271,9 +277,7 @@ final class ThreadRefDirectory {
       }
     let agentId = session?.agentId ?? request?.agentId ?? ""
     let modelId = session?.model ?? request?.model
-    let choices = computer?.agentOptions.first { $0.agentId == agentId }?.config.first { $0.category == .model }?
-      .choices
-    let model = choices?.first { $0.value == modelId }?.name ?? modelId
+    let model = modelId.map { computer?.modelTitle($0, agentId: agentId).words ?? $0 }
     let state: [String?] = [
       Self.state(record, record.mark), record.archived ? String(localized: "Archived") : nil,
       computer?.state.isConnected == true ? nil : String(localized: "Computer offline"),

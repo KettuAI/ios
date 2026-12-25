@@ -53,6 +53,8 @@ final class TerminalsModel {
   @ObservationIgnored private var task: Task<Void, Never>?
   /// The terminal on screen, which gets the resizes; output to any other marks its tab.
   @ObservationIgnored private(set) var shownId: String?
+  /// The pages that show a terminal and which, the one that came last at the end.
+  @ObservationIgnored private var pages: [(page: UUID, id: String)] = []
   /// Whether typing reaches the host: an offline host is read-only.
   @ObservationIgnored var canType = true
   /// The device's port to the terminal host ended; the next action opens a new one.
@@ -86,7 +88,7 @@ final class TerminalsModel {
       }
       everConnected = true
       portEnded = false
-      await reload()
+      await reload(reattachRecovered: !back)
       // Output written while the host was away reaches a screen only through a new replay.
       if back { await reattachRunning() }
     case .event(let json):
@@ -123,20 +125,29 @@ final class TerminalsModel {
     activity = []
     selection = [:]
     shownId = nil
+    pages = []
     loaded = false
     portEnded = false
     error = nil
   }
 
-  /// Reads the list again; a terminal the screen knew that the host lost is kept as stale.
-  func reload() async {
+  /// Reads the list again; a terminal the screen knew that the host lost is kept as stale, and a
+  /// stale terminal that is back in the list is marked running again and reattached when
+  /// `reattachRecovered` is true.
+  func reload(reattachRecovered: Bool = true) async {
+    let recovered: Set<String>
     do {
-      tabs.listed(try await client.list())
+      recovered = tabs.listed(try await client.list())
       error = nil
     } catch {
       failed(error)
+      loaded = true
+      return
     }
     loaded = true
+    if reattachRecovered {
+      for id in recovered { await sessions[id]?.reattach() }
+    }
   }
 
   /// After the device's port to the terminal host ended, as when the terminal host restarted, the
@@ -144,7 +155,7 @@ final class TerminalsModel {
   func reopenIfNeeded() async {
     guard portEnded, connection == .connected else { return }
     portEnded = false
-    await reload()
+    await reload(reattachRecovered: false)
     await reattachRunning()
   }
 
@@ -185,13 +196,19 @@ final class TerminalsModel {
   func name(_ info: TerminalInfo) -> String { names[info.id] ?? info.name }
 
   /// Shows a tab: its output counts as seen and it takes the screen's size. `place` is the session
-  /// or the project folder whose tab it is.
-  func show(_ id: String?, in place: String?) {
+  /// or the project folder whose tab it is, and `page` the view it is on. A page built again for a
+  /// turned iPad or a window of another width comes before the old one goes, and what is on the screen
+  /// is then what the page that stays shows.
+  func show(_ id: String?, in place: String?, by page: UUID? = nil) {
     if let id { selection[place ?? ""] = id }
-    shownId = id
-    guard let id else { return }
-    activity.remove(id)
-    sessions[id]?.shown()
+    if let page {
+      pages.removeAll { $0.page == page }
+      if let id { pages.append((page, id)) }
+    }
+    shownId = id ?? (page == nil ? nil : pages.last?.id)
+    guard let shownId else { return }
+    activity.remove(shownId)
+    sessions[shownId]?.shown()
   }
 
   /// Has the session's page turn to a terminal, whichever it showed last, open already or not.
@@ -235,12 +252,14 @@ final class TerminalsModel {
     }
   }
 
-  /// Ends the terminal's shell and removes its tab.
+  /// Ends the terminal's shell and removes its tab. A terminal the host no longer has is removed
+  /// locally too.
   func close(_ info: TerminalInfo) async {
-    if stale.contains(info.id) { return forget(info.id) }
     await reopenIfNeeded()
     do {
       try await client.kill(info.id)
+      forget(info.id)
+    } catch  where TerminalFailure.classify(error) == .missing {
       forget(info.id)
     } catch {
       failed(error)
@@ -292,6 +311,7 @@ final class TerminalsModel {
     activity.remove(id)
     names[id] = nil
     for (project, selected) in selection where selected == id { selection[project] = nil }
+    pages.removeAll { $0.id == id }
     if shownId == id { shownId = nil }
   }
 
@@ -311,7 +331,7 @@ final class TerminalsModel {
 /// acknowledgements for what it has drawn, and the keys it sends going to the host in order.
 final class TerminalSession: NSObject, TerminalViewDelegate {
   let id: String
-  let view: TerminalView
+  let view: LockableTerminalView
   private let client: TerminalClient
   private weak var model: TerminalsModel?
   private let inputs: AsyncStream<String>.Continuation
@@ -347,7 +367,8 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     let options = TerminalOptions(
       cursorStyle: UIAccessibility.isReduceMotionEnabled ? .steadyBlock : .blinkBlock,
       scrollback: TerminalFlow.scrollback)
-    view = TerminalView(frame: CGRect(x: 0, y: 0, width: 360, height: 480), font: Self.font(), options: options)
+    view = LockableTerminalView(
+      frame: CGRect(x: 0, y: 0, width: 360, height: 480), font: Self.font(), options: options)
     super.init()
     Self.applyFonts(to: view)
     view.terminalDelegate = self
@@ -356,7 +377,7 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
     view.inputAssistantItem.trailingBarButtonGroups = []
     TerminalPalette.apply(to: view)
     view.registerForTraitChanges([UITraitUserInterfaceStyle.self, KettuThemeGenerationTrait.self]) {
-      (view: TerminalView, _: UITraitCollection) in
+      (view: LockableTerminalView, _: UITraitCollection) in
       TerminalPalette.apply(to: view)
     }
     observers.append(
@@ -415,11 +436,14 @@ final class TerminalSession: NSObject, TerminalViewDelegate {
       take(output.attached(mark, replay: replay, marked: marked))
     } catch {
       guard let step = output.failed(mark) else { return }
-      // With the port gone the terminal may well be there; reading the list again tells.
-      if (error as? HostRequestError)?.code == "host_restarted" {
-        model?.failed(error, quietly: true)
-      } else {
+      switch TerminalFailure.classify(error) {
+      case .missing:
         model?.markStale(id)
+      case .connection:
+        // With the connection or port gone the terminal may still be running; reattaching tells.
+        model?.failed(error, quietly: true)
+      case .other:
+        model?.failed(error)
       }
       take(step)
     }

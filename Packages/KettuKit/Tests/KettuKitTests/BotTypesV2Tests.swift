@@ -295,6 +295,32 @@ struct BotTypesV2Tests {
     #expect(archivedWithEmptyUser.allChats.first?.sessionId == nil)
   }
 
+  @Test func resolvesBotChatTitlesByPriority() {
+    let namedMain = BotChat(id: "main", kind: .main, sessionId: "s-1", title: "  Sprint 4  ")
+    #expect(namedMain.resolvedTitle(summaryTitle: "Old title") == "Sprint 4")
+
+    let unnamedMain = BotChat(id: "main", kind: .main, sessionId: "s-1", title: "")
+    #expect(unnamedMain.resolvedTitle(summaryTitle: nil) == nil)
+    #expect(unnamedMain.resolvedTitle(summaryTitle: "   ") == nil)
+
+    let renamedChannel = BotChat(
+      id: "c-tg", kind: .channel, sessionId: "s-tg", title: "Release sync",
+      channel: BotChatChannel(channelKey: "telegram", chatId: "42", chatTitle: "Sam", direct: true))
+    #expect(renamedChannel.resolvedTitle(summaryTitle: "Summary title") == "Release sync")
+
+    let unnamedChannel = BotChat(
+      id: "c-tg", kind: .channel, sessionId: "s-tg", title: "",
+      channel: BotChatChannel(channelKey: "telegram", chatId: "42", chatTitle: "  Sam  ", direct: true))
+    #expect(unnamedChannel.resolvedTitle(summaryTitle: nil) == "Sam")
+    #expect(unnamedChannel.resolvedTitle(summaryTitle: "Renamed in session") == "Renamed in session")
+
+    let summaryOnly = BotChat(id: "c-user", kind: .user, sessionId: "s-2", title: "  ")
+    #expect(summaryOnly.resolvedTitle(summaryTitle: "  Draft notes  ") == "Draft notes")
+
+    let empty = BotChat(id: "c-empty", kind: .user, sessionId: nil, title: "")
+    #expect(empty.resolvedTitle(summaryTitle: nil) == nil)
+  }
+
   @Test func validatesNativePermissionModesAgainstEntryCeilingsAndEncodesStartMode() throws {
     #expect(BotPermissionMode.isAllowed(agentId: "antigravity", mode: "full-access", ceiling: .full))
     #expect(!BotPermissionMode.isAllowed(agentId: "antigravity", mode: "full-access", ceiling: .commands))
