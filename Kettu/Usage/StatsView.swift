@@ -439,6 +439,7 @@ struct UsageFigureGrid: View {
     } label: {
       UsageFigureBox(icon: icon(its), name: name(its), on: on, change: figure?.change) {
         value((bar?.value ?? figure?.value).map { UsageWords.value($0, kind) } ?? "–")
+        if let unknown = figure?.unknownBefore { note(unknown) }
         Spacer(minLength: 6)
         UsageSpark(values: bars.map(\.value), current: board.current, height: 34, read: read[its])
         (bar.map { Text(verbatim: UsageWords.bar($0, board.calendar)) } ?? line(its)).modifier(FigureLine())
@@ -453,6 +454,17 @@ struct UsageFigureGrid: View {
     .usageReading(Binding(get: { read[its] }, set: { read[its] = $0 }), count: bars.count, width: width)
     .accessibilityElement(children: .combine)
     .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+  }
+
+  /// Stands where the change would be read, when the cost before is not known.
+  private func note(_ unknown: UnknownCost) -> some View {
+    (unknown == .all ? Text("Earlier cost unknown") : Text("Earlier cost partial"))
+      .font(Typography.scaled(12.5, relativeTo: .caption)).tracking(-0.19).foregroundStyle(Palette.ink3)
+      .fixedSize(horizontal: false, vertical: true)
+      .accessibilityLabel(
+        unknown == .all
+          ? Text("The previous period's cost can't be estimated")
+          : Text("Part of the previous period's cost can't be estimated"))
   }
 
   private func icon(_ metric: UsageMetric) -> ImageResource {

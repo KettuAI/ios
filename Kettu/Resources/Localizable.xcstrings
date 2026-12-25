@@ -111119,6 +111119,56 @@
           }
         }
       }
+    },
+    "A turn can use several models, so their turns add up to more than the total." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一轮可以用到多个模型，所以各模型的轮数相加会大于总轮数。"
+          }
+        }
+      }
+    },
+    "Earlier cost partial" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一期部分无法估算"
+          }
+        }
+      }
+    },
+    "Earlier cost unknown" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一期的费用无法估算"
+          }
+        }
+      }
+    },
+    "Part of the previous period's cost can't be estimated" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一期有一部分费用无法估算"
+          }
+        }
+      }
+    },
+    "The previous period's cost can't be estimated" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上一期的费用无法估算"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
