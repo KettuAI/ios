@@ -80,6 +80,7 @@ struct SearchView: View {
     }
     .padding(.horizontal, 16)
     .frame(minHeight: 52)
+    .kettuClearsWindowControls()
   }
 
   private var chips: some View {
