@@ -134,6 +134,23 @@ extension HostClient {
       "projects.setWorktreeSettings", ["path": .string(path), "settings": try JSONValue(encoding: settings)])
   }
 
+  /// Saves the four editable worktree settings via `projects.updateWorktreeSettings`, leaving
+  /// unmodeled host settings untouched. Older hosts without it fall back to
+  /// `projects.setWorktreeSettings`, carrying `settings.rest` back unchanged.
+  @discardableResult
+  public func updateWorktreeSettings(_ path: String, _ settings: ProjectWorktreeSettings) async throws
+    -> ProjectWorktreeSettings
+  {
+    do {
+      return try await call(
+        "projects.updateWorktreeSettings",
+        ["path": .string(path), "changes": .object(settings.editableChanges)])
+    } catch let error as HostRequestError where error.unknownMethod {
+      try await setWorktreeSettings(path, settings)
+      return settings
+    }
+  }
+
   /// The project's local and remote-tracking branches, for a worktree's base.
   public func gitBranches(_ projectPath: String) async throws -> BranchList {
     try await call("git.branches", ["projectPath": .string(projectPath)])
