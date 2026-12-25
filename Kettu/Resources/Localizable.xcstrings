@@ -68300,6 +68300,16 @@
         }
       }
     },
+    "That Bot was deleted. Moved what you shared to New session.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该 Bot 已删除，已将分享内容转到新会话草稿。"
+          }
+        }
+      }
+    },
     "That computer shows the code and the link in Settings › Remote access › Add device…": {
       "localizations": {
         "zh-Hans": {

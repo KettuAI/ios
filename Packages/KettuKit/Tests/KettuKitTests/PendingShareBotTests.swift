@@ -111,4 +111,61 @@ struct PendingShareBotTests {
     #expect(second.remainingFileIndices == [0])
     #expect(FileManager.default.fileExists(atPath: second.fileURLs[0].path))
   }
+
+  @Test func botDispositionDefersWhileOfflineOrLoadingAndFlagsDeletedOnceLiveBotsLoad() {
+    #expect(
+      PendingSharePlanner.botDisposition(botExists: false, chatSessionId: nil, botsLoadedLive: false)
+        == .deferUntilBotsLoaded)
+    #expect(
+      PendingSharePlanner.botDisposition(botExists: false, chatSessionId: nil, botsLoadedLive: true)
+        == .deletedBot)
+    #expect(
+      PendingSharePlanner.botDisposition(botExists: true, chatSessionId: nil, botsLoadedLive: false)
+        == .emptyBot)
+    #expect(
+      PendingSharePlanner.botDisposition(botExists: true, chatSessionId: "s-main", botsLoadedLive: false)
+        == .chatSession("s-main"))
+  }
+
+  @Test func deletedBotShareRedirectsToNewSessionKeepingTextAndFilesUntilCompleted() throws {
+    let root = try makeTempDir()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let sharesDir = root.appending(path: "Shares")
+    let store = PendingShareStore(folder: sharesDir)
+    let file = try writeFile("attachment-bytes", named: "report.pdf", in: root)
+    let share = PendingShare(
+      sharedAt: Date(timeIntervalSince1970: 40_000),
+      destination: .bot(hostId: "h1", botId: "b-deleted"),
+      text: "Check this report",
+      files: [.init(name: "report.pdf", kind: .file)]
+    )
+    try store.add(share, copying: [file])
+    // Even if the share was previously opened as an empty Bot before deletion, redirect resets placement.
+    store.markOpened(share.id, textPlaced: true, now: Date(timeIntervalSince1970: 40_005))
+
+    let redirected = try #require(
+      store.redirect(
+        share.id, to: .newSession(hostId: "h1", projectPath: "", agentId: nil),
+        now: Date(timeIntervalSince1970: 40_010)))
+    #expect(redirected.share.destination == .newSession(hostId: "h1", projectPath: "", agentId: nil))
+    #expect(!redirected.progress.opened)
+    #expect(!redirected.progress.textPlaced)
+    #expect(redirected.needsText)
+    #expect(redirected.remainingFileIndices == [0])
+    #expect(FileManager.default.fileExists(atPath: redirected.fileURLs[0].path))
+
+    // Reloading from disk picks it up as an unopened New session share and removes it from Bot shares.
+    let reloaded = PendingShareStore(folder: sharesDir).pendingEntries(now: Date(timeIntervalSince1970: 40_020))
+    #expect(PendingSharePlanner.emptyBotEntries(reloaded, hostId: "h1", botId: "b-deleted").isEmpty)
+    let toOpen = try #require(PendingSharePlanner.newSessionToOpen(reloaded))
+    #expect(toOpen.id == share.id)
+
+    let forNewSession = PendingSharePlanner.newSessionEntries(reloaded, hostId: "h1", opening: share.id)
+    #expect(forNewSession.map(\.id) == [share.id])
+
+    // Once New session takes over the text and uploads the file, the folder is cleaned up.
+    store.markOpened(share.id, textPlaced: true, now: Date(timeIntervalSince1970: 40_025))
+    store.markFileCompleted(share.id, index: 0, now: Date(timeIntervalSince1970: 40_030))
+    #expect(PendingShareStore(folder: sharesDir).pendingEntries(now: Date(timeIntervalSince1970: 40_040)).isEmpty)
+  }
 }

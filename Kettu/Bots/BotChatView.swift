@@ -483,17 +483,21 @@ struct BotChatView: View {
     starterPending = nil
     firstCaret = (firstDraft as NSString).length
     firstMoveCaret = saved == nil ? nil : firstCaret
-    attachments.persistNow = {
-      if firstDraftTarget == target {
-        keepFirstDraft()
-      } else {
-        var existing = app.draftStore.draft(target.draftKey, on: target.hostId) ?? SessionDraft(text: "")
-        existing.items = attachments.saved.items
-        app.draftStore.save(existing, for: target.draftKey, on: target.hostId, immediate: true)
-      }
-      await app.draftStore.flushAndWait()
-    }
+    Self.bindPersistNow(to: attachments, target: target, draftStore: app.draftStore)
     applyEmptyBotShares(using: attachments, target: target)
+  }
+
+  /// Binds `persistNow` without capturing `self` or strongly retaining `attachments`, preventing
+  /// a retain cycle through `@State` or `DraftAttachments` when the chat view leaves or switches.
+  private static func bindPersistNow(
+    to attachments: DraftAttachments, target: BotFirstMessageTarget, draftStore: DraftStore
+  ) {
+    attachments.persistNow = { [weak attachments] in
+      guard let attachments else { return }
+      var existing = draftStore.draft(target.draftKey, on: target.hostId) ?? SessionDraft(text: "")
+      existing.items = attachments.saved.items
+      await draftStore.saveAndFlush(existing, for: target.draftKey, on: target.hostId)
+    }
   }
 
   /// Places pending shares targeting this Bot into its empty main chat draft and attachments,
@@ -555,6 +559,9 @@ struct BotChatView: View {
     }
     app.draftStore.remove(current.draftKey, on: current.hostId)
     firstDraftTarget = target
+    if let firstAttachments {
+      Self.bindPersistNow(to: firstAttachments, target: target, draftStore: app.draftStore)
+    }
     keepFirstDraft()
   }
 
