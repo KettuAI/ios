@@ -910,6 +910,134 @@ import Testing
     await channel.stop()
   }
 
+  /// A host with two relays of its own in priority order, and a channel to it.
+  private struct PriorityRelays {
+    let host = TestHost()
+    let fakeRelays = FakeRelays()
+    let primary = "https://own-primary.example.com"
+    let backup = "https://own-backup.example.com"
+
+    func channel(_ timing: RemoteChannel.Timing) async -> RemoteChannel {
+      let deviceKey = NoiseKeyPair()
+      let hostRelay = HostRelay(
+        id: Relay.hostId(publicKey: host.key.publicKey),
+        urls: [],
+        own: OwnRelayEndpoint(url: primary),
+        owns: [OwnRelayEndpoint(url: primary), OwnRelayEndpoint(url: backup)],
+        groups: [],
+        policy: RelayPolicy(mode: .priority, order: ["own:\(primary)", "own:\(backup)"]))
+      await host.pair(deviceKey.publicKey)
+      await host.speak(3)
+      await host.advertise([])
+      await host.useRelay(hostRelay)
+      fakeRelays.own(primary)
+      fakeRelays.own(backup)
+      fakeRelays.online(hostRelay.id, host: host)
+      let fakeRelays = fakeRelays
+      return RemoteChannel(
+        host: KnownHost(name: "Studio", publicKey: host.key.publicKey, addresses: [], relay: hostRelay),
+        client: ClientInfo(version: "1.0.0", platform: "ios"),
+        deviceKey: { deviceKey },
+        relay: RemoteChannel.RelayAccess(
+          main: "https://relay.kettu.sh",
+          token: { _ in nil },
+          open: { url, pin in try fakeRelays.open(url, pin) }),
+        timing: timing,
+        connect: { _ in throw TransportError.closed })
+    }
+
+    /// The sockets opened to the primary, reachable or not.
+    var primaryDials: Int { fakeRelays.opened.count { $0.host() == "own-primary.example.com" } }
+
+    func until(_ recorder: Recorder, uses origin: String) async throws {
+      try await recorder.until {
+        if case .relay(origin, _, _, true)? = $0.reaches.last { true } else { false }
+      }
+    }
+  }
+
+  private var failbackTiming: RemoteChannel.Timing {
+    var timing = fastTiming
+    timing.failbackCooldown = .milliseconds(200)
+    timing.compareAfter = .milliseconds(40)
+    timing.dropCooldown = .milliseconds(600)
+    return timing
+  }
+
+  @Test(.timeLimit(.minutes(1))) func failsBackOnceADroppedRelayHasCooledDown() async throws {
+    let relays = PriorityRelays()
+    let channel = await relays.channel(failbackTiming)
+    let recorder = Recorder(channel.messages())
+    try await relays.until(recorder, uses: relays.primary)
+    #expect(await !channel.hasFailbackTimer)
+
+    // The drop cools the primary for longer than the failback cooldown.
+    await relays.host.drop()
+    try await relays.until(recorder, uses: relays.backup)
+    try await relays.until(recorder, uses: relays.primary)
+    try await waitFor { await !channel.hasFailbackTimer }
+
+    await channel.stop()
+  }
+
+  @Test(.timeLimit(.minutes(1))) func looksAgainForARelayThatRefusedTheFirstFailback() async throws {
+    let relays = PriorityRelays()
+    let channel = await relays.channel(failbackTiming)
+    relays.fakeRelays.set(.refusing(4404), for: relays.primary)
+    let recorder = Recorder(channel.messages())
+    try await relays.until(recorder, uses: relays.backup)
+
+    // The first dial on connecting, then the first failback.
+    try await waitFor { relays.primaryDials >= 2 }
+    relays.fakeRelays.set(.up, for: relays.primary)
+    try await relays.until(recorder, uses: relays.primary)
+
+    await channel.stop()
+  }
+
+  @Test(.timeLimit(.minutes(1))) func looksAgainForARelayThatStayedDownAfterDropping() async throws {
+    let relays = PriorityRelays()
+    var timing = failbackTiming
+    timing.repeatCooldown = .seconds(1)
+    let channel = await relays.channel(timing)
+    let recorder = Recorder(channel.messages())
+    try await relays.until(recorder, uses: relays.primary)
+
+    relays.fakeRelays.set(.down, for: relays.primary)
+    await relays.host.drop()
+    try await relays.until(recorder, uses: relays.backup)
+    // A failback that cannot reach it cools it for longer.
+    let dials = relays.primaryDials
+    try await waitFor { relays.primaryDials > dials }
+    relays.fakeRelays.set(.up, for: relays.primary)
+    try await relays.until(recorder, uses: relays.primary)
+
+    await channel.stop()
+  }
+
+  @Test(.timeLimit(.minutes(1))) func doesNotLookForAPreferredRelayInTheBackground() async throws {
+    let relays = PriorityRelays()
+    var timing = failbackTiming
+    timing.failbackCooldown = .milliseconds(500)
+    let channel = await relays.channel(timing)
+    relays.fakeRelays.set(.refusing(4404), for: relays.primary)
+    let recorder = Recorder(channel.messages())
+    try await relays.until(recorder, uses: relays.backup)
+    try await waitFor { await channel.hasFailbackTimer }
+
+    await channel.setForeground(false)
+    #expect(await !channel.hasFailbackTimer)
+    relays.fakeRelays.set(.up, for: relays.primary)
+    let dials = relays.primaryDials
+    try await Task.sleep(for: .milliseconds(1500))
+    #expect(relays.primaryDials == dials)
+
+    await channel.setForeground(true)
+    try await relays.until(recorder, uses: relays.primary)
+
+    await channel.stop()
+  }
+
   @Test func rdDataLaneAllowsOfficialProAndBlocksCommunityAndMainRelays() async throws {
     let hostKey = NoiseKeyPair()
     let deviceKey = NoiseKeyPair()
