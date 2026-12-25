@@ -17,7 +17,8 @@ public enum MathMarkup {
     }
     let normalized = markdown.replacingOccurrences(of: "\r\n", with: "\n")
       .replacingOccurrences(of: "\r", with: "\n")
-    let lines = normalized.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+    let lines = TableCells.maskingMathPipes(
+      normalized.split(separator: "\n", omittingEmptySubsequences: false).map(String.init))
     var out: [String] = []
     out.reserveCapacity(lines.count)
 
@@ -145,7 +146,8 @@ public enum MathMarkup {
       index += 1
     }
 
-    return out.joined(separator: "\n")
+    // A pipe whose math was not read after all goes back as written.
+    return out.joined(separator: "\n").replacingOccurrences(of: String(TableCells.pipeMask), with: "|")
   }
 
   /// 从 Foundation 解析出的行内代码字符串中提取行内公式的 LaTeX 源码；非公式返回 `nil`。
@@ -255,7 +257,7 @@ public enum MathMarkup {
 
   // MARK: - 围栏与块级前缀辅助
 
-  private struct FenceMarker {
+  struct FenceMarker {
     let marker: Character
     let count: Int
   }
@@ -348,7 +350,7 @@ public enum MathMarkup {
   }
 
   /// 识别 CommonMark 围栏代码块开标签（支持引用前缀、可选列表前缀与最多 3 空格缩进）。
-  private static func openingFence(
+  static func openingFence(
     _ line: String, allowListPrefix: Bool = false, inList: Bool = false
   ) -> FenceMarker? {
     let start: String.Index
@@ -378,7 +380,7 @@ public enum MathMarkup {
   }
 
   /// 判断行是否为匹配的围栏代码块闭合行。
-  private static func closesFence(_ line: String, opening: FenceMarker) -> Bool {
+  static func closesFence(_ line: String, opening: FenceMarker) -> Bool {
     let (quoteEnd, _) = parseQuotePrefix(line)
     guard quoteEnd < line.endIndex, line[quoteEnd] == opening.marker else { return false }
     var i = quoteEnd
@@ -869,7 +871,8 @@ public enum MathMarkup {
       }
     }
     let ticks = String(repeating: "`", count: maxTicks + 1)
-    let payload = String(inlineMark) + tex
+    // Only a table's math holds the mask; GFM reads `\|` in a cell as a plain `|`.
+    let payload = String(inlineMark) + tex.replacingOccurrences(of: String(TableCells.pipeMask), with: "\\|")
     if tex.hasSuffix("`") || tex.hasSuffix(" ") {
       // CommonMark 在 code span 首尾均为单个空格且非全空格时，会对称剥离首尾各一个空格，保留原始 payload。
       return "\(ticks) \(payload) \(ticks)"

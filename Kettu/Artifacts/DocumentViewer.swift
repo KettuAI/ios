@@ -598,7 +598,7 @@ struct DocumentTableView: View {
           raw += MathMarkup.stripSentinel(text)
         }
       }
-      return raw.replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\n", with: " ")
+      return raw.replacingOccurrences(of: "|", with: "\\|").replacingOccurrences(of: "\n", with: "<br>")
     }
     let columnCount = alignments.count
     let pad = { (row: [AttributedString]) -> [AttributedString] in
