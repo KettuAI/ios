@@ -116,18 +116,29 @@ extension EnvironmentValues {
   @Entry var openBotPage: ((AppRoute) -> Void)?
 }
 
+/// The Bot's picture and name, shown under the title of a page that belongs to it.
+struct BotNavSubtitle: View {
+  let bot: BotView
+  let host: HostModel
+  var ground: Color = Palette.desk
+
+  var body: some View {
+    HStack(spacing: 4) {
+      BotAvatarView(
+        avatar: bot.avatar, size: 15, host: host, botId: bot.id, fallbackName: bot.name, ground: ground,
+        showStatusDot: false, quiet: true)
+      Text(verbatim: bot.name).lineLimit(1)
+    }
+    .font(Typography.scaled(12.5, relativeTo: .caption))
+    .foregroundStyle(Palette.ink3)
+  }
+}
+
 extension View {
   /// One of a Bot's settings pages: the title with the Bot's picture and name under it.
   func botPage(_ title: Text, bot: BotView, on host: HostModel) -> some View {
     formPage(title) {
-      HStack(spacing: 4) {
-        BotAvatarView(
-          avatar: bot.avatar, size: 15, host: host, botId: bot.id, fallbackName: bot.name, ground: Palette.desk,
-          showStatusDot: false, quiet: true)
-        Text(verbatim: bot.name).lineLimit(1)
-      }
-      .font(Typography.scaled(12.5, relativeTo: .caption))
-      .foregroundStyle(Palette.ink3)
+      BotNavSubtitle(bot: bot, host: host, ground: Palette.desk)
     }
     .toggleStyle(.soft)
   }
