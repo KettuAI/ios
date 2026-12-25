@@ -24764,6 +24764,16 @@
         }
       }
     },
+    "Couldn't restore ^[%lld artifact](inflect: true).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法恢复 %lld 个产物。"
+          }
+        }
+      }
+    },
     "Couldn't roll %@ back: %@": {
       "localizations": {
         "zh-Hans": {

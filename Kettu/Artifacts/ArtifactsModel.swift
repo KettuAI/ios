@@ -192,9 +192,32 @@ final class ArtifactsModel {
     guard !targets.isEmpty else { return }
     Task {
       let jobs = targets.map { target in
-        Task { try? await target.host.client.undeleteArtifact(target.artifact.id) }
+        Task { () -> (host: HostModel, error: String?) in
+          do {
+            try await target.host.client.undeleteArtifact(target.artifact.id)
+            return (target.host, nil)
+          } catch {
+            return (target.host, target.host.words(for: error))
+          }
+        }
       }
-      for job in jobs { _ = await job.value }
+      var firstFailure: (host: HostModel, message: String)?
+      var failedCount = 0
+      for job in jobs {
+        let result = await job.value
+        if let message = result.error {
+          failedCount += 1
+          if firstFailure == nil { firstFailure = (result.host, message) }
+        }
+      }
+      if failedCount > 0, let firstFailure {
+        // Assign to the host so MainView presents the error even if the user left ArtifactsView.
+        if failedCount == 1 {
+          firstFailure.host.actionError = firstFailure.message
+        } else {
+          firstFailure.host.actionError = String(counted: "Couldn't restore ^[\(failedCount) artifact](inflect: true).")
+        }
+      }
     }
   }
 }

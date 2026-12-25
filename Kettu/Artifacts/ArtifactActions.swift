@@ -192,7 +192,13 @@ struct ArtifactMenuItems: View {
         try await host.client.deleteArtifact(id)
         deleted?()
         app.toast = Toast(message: String(localized: "Moved \u{201C}\(artifact.title)\u{201D} to Recently deleted")) {
-          Task { try? await host.client.undeleteArtifact(id) }
+          Task {
+            do {
+              try await host.client.undeleteArtifact(id)
+            } catch {
+              host.actionError = host.words(for: error)
+            }
+          }
         }
       } catch {
         host.actionError = host.words(for: error)
