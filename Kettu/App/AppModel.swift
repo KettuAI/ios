@@ -1114,8 +1114,8 @@ final class AppModel {
   }
 
   /// Opens the document a round of a task handed in, for review, over the page in front.
-  func openDocument(of task: TaskRef, roundId: String) {
-    open(.taskDocument(task, roundId: roundId))
+  func openDocument(of task: TaskRef, roundId: String, toReview: Bool = false) {
+    open(.taskDocument(task, roundId: roundId, toReview: toReview))
   }
 
   /// 处理来自小组件、灵动岛或推送通知的深链：`kettu://usage?host=<id>`、

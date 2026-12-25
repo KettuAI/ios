@@ -191,26 +191,13 @@ struct NewSubSessionPage: View {
       Spacer(minLength: 0)
       if let agent {
         let activeProv = effectiveProviderArg(for: agent)?.view
-        let provName = activeProv.map { host.provider(id: $0.providerId)?.name ?? $0.providerId }
-        let provModel = activeProv.map { view in
-          AgentProviderRouting.displayModelName(
-            modelId: view.model,
-            modelName: host.provider(id: view.providerId)?.models.first { $0.id == view.model }?.name
-          )
-        }
-        let hideOfficial = activeProv == nil && host.isOfficialDisabled(for: agent)
+        let chip = ModelChipLabel(
+          host: host, agentId: agent, options: options, provider: activeProv, online: connected,
+          hideOfficialModel: activeProv == nil && host.isOfficialDisabled(for: agent))
         Button {
           choosingModel = true
         } label: {
-          ModelChipLabel(
-            agentId: agent,
-            options: options,
-            fallback: host.agentName(agent),
-            online: connected,
-            providerName: provName,
-            modelOverride: provModel,
-            hideOfficialModel: hideOfficial
-          )
+          chip
         }
         .buttonStyle(ComposerChipStyle(open: choosingModel))
         .drawer(isPresented: $choosingModel) {
@@ -225,14 +212,7 @@ struct NewSubSessionPage: View {
             })
         }
         .layoutPriority(2)
-        .accessibilityLabel(
-          ComposerOptions.modelLabel(
-            options,
-            fallback: host.agentName(agent),
-            providerName: provName,
-            modelOverride: provModel,
-            hideOfficialModel: hideOfficial
-          ))
+        .accessibilityLabel(chip.words)
       }
       Button(action: start) {
         if starting {

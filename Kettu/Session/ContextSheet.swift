@@ -80,6 +80,8 @@ struct ContextSheet: View {
     .drawerHeight(.full, fill: Palette.card)
     .task(id: readKey) { await read() }
     .task { await readExtras() }
+    // The account's windows below may be old; the desktop asks for them when its panel opens.
+    .task { if let agent, session.host.state.isConnected { try? await session.host.client.refreshLimits(agent.id) } }
   }
 
   /// The context the breakdown was read for; a new one reads it again once the turn is over.
@@ -104,7 +106,7 @@ struct ContextSheet: View {
   /// "Claude Code · Fable 5.2 High · 42 requests".
   private var heading: String? {
     guard let view else { return nil }
-    let model = view.config.first { $0.category == .model }?.valueName
+    let model = session.host.modelTitle(view.config, provider: view.provider, agentId: view.agentId)?.words
     let effort = view.config.first { $0.category == .thoughtLevel && !$0.isBoolean }?.shownEffortName
     let requests = overview?.requests.map { String(localized: "\($0) requests") }
     let parts: [String?] = [

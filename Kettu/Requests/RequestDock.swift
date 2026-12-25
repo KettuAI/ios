@@ -595,7 +595,7 @@ private struct PlanDock<Pager: View>: View {
             options: modes.map(\.id)
           ) { id in
             let option = modes.first { $0.id == id }
-            return Text("\(Image(icon: PlanDock.icon(option))) \(option?.name ?? "")")
+            return Text("\(Image(icon: PlanDock.icon(option))) \(VisibleText.marked(option?.name ?? ""))")
           }
           if let description = chosen?.description {
             Text(description).font(Typography.scaled(14, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
