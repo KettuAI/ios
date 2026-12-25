@@ -1219,14 +1219,15 @@ public actor RemoteChannel: HostChannel {
   private func attempt(resume: ResumeRequest?) async -> Attempt {
     let (host, client, deviceKey, connect) = (host, helloClient(), deviceKey, connect)
     let addresses = dialableAddresses
-    let relay = await relayRoute()
     let regions = self.relay?.regions != nil
     let hasP2p = self.peers != nil
-    guard !addresses.isEmpty || relay != nil else { return .failed(relay: nil) }
     let pairing = pairing.map { (secret: $0.secret, device: $0.device) }
     let limit = pairing == nil ? timing.attempt : min(timing.attempt, pairingTimeLeft)
     let handshaken = OSAllocatedUnfairLock(initialState: false)
+    let timedOut = OSAllocatedUnfairLock(initialState: false)
     let joinedRelayOrigin = OSAllocatedUnfairLock<String?>(initialState: nil)
+    let relay = await relayRoute(timedOut: timedOut)
+    guard !addresses.isEmpty || relay != nil else { return .failed(relay: nil) }
     let confirming: @Sendable (String) async -> Void = { [weak self] code in
       await self?.confirmingStarted(verificationCode: code)
     }
@@ -1274,6 +1275,7 @@ public actor RemoteChannel: HostChannel {
       guard (try? await Task.sleep(for: limit)) != nil else { return }
       // Once paired, the host's owner answers in their own time.
       if pairing != nil && handshaken.withLock({ $0 }) { return }
+      if pairing == nil { timedOut.withLock { $0 = true } }
       work.cancel()
     }
     defer { deadline.cancel() }
@@ -1310,7 +1312,8 @@ public actor RemoteChannel: HostChannel {
     excluding: String? = nil,
     maxTier: Int? = nil,
     exactTier: Int? = nil,
-    skipDisconnectedOwn: Bool = false
+    skipDisconnectedOwn: Bool = false,
+    timedOut: OSAllocatedUnfairLock<Bool>? = nil
   ) async -> RelayRoute? {
     guard let hostRelay = host.relay, let access = relay else { return nil }
     let knownOfficial = await access.regions?.officialOrigins() ?? []
@@ -1338,7 +1341,7 @@ public actor RemoteChannel: HostChannel {
     let drained: @Sendable (String, Bool) -> Void = { [weak self] origin, isOwn in
       Task { await self?.regionDrained(origin, isOwn: isOwn) }
     }
-    let dialUnreachable: @Sendable (String, Bool) -> Void = { [weak self] origin, isOfficial in
+    let dialUnreachable: @Sendable (String, Bool) -> Task<Void, Never> = { [weak self] origin, isOfficial in
       Task { await self?.recordRelayDialFailure(origin: origin, isOfficial: isOfficial) }
     }
     let officialNamed =
@@ -1443,19 +1446,75 @@ public actor RemoteChannel: HostChannel {
       let dial: @Sendable ([RelayEndpoint], RelayRoutingMode, String?) async throws -> RelayDialResult = {
         relays, mode, token in
         let officialOrigins = Set(relays.filter(\.sendsToken).map(\.origin))
-        return try await Relay.dial(
-          relays: relays, id: hostRelay.id, token: token, timeout: timeout, stagger: dialStagger,
-          mode: isPairing ? .auto : mode,
-          open: access.open,
-          attempted: { origin, attempt in
-            let isOfficial = officialOrigins.contains(origin)
-            if attempt == .unreachable {
-              dialUnreachable(origin, isOfficial)
+        let socketOrigins = Dictionary(
+          relays.compactMap { endpoint in
+            Relay.socketURL(endpoint.origin, path: Relay.connectPath(hostRelay.id)).map { ($0, endpoint.origin) }
+          },
+          uniquingKeysWith: { first, _ in first })
+        let openAttempts = OSAllocatedUnfairLock<[String: Int]>(initialState: [:])
+        let pendingStats = OSAllocatedUnfairLock<[Task<Void, Never>]>(initialState: [])
+
+        let recordAttempt: @Sendable (String, RelayAttempt) -> Void = { origin, attempt in
+          let isOfficial = officialOrigins.contains(origin)
+          if attempt == .unreachable {
+            let task = dialUnreachable(origin, isOfficial)
+            pendingStats.withLock { $0.append(task) }
+          }
+          // Count all cloud endpoints (including bare-IP pinned regions), never owner-run relays.
+          guard isOfficial, let regions else { return }
+          let task = Task { await regions.dialed(origin, attempt) }
+          pendingStats.withLock { $0.append(task) }
+        }
+
+        do {
+          let outcome = try await Relay.dial(
+            relays: relays, id: hostRelay.id, token: token, timeout: timeout, stagger: dialStagger,
+            mode: isPairing ? .auto : mode,
+            open: { url, pin in
+              if let origin = socketOrigins[url] {
+                openAttempts.withLock { $0[origin, default: 0] += 1 }
+              }
+              return try access.open(url, pin)
+            },
+            attempted: { origin, attempt in
+              openAttempts.withLock { counts in
+                if let count = counts[origin], count > 1 {
+                  counts[origin] = count - 1
+                } else {
+                  counts.removeValue(forKey: origin)
+                }
+              }
+              recordAttempt(origin, attempt)
+            })
+          let stats = pendingStats.withLock { tasks in
+            defer { tasks.removeAll() }
+            return tasks
+          }
+          if case .joined = outcome {
+            // Keep reporting asynchronously on the success fast path.
+          } else {
+            for task in stats { await task.value }
+          }
+          return outcome
+        } catch {
+          // If the outer attempt deadline fired before Relay.dial's own timer, cool down every
+          // opened endpoint that never settled so the next round advances past silent relays.
+          if error is CancellationError, timedOut?.withLock({ $0 }) == true {
+            let unsettled = openAttempts.withLock { counts in
+              defer { counts.removeAll() }
+              return counts.keys.sorted()
             }
-            // Count all cloud endpoints (including bare-IP pinned regions), never owner-run relays.
-            guard isOfficial else { return }
-            Task { await regions?.dialed(origin, attempt) }
-          })
+            for origin in unsettled {
+              recordAttempt(origin, .unreachable)
+            }
+          }
+          let stats = pendingStats.withLock { tasks in
+            defer { tasks.removeAll() }
+            return tasks
+          }
+          for task in stats { await task.value }
+          throw error
+        }
       }
 
       var result = try await dial(plan.endpoints, plan.mode, token)
