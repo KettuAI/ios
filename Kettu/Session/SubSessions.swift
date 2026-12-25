@@ -81,23 +81,25 @@ struct SubSessionDetail {
   var plan: PlanEntry?
   var turnStartedAt: Double?
   /// Its model and effort as the model menu names them; nil for what its agent does not tell.
-  var model: String?
+  var model: ModelTitle?
   var effort: String?
   /// How long its last turn took, and whether that was stopped; nil while none has ended.
   var durationMs: Double?
   var cancelled: Bool?
 
   /// `config` is the options of the session a sub-agent works for, which name its model.
-  init(thread: ThreadState, whole: Bool, config: [ConfigOption]) {
+  init(thread: ThreadState, whole: Bool, config: [ConfigOption], above provider: SessionProviderView?, host: HostModel)
+  {
     let entries = thread.entries
     mode = thread.session.config.first { $0.category == .mode }?.valueName
     turnStartedAt = thread.session.turnStartedAt
     if thread.session.origin == .subagent {
       let ran = SubagentModel(thread.session.subagent)
-      model = ran.modelName(in: config)
+      model = host.modelTitle(ran, in: config, provider: provider, agentId: thread.session.agentId)
       effort = ran.effortName(in: config)
     } else {
-      model = thread.session.config.first { $0.category == .model }?.valueName
+      model = host.modelTitle(
+        thread.session.config, provider: thread.session.provider, agentId: thread.session.agentId)
       effort = thread.session.config.first { $0.category == .thoughtLevel && !$0.isBoolean }?.shownEffortName
     }
     if case .turnEnd(let end)? = entries.last(where: { if case .turnEnd = $0 { true } else { false } }) {
@@ -196,9 +198,11 @@ final class SubSessionDetails {
       guard let snapshot = try? await host.client.snapshot(id), let thread = try? ThreadState(snapshot: snapshot)
       else { return }
       var config: [ConfigOption] = []
+      var provider: SessionProviderView?
       if summary.origin == .subagent, let above = host.session(aboveSubagent: id) {
         await readConfig(host, of: above)
         config = configs[above] ?? []
+        provider = host.loadedThread(above)?.session.provider
       }
       if details[id] == nil, details.count >= Self.kept, let oldest = lastRead.min(by: { $0.value < $1.value })?.key {
         details[oldest] = nil
@@ -207,7 +211,8 @@ final class SubSessionDetails {
       }
       readAt[id] = key
       lastRead[id] = .now
-      details[id] = SubSessionDetail(thread: thread, whole: snapshot.older == nil, config: config)
+      details[id] = SubSessionDetail(
+        thread: thread, whole: snapshot.older == nil, config: config, above: provider, host: host)
     }
     reading[id] = task
     await task.value

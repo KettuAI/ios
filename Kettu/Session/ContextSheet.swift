@@ -104,7 +104,7 @@ struct ContextSheet: View {
   /// "Claude Code · Fable 5.2 High · 42 requests".
   private var heading: String? {
     guard let view else { return nil }
-    let model = view.config.first { $0.category == .model }?.valueName
+    let model = session.host.modelTitle(view.config, provider: view.provider, agentId: view.agentId)?.words
     let effort = view.config.first { $0.category == .thoughtLevel && !$0.isBoolean }?.shownEffortName
     let requests = overview?.requests.map { String(localized: "\($0) requests") }
     let parts: [String?] = [

@@ -20,17 +20,16 @@ public struct SubagentModel: Hashable, Sendable {
     effort = level
   }
 
-  /// The model's name in the model menu of the session that started it, else the id itself.
-  public func modelName(in config: [ConfigOption]) -> String? {
+  /// The model in the model menu of the session that started it, nil when it lists none such.
+  public func choice(in config: [ConfigOption]) -> ConfigOption.Choice? {
     guard let model else { return nil }
     let choices = config.first { $0.category == .model }?.choices ?? []
     let key = Self.canonical(model)
     guard
       let choice = choices.first(where: { $0.modelId.map(Self.canonical) == key })
         ?? choices.first(where: { Self.canonical($0.value) == key })
-    else { return model }
-    let shown = choice.shownAs.flatMap { value in choices.first { $0.value == value } } ?? choice
-    return [shown.name, choice.name].first { !$0.isEmpty } ?? model
+    else { return nil }
+    return choice.shownAs.flatMap { value in choices.first { $0.value == value && !$0.name.isEmpty } } ?? choice
   }
 
   /// The effort's name in the effort menu of the session that started it, else the level's own; nil

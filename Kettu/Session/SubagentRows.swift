@@ -85,27 +85,11 @@ struct SubagentMark: View {
   }
 }
 
-/// A model with its effort in a quieter ink, "Opus 5.6 Xhigh".
-struct ModelName: View {
-  let model: String
-  let effort: String?
-  var ink = Palette.ink2
-  var quiet = Palette.ink3
-
-  var body: some View { text }
-
-  var text: Text {
-    let name = Text(verbatim: model).fontWeight(.medium).foregroundStyle(ink)
-    guard let effort else { return name }
-    return Text("\(name) \(Text(verbatim: effort).foregroundStyle(quiet))")
-  }
-}
-
 /// The line under a sub-session's title: its model and effort, its state when that needs a word,
 /// then its facts. When room is short the last fact goes first and the model is cut last; at the
 /// accessibility sizes the facts take a line of their own and nothing is cut.
 struct SubagentLine: View {
-  var model: String?
+  var model: ModelTitle?
   var effort: String?
   var note: Text?
   var facts: [String] = []
@@ -193,7 +177,7 @@ struct SubagentFacts {
 
   /// The whole row for VoiceOver, whatever the line had room for.
   func spoken(at now: Date) -> Text {
-    let model = detail?.model.map { [$0, detail?.effort].compactMap(\.self).joined(separator: " ") }
+    let model = detail?.model.map { [$0.words, detail?.effort].compactMap(\.self).joined(separator: " ") }
     return Text(
       verbatim: [title, host.agentName(summary.agentId), model, state.word, tools, took(at: now)]
         .compactMap(\.self).joined(separator: ", "))
