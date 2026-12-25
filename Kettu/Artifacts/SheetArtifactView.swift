@@ -12,25 +12,22 @@ struct SheetArtifactView: View {
   var rotated: Bool?
 
   @State private var activeSheetIndex = 0
-  @State private var selectedCell: CellAt?
+  @State private var gridCache = SheetCache<SheetGridData>()
 
   private var safeIndex: Int {
     guard !workbook.sheets.isEmpty else { return 0 }
     return min(max(0, activeSheetIndex), workbook.sheets.count - 1)
   }
 
-  private var currentSheet: WorkbookSheet? {
-    guard workbook.sheets.indices.contains(safeIndex) else { return nil }
-    return workbook.sheets[safeIndex]
-  }
-
   var body: some View {
     VStack(spacing: 0) {
-      if let sheet = currentSheet {
-        let grid = SheetGridData(workbook: workbook, sheet: sheet)
-        inspectorBar(grid: grid)
-        SheetGridView(grid: grid, selectedCell: $selectedCell)
-          .frame(maxWidth: .infinity, maxHeight: .infinity)
+      if let grid = gridCache.value(
+        for: workbook, sheetIndex: safeIndex,
+        build: {
+          SheetGridData(workbook: workbook, sheet: $0)
+        })
+      {
+        SheetContentView(grid: grid, sheetIndex: safeIndex, rotated: rotated)
       } else {
         ContentUnavailableView {
           Label("Empty workbook", image: .table)
@@ -46,7 +43,59 @@ struct SheetArtifactView: View {
     }
     .padding(.top, GeometrySafety.nonNegativeFinite(top))
     .background(Palette.desk)
-    .onChange(of: activeSheetIndex) { _, _ in
+  }
+
+  private var sheetTabs: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 6) {
+        ForEach(Array(workbook.sheets.enumerated()), id: \.offset) { idx, sheet in
+          let active = idx == safeIndex
+          Button {
+            activeSheetIndex = idx
+          } label: {
+            Text(verbatim: sheet.name)
+              .font(Typography.scaled(13, active ? .semibold : .regular, relativeTo: .footnote))
+              .foregroundStyle(active ? Palette.ink : Palette.ink2)
+              .padding(.horizontal, 12)
+              .padding(.vertical, 7)
+              .background(
+                active ? Palette.card : Palette.subtle,
+                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
+              )
+              .overlay(
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                  .strokeBorder(active ? Palette.control.opacity(0.6) : Palette.lineSubtle, lineWidth: active ? 1 : 0.5)
+              )
+          }
+          .buttonStyle(.plain)
+          .accessibilityAddTraits(active ? .isSelected : [])
+        }
+      }
+      .padding(.horizontal, 12)
+      .padding(.vertical, 8)
+    }
+    .background(Palette.desk)
+    .overlay(alignment: .top) {
+      Rectangle().fill(Palette.line).frame(height: 0.5)
+    }
+  }
+}
+
+/// Owns `selectedCell` so tapping a cell never re-evaluates `SheetArtifactView.body`.
+private struct SheetContentView: View {
+  let grid: SheetGridData
+  let sheetIndex: Int
+  var rotated: Bool?
+
+  @State private var selectedCell: CellAt?
+
+  var body: some View {
+    VStack(spacing: 0) {
+      inspectorBar(grid: grid)
+      SheetGridView(grid: grid, selectedCell: $selectedCell)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+    .onChange(of: sheetIndex) { _, _ in
       selectedCell = nil
     }
   }
@@ -56,7 +105,7 @@ struct SheetArtifactView: View {
     let target = selectedCell ?? grid.firstPopulatedCell
     let cell = target.flatMap { grid.cell(row: $0.row, col: $0.col) }
     let address = target.map(Workbook.cellName) ?? "A1"
-    let displayText = cell?.displayText ?? ""
+    let displayText = target.map { grid.displayText(row: $0.row, col: $0.col) } ?? ""
     let formula = cell?.formula
 
     HStack(spacing: 8) {
@@ -135,76 +184,66 @@ struct SheetArtifactView: View {
       Rectangle().fill(Palette.line).frame(height: 0.5)
     }
   }
-
-  private var sheetTabs: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 6) {
-        ForEach(Array(workbook.sheets.enumerated()), id: \.offset) { idx, sheet in
-          let active = idx == safeIndex
-          Button {
-            activeSheetIndex = idx
-          } label: {
-            Text(verbatim: sheet.name)
-              .font(Typography.scaled(13, active ? .semibold : .regular, relativeTo: .footnote))
-              .foregroundStyle(active ? Palette.ink : Palette.ink2)
-              .padding(.horizontal, 12)
-              .padding(.vertical, 7)
-              .background(
-                active ? Palette.card : Palette.subtle,
-                in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-              )
-              .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                  .strokeBorder(active ? Palette.control.opacity(0.6) : Palette.lineSubtle, lineWidth: active ? 1 : 0.5)
-              )
-          }
-          .buttonStyle(.plain)
-          .accessibilityAddTraits(active ? .isSelected : [])
-        }
-      }
-      .padding(.horizontal, 12)
-      .padding(.vertical, 8)
-    }
-    .background(Palette.desk)
-    .overlay(alignment: .top) {
-      Rectangle().fill(Palette.line).frame(height: 0.5)
-    }
-  }
 }
 
 /// Precomputed grid geometry, resolved cell lookup, and merge span map for one `WorkbookSheet`.
-struct SheetGridData {
-  struct MergeSpan {
+/// Reference identity keeps SwiftUI diffs O(1) instead of deep-comparing all cells.
+final class SheetGridData: Equatable {
+  struct MergeRegion: Identifiable {
+    let origin: CellAt
     let rows: Int
     let cols: Int
+    let x: CGFloat
+    let y: CGFloat
+    let width: CGFloat
+    let height: CGFloat
+
+    var id: CellAt { origin }
+    var endCol: Int { origin.col + cols - 1 }
+    var endRow: Int { origin.row + rows - 1 }
   }
 
   let rowCount: Int
   let colCount: Int
   let colWidths: [CGFloat]
   let rowHeights: [CGFloat]
+  let colOffsets: [CGFloat]
+  let rowOffsets: [CGFloat]
+  let totalWidth: CGFloat
+  let totalHeight: CGFloat
   let cellsByAt: [CellAt: ResolvedCell]
-  let mergeOrigins: [CellAt: MergeSpan]
-  let coveredByMerge: Set<CellAt>
+  let displayTexts: [CellAt: String]
+  let merges: [MergeRegion]
+  let mergedCells: Set<CellAt>
   let firstPopulatedCell: CellAt?
 
   /// Caps rendered dimensions to keep SwiftUI grid layout responsive on very large workbooks.
   static let maxRenderRows = 500
   static let maxRenderCols = 64
 
+  static func == (lhs: SheetGridData, rhs: SheetGridData) -> Bool {
+    lhs === rhs
+  }
+
   init(workbook: Workbook, sheet: WorkbookSheet, maxRows: Int = maxRenderRows, maxCols: Int = maxRenderCols) {
-    let resolved = workbook.resolveCells(in: sheet)
+    let resolved = workbook.resolveSheet(sheet, maxRows: maxRows, maxCols: maxCols)
     var lookup: [CellAt: ResolvedCell] = [:]
-    lookup.reserveCapacity(resolved.count)
-    for cell in resolved {
-      lookup[CellAt(row: cell.row, col: cell.col)] = cell
+    var texts: [CellAt: String] = [:]
+    lookup.reserveCapacity(resolved.cells.count)
+    texts.reserveCapacity(resolved.cells.count)
+    for cell in resolved.cells {
+      let at = CellAt(row: cell.row, col: cell.col)
+      lookup[at] = cell
+      let text = cell.displayText
+      if !text.isEmpty {
+        texts[at] = text
+      }
     }
     cellsByAt = lookup
-    firstPopulatedCell = resolved.first { !$0.value.isEmpty || $0.formula != nil }.map {
-      CellAt(row: $0.row, col: $0.col)
-    }
+    displayTexts = texts
+    firstPopulatedCell = resolved.firstPopulatedCell
 
-    let range = Workbook.usedRange(of: resolved, merges: sheet.merges)
+    let range = resolved.usedRange
     let rawRows = (range?.r2 ?? 0) + 1
     let rawCols = (range?.c2 ?? 0) + 1
     rowCount = min(maxRows, max(rawRows, range == nil ? 8 : rawRows))
@@ -212,25 +251,37 @@ struct SheetGridData {
 
     var widths: [CGFloat] = []
     widths.reserveCapacity(colCount)
+    var xOffsets: [CGFloat] = [0]
+    xOffsets.reserveCapacity(colCount + 1)
     for c in 0..<colCount {
       let colName = Workbook.columnName(c)
       let explicit = sheet.columns?[colName]
       let base = explicit ?? Workbook.defaultColumnWidth
-      widths.append(CGFloat(min(max(base, 56), 320)))
+      let w = CGFloat(min(max(base, 56), 320))
+      widths.append(w)
+      xOffsets.append(xOffsets[c] + w)
     }
     colWidths = widths
+    colOffsets = xOffsets
+    totalWidth = xOffsets[colCount]
 
     var heights: [CGFloat] = []
     heights.reserveCapacity(rowCount)
+    var yOffsets: [CGFloat] = [0]
+    yOffsets.reserveCapacity(rowCount + 1)
     for r in 0..<rowCount {
       let explicit = sheet.rows?["\(r + 1)"]
       let base = explicit ?? Workbook.defaultRowHeight
-      heights.append(CGFloat(min(max(base, 28), 160)))
+      let h = CGFloat(min(max(base, 28), 160))
+      heights.append(h)
+      yOffsets.append(yOffsets[r] + h)
     }
     rowHeights = heights
+    rowOffsets = yOffsets
+    totalHeight = yOffsets[rowCount]
 
-    var origins: [CellAt: MergeSpan] = [:]
-    var covered: Set<CellAt> = []
+    var regionsByOrigin: [CellAt: MergeRegion] = [:]
+    var occupied: Set<CellAt> = []
     for merge in sheet.merges ?? [] {
       guard let parsed = Workbook.parseRange(merge) else { continue }
       let r1 = parsed.r1
@@ -238,55 +289,151 @@ struct SheetGridData {
       let r2 = min(parsed.r2, rowCount - 1)
       let c2 = min(parsed.c2, colCount - 1)
       guard r1 <= r2, c1 <= c2 else { continue }
-      origins[CellAt(row: r1, col: c1)] = MergeSpan(rows: r2 - r1 + 1, cols: c2 - c1 + 1)
+      let origin = CellAt(row: r1, col: c1)
+      let x = xOffsets[c1]
+      let y = yOffsets[r1]
+      regionsByOrigin[origin] = MergeRegion(
+        origin: origin,
+        rows: r2 - r1 + 1,
+        cols: c2 - c1 + 1,
+        x: x,
+        y: y,
+        width: xOffsets[c2 + 1] - x,
+        height: yOffsets[r2 + 1] - y)
       for r in r1...r2 {
-        for c in c1...c2 where !(r == r1 && c == c1) {
-          covered.insert(CellAt(row: r, col: c))
+        for c in c1...c2 {
+          occupied.insert(CellAt(row: r, col: c))
         }
       }
     }
-    mergeOrigins = origins
-    coveredByMerge = covered
+    merges = regionsByOrigin.values.sorted {
+      $0.origin.row != $1.origin.row ? $0.origin.row < $1.origin.row : $0.origin.col < $1.origin.col
+    }
+    mergedCells = occupied
   }
 
   func cell(row: Int, col: Int) -> ResolvedCell? {
     cellsByAt[CellAt(row: row, col: col)]
   }
 
-  func mergedWidth(col: Int, span: Int) -> CGFloat {
-    let end = min(col + span, colWidths.count)
-    return (col..<end).reduce(0) { $0 + colWidths[$1] }
+  func displayText(row: Int, col: Int) -> String {
+    displayTexts[CellAt(row: row, col: col)] ?? ""
   }
 
-  func mergedHeight(row: Int, span: Int) -> CGFloat {
-    let end = min(row + span, rowHeights.count)
-    return (row..<end).reduce(0) { $0 + rowHeights[$1] }
+  func visibleColumns(minX: CGFloat, maxX: CGFloat, overscan: Int = 3) -> Range<Int> {
+    guard colCount > 0 else { return 0..<0 }
+    let lo = max(0, minX)
+    let hi = max(lo, maxX)
+    var first = 0
+    while first + 1 < colCount && colOffsets[first + 1] <= lo {
+      first += 1
+    }
+    var last = first
+    while last + 1 < colCount && colOffsets[last + 1] < hi {
+      last += 1
+    }
+    return max(0, first - overscan)..<min(colCount, last + 1 + overscan)
+  }
+
+  func visibleRows(minY: CGFloat, maxY: CGFloat, overscan: Int = 6) -> Range<Int> {
+    guard rowCount > 0 else { return 0..<0 }
+    let lo = max(0, minY)
+    let hi = max(lo, maxY)
+    var first = 0
+    while first + 1 < rowCount && rowOffsets[first + 1] <= lo {
+      first += 1
+    }
+    var last = first
+    while last + 1 < rowCount && rowOffsets[last + 1] < hi {
+      last += 1
+    }
+    return max(0, first - overscan)..<min(rowCount, last + 1 + overscan)
   }
 }
 
 /// Bidirectional scrollable grid with column letters, row numbers, cell styling, and merge overlays.
 private struct SheetGridView: View {
+  private struct GridWindow: Equatable {
+    var rows: Range<Int>
+    var cols: Range<Int>
+  }
+
   let grid: SheetGridData
   @Binding var selectedCell: CellAt?
+
+  @State private var window: GridWindow?
 
   private let rowHeaderWidth: CGFloat = 42
   private let colHeaderHeight: CGFloat = 28
 
+  private func defaultWindow(for grid: SheetGridData) -> GridWindow {
+    GridWindow(
+      rows: 0..<min(grid.rowCount, 40),
+      cols: 0..<min(grid.colCount, 16))
+  }
+
+  private func activeWindow() -> GridWindow {
+    guard grid.rowCount > 0, grid.colCount > 0 else {
+      return GridWindow(rows: 0..<0, cols: 0..<0)
+    }
+    guard let window else { return defaultWindow(for: grid) }
+    let rLo = min(max(0, window.rows.lowerBound), grid.rowCount)
+    let rHi = min(max(rLo, window.rows.upperBound), grid.rowCount)
+    let cLo = min(max(0, window.cols.lowerBound), grid.colCount)
+    let cHi = min(max(cLo, window.cols.upperBound), grid.colCount)
+    let rows = rLo < rHi ? rLo..<rHi : 0..<min(grid.rowCount, 40)
+    let cols = cLo < cHi ? cLo..<cHi : 0..<min(grid.colCount, 16)
+    return GridWindow(rows: rows, cols: cols)
+  }
+
   var body: some View {
+    let current = activeWindow()
+    let rows = current.rows
+    let cols = current.cols
     ScrollView([.horizontal, .vertical]) {
       VStack(alignment: .leading, spacing: 0) {
-        headerRow
-        LazyVStack(alignment: .leading, spacing: 0) {
-          ForEach(0..<grid.rowCount, id: \.self) { row in
-            gridRow(row)
+        headerRow(cols: cols)
+        VStack(alignment: .leading, spacing: 0) {
+          if rows.lowerBound > 0 {
+            Color.clear.frame(width: rowHeaderWidth + grid.totalWidth, height: grid.rowOffsets[rows.lowerBound])
+          }
+          ForEach(rows, id: \.self) { row in
+            gridRow(row, cols: cols)
+          }
+          let trailingY = grid.totalHeight - grid.rowOffsets[rows.upperBound]
+          if trailingY > 0 {
+            Color.clear.frame(width: rowHeaderWidth + grid.totalWidth, height: trailingY)
+          }
+        }
+        .overlay(alignment: .topLeading) {
+          if !grid.merges.isEmpty {
+            mergesOverlay(rows: rows, cols: cols)
           }
         }
       }
       .background(Palette.card)
     }
+    .onScrollGeometryChange(for: GridWindow.self) { geometry in
+      guard GeometrySafety.isValidRect(geometry.visibleRect) else {
+        return defaultWindow(for: grid)
+      }
+      return GridWindow(
+        rows: grid.visibleRows(
+          minY: geometry.visibleRect.minY - colHeaderHeight,
+          maxY: geometry.visibleRect.maxY - colHeaderHeight,
+          overscan: 6),
+        cols: grid.visibleColumns(
+          minX: geometry.visibleRect.minX - rowHeaderWidth,
+          maxX: geometry.visibleRect.maxX - rowHeaderWidth,
+          overscan: 3))
+    } action: { _, next in
+      if window != next {
+        window = next
+      }
+    }
   }
 
-  private var headerRow: some View {
+  private func headerRow(cols: Range<Int>) -> some View {
     HStack(spacing: 0) {
       Rectangle()
         .fill(Palette.subtle)
@@ -294,7 +441,11 @@ private struct SheetGridView: View {
         .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 0.5) }
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 0.5) }
 
-      ForEach(0..<grid.colCount, id: \.self) { col in
+      if cols.lowerBound > 0 {
+        Color.clear.frame(width: grid.colOffsets[cols.lowerBound], height: colHeaderHeight)
+      }
+
+      ForEach(cols, id: \.self) { col in
         let isColSelected = selectedCell?.col == col
         Text(verbatim: Workbook.columnName(col))
           .font(Typography.mono(11.5, relativeTo: .caption2).weight(isColSelected ? .semibold : .medium))
@@ -304,10 +455,15 @@ private struct SheetGridView: View {
           .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 0.5) }
           .overlay(alignment: .bottom) { Rectangle().fill(Palette.line).frame(height: 0.5) }
       }
+
+      let trailing = grid.totalWidth - grid.colOffsets[cols.upperBound]
+      if trailing > 0 {
+        Color.clear.frame(width: trailing, height: colHeaderHeight)
+      }
     }
   }
 
-  private func gridRow(_ row: Int) -> some View {
+  private func gridRow(_ row: Int, cols: Range<Int>) -> some View {
     let height = grid.rowHeights[row]
     let isRowSelected = selectedCell?.row == row
     return HStack(alignment: .top, spacing: 0) {
@@ -319,24 +475,40 @@ private struct SheetGridView: View {
         .overlay(alignment: .trailing) { Rectangle().fill(Palette.line).frame(width: 0.5) }
         .overlay(alignment: .bottom) { Rectangle().fill(Palette.lineSubtle).frame(height: 0.5) }
 
-      ForEach(0..<grid.colCount, id: \.self) { col in
+      if cols.lowerBound > 0 {
+        Color.clear.frame(width: grid.colOffsets[cols.lowerBound], height: height)
+      }
+
+      ForEach(cols, id: \.self) { col in
         let at = CellAt(row: row, col: col)
-        if grid.coveredByMerge.contains(at) {
+        if grid.mergedCells.contains(at) {
           Color.clear.frame(width: grid.colWidths[col], height: height)
-        } else if let span = grid.mergeOrigins[at] {
-          let w = grid.mergedWidth(col: col, span: span.cols)
-          let h = grid.mergedHeight(row: row, span: span.rows)
-          Color.clear
-            .frame(width: grid.colWidths[col], height: height)
-            .overlay(alignment: .topLeading) {
-              cellBox(at: at, width: w, height: h)
-            }
-            .zIndex(1)
         } else {
           cellBox(at: at, width: grid.colWidths[col], height: height)
         }
       }
+
+      let trailing = grid.totalWidth - grid.colOffsets[cols.upperBound]
+      if trailing > 0 {
+        Color.clear.frame(width: trailing, height: height)
+      }
     }
+  }
+
+  /// Renders merged cells independently of their origin row/column so scrolling past the origin keeps them visible.
+  private func mergesOverlay(rows: Range<Int>, cols: Range<Int>) -> some View {
+    let shownMerges = grid.merges.filter { merge in
+      merge.endRow >= rows.lowerBound && merge.origin.row < rows.upperBound
+        && merge.endCol >= cols.lowerBound && merge.origin.col < cols.upperBound
+    }
+    return ZStack(alignment: .topLeading) {
+      ForEach(shownMerges) { merge in
+        cellBox(at: merge.origin, width: merge.width, height: merge.height)
+          .padding(.leading, rowHeaderWidth + merge.x)
+          .padding(.top, merge.y)
+      }
+    }
+    .frame(width: rowHeaderWidth + grid.totalWidth, height: grid.totalHeight, alignment: .topLeading)
   }
 
   private func cellBox(at: CellAt, width: CGFloat, height: CGFloat) -> some View {
@@ -372,7 +544,7 @@ private struct SheetGridView: View {
       case .trailing: .trailing
       default: .leading
       }
-    let displayText = resolved?.displayText ?? ""
+    let displayText = grid.displayText(row: at.row, col: at.col)
 
     return Button {
       selectedCell = at
@@ -478,7 +650,7 @@ struct SheetMiniPreview: View {
             ForEach(0..<cols, id: \.self) { c in
               let cell = grid.cell(row: r, col: c)
               let fill = cell?.style.fill.flatMap(Color.fromHexString)
-              Text(verbatim: cell?.displayText ?? "")
+              Text(verbatim: grid.displayText(row: r, col: c))
                 .font(.system(size: 7.5, weight: cell?.style.bold == true ? .semibold : .regular))
                 .foregroundStyle(fill != nil ? Color(hex: 0x1B1E23) : Palette.ink)
                 .lineLimit(1)

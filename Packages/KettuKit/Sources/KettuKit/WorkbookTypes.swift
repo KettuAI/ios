@@ -419,6 +419,45 @@ public struct ResolvedCell: Hashable, Sendable {
   }
 }
 
+/// Bounded resolution of one worksheet for rendering, preserving full-sheet bounds and first populated cell.
+public struct ResolvedSheet: Sendable {
+  public var cells: [ResolvedCell]
+  public var usedRange: CellRange?
+  public var firstPopulatedCell: CellAt?
+
+  public init(cells: [ResolvedCell], usedRange: CellRange?, firstPopulatedCell: CellAt?) {
+    self.cells = cells
+    self.usedRange = usedRange
+    self.firstPopulatedCell = firstPopulatedCell
+  }
+}
+
+/// Caches a derived representation of one sheet and rebuilds only when the workbook or sheet index changes.
+public final class SheetCache<Value> {
+  private var cachedWorkbook: Workbook?
+  private var cachedSheetIndex: Int?
+  private var cachedValue: Value?
+
+  public init() {}
+
+  public func value(for workbook: Workbook, sheetIndex: Int, build: (WorkbookSheet) -> Value) -> Value? {
+    guard workbook.sheets.indices.contains(sheetIndex) else {
+      cachedWorkbook = workbook
+      cachedSheetIndex = sheetIndex
+      cachedValue = nil
+      return nil
+    }
+    if let cachedValue, cachedSheetIndex == sheetIndex, let cachedWorkbook, cachedWorkbook == workbook {
+      return cachedValue
+    }
+    let next = build(workbook.sheets[sheetIndex])
+    cachedWorkbook = workbook
+    cachedSheetIndex = sheetIndex
+    cachedValue = next
+    return next
+  }
+}
+
 /// A spreadsheet workbook parsed from `workbook.json`.
 public struct Workbook: Codable, Hashable, Sendable {
   public static let defaultColumnWidth: Double = 92
@@ -564,6 +603,106 @@ public struct Workbook: Codable, Hashable, Sendable {
       .sorted { $0.row != $1.row ? $0.row < $1.row : $0.col < $1.col }
   }
 
+  /// Resolves cells inside `0..<maxRows` and `0..<maxCols`, while still scanning all cells and merges
+  /// for `usedRange` and `firstPopulatedCell`.
+  public func resolveSheet(_ sheet: WorkbookSheet, maxRows: Int, maxCols: Int) -> ResolvedSheet {
+    let rowLimit = max(0, maxRows)
+    let colLimit = max(0, maxCols)
+    var map: [CellAt: ResolvedCell] = [:]
+
+    func cellAt(_ row: Int, _ col: Int) -> ResolvedCell {
+      let key = CellAt(row: row, col: col)
+      return map[key] ?? ResolvedCell(row: row, col: col)
+    }
+
+    if rowLimit > 0, colLimit > 0 {
+      for format in sheet.formats ?? [] {
+        guard let range = Self.parseRange(format.range) else { continue }
+        let style = format.style.resolve(in: self)
+        guard !style.isEmpty else { continue }
+        let maxRow = min(range.r2, range.r1 + 10_000, rowLimit - 1)
+        let maxCol = min(range.c2, range.c1 + 256, colLimit - 1)
+        guard range.r1 <= maxRow, range.c1 <= maxCol else { continue }
+        for row in range.r1...maxRow {
+          for col in range.c1...maxCol {
+            var cell = cellAt(row, col)
+            cell.style = cell.style.merging(style)
+            map[CellAt(row: row, col: col)] = cell
+          }
+        }
+      }
+    }
+
+    var maxRow = -1
+    var maxCol = -1
+    var firstPopulated: CellAt?
+
+    func recordPopulated(_ place: CellAt) {
+      if place.row > maxRow { maxRow = place.row }
+      if place.col > maxCol { maxCol = place.col }
+      if let current = firstPopulated {
+        if place.row < current.row || (place.row == current.row && place.col < current.col) {
+          firstPopulated = place
+        }
+      } else {
+        firstPopulated = place
+      }
+    }
+
+    for (address, input) in sheet.cells {
+      guard let place = Self.parseCell(address) else { continue }
+      if place.row < rowLimit && place.col < colLimit {
+        var cell = cellAt(place.row, place.col)
+        switch input {
+        case .scalar(let value):
+          if case .string(let s) = value, s.hasPrefix("=") {
+            cell.formula = Self.normalFormula(s)
+          } else {
+            cell.value = value
+          }
+        case .object(let value, let formula, let styleRef):
+          if let formula { cell.formula = Self.normalFormula(formula) }
+          if let value { cell.value = value }
+          if let styleRef { cell.style = cell.style.merging(styleRef.resolve(in: self)) }
+        }
+        map[place] = cell
+      } else {
+        let populated: Bool
+        switch input {
+        case .scalar(let value):
+          populated = !value.isEmpty
+        case .object(let value, let formula, _):
+          populated = formula != nil || (value.map { !$0.isEmpty } ?? false)
+        }
+        if populated {
+          recordPopulated(place)
+        }
+      }
+    }
+
+    var cells: [ResolvedCell] = []
+    cells.reserveCapacity(map.count)
+    for cell in map.values {
+      let populated = !cell.value.isEmpty || cell.formula != nil
+      if populated {
+        recordPopulated(CellAt(row: cell.row, col: cell.col))
+      }
+      if populated || !cell.style.isEmpty {
+        cells.append(cell)
+      }
+    }
+
+    for merge in sheet.merges ?? [] {
+      if let range = Self.parseRange(merge) {
+        if range.r2 > maxRow { maxRow = range.r2 }
+        if range.c2 > maxCol { maxCol = range.c2 }
+      }
+    }
+
+    let usedRange = (maxRow >= 0 && maxCol >= 0) ? CellRange(r1: 0, c1: 0, r2: maxRow, c2: maxCol) : nil
+    return ResolvedSheet(cells: cells, usedRange: usedRange, firstPopulatedCell: firstPopulated)
+  }
+
   /// Computes the bounding range covering populated cells (and optional merges), or nil when empty.
   public static func usedRange(of cells: [ResolvedCell], merges: [String]? = nil) -> CellRange? {
     let filled = cells.filter { !$0.value.isEmpty || $0.formula != nil }
@@ -604,6 +743,40 @@ public struct Workbook: Codable, Hashable, Sendable {
     }
   }
 
+  private struct NumberFormatterKey: Hashable {
+    let usesGrouping: Bool
+    let minimumFractionDigits: Int
+    let maximumFractionDigits: Int
+  }
+
+  private final class NumberFormatterCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var formatters: [NumberFormatterKey: NumberFormatter] = [:]
+
+    func string(for absValue: Double, key: NumberFormatterKey) -> String {
+      lock.lock()
+      defer { lock.unlock() }
+      let formatter: NumberFormatter
+      if let cached = formatters[key] {
+        formatter = cached
+      } else {
+        let created = NumberFormatter()
+        created.locale = Locale(identifier: "en_US_POSIX")
+        created.numberStyle = .decimal
+        created.usesGroupingSeparator = key.usesGrouping
+        created.groupingSeparator = ","
+        created.decimalSeparator = "."
+        created.minimumFractionDigits = key.minimumFractionDigits
+        created.maximumFractionDigits = key.maximumFractionDigits
+        formatters[key] = created
+        formatter = created
+      }
+      return formatter.string(from: NSNumber(value: absValue)) ?? String(absValue)
+    }
+  }
+
+  private static let numberFormatterCache = NumberFormatterCache()
+
   private static func formatNumber(_ value: Double, format: String) -> String {
     // Use the positive section of multi-section Excel formats (e.g. `$#,##0;($#,##0);"-"`).
     let section = format.split(separator: ";", maxSplits: 1).first.map(String.init) ?? format
@@ -615,8 +788,13 @@ public struct Workbook: Codable, Hashable, Sendable {
     let currencyPrefix: String
     if section.hasPrefix("$") || section.hasPrefix("¥") || section.hasPrefix("€") || section.hasPrefix("£") {
       currencyPrefix = String(section.prefix(1))
-    } else if let quoted = section.firstMatch(of: /^"([^"]+)"/) {
-      currencyPrefix = String(quoted.1)
+    } else if section.hasPrefix("\"") {
+      let rest = section.dropFirst()
+      if let end = rest.firstIndex(of: "\""), end > rest.startIndex {
+        currencyPrefix = String(rest[..<end])
+      } else {
+        currencyPrefix = ""
+      }
     } else {
       currencyPrefix = ""
     }
@@ -636,28 +814,28 @@ public struct Workbook: Codable, Hashable, Sendable {
       fractionDigits = count
     }
 
-    let formatter = NumberFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.numberStyle = .decimal
-    formatter.usesGroupingSeparator = usesGrouping
-    formatter.groupingSeparator = ","
-    formatter.decimalSeparator = "."
+    let minDigits: Int
+    let maxDigits: Int
     if let fractionDigits {
-      formatter.minimumFractionDigits = fractionDigits
-      formatter.maximumFractionDigits = fractionDigits
+      minDigits = fractionDigits
+      maxDigits = fractionDigits
     } else if isPercent {
-      formatter.minimumFractionDigits = 0
-      formatter.maximumFractionDigits = 2
+      minDigits = 0
+      maxDigits = 2
     } else if scaled.rounded() == scaled && abs(scaled) < 1e15 {
-      formatter.minimumFractionDigits = 0
-      formatter.maximumFractionDigits = 0
+      minDigits = 0
+      maxDigits = 0
     } else {
-      formatter.minimumFractionDigits = 0
-      formatter.maximumFractionDigits = 4
+      minDigits = 0
+      maxDigits = 4
     }
 
     let negative = scaled < 0
-    let absFormatted = formatter.string(from: NSNumber(value: abs(scaled))) ?? String(abs(scaled))
+    let key = NumberFormatterKey(
+      usesGrouping: usesGrouping,
+      minimumFractionDigits: minDigits,
+      maximumFractionDigits: maxDigits)
+    let absFormatted = numberFormatterCache.string(for: abs(scaled), key: key)
     let sign = negative ? "-" : ""
     let suffix = isPercent ? "%" : ""
     return "\(sign)\(currencyPrefix)\(absFormatted)\(suffix)"
