@@ -13,9 +13,15 @@ struct CommitSheet: View {
   let andPush: Bool
   @State private var subject = ""
   @State private var details = ""
+  private struct PushFailure {
+    let publish: Bool
+    let message: String
+  }
+
   /// The message as last drafted, so the note goes once it is changed.
   @State private var drafted: (subject: String, details: String)?
   @State private var drafting = false
+  @State private var pushFailure: PushFailure?
   @FocusState private var focused: Bool
   @Environment(\.putAway) private var putAway
 
@@ -91,6 +97,15 @@ struct CommitSheet: View {
     }
     .drawerHeight(.fit, fill: Palette.card)
     .task { await draft() }
+    .alert(
+      pushFailure?.publish == true
+        ? String(localized: "Committed, but couldn't publish") : String(localized: "Committed, but couldn't push"),
+      isPresented: Binding(get: { pushFailure != nil }, set: { if !$0 { pushFailure = nil } })
+    ) {
+      Button("OK", role: .cancel) { putAway() }
+    } message: {
+      Text(pushFailure?.message ?? "")
+    }
   }
 
   /// The message in one field: the summary line over the description, and Draft again at its corner.
@@ -165,7 +180,18 @@ struct CommitSheet: View {
     Task {
       guard await model.commit(message: message, paths: paths) else { return }
       if push {
-        if publish { _ = await model.publish() } else { _ = await model.pushNow() }
+        let pushed = publish ? await model.publish() : await model.pushNow()
+        guard pushed else {
+          // Consume `actionError` so only this alert says the commit succeeded before the push failed.
+          let fallback =
+            publish
+            ? String(localized: "The commit is saved on this computer. Try publishing again from Changes.")
+            : String(localized: "The commit is saved on this computer. Try pushing again from Changes.")
+          let reason = model.actionError
+          model.actionError = nil
+          pushFailure = PushFailure(publish: publish, message: reason ?? fallback)
+          return
+        }
       }
       putAway()
     }
