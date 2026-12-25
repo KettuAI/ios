@@ -25360,6 +25360,56 @@
         }
       }
     },
+    "Curled Fox": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卷尾狐"
+          }
+        }
+      }
+    },
+    "Curled Ink": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卷尾墨狐"
+          }
+        }
+      }
+    },
+    "Curled Night": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卷尾夜橙"
+          }
+        }
+      }
+    },
+    "Curled Snow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卷尾白狐"
+          }
+        }
+      }
+    },
+    "Curled Warm": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "卷尾暖橙"
+          }
+        }
+      }
+    },
     "Current": {
       "localizations": {
         "zh-Hans": {
@@ -38286,12 +38336,12 @@
         }
       }
     },
-    "Kettu follows the Home Screen's dark and tinted icon styles. The plain and origami ones stay as they are.": {
+    "Kettu follows the Home Screen's dark and tinted icon styles. The other icons stay as they are.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kettu 图标会跟随主屏幕的深色和着色样式，其余纯色和折纸图标保持不变。"
+            "value": "Kettu 图标会跟随主屏幕的深色和着色样式，其他图标保持不变。"
           }
         }
       }
