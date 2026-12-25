@@ -67,6 +67,11 @@ public struct BotTaskSections: Equatable, Sendable {
       if ended && req.endTimestampMs >= weekStartMs {
         sections.weekCount += 1
       }
+      // What got done today stays in Today once put away, as on the desktop.
+      if req.status == .delivered && !req.awaitsDeliveryAction && req.endTimestampMs >= startOfTodayMs {
+        sections.todayDone.append(req)
+        continue
+      }
       guard req.archivedAt == nil else { continue }
 
       if req.status == .delivered && req.awaitsDeliveryAction {
@@ -77,9 +82,9 @@ public struct BotTaskSections: Equatable, Sendable {
       switch req.status {
       case .waitingUser:
         sections.needsYou.append(req)
-      case .running:
+      case .running, .received:
         sections.running.append(req)
-      case .queued, .received:
+      case .queued:
         sections.queued.append(req)
       case .waitingHost:
         sections.waitingHost.append(req)
@@ -89,11 +94,7 @@ public struct BotTaskSections: Equatable, Sendable {
         if req.endTimestampMs >= startOfTodayMs {
           sections.notDone.append(req)
         }
-      case .delivered:
-        if req.endTimestampMs >= startOfTodayMs {
-          sections.todayDone.append(req)
-        }
-      case .cancelled, .other:
+      case .delivered, .cancelled, .other:
         break
       }
     }
