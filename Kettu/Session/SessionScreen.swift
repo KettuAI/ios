@@ -1772,7 +1772,13 @@ struct SessionScreen: View {
     if let muted = NotificationsModel.shared.states[model.host.id]?.choices.muted.contains(summary.id) {
       items.append(
         .row(muted ? String(localized: "Unmute") : String(localized: "Mute"), icon: muted ? .bell : .bellOff) {
-          Task { try? await NotificationsModel.shared.setMuted(!muted, session: summary.id, on: model.host) }
+          Task {
+            do {
+              try await NotificationsModel.shared.setMuted(!muted, session: summary.id, on: model.host)
+            } catch {
+              model.fail(error)
+            }
+          }
         })
     }
     return items
