@@ -451,6 +451,12 @@ public actor RemoteChannel: HostChannel {
   /// The relay connection kept beside a session on a path without one, once the host took it.
   private var standby: AsideConnection?
   private var joining = false
+  /// Monotonic identifier for the active `joinStandby` attempt so cancelling it does not clear a replacement join.
+  private var standbyJoinId = 0
+  /// The in-flight dial + handshake task for `joinStandby`, cancelled when relay access or account changes.
+  private var standbyJoinTask: Task<Opened, any Error>?
+  /// Monotonic epoch bumped whenever relay access, account, route preference, or host relay metadata changes.
+  private var standbyJoinEpoch = 0
   private var joinTimer: Task<Void, Never>?
   /// Follows the relay regions, so the host hears of this device's fastest once they change.
   private var regionWatch: Task<Void, Never>?
@@ -680,6 +686,7 @@ public actor RemoteChannel: HostChannel {
   public func relayChanged() {
     guard !stopped, !ended else { return }
     guard relay?.allowed() == false else { return networkChanged() }
+    cancelStandbyJoin()
     if onKettuRelay(aside?.reach) {
       aside?.close()
       aside = nil
@@ -701,6 +708,7 @@ public actor RemoteChannel: HostChannel {
   public func setRelayRoutePreference(_ preference: RelayRoutePreference) async {
     guard host.relayRoutePreference != preference else { return }
     host.relayRoutePreference = preference
+    cancelStandbyJoin()
     // Explicit user route changes take effect immediately rather than waiting for anti-flap failback.
     lastMoveAt = .now - timing.failbackCooldown
     clearFailbackTimer()
@@ -826,7 +834,13 @@ public actor RemoteChannel: HostChannel {
     guard !stopped, !ended else { return }
     let signedIn = account()
     let mustDropOfficial = signedIn == nil || signedIn != sentAccount
+    let belongsElsewhere = host.belongsElsewhere(signedIn: signedIn)
     var closedOfficialStandby = false
+    var cancelledStandbyJoin = false
+    if mustDropOfficial || belongsElsewhere {
+      if joining { cancelledStandbyJoin = true }
+      cancelStandbyJoin()
+    }
     if mustDropOfficial {
       if onKettuRelay(aside?.reach) {
         aside?.close()
@@ -841,9 +855,9 @@ public actor RemoteChannel: HostChannel {
     if session != nil {
       // End the connection if the host belongs to another account or is using the official Kettu
       // relay under a signed-out or switched account; direct and own-relay sessions stay up.
-      if host.belongsElsewhere(signedIn: signedIn) || (mustDropOfficial && onKettuRelay(session?.reach)) {
+      if belongsElsewhere || (mustDropOfficial && onKettuRelay(session?.reach)) {
         session?.transport.close()
-      } else if closedOfficialStandby, standby == nil, session?.reach.isRelay == false {
+      } else if closedOfficialStandby || cancelledStandbyJoin, standby == nil, session?.reach.isRelay == false {
         Task { await joinStandby() }
       }
       return
@@ -1961,7 +1975,15 @@ public actor RemoteChannel: HostChannel {
     } else if standby == nil, let route = await relayRoute() {
       candidates.append(Candidate(open: route))
     }
-    let kept = standby?.isStanding == true ? standby : nil
+    let rawKept = standby?.isStanding == true ? standby : nil
+    let kept: AsideConnection?
+    if let rawKept, !(await standbyReachAllowed(rawKept.reach)) {
+      if standby === rawKept { standby = nil }
+      rawKept.close()
+      kept = nil
+    } else {
+      kept = rawKept
+    }
     guard !candidates.isEmpty || kept != nil, let key = try? deviceKey() else { return false }
     compareSchedule.started(at: .now)
     comparing = true
@@ -1996,7 +2018,17 @@ public actor RemoteChannel: HostChannel {
     }
     let effectiveFailing = failing || (isEarlyCompare && isPingPending)
     let currentPath = makePathRef(current)
-    let keptPath = kept.map { makePathRef($0.reach) }
+    let validKept: AsideConnection?
+    if let kept, kept === standby, kept.isStanding, await standbyReachAllowed(kept.reach) {
+      validKept = kept
+    } else {
+      if let kept, kept === standby {
+        standby = nil
+        kept.close()
+      }
+      validKept = nil
+    }
+    let keptPath = validKept.map { makePathRef($0.reach) }
     var paths = [currentPath]
     if let keptPath { paths.append(keptPath) }
     paths += opened.map { makePathRef($0.reach) }
@@ -2087,8 +2119,8 @@ public actor RemoteChannel: HostChannel {
       return moved
     }
     // The standby is the faster path: it takes the session over, and the host drops the other.
-    if let kept, let target, target.key == keptPath?.key {
-      let took = await takeOver(kept, from: from)
+    if let validKept, let target, target.key == keptPath?.key {
+      let took = await takeOver(validKept, from: from)
       if took && !failing && effectiveFailing {
         times.failed(currentPath.key)
         if case .relay(let origin, _, _, _) = current {
@@ -2186,6 +2218,14 @@ public actor RemoteChannel: HostChannel {
   /// The standby takes the session over while the session's connection still works, as when it is
   /// the faster path; the host drops the other connection.
   private func takeOver(_ kept: AsideConnection, from connection: Int) async -> Bool {
+    guard !stopped, self.connection == connection, session != nil, !holdsRequests, kept === standby else {
+      return false
+    }
+    guard await standbyReachAllowed(kept.reach) else {
+      if standby === kept { standby = nil }
+      kept.close()
+      return false
+    }
     guard !stopped, self.connection == connection, let current = session, !holdsRequests, kept === standby else {
       return false
     }
@@ -2193,6 +2233,12 @@ public actor RemoteChannel: HostChannel {
     moving = true
     guard let move = await promote(kept), !stopped, self.connection == connection, session != nil else {
       Logger.remote.info("The standby could not take the session over")
+      endMoving()
+      return false
+    }
+    guard await standbyReachAllowed(move.session.reach) else {
+      Logger.remote.info("Dropping promoted standby that is no longer allowed")
+      move.session.transport.close()
       endMoving()
       return false
     }
@@ -2272,15 +2318,80 @@ public actor RemoteChannel: HostChannel {
   /// The connection kept aside that takes the session over when its path fails: the one a move
   /// left, which the host may still have as the session's own, or the standby.
   private func takeAside() -> AsideConnection? {
+    let signedIn = account()
+    let officialBlocked =
+      relay?.allowed() != true || host.belongsElsewhere(signedIn: signedIn)
+      || (sentAccount != nil && signedIn != sentAccount)
     if let aside, aside.isOpen {
       self.aside = nil
-      return aside
+      if officialBlocked && onKettuRelay(aside.reach) {
+        aside.close()
+      } else {
+        return aside
+      }
     }
     if let standby, standby.isStanding {
       self.standby = nil
-      return standby
+      if officialBlocked && onKettuRelay(standby.reach) {
+        standby.close()
+      } else {
+        return standby
+      }
     }
     return nil
+  }
+
+  private func cancelStandbyJoin() {
+    standbyJoinEpoch += 1
+    standbyJoinTask?.cancel()
+    standbyJoinTask = nil
+    joining = false
+  }
+
+  /// Whether `reach` is currently permitted as a standby relay under the host's relay
+  /// configuration, the official-relay setting, and the signed-in account.
+  private func standbyReachAllowed(_ reach: HostReach) async -> Bool {
+    guard case .relay(let origin, _, _, _) = reach,
+      let access = relay,
+      let hostRelay = host.relay,
+      let session, !session.reach.isRelay
+    else { return false }
+    let main = access.main
+    let normalized = Relay.origin(of: origin) ?? origin
+    let knownOfficial = await access.regions?.officialOrigins() ?? []
+    if onKettuRelay(reach) {
+      guard access.allowed() else { return false }
+      let signedIn = account()
+      if host.belongsElsewhere(signedIn: signedIn) { return false }
+      if let sentAccount, signedIn != sentAccount { return false }
+      let activeGroups = hostRelay.groups
+      let cloudAllowedByGroups = activeGroups == nil || !(activeGroups?.isEmpty ?? true)
+      let hasOfficial =
+        cloudAllowedByGroups
+        && (!hostRelay.isOwn(main: main, officialOrigins: knownOfficial)
+          || (activeGroups != nil && !(activeGroups?.isEmpty ?? true)))
+      guard hasOfficial else { return false }
+      let namedOfficial = Relay.relays(for: hostRelay, main: main, last: host.lastRelay)
+        .contains { (Relay.origin(of: $0) ?? $0) == normalized }
+      return namedOfficial || knownOfficial.contains(normalized)
+    }
+    let owns: [OwnRelayEndpoint]
+    if let regions = access.regions {
+      owns = await regions.effectiveOwnEndpoints(for: host.id, hostRelay: hostRelay)
+    } else {
+      owns = hostRelay.ownEndpoints(main: main, officialOrigins: knownOfficial)
+    }
+    return owns.contains { (Relay.origin(of: $0.url) ?? $0.url) == normalized }
+  }
+
+  private func canFinishStandbyJoin(
+    _ reach: HostReach, from connection: Int, epoch: Int, joinId: Int, fromAccount: String?
+  ) async -> Bool {
+    guard !stopped, !ended, self.connection == connection, standbyJoinEpoch == epoch, standbyJoinId == joinId,
+      session != nil, standby == nil, aside == nil
+    else { return false }
+    if onKettuRelay(reach), account() != fromAccount { return false }
+    return await standbyReachAllowed(reach)
   }
 
   /// Opens a relay connection that the host keeps as the session's standby, for a session on a
@@ -2289,22 +2400,49 @@ public actor RemoteChannel: HostChannel {
     guard !stopped, !ended, foreground, !joining, standby == nil, aside == nil, !holdsRequests, let session,
       !session.reach.isRelay, session.features.contains(standbyFeature), let token = resumeToken
     else { return }
-    joining = true
-    defer { joining = false }
-    guard let route = await relayRoute() else { return }
     let from = connection
+    let fromEpoch = standbyJoinEpoch
+    let fromAccount = account()
+    guard !host.belongsElsewhere(signedIn: fromAccount) else { return }
+    standbyJoinId += 1
+    let myId = standbyJoinId
+    joining = true
+    defer {
+      if standbyJoinId == myId {
+        joining = false
+        standbyJoinTask = nil
+      }
+    }
+    guard let route = await relayRoute() else { return }
+    guard !stopped, !ended, connection == from, standbyJoinEpoch == fromEpoch, standbyJoinId == myId,
+      self.session != nil, standby == nil, aside == nil
+    else { return }
     let (hostKey, deviceKey, limit) = (host.publicKey, deviceKey, timing.attempt)
-    let work = Task { () async throws -> Opened in
+    let work = Task { [weak self] () async throws -> Opened in
       let (transport, reach) = try await route()
+      guard !Task.isCancelled, let self else {
+        transport.close()
+        throw CancellationError()
+      }
+      guard
+        await self.canFinishStandbyJoin(
+          reach, from: from, epoch: fromEpoch, joinId: myId, fromAccount: fromAccount)
+      else {
+        transport.close()
+        throw CancellationError()
+      }
       return try await Self.shake(transport, reach, hostKey: hostKey, key: try deviceKey(), psk: nil)
     }
+    standbyJoinTask = work
     let deadline = Task {
       guard (try? await Task.sleep(for: limit)) != nil else { return }
       work.cancel()
     }
     defer { deadline.cancel() }
     guard let opened = try? await work.value else { return }
-    guard !stopped, connection == from, self.session != nil, standby == nil, aside == nil,
+    guard
+      await canFinishStandbyJoin(
+        opened.reach, from: from, epoch: fromEpoch, joinId: myId, fromAccount: fromAccount),
       let transport = opened.transport as? HandoffTransport
     else { return opened.transport.close() }
     var channel = NoiseChannel(ciphers: opened.ciphers)
@@ -2347,7 +2485,7 @@ public actor RemoteChannel: HostChannel {
     }
   }
 
-  private func asideEvent(_ kept: AsideConnection, _ event: AsideConnection.Event) {
+  private func asideEvent(_ kept: AsideConnection, _ event: AsideConnection.Event) async {
     switch event {
     case .rtt(let rtt):
       times.sample(kept.reach.pathKey, rtt)
@@ -2355,6 +2493,10 @@ public actor RemoteChannel: HostChannel {
       // The connection a move left is the standby now.
       guard kept === aside, kept.isOpen else { return }
       aside = nil
+      guard await standbyReachAllowed(kept.reach), !stopped, !ended, kept.isOpen, session != nil else {
+        kept.close()
+        return
+      }
       let before = standby
       standby = kept
       if let before, before !== kept { before.close() }
@@ -2367,6 +2509,7 @@ public actor RemoteChannel: HostChannel {
   }
 
   private func closeAsides() {
+    cancelStandbyJoin()
     aside?.close()
     standby?.close()
     aside = nil
@@ -2573,8 +2716,13 @@ public actor RemoteChannel: HostChannel {
             }
             if changedHost {
               host.relay = updated
+              standbyJoinEpoch += 1
               keep()
               continuation.yield(.host(host))
+              if let standby, !(await standbyReachAllowed(standby.reach)) {
+                self.standby = nil
+                standby.close()
+              }
             }
           }
           if let regions = relay?.regions {
