@@ -80,6 +80,13 @@ struct UsageView: View {
       await model.openLimits(hosts)
     }
     .task { await tick() }
+    .task(id: ExpiredRead(foreground: app.foreground, cards: expired(quota))) {
+      guard app.foreground else { return }
+      let (cards, board) = (expired(quota), quota.cards)
+      // Its own task: the answer changes the id, which would cancel the read that brought it.
+      Task { await model.readExpired(cards, of: board) }
+    }
+    .onDisappear { model.leftPage() }
     #if DEBUG
       .frame(maxWidth: UsageGallery.width ?? .infinity)
       .task { await stage() }
@@ -180,6 +187,7 @@ struct UsageView: View {
     opened = nil
     part = next
     position.scrollTo(edge: .top)
+    if next == .quota { Task { await model.readAgain() } }
   }
 
   /// An account's card opens its statistics.
@@ -202,6 +210,21 @@ struct UsageView: View {
       a.reached == b.reached ? a.percent < b.percent : !a.reached
     }
     if let first { opened = "\(card.id)/\(first.id)" }
+  }
+
+  private struct ExpiredRead: Hashable {
+    var foreground: Bool
+    var cards: [ExpiredPlanReads.Card]
+  }
+
+  private func expired(_ quota: QuotaBoard) -> [ExpiredPlanReads.Card] {
+    quota.cards.compactMap { card in
+      ExpiredPlanReads.Card(
+        key: card.id, limits: card.card.limits,
+        reachable: card.card.places.contains { place in
+          app.host(place.hostId).map { $0.state.isConnected && $0.known.contains(.agents) } == true
+        }, now: quota.now)
+    }
   }
 
   /// The times left move on while the page shows.

@@ -48,6 +48,8 @@ struct BotChatView: View {
   @Environment(\.splitCanDockColumns) private var splitCanDockColumns
   @Environment(\.tabletWorkbench) private var tabletWorkbench
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @AppStorage(TextSizeChoice.replyKey) private var replyTextSize = TextSizeChoice.followsInterface
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
 
   @State private var currentChatId: String
@@ -368,6 +370,12 @@ struct BotChatView: View {
       if firstDraftTarget == gone.chat, bot?.chat(id: gone.chat.chatId) == nil { firstDraftTarget = nil }
       switchToChat(gone.next)
     }
+    .onChange(of: app.botChatAsked) { _, asked in
+      guard let asked, asked.chat.hostId == host.id, asked.chat.botId == botId,
+        asked.chat.chatId != currentChatId, asked.chat.chatId != chatResolution?.effectiveChatId
+      else { return }
+      switchToChat(asked.chat.chatId)
+    }
     .onChange(of: chatId) { _, next in
       if currentChatId != next {
         switchToChat(next)
@@ -679,10 +687,11 @@ struct BotChatView: View {
     return ScrollView {
       VStack(alignment: .leading, spacing: 0) {
         if isDefaultChat {
+          let _ = dynamicTypeSize
           Text(
             "Hi, I’m \(bot.name). I split work into jobs, hand each to a session, and report back here. What should I take care of first?"
           )
-          .font(Font(ReplyType.font()))
+          .font(Font(ReplyType.font(sizeChoice: replyTextSize)))
           .foregroundStyle(Palette.prose)
           .lineSpacing(5)
           .padding(.horizontal, 20)

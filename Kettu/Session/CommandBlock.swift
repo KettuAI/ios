@@ -197,6 +197,8 @@ private struct CommandBlockView: View {
   let incomplete: Bool
   let runs: ReplyRuns
   @State private var copied = false
+  @AppStorage(TextSizeChoice.codeKey) private var codeTextSize = TextSizeChoice.followsInterface
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
   var body: some View {
     let block = BlockCommand(code, language: language)
@@ -204,6 +206,7 @@ private struct CommandBlockView: View {
     let lines = BlockCommand.lines(code, language: language)
     let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
     let run = runs.runs[command]
+    let _ = dynamicTypeSize
     VStack(alignment: .leading, spacing: 0) {
       HStack(alignment: .top, spacing: 10) {
         VStack(alignment: .leading, spacing: 3) {
@@ -216,7 +219,7 @@ private struct CommandBlockView: View {
             }
           }
         }
-        .font(Typography.mono(13.5, relativeTo: .footnote))
+        .font(Typography.codeMono(13.5, relativeTo: .footnote, traits: TextSizeChoice.effectiveTraits(codeTextSize)))
         .foregroundStyle(Palette.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.top, 7)

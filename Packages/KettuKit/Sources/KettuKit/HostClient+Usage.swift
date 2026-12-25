@@ -42,8 +42,12 @@ extension HostClient {
   }
 
   /// Asks the agent for the current use of its plan limits; they arrive in its status.
-  public func refreshLimits(_ agentId: String) async throws {
-    try await send("agents.refreshLimits", ["agentId": .string(agentId)])
+  /// The host answers from its last read for a minute, and longer after failures, unless `force`,
+  /// which is for a read the user asked for.
+  public func refreshLimits(_ agentId: String, force: Bool = false) async throws {
+    var params: JSONObject = ["agentId": .string(agentId)]
+    if force { params["force"] = .bool(true) }
+    try await send("agents.refreshLimits", .object(params))
   }
 
   /// The plan windows and balances the host's plugins and API providers report beside its agents;

@@ -30,7 +30,8 @@ struct NeedHead: View {
       TimelineView(.periodic(from: .now, by: 30)) { context in
         Text(
           verbatim: item.host.state.isConnected
-            ? RelativeTime.short(item.askedAt, now: context.date) : RelativeTime.clock(item.askedAt)
+            ? RelativeTime.short(item.host.clock.local(item.askedAt), now: context.date)
+            : RelativeTime.clock(item.askedAt)
         )
         .font(Typography.facts).foregroundStyle(Palette.ink3).monospacedDigit()
       }
@@ -290,7 +291,7 @@ struct TaskNeedBody: View {
         .buttonStyle(AnswerCapsule(tone: .allow))
       }
       AnswerLine(title: Text("Read it first"), icon: .doc) {
-        app.openDocument(of: TaskRef(hostId: host.id, taskId: task.id), roundId: roundId)
+        app.openDocument(of: TaskRef(hostId: host.id, taskId: task.id), roundId: roundId, toReview: true)
       }
       .padding(.top, 2)
       AnswerLine(title: Text("Open task"), icon: .external, action: open)

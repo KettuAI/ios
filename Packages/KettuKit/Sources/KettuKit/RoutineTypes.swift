@@ -361,6 +361,23 @@ public struct Routine: Codable, Hashable, Sendable, Identifiable {
     agents.menuAgents.first?.id ?? agents.listedAgents.first?.id ?? "claude-code"
   }
 
+  /// Keeps the chosen computer while it is still listed (even offline); otherwise picks the first
+  /// connected one.
+  public static func selectedHostId(
+    chosenId: String?,
+    hosts: [(id: String, isConnected: Bool)]
+  ) -> String? {
+    if let chosenId, hosts.contains(where: { $0.id == chosenId }) {
+      return chosenId
+    }
+    return hosts.first(where: \.isConnected)?.id
+  }
+
+  /// Whether syncing a host should fill in default project and agent values for `hostId`.
+  public static func shouldResetPlace(hostId: String, isConnected: Bool, placedHostId: String?) -> Bool {
+    isConnected && placedHostId != hostId
+  }
+
   public var schedule: Schedule { trigger.schedule }
 
   /// What it is doing, by the priority its row and page show: its run first.
