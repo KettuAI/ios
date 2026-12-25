@@ -166,6 +166,9 @@ public actor RemoteChannel: HostChannel {
     /// Anti-flap cooldown before failing back to a recovered higher-priority relay tier in
     /// priority routing mode (default 60 seconds).
     public var failbackCooldown: Duration = .seconds(60)
+    /// How long a failed path is passed over, and one that failed twice. Tests shorten them.
+    var dropCooldown = PathTimes.recentDropCooldown
+    var repeatCooldown = PathTimes.repeatedFailureCooldown
 
     public init() {}
   }
@@ -444,6 +447,8 @@ public actor RemoteChannel: HostChannel {
   private var lastMoveAt: ContinuousClock.Instant = .now
   /// Scheduled timer to probe higher-priority relay tiers once `timing.failbackCooldown` elapses.
   private var failbackTimer: Task<Void, Never>?
+  /// Looks for a preferred tier since the last move that left the session below it.
+  private var failbackLooks = 0
   /// When the last ping on the connection went, until its answer, which times the path.
   private var pingSentAt: ContinuousClock.Instant?
   /// The relay connection a move left, until the host makes it the standby or it ends.
@@ -512,6 +517,8 @@ public actor RemoteChannel: HostChannel {
     self.relay = relay
     self.peers = peers
     self.timing = timing
+    times.dropCooldown = timing.dropCooldown
+    times.repeatCooldown = timing.repeatCooldown
     self.cellularOnly = cellularOnly
     self.compareSchedule = CompareSchedule(slowGap: timing.slowCompareGap)
     self.connect = connect
@@ -601,6 +608,7 @@ public actor RemoteChannel: HostChannel {
     self.foreground = foreground
     guard foreground else {
       closeP2pConnections()
+      clearFailbackTimer()
       return sendPace()
     }
     cameForwardAt = .now
@@ -615,6 +623,7 @@ public actor RemoteChannel: HostChannel {
       sendPace()
       compareSoon(.zero)
       Task { await joinStandby() }
+      Task { await scheduleFailbackCheck() }
     }
     if quiet { showQuietDrop() }
     wake()
@@ -651,6 +660,9 @@ public actor RemoteChannel: HostChannel {
 
   /// Whether a connection beside the session's is its standby now.
   var hasStandby: Bool { standby?.isStanding == true }
+
+  /// Whether a later look at a preferred relay is scheduled.
+  var hasFailbackTimer: Bool { failbackTimer != nil }
 
   /// Pairs with the host of the code the channel was made from, and returns the host as it is kept
   /// once the host welcomes this device; the channel then goes on as that host's. `confirming`
@@ -1731,39 +1743,47 @@ public actor RemoteChannel: HostChannel {
   private func clearFailbackTimer() {
     failbackTimer?.cancel()
     failbackTimer = nil
+    failbackLooks = 0
   }
 
-  /// Schedules a background failback probe when running on a lower-priority relay tier in
-  /// `.priority` mode, enforcing the anti-flap cooldown (`timing.failbackCooldown`, default 60s)
-  /// since the last route transition.
+  /// While in front on a lower relay tier in `.priority` mode, compares the paths once the
+  /// anti-flap cooldown (`timing.failbackCooldown`, default 60s) has passed since the last route
+  /// transition, and keeps looking until the session is back on the first tier.
   private func scheduleFailbackCheck() async {
     guard !stopped, !ended, foreground, let session, case .relay(let origin, _, _, _) = session.reach else {
       clearFailbackTimer()
       return
     }
     let (policy, currentTier) = await effectivePolicyAndTier(for: origin)
+    // Other calls ran meanwhile: after a stop, a move or leaving the front, theirs stands.
+    guard !stopped, !ended, foreground, case .relay(origin, _, _, _)? = self.session?.reach else { return }
     guard policy.mode == .priority, let currentTier, currentTier > 0 else {
       clearFailbackTimer()
       return
     }
-    let elapsed = ContinuousClock.now - lastMoveAt
-    if elapsed >= timing.failbackCooldown {
-      clearFailbackTimer()
-      compareSoon(.zero)
-      return
-    }
+    let now = ContinuousClock.now
+    var wait = timing.failbackCooldown - (now - lastMoveAt)
+    let due = wait <= .zero
+    if due { compareSoon(.zero) }
     guard failbackTimer == nil else { return }
-    let wait = timing.failbackCooldown - elapsed
-    failbackTimer = Task { [weak self] in
+    if due {
+      // A preferred relay may still be down: look again, ever less often, and as soon as a
+      // relay's cooldown ends, since a comparison passes over it until then.
+      wait = timing.failbackCooldown * min(1 << failbackLooks, 5)
+      failbackLooks = min(failbackLooks + 1, 3)
+      if let end = times.nextRelayCooldownEnd(after: now) { wait = min(wait, end - now) }
+    }
+    failbackTimer = Task { [weak self, wait] in
       guard (try? await Task.sleep(for: wait)) != nil else { return }
       await self?.fireFailbackCheck()
     }
   }
 
-  private func fireFailbackCheck() {
+  private func fireFailbackCheck() async {
+    // Cancelled after the sleep ended: another timer may have taken its place.
+    guard !Task.isCancelled else { return }
     failbackTimer = nil
-    guard !stopped, !ended, foreground, session?.reach.isRelay == true else { return }
-    compareSoon(.zero)
+    await scheduleFailbackCheck()
   }
 
   /// Builds the official `HostReach` for `origin`, using `nil` / empty names for the main relay
@@ -1890,7 +1910,6 @@ public actor RemoteChannel: HostChannel {
     let at = ContinuousClock.now + delay
     if compareTimer != nil, let compareAt, compareAt <= at { return }
     compareTimer?.cancel()
-    clearFailbackTimer()
     compareAt = at
     compareTimer = Task { [weak self] in
       guard (try? await Task.sleep(until: at)) != nil else { return }
@@ -2677,6 +2696,7 @@ public actor RemoteChannel: HostChannel {
     }
     if session?.reach.isRelay == true {
       compareSoon(.zero)
+      await scheduleFailbackCheck()
     } else if standby == nil, session?.reach.isRelay == false {
       Task { await joinStandby() }
     }
