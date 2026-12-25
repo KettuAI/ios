@@ -50,7 +50,7 @@ enum WorkflowFiles {
   }
 
   /// The largest workflow file the host reads.
-  static let maxBytes = PickedFileLimits.workflowBytes
+  nonisolated static let maxBytes = PickedFileLimits.workflowBytes
 
   /// "~/code/app/workflows/release.yaml" for a file in the home folder.
   static func shortPath(_ path: String) -> String { NewSessionView.shortPath(path) }
@@ -81,12 +81,12 @@ extension View {
 }
 
 extension WorkflowFiles {
-  struct FileError: LocalizedError {
+  nonisolated struct FileError: LocalizedError {
     let errorDescription: String?
   }
 
   /// A picked file's text, within the size the host takes.
-  static func read(_ url: URL) throws -> String {
+  nonisolated static func read(_ url: URL) throws -> String {
     let scoped = url.startAccessingSecurityScopedResource()
     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
     guard ["yaml", "yml"].contains(url.pathExtension.lowercased()) else {
