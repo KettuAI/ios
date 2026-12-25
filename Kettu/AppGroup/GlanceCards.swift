@@ -135,6 +135,7 @@ extension AppModel {
         }
       let unread = ended.filter { $0.attention == .unread || $0.attention == .error }
       let files = (running + unread).reduce(0) { $0 + ($1.lastTurn?.changedFiles ?? 0) }
+      let updated = sessions.map(\.updatedAt).max() ?? project.lastOpenedAt
       return ProjectCard(
         hostId: host.id, path: project.path, name: host.projectName(project.path),
         isRepo: project.isRepository ? true : nil, needs: asks.count,
@@ -144,7 +145,7 @@ extension AppModel {
           + ended.prefix(ProjectCard.mostRows).compactMap { SessionsSnapshot.Row(ended: $0, on: host) },
         files: files > 0 ? files : nil,
         pullRequest: sessions.sorted { $0.updatedAt > $1.updatedAt }.lazy.compactMap(\.openPullRequest).first,
-        updatedAt: host.clock.local(sessions.map(\.updatedAt).max() ?? project.lastOpenedAt),
+        updatedAt: updated > 0 ? host.clock.local(updated) : 0,
         hostName: host.displayName,
         platform: host.info.system)
     }

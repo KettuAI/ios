@@ -524,7 +524,7 @@ private struct QuotaCardView: View {
     QuotaLine(
       title: Text(failure.text).foregroundStyle(Palette.usageBad),
       note: card.card.readAt.map {
-        let at = app.host(card.card.hostId)?.clock.local($0) ?? $0
+        let at = app.host(card.card.readOn ?? card.card.hostId)?.clock.local($0) ?? $0
         return Text("Last read \(UsageFormat.agoShort(at, now: UsageFormat.date(now)))")
       }
     ) {
