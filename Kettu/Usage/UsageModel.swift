@@ -71,6 +71,9 @@ final class UsagePageModel {
   @ObservationIgnored private static var keptRange = UsageRange.days(30)
   @ObservationIgnored private static var keptMetric = UsageMetric.tokens
   @ObservationIgnored private static var keptGroup = UsageGroup.model
+  /// Shared across page visits and sheets so automatic limit refreshes coalesce and stay
+  /// rate-limited per account/agent key, while manual refreshes always run immediately.
+  @ObservationIgnored private static var sharedReads = PlanLimitReadTracker()
   /// How long a host's read may take before the page goes on without it.
   private static let patience = Duration.seconds(5)
 
@@ -121,8 +124,6 @@ final class UsagePageModel {
   @ObservationIgnored private var syncs: Set<String> = []
   /// The connected hosts whose plan limits were asked while the page shows.
   @ObservationIgnored private var limitsAsked: Set<String> = []
-  /// The limit reads under way, separating quiet and visible reads per key.
-  @ObservationIgnored private var readTracker = PlanLimitReadTracker()
   @ObservationIgnored private var expired = ExpiredPlanReads()
 
   init() {
@@ -258,7 +259,7 @@ final class UsagePageModel {
         statuses[host.id] = try? (event["status"] ?? .null).decode()
         keep(host)
         showStatus()
-      case "usage.externalQuotasChanged": await QuotaSources.shared.read([host])
+      case "usage.externalQuotasChanged": await QuotaSources.shared.read([host], bypassCooldown: true)
       default: break
       }
     }
@@ -296,11 +297,15 @@ final class UsagePageModel {
     await readLimits(live.filter { limitsAsked.insert($0.id).inserted })
   }
 
-  /// The next time the page shows, it asks every computer again.
-  func leftPage() { limitsAsked = [] }
+  /// The next time the page shows, it asks every computer again (subject to the automatic
+  /// cooldown) and drops stale failure indicators from the prior visit.
+  func leftPage() {
+    limitsAsked = []
+    Self.sharedReads.clearFailures()
+  }
 
   /// Reads again what may have changed while it was not looked at: after the app or the quota came
-  /// back to the front. The computers' own cooldown decides whether an agent is asked.
+  /// back to the front. Automatic refreshes coalesce and stay throttled per account/host.
   func readAgain() async {
     let live = Self.readable(hosts)
     let connected = hosts.filter { $0.state.isConnected }
@@ -309,14 +314,30 @@ final class UsagePageModel {
     await sources
   }
 
-  /// Reads the accounts with a window that reset since it was read.
+  /// Reads the accounts with a window that reset since it was read. Bypasses the automatic
+  /// cooldown so a window resetting right after an earlier refresh still triggers once.
   func readExpired(_ cards: [ExpiredPlanReads.Card], of board: [QuotaCard]) async {
     let due = expired.due(cards)
     guard !due.isEmpty else { return }
     let places = board.filter { due.contains($0.id) }.flatMap(\.card.places)
-    await readLimits(Self.readable(hosts), quiet: true) { host, agent in
+    await readLimits(Self.readable(hosts), quiet: true, bypassCooldown: true) { host, agent in
       places.contains { $0.hostId == host && $0.agentId == agent }
     }
+  }
+
+  /// Quietly refreshes one agent's plan limits for surfaces outside Usage (such as Session info),
+  /// sharing the same in-flight coalescing and cooldown gate.
+  static func refreshLimitsIfDue(for agent: AgentStatus, on host: HostModel) async {
+    guard host.state.isConnected else { return }
+    let key: String =
+      if agent.providers == nil, let account = host.app?.planReadings.accountKey(of: agent) {
+        PlanCard.accountPrefix + account
+      } else {
+        PlanCard.readKey(host.id, agent.id)
+      }
+    guard !sharedReads.start([key], force: false, quiet: true).isEmpty else { return }
+    let ok = (try? await host.client.refreshLimits(agent.id)) != nil
+    sharedReads.finish(key, ok: ok, quiet: true, cancelled: Task.isCancelled)
   }
 
   private static func readable(_ hosts: [HostModel]) -> [HostModel] {
@@ -333,11 +354,11 @@ final class UsagePageModel {
 
   /// Asks for the plan limits' current use; they arrive in the agents' status. An account is read
   /// once, through the first of its computers that manages to, an agent that runs before one only
-  /// installed; what cannot be told to be one account is read on each computer. `force` skips the
-  /// computers' cooldown. A `quiet` read shows no progress and no failure, and like every read not
-  /// forced leaves out what is being read already.
+  /// installed; what cannot be told to be one account is read on each computer. `force` skips both
+  /// local and host cooldowns. A `quiet` read shows no progress and no failure, and like every read
+  /// not forced leaves out what is being read already or was just refreshed.
   private func readLimits(
-    _ hosts: [HostModel], force: Bool = false, quiet: Bool = false,
+    _ hosts: [HostModel], force: Bool = false, quiet: Bool = false, bypassCooldown: Bool = false,
     only: (String, String) -> Bool = { _, _ in true }
   ) async {
     var own: [(key: String, client: HostClient, agentId: String)] = []
@@ -364,11 +385,14 @@ final class UsagePageModel {
         }
       }
     }
-    let started = Set(readTracker.start(own.map(\.key) + accounts.map(\.key), force: force, quiet: quiet))
+    let started = Set(
+      Self.sharedReads.start(
+        own.map(\.key) + accounts.map(\.key), force: force, quiet: quiet, bypassCooldown: bypassCooldown))
     own.removeAll { !started.contains($0.key) }
     accounts.removeAll { !started.contains($0.key) }
     // Marked in one go: each change draws the accounts again.
-    if readTracker.states != limitReads { limitReads = readTracker.states }
+    if Self.sharedReads.states != limitReads { limitReads = Self.sharedReads.states }
+    guard !own.isEmpty || !accounts.isEmpty else { return }
     await withTaskGroup(of: (String, Bool).self) { group in
       for read in own {
         group.addTask { (read.key, (try? await read.client.refreshLimits(read.agentId, force: force)) != nil) }
@@ -383,8 +407,8 @@ final class UsagePageModel {
         }
       }
       for await (key, ok) in group {
-        readTracker.finish(key, ok: ok, quiet: quiet, cancelled: Task.isCancelled)
-        if readTracker.states != limitReads { limitReads = readTracker.states }
+        Self.sharedReads.finish(key, ok: ok, quiet: quiet, cancelled: Task.isCancelled)
+        if Self.sharedReads.states != limitReads { limitReads = Self.sharedReads.states }
       }
     }
   }
