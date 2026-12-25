@@ -58,6 +58,12 @@ public struct SideChatEntry: Codable, Hashable, Sendable, Identifiable {
     public var fellBackFrom: String?
   }
 
+  /// Guidance added to the question while its answer was running.
+  public struct Steer: Codable, Hashable, Sendable {
+    public var question: String
+    public var quote: String?
+  }
+
   public var id: String
   public var question: String
   /// A passage of a reply the question is about.
@@ -69,6 +75,8 @@ public struct SideChatEntry: Codable, Hashable, Sendable, Identifiable {
   /// Markdown; grows while a streamed answer arrives.
   public var answer: String
   public var steps: [Step]
+  /// Oldest first; nil from hosts that cannot steer a side chat.
+  public var steers: [Steer]?
   public var saw: Saw?
   public var error: String?
   public var askedAt: Double
