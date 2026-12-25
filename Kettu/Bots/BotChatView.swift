@@ -63,6 +63,8 @@ struct BotChatView: View {
   @State private var firstAttachments: DraftAttachments?
   /// The send of `firstDraft` that got no answer, kept with it as long as it holds something.
   @State private var firstPending: PendingSend?
+  /// The names of the attachments each chat's first message took, while it is on its way.
+  @State private var outNames: [BotFirstMessageTarget: [String]] = [:]
   /// The same for a starter card, which leaves the draft alone.
   @State private var starterPending: PendingSend?
   @State private var firstChoosingPhotos = false
@@ -438,6 +440,7 @@ struct BotChatView: View {
     let saved = app.draftStore.draft(target.draftKey, on: target.hostId)
     let attachments = DraftAttachments(host: host, kept: true)
     if let saved { attachments.restore(saved) }
+    attachments.namesOut = outNames[target] ?? []
     firstDraftTarget = target
     firstDraft = saved?.text ?? ""
     firstAttachments = attachments
@@ -1252,6 +1255,8 @@ struct BotChatView: View {
       options: PendingSend.fingerprint(chosenStart))
     starterPending = nil
     if includeAttachments {
+      outNames[target] = taken.attachmentRecords.map(\.name)
+      attachments?.namesOut = outNames[target] ?? []
       firstPending = nil
       firstDraft = ""
       firstCaret = 0
@@ -1275,6 +1280,7 @@ struct BotChatView: View {
             requestId: made.requestId)
         }
         firstSendState.completeSend(token, sessionId: result.sessionId)
+        if includeAttachments { forgetNamesOut(of: target) }
       } catch {
         let pending = made.failed(with: error)
         let unsure = PendingSend.mayHaveArrived(error) || pending != nil && !requestHost.state.isConnected
@@ -1284,30 +1290,29 @@ struct BotChatView: View {
           if shown { starterPending = pending }
           return
         }
-        // Kept first, since the chat may have been left while the message was on its way.
+        forgetNamesOut(of: target)
+        // Kept first, since the chat or the page may have been left while the message was on its way.
         let key = target.draftKey
-        let free = app.draftStore.draft(key, on: target.hostId) == nil
-        if free {
-          app.draftStore.save(
-            SessionDraft(text: previousDraft, items: taken.saved.items, pending: pending), for: key,
-            on: target.hostId)
-        }
-        if shown {
-          if firstDraft.isEmpty {
-            firstDraft = previousDraft
-            firstPending = pending
-            let restoredEnd = (previousDraft as NSString).length
-            firstCaret = restoredEnd
-            firstMoveCaret = restoredEnd
-          }
-          if attachments === activeFirstAttachments { attachments?.putBack(taken) }
-        } else if !free {
-          if !taken.records.isEmpty { requestHost.removeAttachments(taken.records) }
-        } else if firstDraftTarget == target {
-          restoreFirstDraft(for: target)
+        var kept = app.draftStore.draft(key, on: target.hostId) ?? SessionDraft(text: "")
+        kept.putBack(text: previousDraft, items: taken.saved.items, pending: pending)
+        app.draftStore.save(kept, for: key, on: target.hostId, immediate: true)
+        if firstDraftTarget == target {
+          let merged = SessionDraft.text(previousDraft, aheadOf: firstDraft)
+          // The caret stays where the user is writing.
+          let caret = firstCaret + (merged as NSString).length - (firstDraft as NSString).length
+          firstDraft = merged
+          firstPending = kept.pending
+          firstCaret = caret
+          firstMoveCaret = caret
+          activeFirstAttachments?.putBack(taken)
         }
       }
     }
+  }
+
+  private func forgetNamesOut(of target: BotFirstMessageTarget) {
+    outNames[target] = nil
+    if firstDraftTarget == target { activeFirstAttachments?.namesOut = [] }
   }
 }
 

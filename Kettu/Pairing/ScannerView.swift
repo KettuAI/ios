@@ -79,6 +79,7 @@ struct ScannerView: View {
     .foregroundStyle(ViewerPalette.text)
     .padding(.horizontal, 20)
     .padding(.top, 4)
+    .kettuClearsWindowControls()
   }
 
   /// What to scan, under the frame, and where the code is on the computer.

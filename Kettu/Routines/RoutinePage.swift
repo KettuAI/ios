@@ -682,7 +682,7 @@ private struct RoutineRunsPage: View {
 
   private func outcome(_ run: RoutineRun) -> String {
     let words = RoutineFormat.outcome(run)
-    if run.count > 1, run.status == .skipped { return String(localized: "\(run.count) times: \(words)") }
+    if run.count > 1, run.status == .skipped { return String(localized: "\(run.count) times · \(words)") }
     switch run.trigger {
     case .manual: return String(localized: "Run by you · \(words)")
     case .catchUp: return String(localized: "Caught up · \(words)")
