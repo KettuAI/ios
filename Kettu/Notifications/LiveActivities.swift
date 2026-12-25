@@ -167,7 +167,7 @@ final class LiveActivities {
     await task.value
   }
 
-  /// Immediately updates the active Live Activity to a brief optimistic confirmation state (`.feedback`)
+  /// Immediately updates the active Live Activity to a brief status or confirmation state (`.feedback`)
   /// so interactive taps give instant visual acknowledgement even on cold background launch.
   /// Returns the previous waiting count if available.
   func showOptimisticFeedback(
@@ -178,7 +178,8 @@ final class LiveActivities {
     knownPreviousCount: Int? = nil,
     tone: String,
     heading: String,
-    pill: String
+    pill: String? = nil,
+    showsRemainingSubnote: Bool = true
   ) async -> Int {
     guard let folder = AppGroup.container else { return 0 }
     let active = Waiting.activities
@@ -188,17 +189,13 @@ final class LiveActivities {
     var snapshot = file.read() ?? LocalActivitySnapshot()
     let opener = PushOpener.sharedForLiveActivity()
 
-    // Inspect current displayed request to carry forward the waiting count across "Sending..." and
-    // "Sent", while taking the body only from the answered request itself.
+    // Inspect current displayed request to carry forward the waiting count across sending and
+    // settled states, while taking the body only from the answered request itself.
     let previousShown = Self.inspectShown(activity: target, snapshot: snapshot, opener: opener)
     let feedback = LiveActivityFeedback(
       requestText: requestText,
       knownPreviousCount: knownPreviousCount,
       previousShown: previousShown)
-    let subnote =
-      feedback.remaining > 0
-      ? String(localized: "\(feedback.remaining) more waiting…")
-      : String(localized: "Dismissing…")
     let hostKey: String =
       if let localHost = LocalActivitySnapshot.parseAttributesHostId(target.attributes.sealed) {
         localHost
@@ -221,10 +218,18 @@ final class LiveActivities {
       "kind": "feedback",
       "tone": .string(tone),
       "title": .string(heading),
-      "feedbackPill": .string(pill),
-      "feedbackSubnote": .string(subnote),
       "feedbackRemaining": .int(feedback.remaining),
     ]
+    if let pill, !pill.isEmpty {
+      payload["feedbackPill"] = .string(pill)
+    }
+    if showsRemainingSubnote {
+      let subnote =
+        feedback.remaining > 0
+        ? String(localized: "\(feedback.remaining) more waiting…")
+        : String(localized: "Dismissing…")
+      payload["feedbackSubnote"] = .string(subnote)
+    }
     if let bodyText = feedback.bodyText {
       payload["body"] = .string(bodyText)
     }

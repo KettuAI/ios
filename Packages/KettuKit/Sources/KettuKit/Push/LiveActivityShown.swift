@@ -17,8 +17,12 @@ public struct LiveActivityShown: Hashable, Sendable {
   public var title: String?
   /// What the newest request asks, or how the turn ended.
   public var text: String?
-  /// Visual tone for `.feedback` states ("allow", "deny", "option").
+  /// Visual tone for `.feedback` states ("sending", "allow", "deny", "option", "gone").
   public var feedbackTone: String?
+  /// Parsed visual tone for `.feedback` cards.
+  public var resolvedFeedbackTone: LiveActivityFeedbackTone {
+    LiveActivityFeedbackTone(rawTone: feedbackTone)
+  }
   public var hostName: String?
   /// The id of the host that sealed it, as its notifications name it.
   public var host: String?
@@ -185,6 +189,81 @@ public struct LiveActivityFeedback: Equatable, Sendable {
     }
     if trimmed.utf16.count <= AttentionParts.maxText { return trimmed }
     return String(trimmed.prefix(AttentionParts.maxText))
+  }
+}
+
+/// Which remote request answer is being sent from a Live Activity, widget, or notification button.
+public enum LiveActivityAnswerAction: Hashable, Sendable {
+  case allowOnce
+  case allowOption
+  case deny
+  case questionChoice
+  case questionText
+}
+
+/// Visual tone for a `.feedback` Live Activity card.
+public enum LiveActivityFeedbackTone: String, Hashable, Sendable {
+  case sending
+  case allow
+  case deny
+  case option
+  case gone
+
+  public init(rawTone: String?) {
+    self = rawTone.flatMap(Self.init(rawValue:)) ?? .allow
+  }
+}
+
+/// Lifecycle phase of answering a request from a Live Activity or notification button.
+public enum LiveActivityAnswerPhase: Hashable, Sendable {
+  case sending
+  case accepted
+  case gone
+}
+
+/// Copy key and visual tone for each phase of answering a request:
+/// - `.sending` never claims an outcome ("Allowing…", "Denying…", "Sending your answer…").
+/// - `.accepted` shows the outcome only once the computer accepts the answer.
+/// - `.gone` says "Already answered or withdrawn" when the request is no longer waiting.
+public struct LiveActivityAnswerDisplay: Equatable, Sendable {
+  public var tone: LiveActivityFeedbackTone
+  public var headingKey: String
+  public var pillKey: String?
+  public var showsRemainingSubnote: Bool
+
+  public static func display(for action: LiveActivityAnswerAction, phase: LiveActivityAnswerPhase) -> Self {
+    switch phase {
+    case .sending:
+      let headingKey =
+        switch action {
+        case .allowOnce, .allowOption: "Allowing…"
+        case .deny: "Denying…"
+        case .questionChoice, .questionText: "Sending your answer…"
+        }
+      return Self(tone: .sending, headingKey: headingKey, pillKey: nil, showsRemainingSubnote: false)
+    case .accepted:
+      switch action {
+      case .allowOnce:
+        return Self(tone: .allow, headingKey: "Allowed once", pillKey: "Sent", showsRemainingSubnote: true)
+      case .allowOption:
+        return Self(tone: .allow, headingKey: "Allowed", pillKey: "Sent", showsRemainingSubnote: true)
+      case .deny:
+        return Self(tone: .deny, headingKey: "Denied", pillKey: "Sent", showsRemainingSubnote: true)
+      case .questionChoice:
+        return Self(tone: .option, headingKey: "Choice sent", pillKey: "Sent", showsRemainingSubnote: true)
+      case .questionText:
+        return Self(tone: .option, headingKey: "Answer sent", pillKey: "Sent", showsRemainingSubnote: true)
+      }
+    case .gone:
+      return Self(
+        tone: .gone, headingKey: "Already answered or withdrawn", pillKey: nil, showsRemainingSubnote: false)
+    }
+  }
+
+  /// Whether a local notification should inform the user that an already-gone request's answer
+  /// was not used (always for notification action buttons, or when no Live Activity was active).
+  public static func shouldNotifyGone(fromNotification: Bool, hadActiveLiveActivity: Bool) -> Bool {
+    fromNotification || !hadActiveLiveActivity
   }
 }
 

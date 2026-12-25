@@ -1181,3 +1181,90 @@ private func content(_ fields: [String: JSONValue]) -> PushContent? {
     #expect(legacyAccount.markAgentId == "codex~business")
   }
 }
+
+@Suite struct LiveActivityAnswerFeedbackTests {
+  @Test func sendingPhaseDoesNotClaimAnOutcomeYet() {
+    let allowOnce = LiveActivityAnswerDisplay.display(for: .allowOnce, phase: .sending)
+    #expect(allowOnce.tone == .sending)
+    #expect(allowOnce.headingKey == "Allowing…")
+    #expect(allowOnce.pillKey == nil)
+    #expect(!allowOnce.showsRemainingSubnote)
+
+    let allowOption = LiveActivityAnswerDisplay.display(for: .allowOption, phase: .sending)
+    #expect(allowOption.tone == .sending)
+    #expect(allowOption.headingKey == "Allowing…")
+    #expect(allowOption.pillKey == nil)
+
+    let deny = LiveActivityAnswerDisplay.display(for: .deny, phase: .sending)
+    #expect(deny.tone == .sending)
+    #expect(deny.headingKey == "Denying…")
+    #expect(deny.pillKey == nil)
+
+    let choice = LiveActivityAnswerDisplay.display(for: .questionChoice, phase: .sending)
+    #expect(choice.tone == .sending)
+    #expect(choice.headingKey == "Sending your answer…")
+    #expect(choice.pillKey == nil)
+
+    let reply = LiveActivityAnswerDisplay.display(for: .questionText, phase: .sending)
+    #expect(reply.tone == .sending)
+    #expect(reply.headingKey == "Sending your answer…")
+    #expect(reply.pillKey == nil)
+  }
+
+  @Test func acceptedPhaseShowsConfirmedOutcomeAfterHostAccepts() {
+    let allowOnce = LiveActivityAnswerDisplay.display(for: .allowOnce, phase: .accepted)
+    #expect(allowOnce.tone == .allow && allowOnce.headingKey == "Allowed once" && allowOnce.pillKey == "Sent")
+    #expect(allowOnce.showsRemainingSubnote)
+
+    let allowOption = LiveActivityAnswerDisplay.display(for: .allowOption, phase: .accepted)
+    #expect(allowOption.tone == .allow && allowOption.headingKey == "Allowed" && allowOption.pillKey == "Sent")
+
+    let deny = LiveActivityAnswerDisplay.display(for: .deny, phase: .accepted)
+    #expect(deny.tone == .deny && deny.headingKey == "Denied" && deny.pillKey == "Sent")
+
+    let choice = LiveActivityAnswerDisplay.display(for: .questionChoice, phase: .accepted)
+    #expect(choice.tone == .option && choice.headingKey == "Choice sent" && choice.pillKey == "Sent")
+
+    let reply = LiveActivityAnswerDisplay.display(for: .questionText, phase: .accepted)
+    #expect(reply.tone == .option && reply.headingKey == "Answer sent" && reply.pillKey == "Sent")
+  }
+
+  @Test func gonePhaseSaysAlreadyAnsweredOrWithdrawnAndNotifiesNotificationButtons() {
+    for action in [
+      LiveActivityAnswerAction.allowOnce, .allowOption, .deny, .questionChoice, .questionText,
+    ] {
+      let gone = LiveActivityAnswerDisplay.display(for: action, phase: .gone)
+      #expect(gone.tone == .gone)
+      #expect(gone.headingKey == "Already answered or withdrawn")
+      #expect(gone.pillKey == nil)
+      #expect(!gone.showsRemainingSubnote)
+    }
+
+    #expect(LiveActivityAnswerDisplay.shouldNotifyGone(fromNotification: true, hadActiveLiveActivity: true))
+    #expect(LiveActivityAnswerDisplay.shouldNotifyGone(fromNotification: true, hadActiveLiveActivity: false))
+    #expect(LiveActivityAnswerDisplay.shouldNotifyGone(fromNotification: false, hadActiveLiveActivity: false))
+    #expect(!LiveActivityAnswerDisplay.shouldNotifyGone(fromNotification: false, hadActiveLiveActivity: true))
+  }
+
+  @Test func detectsGoneRequestErrorsAndParsesFeedbackTones() throws {
+    #expect(HostRequestError(code: "not_found", message: "").isRequestGone)
+    #expect(HostRequestError(code: "not_found", message: "", reason: "already_answered").isRequestGone)
+    #expect(HostRequestError(code: "conflict", message: "", reason: "already_answered").isRequestGone)
+    #expect(!HostRequestError(code: "internal", message: "boom").isRequestGone)
+    #expect(!HostRequestError(code: "timeout", message: "").isRequestGone)
+
+    for (raw, expected) in [
+      ("sending", LiveActivityFeedbackTone.sending),
+      ("allow", .allow),
+      ("deny", .deny),
+      ("option", .option),
+      ("gone", .gone),
+    ] {
+      let payload = try #require(
+        content(["kind": "feedback", "tone": .string(raw), "title": "Status"]))
+      let shown = LiveActivityShown(payload)
+      #expect(shown.kind == .feedback)
+      #expect(shown.resolvedFeedbackTone == expected)
+    }
+  }
+}
