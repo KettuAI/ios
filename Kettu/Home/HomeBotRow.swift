@@ -196,10 +196,8 @@ struct HomeBotChatRow: View {
       HStack(spacing: 9) {
         Image(icon: main ? .home : chat.icon)
           .font(Typography.icon(17)).foregroundStyle(Palette.ink2).frame(width: 20)
-        Group {
-          if main { Text("Main chat") } else { Text(verbatim: chat.shownTitle(summary)) }
-        }
-        .font(Typography.scaled(16, relativeTo: .callout)).foregroundStyle(Palette.ink).lineLimit(1)
+        Text(verbatim: BotDisplay.chatTitle(chat, bot: item.bot, on: item.host))
+          .font(Typography.scaled(16, relativeTo: .callout)).foregroundStyle(Palette.ink).lineLimit(1)
         Spacer(minLength: 8)
         HomeRowEndView(end(summary))
       }
@@ -284,11 +282,6 @@ extension BotChat {
       ("telegram", .telegram), ("discord", .discord), ("slack", .slack), ("wechat", .wechat), ("weixin", .wechat),
     ]
     return known.first { key.contains($0.0) }?.1 ?? .message
-  }
-
-  func shownTitle(_ summary: SessionSummary?) -> String {
-    if !title.isEmpty { return title }
-    return summary?.title ?? String(localized: "New chat")
   }
 }
 
