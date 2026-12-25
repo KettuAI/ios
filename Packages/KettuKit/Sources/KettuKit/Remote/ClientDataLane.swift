@@ -76,6 +76,7 @@ public final class ClientDataLane: Sendable {
     var heardAt: ContinuousClock.Instant = .now
     var pingedAt: ContinuousClock.Instant?
     var idleTimer: Task<Void, Never>?
+    var idleTimerToken: UInt64 = 0
     var keepaliveTask: Task<Void, Never>?
     var readTask: Task<Void, Never>?
   }
@@ -830,7 +831,7 @@ public final class ClientDataLane: Sendable {
 
   private func handleActiveCountChange(_ count: Int) {
     guard !isClosed else { return }
-    if count > 0 {
+    if mux.activeCount > 0 {
       cancelIdleTimer()
     } else {
       armIdleTimerIfNeeded()
@@ -838,22 +839,41 @@ public final class ClientDataLane: Sendable {
   }
 
   private func armIdleTimerIfNeeded() {
+    let token: UInt64? = state.withLock { state in
+      guard !state.closed, state.idleTimer == nil, mux.activeCount == 0 else { return nil }
+      state.idleTimerToken += 1
+      return state.idleTimerToken
+    }
+    guard let token else { return }
     let timer = Task { [weak self, idleTimeout] in
       guard (try? await Task.sleep(for: idleTimeout)) != nil, let self else { return }
-      if !self.isClosed, self.mux.activeCount == 0 {
+      let shouldClose = self.state.withLock { state -> Bool in
+        if state.idleTimerToken == token {
+          state.idleTimer = nil
+        }
+        return !state.closed && self.mux.activeCount == 0
+      }
+      if shouldClose {
         self.end()
+      } else if !self.isClosed, self.mux.activeCount == 0 {
+        self.armIdleTimerIfNeeded()
       }
     }
-    let replaced = state.withLock { state -> Task<Void, Never>? in
-      guard !state.closed, state.idleTimer == nil, mux.activeCount == 0 else { return timer }
+    let installed = state.withLock { state -> Bool in
+      guard !state.closed, state.idleTimerToken == token, state.idleTimer == nil, mux.activeCount == 0 else {
+        return false
+      }
       state.idleTimer = timer
-      return nil
+      return true
     }
-    replaced?.cancel()
+    if !installed {
+      timer.cancel()
+    }
   }
 
   private func cancelIdleTimer() {
     let timer = state.withLock { state -> Task<Void, Never>? in
+      state.idleTimerToken += 1
       let t = state.idleTimer
       state.idleTimer = nil
       return t
