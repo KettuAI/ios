@@ -55,7 +55,8 @@ struct ShareIntakeTests {
     var tracker = ShareIntakeTracker(maxAttachments: 20)
 
     // Oversized item does not consume an attachment slot.
-    #expect(tracker.reserveSlotOrSkipOverLimit())
+    let firstReserved = tracker.reserveSlotOrSkipOverLimit()
+    #expect(firstReserved)
     tracker.recordTooLarge(name: "huge.png")
     #expect(tracker.attachedCount == 0)
     #expect(tracker.tooLargeNames == ["huge.png"])
@@ -63,7 +64,8 @@ struct ShareIntakeTests {
 
     // Mix of images and files up to the shared 20-attachment cap.
     for _ in 0..<20 {
-      #expect(tracker.reserveSlotOrSkipOverLimit())
+      let reserved = tracker.reserveSlotOrSkipOverLimit()
+      #expect(reserved)
       tracker.recordAttached()
     }
     #expect(tracker.attachedCount == 20)
@@ -71,7 +73,8 @@ struct ShareIntakeTests {
 
     // Excess items are skipped before loading/copying.
     for _ in 0..<5 {
-      #expect(!tracker.reserveSlotOrSkipOverLimit())
+      let reserved = tracker.reserveSlotOrSkipOverLimit()
+      #expect(!reserved)
     }
     #expect(tracker.skippedForLimitCount == 5)
     #expect(tracker.attachedCount == 20)
