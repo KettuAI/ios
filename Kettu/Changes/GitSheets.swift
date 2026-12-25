@@ -150,7 +150,10 @@ struct CommitSheet: View {
     guard again || subject.isEmpty, !model.ticked.isEmpty else { return }
     drafting = true
     defer { drafting = false }
+    let before = (subject: subject, details: details)
     guard let text = try? await model.draftMessage() else { return }
+    // What was typed while the model was writing stays.
+    guard subject == before.subject, details == before.details else { return }
     let parts = text.split(separator: "\n", maxSplits: 1, omittingEmptySubsequences: false)
     let head = String(parts.first ?? "").trimmingCharacters(in: .whitespaces)
     let body = parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespacesAndNewlines) : ""
@@ -178,6 +181,8 @@ struct CreatePullRequestSheet: View {
   let model: ChangesModel
   @State private var title: String
   @State private var details = ""
+  /// The title and description the fields opened with.
+  @State private var suggested: (title: String, body: String)
   @State private var base: String
   @State private var draft = false
   @State private var branches: [String] = []
@@ -191,6 +196,7 @@ struct CreatePullRequestSheet: View {
     self.model = model
     let status = model.status
     let suggested = Self.suggest(branch: status?.head.branch ?? "", subjects: status?.commits.map(\.subject) ?? [])
+    _suggested = State(initialValue: suggested)
     _title = State(initialValue: suggested.title)
     _details = State(initialValue: suggested.body)
     _base = State(initialValue: status?.defaultBranch ?? "")
@@ -285,13 +291,16 @@ struct CreatePullRequestSheet: View {
   /// Asks the host's lightweight model for the title and description against the base, replacing
   /// the suggestion only while the user has not changed it; a host that cannot keeps the suggestion.
   private func draft() async {
+    // Picking another base cancels the draft on its way and starts this again.
+    drafting = false
     guard !base.isEmpty, base != model.status?.head.branch else { return }
-    let untouched = drafted.map { $0.title == title && $0.body == details } ?? true
-    guard untouched else { return }
+    let filled = drafted.map { (title: $0.title, body: $0.body) } ?? suggested
+    guard title == filled.title, details == filled.body else { return }
     drafting = true
-    defer { drafting = false }
+    defer { if !Task.isCancelled { drafting = false } }
     guard let draft = try? await model.host.client.gitPullRequestDraft(model.projectPath, base: base) else { return }
-    guard drafted.map({ $0.title == title && $0.body == details }) ?? true else { return }
+    // A cancelled request can still answer, with the draft for the base before.
+    guard !Task.isCancelled, title == filled.title, details == filled.body else { return }
     title = draft.title
     details = draft.body
     drafted = draft
