@@ -501,6 +501,8 @@ public enum StuckReason: String, Codable, Hashable, Sendable {
   case startFailed = "start_failed"
   /// Merging a branch at the end conflicted or failed.
   case mergeFailed = "merge_failed"
+  /// It changed files outside the paths it may change, which the detail lists.
+  case pathsOutside = "paths_outside"
   case unknown
 
   public init(from decoder: any Decoder) throws { try self.init(lenient: decoder, or: .unknown) }
@@ -592,9 +594,28 @@ public enum BlockedReason: Hashable, Sendable, Decodable {
   case noPicker
   /// It waits for that round's agent to pick.
   case picking(roundId: String)
+  /// Named MCP servers or Skills not installed and on.
+  case tools(missing: [String])
+  case hostOffline(host: String)
+  /// The host isn't paired with the computer that runs the task.
+  case hostUnknown(host: String)
+  case projectUnknown(host: String, project: String)
+  /// The task's Auto pool is empty, or none of its candidates can be used now.
+  case poolUnavailable(empty: Bool, issues: [PoolIssue])
+  /// `conflict` is pin or review: the pick is outside the pool, or a review has no other model.
+  case poolConflict(conflict: String, agentId: String?, model: String?)
   case unknown
 
-  private enum Keys: String, CodingKey { case kind, agentId, resetsAt, why, roundId }
+  /// Why one candidate of the Auto pool can't be used.
+  public struct PoolIssue: Decodable, Hashable, Sendable {
+    public var agentId: String
+    public var model: String
+    public var why: String
+  }
+
+  private enum Keys: String, CodingKey {
+    case kind, agentId, resetsAt, why, roundId, missing, host, project, empty, issues, conflict, model
+  }
 
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
@@ -609,8 +630,61 @@ public enum BlockedReason: Hashable, Sendable, Decodable {
     case "no_agent": self = .noAgent
     case "no_picker": self = .noPicker
     case "picking": self = .picking(roundId: try c.decode(String.self, forKey: .roundId))
+    // A field one of these lacks leaves it unknown, so the need stays on the page.
+    case "tools":
+      let missing = (try? c.decode([String].self, forKey: .missing)) ?? []
+      self = missing.isEmpty ? .unknown : .tools(missing: missing)
+    case "host_offline":
+      self = (try? c.decode(String.self, forKey: .host)).map { .hostOffline(host: $0) } ?? .unknown
+    case "host_unknown":
+      self = (try? c.decode(String.self, forKey: .host)).map { .hostUnknown(host: $0) } ?? .unknown
+    case "project_unknown":
+      if let host = try? c.decode(String.self, forKey: .host),
+        let project = try? c.decode(String.self, forKey: .project)
+      {
+        self = .projectUnknown(host: host, project: project)
+      } else {
+        self = .unknown
+      }
+    case "pool_unavailable":
+      let empty = (try? c.decode(Bool.self, forKey: .empty)) ?? false
+      let issues = (try? c.decode([PoolIssue].self, forKey: .issues)) ?? []
+      self = empty || !issues.isEmpty ? .poolUnavailable(empty: empty, issues: issues) : .unknown
+    case "pool_conflict":
+      self =
+        (try? c.decode(String.self, forKey: .conflict)).map {
+          .poolConflict(
+            conflict: $0, agentId: try? c.decode(String.self, forKey: .agentId),
+            model: try? c.decode(String.self, forKey: .model))
+        } ?? .unknown
     default: self = .unknown
     }
+  }
+
+  /// Whether Retry helps: what blocks it can be fixed elsewhere and tried again.
+  public var canRetry: Bool {
+    switch self {
+    case .unusable, .noAgent, .tools, .projectUnknown: true
+    default: false
+    }
+  }
+}
+
+/// The workflow's limit on rounds or time that paused a task, and where the task stood.
+public struct PauseLimit: Hashable, Sendable {
+  public enum Kind: String, Hashable, Sendable {
+    case rounds = "max_rounds"
+    case duration = "max_duration"
+  }
+
+  public var kind: Kind
+  public var rounds: Int
+  public var elapsedMs: Double
+  /// Rounds, or minutes for `duration`.
+  public var limit: Int
+
+  public init(kind: Kind, rounds: Int, elapsedMs: Double, limit: Int) {
+    (self.kind, self.rounds, self.elapsedMs, self.limit) = (kind, rounds, elapsedMs, limit)
   }
 }
 
@@ -643,10 +717,13 @@ public enum TaskNeed: Hashable, Sendable, Decodable {
   /// Merging the branches at the end conflicted or failed.
   case endMerge(stepId: String, conflicts: [String], error: String?)
   /// The task reached the workflow's limit on rounds or time and waits to be extended.
-  case paused(stepId: String)
+  /// `limit` is nil when the host leaves out what the page needs to offer to continue.
+  case paused(stepId: String, limit: PauseLimit?)
   case unknown
 
-  private enum Keys: String, CodingKey { case kind, stepId, roundId, sessionId, reason, detail, conflicts, error }
+  private enum Keys: String, CodingKey {
+    case kind, stepId, roundId, sessionId, reason, detail, conflicts, error, rounds, elapsedMs, limit
+  }
 
   public init(from decoder: any Decoder) throws {
     let c = try decoder.container(keyedBy: Keys.self)
@@ -666,7 +743,16 @@ public enum TaskNeed: Hashable, Sendable, Decodable {
       self = .endMerge(
         stepId: try step(), conflicts: try c.decode([String].self, forKey: .conflicts),
         error: try c.decodeIfPresent(String.self, forKey: .error))
-    case "circuit_breaker": self = .paused(stepId: try step())
+    case "circuit_breaker":
+      var limit: PauseLimit?
+      if let kind = (try? c.decode(String.self, forKey: .reason)).flatMap(PauseLimit.Kind.init),
+        let rounds = try? c.decode(Int.self, forKey: .rounds),
+        let elapsed = try? c.decode(Double.self, forKey: .elapsedMs),
+        let max = try? c.decode(Int.self, forKey: .limit)
+      {
+        limit = PauseLimit(kind: kind, rounds: rounds, elapsedMs: elapsed, limit: max)
+      }
+      self = .paused(stepId: try step(), limit: limit)
     default: self = .unknown
     }
   }
@@ -675,7 +761,7 @@ public enum TaskNeed: Hashable, Sendable, Decodable {
   public var stepId: String? {
     switch self {
     case .person(let id, _), .review(let id, _), .asking(let id, _, _), .blocked(let id, _), .stuck(let id, _, _, _),
-      .endMerge(let id, _, _), .paused(let id):
+      .endMerge(let id, _, _), .paused(let id, _):
       id
     case .unknown: nil
     }

@@ -51,7 +51,7 @@ enum TaskDockWords {
     case .blocked(let step, _): "blocked/\(step)"
     case .stuck(let step, let round, _, _): "stuck/\(step)/\(round)"
     case .endMerge(let step, _, _): "merge/\(step)"
-    case .paused(let step): "paused/\(step)"
+    case .paused(let step, _): "paused/\(step)"
     case .unknown: "unknown"
     }
   }
@@ -72,7 +72,7 @@ enum TaskDockWords {
     case .blocked(let step, _): String(localized: "\(TaskWords.step(view, step)) can't start")
     case .stuck(let step, _, _, _): String(localized: "\(TaskWords.step(view, step)) is stuck")
     case .endMerge: String(localized: "The task's branch didn't merge at the end")
-    case .paused(let step): String(localized: "\(TaskWords.step(view, step)) is paused at the workflow's limit")
+    case .paused(let step, _): String(localized: "\(TaskWords.step(view, step)) is paused at the workflow's limit")
     case .unknown: ""
     }
   }
@@ -250,17 +250,19 @@ private struct TaskNeedDock: View {
       if let round = round(roundId) { handedIn(round) }
     case .person(let stepId, _):
       if let step = view.workflow.steps.first(where: { $0.id == stepId }) { person(step) }
-    case .paused:
-      paragraph(Text("Continue it on your computer."))
+    case .paused(_, let limit):
+      paragraph(Text(limit.map(TaskWords.paused) ?? String(localized: "Continue it on your computer.")))
     case .asking:
       paragraph(Text("Its session waits for a permission or an answer."))
     case .blocked(let stepId, let reason):
       paragraph(Text(blockedDetail(stepId, reason)))
+      if let elsewhere = TaskWords.blockedElsewhere(reason) { paragraph(Text(elsewhere)) }
     case .stuck(let stepId, let roundId, let reason, let detail):
       let step = TaskWords.step(view, stepId)
       paragraph(
         Text(TaskWords.stuckDetail(reason, step: step, agent: TaskDockWords.agent(round(roundId), host: host))))
-      code(detail.map { [$0] } ?? [])
+      // The files outside its paths come one to a line.
+      code(detail.map { reason == .pathsOutside ? $0.components(separatedBy: "\n") : [$0] } ?? [])
     case .endMerge(_, let conflicts, let error):
       paragraph(
         Text(
@@ -283,9 +285,13 @@ private struct TaskNeedDock: View {
     case .person(let stepId, _):
       if let step = view.workflow.steps.first(where: { $0.id == stepId }) { choices(step) }
     case .blocked(_, let reason):
-      if retries(reason) { retryNote }
+      if reason.canRetry { retryNote }
     case .stuck, .endMerge: retryNote
-    case .asking, .paused, .unknown: EmptyView()
+    case .paused:
+      if recovery != nil {
+        TaskDockField(placeholder: String(localized: "Optional note for resumed steps"), text: draft)
+      }
+    case .asking, .unknown: EmptyView()
     }
   }
 
@@ -503,6 +509,7 @@ private struct TaskNeedDock: View {
       DockActions {
         retry(stepId)
       } others: {
+        if let recovery { recoveryButton(recovery).buttonStyle(.dock(.secondary)) }
         if let sessionId = round(roundId)?.sessionId {
           Button {
             actions.openSession(sessionId)
@@ -522,8 +529,31 @@ private struct TaskNeedDock: View {
       } others: {
         EmptyView()
       }
-    case .paused, .unknown:
+    case .paused:
+      if let recovery {
+        DockActions {
+          recoveryButton(recovery).buttonStyle(.dock(.primary))
+        } others: {
+          EmptyView()
+        }
+      }
+    case .unknown:
       EmptyView()
+    }
+  }
+
+  private var recovery: TaskRecovery? { need.recovery(hostVersion: host.info.version) }
+
+  private func recoveryButton(_ recovery: TaskRecovery) -> some View {
+    Button {
+      Task { await model.recover(recovery, need, note: note.noteValue) }
+    } label: {
+      switch recovery {
+      case .extendRounds(let count): Text("+\(count) rounds & continue")
+      case .extendMinutes(let count): Text("+\(count) min & continue")
+      case .allowSendBack: Text("Allow 1 more round")
+      case .reopenRound: Text("Reopen round")
+      }
     }
   }
 
@@ -563,7 +593,7 @@ private struct TaskNeedDock: View {
         }
       }
     }
-    if retries(reason) {
+    if reason.canRetry {
       DockActions {
         retry(stepId)
       } others: {
@@ -575,14 +605,6 @@ private struct TaskNeedDock: View {
       } others: {
         EmptyView()
       }
-    }
-  }
-
-  /// A turned-off agent or none to pick can be fixed elsewhere and tried again.
-  private func retries(_ reason: BlockedReason) -> Bool {
-    switch reason {
-    case .unusable, .noAgent: true
-    default: false
     }
   }
 

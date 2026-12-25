@@ -169,7 +169,7 @@ private enum WorkflowFixtureError: Error { case missingRound }
     fields["rounds"] = .array(rounds)
     fields["needs"] = [["kind": "circuit_breaker", "stepId": "build", "reason": "max_rounds"]]
     let task: TaskView = try JSONValue.object(fields).decode()
-    #expect(task.needs == [.paused(stepId: "build")])
+    #expect(task.needs == [.paused(stepId: "build", limit: nil)])
     #expect(task.rounds[0].handedFiles == [.file(title: "Coverage", detail: nil, path: "/tmp/coverage.csv")])
     #expect(task.rounds(leadingTo: "build").map(\.id) == ["r1"])
     #expect(task.rounds(leadingTo: "plan").isEmpty)
@@ -692,5 +692,85 @@ private enum WorkflowFixtureError: Error { case missingRound }
     let chatProject = choice.reconcile(host: "h1", project: "/p3", entries: [usableB], loaded: true)
     #expect(chatProject == nil)
     #expect(WorkflowChoice(defaults: defaults).chosen(host: "h1", project: "/p3") == nil)
+  }
+}
+
+@Suite struct TaskRecoveries {
+  private func need(_ fields: JSONValue) throws -> TaskNeed { try fields.decode() }
+
+  private func stuck(_ reason: String) throws -> TaskNeed {
+    try need(["kind": "stuck", "stepId": "build", "roundId": "r2", "reason": .string(reason)])
+  }
+
+  private func blocked(_ reason: JSONValue) throws -> BlockedReason {
+    guard case .blocked(_, let reason) = try need(["kind": "blocked", "stepId": "build", "reason": reason]) else {
+      return .unknown
+    }
+    return reason
+  }
+
+  @Test(arguments: [("max_rounds", TaskRecovery.extendRounds(5)), ("max_duration", .extendMinutes(30))])
+  func offersToContinueATaskPausedAtItsLimit(kind: String, recovery: TaskRecovery) throws {
+    let paused = try need([
+      "kind": "circuit_breaker", "stepId": "build", "reason": .string(kind), "rounds": 12, "elapsedMs": 90_000,
+      "limit": 12,
+    ])
+    #expect(paused.recovery(hostVersion: "0.1.107") == recovery)
+  }
+
+  @Test func offersNothingForALimitTheComputerDoesNotDescribe() throws {
+    let bare = try need(["kind": "circuit_breaker", "stepId": "build", "reason": "max_rounds"])
+    #expect(bare == .paused(stepId: "build", limit: nil))
+    #expect(bare.recovery(hostVersion: "0.1.107") == nil)
+  }
+
+  @Test func offersAStuckStepWhatItsReasonTakes() throws {
+    #expect(try stuck("send_back_limit").recovery(hostVersion: "0.1.53") == .allowSendBack)
+    #expect(try stuck("paths_outside").recovery(hostVersion: "0.1.100") == .reopenRound)
+    #expect(try stuck("something_new").recovery(hostVersion: "0.0.0") == .reopenRound)
+  }
+
+  @Test(arguments: [nil, "0.1.9", "0.1.52"] as [String?])
+  func offersAStuckStepNothingOnAComputerWithoutTheRequests(version: String?) throws {
+    #expect(try stuck("send_back_limit").recovery(hostVersion: version) == nil)
+  }
+
+  @Test func readsWhyAStepIsBlockedAndWhetherRetryHelps() throws {
+    #expect(try blocked(["kind": "tools", "missing": ["figma"]]) == .tools(missing: ["figma"]))
+    #expect(try blocked(["kind": "host_offline", "host": "nas", "hostId": nil]) == .hostOffline(host: "nas"))
+    #expect(try blocked(["kind": "host_unknown", "host": "nas"]) == .hostUnknown(host: "nas"))
+    let project = try blocked(["kind": "project_unknown", "host": "nas", "project": "web"])
+    #expect(project == .projectUnknown(host: "nas", project: "web") && project.canRetry)
+    let pool = try blocked([
+      "kind": "pool_unavailable", "empty": false, "issues": [["agentId": "codex", "model": "m", "why": "limit"]],
+    ])
+    #expect(pool == .poolUnavailable(empty: false, issues: [.init(agentId: "codex", model: "m", why: "limit")]))
+    #expect(!pool.canRetry)
+    #expect(
+      try blocked(["kind": "pool_conflict", "conflict": "review"])
+        == .poolConflict(conflict: "review", agentId: nil, model: nil))
+  }
+
+  @Test(arguments: ["tools", "host_offline", "host_unknown", "project_unknown", "pool_unavailable", "pool_conflict"])
+  func keepsABlockedStepWhoseReasonLacksItsFields(kind: String) throws {
+    #expect(try blocked(["kind": .string(kind)]) == .unknown)
+  }
+}
+
+@Suite struct TaskRecoveryRequests {
+  @Test func sendsOnlyWhatEachRequestTakes() async throws {
+    let methods = ["tasks.extendCircuitBreaker", "tasks.extendSendBackLimit", "tasks.reopenRound"]
+    let channel = RecordingChannel(Dictionary(uniqueKeysWithValues: methods.map { ($0, taskView()) }))
+    let client = HostClient(channel: channel)
+    _ = try await client.extendCircuitBreaker(taskId: "t1", by: .extendRounds(5), note: nil)
+    _ = try await client.extendCircuitBreaker(taskId: "t1", by: .extendMinutes(30), note: "go")
+    _ = try await client.extendSendBackLimit(taskId: "t1", stepId: "build")
+    _ = try await client.reopenRound(taskId: "t1", roundId: "r2", note: nil)
+    #expect(channel.requests.map(\.method) == [methods[0], methods[0], methods[1], methods[2]])
+    #expect(
+      channel.requests.map(\.params) == [
+        ["taskId": "t1", "addRounds": 5], ["taskId": "t1", "addDurationMinutes": 30, "note": "go"],
+        ["taskId": "t1", "stepId": "build"], ["taskId": "t1", "roundId": "r2"],
+      ])
   }
 }
