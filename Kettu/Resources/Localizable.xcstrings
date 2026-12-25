@@ -6168,6 +6168,44 @@
         }
       }
     },
+    "%lld attachments weren't added. %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%#@n@ %2$@"
+          },
+          "substitutions": {
+            "n": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg attachment wasn't added."
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg attachments weren't added."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %1$lld 个附件未能添加。%2$@"
+          }
+        }
+      }
+    },
     "%lld d": {
       "localizations": {
         "zh-Hans": {
@@ -75032,6 +75070,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "请更新 %@ 上的 Kettu"
+          }
+        }
+      }
+    },
+    "Update Kettu on %@ to attach files.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先更新 %@ 上的 Kettu，再添加附件。"
           }
         }
       }

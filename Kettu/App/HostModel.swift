@@ -319,7 +319,10 @@ final class HostModel: Identifiable {
         botById[id] = publishedBotsById[id]
       }
       let nextBots = BotView.homeOrdered(Array(publishedBotsById.values))
-      if bots != nextBots { bots = nextBots }
+      if bots != nextBots {
+        bots = nextBots
+        app?.retryDeferredBotShares()
+      }
     }
     let nextBotRequests = cache.botRequests.values.sorted { $0.updatedAt > $1.updatedAt }
     if botRequests != nextBotRequests {

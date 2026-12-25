@@ -50,9 +50,16 @@ struct AttachmentTray: View {
           .foregroundStyle(Palette.danger)
           .fixedSize(horizontal: false, vertical: true)
       }
-      ForEach(Array(attachments.overflows.enumerated()), id: \.offset) { _, name in
+      if attachments.overflows.count == 1, let name = attachments.overflows.first {
         Text(
           "“\(name)” wasn't added. \(String(localized: "You can attach up to \(AttachmentLimits.count) attachments per message."))"
+        )
+        .font(.footnote)
+        .foregroundStyle(Palette.danger)
+        .fixedSize(horizontal: false, vertical: true)
+      } else if attachments.overflows.count > 1 {
+        Text(
+          "\(attachments.overflows.count) attachments weren't added. \(String(localized: "You can attach up to \(AttachmentLimits.count) attachments per message."))"
         )
         .font(.footnote)
         .foregroundStyle(Palette.danger)
