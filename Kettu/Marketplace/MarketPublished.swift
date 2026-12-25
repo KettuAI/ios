@@ -91,35 +91,29 @@ struct PublishedSections: View {
   private var host: HostModel { model.host }
 
   var body: some View {
-    Group {
-      if !model.accountLoaded {
-        if let error = model.accountError {
-          accountReadFailed(error)
-        } else {
-          FormLoadingRow().padding(.vertical, 40).formBareRow()
-        }
-      } else if model.account == nil {
-        if let error = model.accountError { accountReadFailed(error) }
-        signedOutGuide
-      } else if let published = model.published {
-        if published.account == nil {
-          if let error = model.accountError { accountReadFailed(error) }
-          signedOutGuide
-        } else {
-          if let error = model.accountError { accountReadFailed(error) }
-          content(published)
-        }
-      } else if let error = model.accountError {
+    if !model.accountLoaded {
+      if let error = model.accountError {
         accountReadFailed(error)
-      } else if let error = model.publishedError {
-        readFailed(error)
       } else {
         FormLoadingRow().padding(.vertical, 40).formBareRow()
       }
-    }
-    .task(id: host.state.isConnected) {
-      guard host.state.isConnected, !model.accountLoaded || model.accountError != nil else { return }
-      await model.loadAccount(refresh: false)
+    } else if model.account == nil {
+      if let error = model.accountError { accountReadFailed(error) }
+      signedOutGuide
+    } else if let published = model.published {
+      if published.account == nil {
+        if let error = model.accountError { accountReadFailed(error) }
+        signedOutGuide
+      } else {
+        if let error = model.accountError { accountReadFailed(error) }
+        content(published)
+      }
+    } else if let error = model.accountError {
+      accountReadFailed(error)
+    } else if let error = model.publishedError {
+      readFailed(error)
+    } else {
+      FormLoadingRow().padding(.vertical, 40).formBareRow()
     }
   }
 

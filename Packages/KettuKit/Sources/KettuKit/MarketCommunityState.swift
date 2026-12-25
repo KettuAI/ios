@@ -97,6 +97,44 @@ public struct CommunityPages: Equatable, Sendable {
     loading = false
   }
 
+  /// Starts loading the next page of this scope, returning the current generation token and cursor,
+  /// or `nil` when there is no next page or a load is already in flight.
+  public mutating func beginMore() -> (token: Int, cursor: String)? {
+    guard let cursor = next, !loading else { return nil }
+    loading = true
+    moreError = nil
+    return (generation, cursor)
+  }
+
+  /// Appends a fetched next page for `token`; ignored if a newer first-page refresh superseded it.
+  public mutating func finishMore(token: Int, page: CommunityDirectory) {
+    guard token == generation else { return }
+    loading = false
+    let pageError = page.error?.trimmingCharacters(in: .whitespacesAndNewlines)
+    let normalizedError = pageError?.isEmpty == true ? nil : pageError
+    if let normalizedError, page.items.isEmpty {
+      moreError = normalizedError
+      return
+    }
+    let seen = Set(items.map(\.id))
+    items += page.items.filter { !seen.contains($0.id) }
+    next = page.next
+    moreError = normalizedError
+  }
+
+  /// Records a failed pagination load for `token`; ignored if a newer refresh superseded it.
+  public mutating func failMore(token: Int, error message: String) {
+    guard token == generation else { return }
+    loading = false
+    moreError = message
+  }
+
+  /// Ends a cancelled pagination load for `token` without leaving an error; ignored if superseded.
+  public mutating func cancelMore(token: Int) {
+    guard token == generation else { return }
+    loading = false
+  }
+
   /// Plans which scopes to refresh and which stale search scopes to drop on pull-to-refresh
   /// without discarding previously loaded pages before the refresh succeeds.
   public static func refreshPlan(

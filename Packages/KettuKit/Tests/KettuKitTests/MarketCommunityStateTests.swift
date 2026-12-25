@@ -129,6 +129,72 @@ private func communityItem(_ id: String, name: String = "Item") -> CommunityItem
     #expect(pages.items == [item])
   }
 
+  @Test func refreshStartedDuringLoadMoreWinsWhenLoadMoreFinishesFirst() {
+    var pages = CommunityPages()
+    let oldFirst = communityItem("old-1", name: "Old 1")
+    let oldSecond = communityItem("old-2", name: "Old 2")
+    let freshFirst = communityItem("fresh-1", name: "Fresh 1")
+
+    let initial = pages.beginLoad(refresh: false)!
+    pages.finishLoad(
+      token: initial,
+      page: CommunityDirectory(signedIn: true, items: [oldFirst], next: "cursor-2", yours: [], error: nil))
+
+    let more = pages.beginMore()!
+    #expect(more.cursor == "cursor-2")
+    let refresh = pages.beginLoad(refresh: true)!
+
+    // The older pagination call returns first; it must not overwrite the refresh generation or items.
+    pages.finishMore(
+      token: more.token,
+      page: CommunityDirectory(signedIn: true, items: [oldSecond], next: "cursor-3", yours: [], error: nil))
+    #expect(pages.loading)
+    #expect(pages.items == [oldFirst])
+
+    // The refresh finishes next and becomes the displayed first page.
+    pages.finishLoad(
+      token: refresh,
+      page: CommunityDirectory(signedIn: true, items: [freshFirst], next: "fresh-2", yours: [], error: nil))
+    #expect(!pages.loading)
+    #expect(pages.read)
+    #expect(pages.error == nil)
+    #expect(pages.moreError == nil)
+    #expect(pages.items == [freshFirst])
+    #expect(pages.next == "fresh-2")
+  }
+
+  @Test func refreshStartedDuringLoadMoreWinsWhenRefreshFinishesFirst() {
+    var pages = CommunityPages()
+    let oldFirst = communityItem("old-1", name: "Old 1")
+    let oldSecond = communityItem("old-2", name: "Old 2")
+    let freshFirst = communityItem("fresh-1", name: "Fresh 1")
+
+    let initial = pages.beginLoad(refresh: false)!
+    pages.finishLoad(
+      token: initial,
+      page: CommunityDirectory(signedIn: true, items: [oldFirst], next: "cursor-2", yours: [], error: nil))
+
+    let more = pages.beginMore()!
+    let refresh = pages.beginLoad(refresh: true)!
+
+    // The refresh completes first.
+    pages.finishLoad(
+      token: refresh,
+      page: CommunityDirectory(signedIn: true, items: [freshFirst], next: "fresh-2", yours: [], error: nil))
+
+    // The stale pagination call finishes (or fails) afterwards and must be ignored completely.
+    pages.finishMore(
+      token: more.token,
+      page: CommunityDirectory(signedIn: true, items: [oldSecond], next: "cursor-3", yours: [], error: nil))
+    pages.failMore(token: more.token, error: "Stale pagination error")
+    #expect(!pages.loading)
+    #expect(pages.read)
+    #expect(pages.error == nil)
+    #expect(pages.moreError == nil)
+    #expect(pages.items == [freshFirst])
+    #expect(pages.next == "fresh-2")
+  }
+
   @Test func accountLoadFailureAndCancelDoNotLatchLoadedAndKeepExistingAccountOnRefresh() {
     var state = MarketAccountLoadState()
 

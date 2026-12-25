@@ -233,4 +233,52 @@ private func reply(_ delta: SessionListDelta) -> HostListsReply {
     #expect(cache.bots["b3"] == nil)
     #expect(cache.botRequests.isEmpty)
   }
+
+  /// Overlapping `bots.list` reads (e.g. `readLists` + `refreshBots`) keep the buffer until every
+  /// in-flight read finishes, so a removal after the first answer is not undone by the older second.
+  @Test func overlappingBotReadsKeepRemovalsUntilAllInFlightReadsFinish() {
+    var cache = HostCache()
+    let oldB1 = BotView(id: "b1", name: "Old B1", handle: "b1")
+    let oldB2 = BotView(id: "b2", name: "Old B2", handle: "b2")
+    let oldReq2 = botRequest("r2", botId: "b2", status: .running)
+    cache.load(bots: BotList(bots: [oldB1, oldB2], requests: [oldReq2]))
+
+    // Reconnect reload starts, then refreshBots joins without clearing the buffer.
+    _ = cache.listAsked(.bots, reset: true)
+    cache.apply(.botChanged(BotView(id: "b1", name: "Renamed B1", handle: "b1")))
+    let refreshEpoch = cache.listAsked(.bots, reset: false)
+
+    // First response (`refreshBots`) arrives, then `b2` is removed while `readLists` is still in flight.
+    cache.load(bots: BotList(bots: [BotView(id: "b1", name: "Renamed B1", handle: "b1"), oldB2], requests: [oldReq2]))
+    cache.apply(.botRemoved(botId: "b2"))
+    #expect(cache.bots["b2"] == nil)
+
+    // Second, older response (`readLists`) arrives containing `oldB1` and `oldB2`: `b2` stays removed.
+    cache.load(bots: BotList(bots: [oldB1, oldB2], requests: [oldReq2]))
+    #expect(cache.bots["b1"]?.name == "Renamed B1")
+    #expect(cache.bots["b2"] == nil)
+    #expect(cache.botRequests["r2"] == nil)
+
+    // After both reads finish, the buffer is gone and a subsequent read is applied cleanly.
+    cache.load(bots: BotList(bots: [BotView(id: "b1", name: "Fresh B1", handle: "b1")], requests: []))
+    #expect(cache.bots["b1"]?.name == "Fresh B1")
+
+    // A failed read decrements in-flight count and ignores stale epochs after a reconnect reset.
+    let failedEpoch = cache.listAsked(.bots, reset: true)
+    let joinedEpoch = cache.listAsked(.bots, reset: false)
+    #expect(joinedEpoch == failedEpoch)
+    cache.apply(.botRemoved(botId: "b1"))
+    cache.listFailed(.bots, epoch: joinedEpoch)
+    // One read still in flight, so removal is still replayed when it answers.
+    cache.load(bots: BotList(bots: [oldB1], requests: []))
+    #expect(cache.bots["b1"] == nil)
+
+    // A stale failure from an earlier epoch must not clear a newer reconnect read.
+    let newEpoch = cache.listAsked(.bots, reset: true)
+    cache.apply(.botRemoved(botId: "b2"))
+    cache.listFailed(.bots, epoch: refreshEpoch)
+    #expect(newEpoch != refreshEpoch)
+    cache.load(bots: BotList(bots: [oldB2], requests: []))
+    #expect(cache.bots["b2"] == nil)
+  }
 }

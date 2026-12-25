@@ -36,8 +36,15 @@ public struct HostCache: Sendable {
   }
 
   private struct PendingListEvents: Sendable {
+    let epoch: Int
+    var inFlight: Int
     private var nextOrder = 0
     private var entries: [PendingEventKey: (order: Int, event: HostEvent)] = [:]
+
+    init(epoch: Int, inFlight: Int = 1) {
+      self.epoch = epoch
+      self.inFlight = inFlight
+    }
 
     mutating func record(_ key: PendingEventKey, _ event: HostEvent) {
       nextOrder += 1
@@ -49,10 +56,11 @@ public struct HostCache: Sendable {
     }
   }
 
-  /// The latest event of each item since its list was asked for, removed once that list is in.
-  /// The list may be older than these; for sessions, until it is in they also say nothing of what
-  /// changed before them.
+  /// The latest event of each item since its list was asked for, removed once all in-flight reads
+  /// of that list finish. The list may be older than these; for sessions, until it is in they also
+  /// say nothing of what changed before them.
   private var sinceAsked: [HostList: PendingListEvents] = [:]
+  private var listAskEpoch = 0
   /// Sessions archived here that the host has not answered for yet, with when and any cleared pin.
   private var archiving: [String: (at: Double, pinnedAt: Double?, pinScope: PinScope?)] = [:]
   /// Sub-sessions an archive here leaves in the list, by that archive's time, with their parent and
@@ -227,18 +235,44 @@ public struct HostCache: Sendable {
   }
 
   /// The `list` is about to be asked for, before any event of the request or connection is applied.
-  /// Until it is in, the latest event of each item is kept and applied again on top; for sessions,
-  /// `sessionsRevision` also stays where the last list or the events after it brought it so what
-  /// changed while this device was away is not skipped.
-  public mutating func listAsked(_ list: HostList) { sinceAsked[list] = PendingListEvents() }
+  /// Pass `reset: false` when joining an overlapping read (such as `refreshBots` alongside
+  /// `readLists`) so the existing event buffer stays intact until every in-flight read settles.
+  @discardableResult
+  public mutating func listAsked(_ list: HostList, reset: Bool = true) -> Int {
+    if !reset, var existing = sinceAsked[list] {
+      existing.inFlight += 1
+      sinceAsked[list] = existing
+      return existing.epoch
+    }
+    listAskEpoch += 1
+    let epoch = listAskEpoch
+    sinceAsked[list] = PendingListEvents(epoch: epoch, inFlight: 1)
+    return epoch
+  }
+
+  /// Ends one in-flight read of `list` that failed or was cancelled without loading a list,
+  /// dropping the buffer once no reads remain in flight. Pass the `epoch` from `listAsked` so a
+  /// cancelled earlier round does not decrement a newer reconnect round.
+  public mutating func listFailed(_ list: HostList, epoch: Int? = nil) {
+    guard var pending = sinceAsked[list] else { return }
+    if let epoch, pending.epoch != epoch { return }
+    pending.inFlight -= 1
+    if pending.inFlight <= 0 {
+      sinceAsked.removeValue(forKey: list)
+    } else {
+      sinceAsked[list] = pending
+    }
+  }
 
   /// The sessions are about to be asked for, before any event of the connection that asks is applied.
-  public mutating func sessionsAsked() { listAsked(.sessions) }
+  public mutating func sessionsAsked() { _ = listAsked(.sessions) }
 
   /// The `list` asked for is in (up to `revision` when the list carries one): what came since is
-  /// newer, and goes on top again.
+  /// newer, and goes on top again. When overlapping reads remain in flight, keeps the buffer until
+  /// the last one finishes.
   private mutating func listAnswered(_ list: HostList, upTo revision: Int? = nil) {
-    guard let pending = sinceAsked.removeValue(forKey: list) else { return }
+    guard var pending = sinceAsked.removeValue(forKey: list) else { return }
+    pending.inFlight -= 1
     for event in pending.ordered {
       if let revision {
         switch event {
@@ -248,6 +282,9 @@ public struct HostCache: Sendable {
         }
       }
       apply(event)
+    }
+    if pending.inFlight > 0 {
+      sinceAsked[list] = pending
     }
   }
 

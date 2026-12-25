@@ -77,31 +77,28 @@ extension MarketplaceModel {
 
   /// The next page of a scope, after the ones read.
   func loadMoreCommunity(_ scope: CommunityScope) async {
-    guard var pages = communityPages[scope], let cursor = pages.next, !pages.loading else { return }
-    pages.loading = true
-    pages.moreError = nil
-    communityPages[scope] = pages
+    guard var start = communityPages[scope], let (token, cursor) = start.beginMore() else { return }
+    communityPages[scope] = start
     do {
       let page = try await host.client.marketCommunity(
         query: scope.query, kind: scope.kind, category: scope.category, publisher: scope.publisher,
         sort: scope.sort, cursor: cursor)
-      let seen = Set(pages.items.map(\.id))
-      pages.items += page.items.filter { !seen.contains($0.id) }
-      pages.next = page.next
-    } catch is CancellationError {
-      pages.loading = false
+      guard var pages = communityPages[scope] else { return }
+      pages.finishMore(token: token, page: page)
       communityPages[scope] = pages
-      return
+    } catch is CancellationError {
+      guard var pages = communityPages[scope] else { return }
+      pages.cancelMore(token: token)
+      communityPages[scope] = pages
     } catch {
+      guard var pages = communityPages[scope] else { return }
       if Task.isCancelled {
-        pages.loading = false
-        communityPages[scope] = pages
-        return
+        pages.cancelMore(token: token)
+      } else {
+        pages.failMore(token: token, error: error.localizedDescription)
       }
-      pages.moreError = error.localizedDescription
+      communityPages[scope] = pages
     }
-    pages.loading = false
-    communityPages[scope] = pages
   }
 
   /// Reads every scope shown again, skipping the host's cache and keeping prior items if a refresh fails.
