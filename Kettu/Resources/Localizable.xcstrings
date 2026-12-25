@@ -23902,6 +23902,16 @@
         }
       }
     },
+    "Couldn't check sign-in status: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法检查登录状态：%@"
+          }
+        }
+      }
+    },
     "Couldn't check the worktree: %@": {
       "localizations": {
         "zh-Hans": {
