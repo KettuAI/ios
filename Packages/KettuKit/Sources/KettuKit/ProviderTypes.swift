@@ -1074,8 +1074,13 @@ public enum ProviderFormat {
 
   public static func contextTokens(_ tokens: Int) -> String {
     guard tokens > 0 else { return "" }
-    if tokens >= 1_000_000, tokens % 1_000_000 == 0 {
-      return "\(tokens / 1_000_000)M"
+    if tokens >= 1_000_000 {
+      let formatted = String(
+        format: "%.1f",
+        locale: Locale(identifier: "en_US_POSIX"),
+        Double(tokens) / 1_000_000.0
+      )
+      return "\(formatted.hasSuffix(".0") ? String(formatted.dropLast(2)) : formatted)M"
     }
     if tokens >= 1_000 {
       return "\(Int((Double(tokens) / 1000.0).rounded()))K"
