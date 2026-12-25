@@ -81,11 +81,10 @@ extension BotDisplay {
     return date.formatted(.dateTime.month(.abbreviated).day())
   }
 
-  /// A chat's name: its channel's, its own, its session's, else what kind of chat it is.
+  /// A chat's name: its own, its session's, its channel's, else what kind of chat it is.
   @MainActor static func chatTitle(_ chat: BotChat, bot: BotView, on host: HostModel) -> String {
-    if let title = chat.channel?.chatTitle, !title.isEmpty { return title }
-    if !chat.title.isEmpty { return chat.title }
-    if let id = chat.sessionId, let title = host.summary(id)?.title, !title.isEmpty { return title }
+    let summaryTitle = chat.sessionId.flatMap { host.summary($0)?.title }
+    if let resolved = chat.resolvedTitle(summaryTitle: summaryTitle) { return resolved }
     return bot.isDefaultChat(chat) ? String(localized: "Main chat") : String(localized: "New chat")
   }
 }
