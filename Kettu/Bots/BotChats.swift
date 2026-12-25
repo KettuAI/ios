@@ -32,7 +32,10 @@ import SwiftUI
     let id = chat?.id ?? "main"
     let summary = chat?.sessionId.flatMap { host.summary($0) }
     let on = id == current
-    let name = isMain ? String(localized: "Main chat") : name(chat, bot: bot, on: host)
+    let name =
+      isMain
+      ? (chat.map { BotDisplay.chatTitle($0, bot: bot, on: host) } ?? String(localized: "Main chat"))
+      : name(chat, bot: bot, on: host)
     let warm = summary?.attention == .permission
     let unread = summary?.attention == .unread && !on
     let working = isMain ? BotDisplay.workingCount(bot, on: host) > 0 : summary?.working == true
@@ -138,7 +141,8 @@ struct BotArchivedChatsDrawer: View {
       } label: {
         TwoLineLabel(
           title: Text(verbatim: title(chat)).foregroundStyle(Palette.ink),
-          note: chat.updatedAt > 0 ? Text(verbatim: BotV2Labels.relativeTime(chat.updatedAt)) : nil, icon: .chat
+          note: chat.updatedAt > 0 ? Text(verbatim: BotV2Labels.relativeTime(host.clock.local(chat.updatedAt))) : nil,
+          icon: .chat
         )
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

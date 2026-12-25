@@ -308,7 +308,8 @@ struct BotChannelPage: View {
           Image(icon: .users).font(Typography.icon(19)).foregroundStyle(Palette.iconInk).frame(width: 22)
           BotRowText(
             Text(verbatim: group.title),
-            note: group.lastAt.map { Text("Group · last asked \(BotV2Labels.relativeTime($0))") } ?? Text("Group"))
+            note: group.lastAt.map { Text("Group · last asked \(BotV2Labels.relativeTime(host.clock.local($0)))") }
+              ?? Text("Group"))
           Spacer(minLength: 8)
           Button("Remove") { remove(group) }.buttonStyle(.secondary(.small)).disabled(!online)
         }

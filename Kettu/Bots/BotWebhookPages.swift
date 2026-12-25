@@ -288,7 +288,7 @@ struct BotWebhookDetailPage: View {
           }
 
           Section {
-            LabeledContent("Secret rotated", value: BotV2Labels.relativeTime(webhook.secretAt))
+            LabeledContent("Secret rotated", value: BotV2Labels.relativeTime(host.clock.local(webhook.secretAt)))
             Button {
               confirmRotate = true
             } label: {

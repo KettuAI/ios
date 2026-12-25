@@ -66,7 +66,17 @@ struct PhoneReportPage: View {
       }
     }
     .formPage(Text("Report a problem"))
+    // The look-over replaces the form on this same page, so the system's back button and swipe would
+    // leave the page and drop what was written. Back goes to the form instead.
+    .navigationBarBackButtonHidden(bundle != nil)
     .toolbar {
+      if let bundle {
+        ToolbarItem(placement: .topBarLeading) {
+          Button("Back", image: .chevronLeft) { backToForm(bundle) }
+            .labelStyle(.iconOnly)
+            .disabled(sending)
+        }
+      }
       if sent == nil && bundle == nil {
         ToolbarItem(placement: .confirmationAction) {
           if packing {
@@ -336,13 +346,9 @@ struct PhoneReportPage: View {
         .buttonStyle(app.account.isSignedIn ? .secondary(.large, fill: true) : .primary(.large, fill: true))
         .disabled(sending)
 
-        Button("Back") {
-          bundle.discard()
-          self.bundle = nil
-          packed = []
-        }
-        .buttonStyle(.ghost(.large, fill: true))
-        .disabled(sending)
+        Button("Back") { backToForm(bundle) }
+          .buttonStyle(.ghost(.large, fill: true))
+          .disabled(sending)
       }
       .padding(.vertical, 2)
       .formBareRow()
@@ -453,6 +459,13 @@ struct PhoneReportPage: View {
         failure = error.localizedDescription
       }
     }
+  }
+
+  /// Leaves the look-over for the form as it was, throwing away what was packed.
+  private func backToForm(_ bundle: PhoneBundle) {
+    bundle.discard()
+    self.bundle = nil
+    packed = []
   }
 
   /// Packs this iPhone's part and each chosen computer's, for the user to look over.
