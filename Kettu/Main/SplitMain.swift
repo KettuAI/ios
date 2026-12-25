@@ -250,7 +250,13 @@ struct SplitMain: View {
       }
       .environment(\.isSplitRoot, true)
       .toolbar {
-        if !isArtifactFullScreen && !(hasSideBar && plan.showsDockedSidebar)
+        // An artifact opened as the root hides the list, and the system gives a root no way back.
+        if case .artifact = first {
+          ToolbarItem(placement: .topBarLeading) {
+            SessionBackButton(count: 0) { app.goBack() }
+          }
+          .kettuSharedBackgroundHidden()
+        } else if !isArtifactFullScreen && !(hasSideBar && plan.showsDockedSidebar)
           && !(nothingOpen && !plan.canDockTwoColumns)
         {
           ToolbarItem(placement: .topBarLeading) {
@@ -434,6 +440,7 @@ private struct SplitList: View {
         })
     ) {
       RootTabs(barless: barless)
+        .environment(\.inSplitList, true)
         .navigationDestination(for: AppRoute.self) { _ in
           YouView { app.openInPlace($0) }
         }
@@ -494,6 +501,9 @@ extension EnvironmentValues {
   /// True in the page opened from the list, which stands beside it with nothing to go back to. What
   /// it opens is pushed over it and goes back as usual.
   @Entry var isSplitRoot = false
+
+  /// True in the list beside the page, where a row opens its page there and pushes nothing.
+  @Entry var inSplitList = false
 
   /// True when `SplitMain` is wide enough to dock two columns side by side and
   /// select sessions into `app.selection` rather than pushing them onto `app.paths[.home]`.

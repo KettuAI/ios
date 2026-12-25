@@ -343,7 +343,18 @@ struct RouteView: View {
   let route: AppRoute
   @Environment(AppModel.self) private var app
 
-  var body: some View {
+  var body: some View { page.id(ownPage) }
+
+  /// A link can put another session or task where one is on screen. Named by what it shows, such a
+  /// page is then a new one that reads it, not the old one with its state.
+  private var ownPage: AppRoute? {
+    switch route {
+    case .session, .task, .routineRun: route
+    default: nil
+    }
+  }
+
+  @ViewBuilder private var page: some View {
     switch route {
     case .session(let ref):
       if let host = app.host(ref.hostId) { SessionScreen(model: host.session(ref.sessionId)) }
