@@ -440,21 +440,37 @@ struct PhoneReportPage: View {
     for item in items.prefix(remaining) {
       do {
         let kind = item.supportedContentTypes.first?.preferredFilenameExtension ?? "png"
-        if let data = try await item.loadTransferable(type: Data.self) {
-          let thumb = await Task.detached(priority: .userInitiated) {
-            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
-              let cg = CGImageSourceCreateThumbnailAtIndex(
-                source, 0,
-                [
-                  kCGImageSourceCreateThumbnailFromImageAlways: true,
-                  kCGImageSourceCreateThumbnailWithTransform: true,
-                  kCGImageSourceThumbnailMaxPixelSize: 180,
-                ] as CFDictionary)
-            else { return UIImage(data: data) }
-            return UIImage(cgImage: cg)
-          }.value
-          screenshots.append(ScreenshotItem(data: data, kind: kind, thumb: thumb))
+        guard let transferred = try await item.loadTransferable(type: PickedImageTransfer.self) else {
+          failure = String(localized: "This picture can't be read.")
+          continue
         }
+        let data: Data
+        switch transferred.outcome {
+        case .data(let bytes):
+          data = bytes
+        case .tooLarge:
+          failure = RemoteChannel.tooLarge
+          continue
+        case .unreadable:
+          failure = String(localized: "This picture can't be read.")
+          continue
+        case .failed(let message):
+          failure = message
+          continue
+        }
+        let thumb = await Task.detached(priority: .userInitiated) {
+          guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+            let cg = CGImageSourceCreateThumbnailAtIndex(
+              source, 0,
+              [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 180,
+              ] as CFDictionary)
+          else { return UIImage(data: data) }
+          return UIImage(cgImage: cg)
+        }.value
+        screenshots.append(ScreenshotItem(data: data, kind: kind, thumb: thumb))
       } catch {
         failure = error.localizedDescription
       }
