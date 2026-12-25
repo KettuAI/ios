@@ -227,70 +227,132 @@ extension AppModel {
 
   // MARK: Usage
 
+  nonisolated static func readSpendForUpdate(_ file: AppGroupFile<HostSpendStore>) async -> (
+    store: HostSpendStore?, locked: Bool
+  ) {
+    await Task.detached(priority: .utility) { HostSpendStore.readForUpdate(file) }.value
+  }
+
   /// Adds up what the computers' agents used, for the Usage widget: when one connects, and then
-  /// every quarter hour while the app is in front.
+  /// every quarter hour while the app is in front. Each computer's last reading is persisted in the
+  /// App Group container so an offline computer stays in the totals after a restart, while a
+  /// removed computer is dropped.
   func keepSpend(_ file: AppGroupFile<UsageSnapshot>) async {
-    var read: [String: (summary: UsageSummary, at: ContinuousClock.Instant)] = [:]
+    let spendFile = AppGroupFile.spend(in: file.url.deletingLastPathComponent())
+    var lastFetch: [String: ContinuousClock.Instant] = [:]
+    var pending: [String: HostSpend] = [:]
+    var cached = HostSpendStore()
+    var loadedFromDisk = false
+    var snapshotDirty = false
+    var lastDay: Double?
+    var lastActiveIds: Set<String> = []
+    var lastVisibleIds: Set<String> = []
+    var lastHostsUnreadable = false
     while !Task.isCancelled {
       let calendar = UsageCalendar()
       let today = calendar.day(of: Date.now.timeIntervalSince1970 * 1000)
       let range = calendar.range(.days(30), today: today, first: nil)
       let starts = calendar.dayStarts(range)
-      var changed = false
+      var fetched = false
       if UIApplication.shared.applicationState == .active {
         for host in hosts where host.state == .connected && !host.wasRemoved {
-          if let last = read[host.id], ContinuousClock.now - last.at < .seconds(900) { continue }
+          if let last = lastFetch[host.id], ContinuousClock.now - last < .seconds(900) { continue }
           guard
             let summary = try? await host.client.usageSummary(
               dayStarts: starts, from: range.from, to: range.to, scope: .computer)
           else {
             // A computer read before keeps its numbers and is asked again a quarter hour later.
-            read[host.id]?.at = .now
+            if lastFetch[host.id] != nil || cached.hosts[host.id] != nil || pending[host.id] != nil {
+              lastFetch[host.id] = .now
+            }
             continue
           }
-          read[host.id] = (summary, .now)
-          changed = true
+          pending[host.id] = HostSpend(summary: summary, day: today)
+          lastFetch[host.id] = .now
+          fetched = true
         }
       }
-      if changed, var snapshot = await Self.readFile(file) {
-        let spend = spend(of: read.values.map(\.summary), days: starts.count, today: starts.last ?? 0)
-        if snapshot.spend != spend {
-          snapshot.spend = spend
-          snapshot.todayTokens = spend.today
-          try? await Self.writeFile(snapshot, to: file)
-          WidgetCenter.shared.reloadTimelines(ofKind: "usage")
+      let hostsUnreadable: Bool =
+        if case .file = knownHostsIssue { true } else { false }
+      let activeIds = Set(allHosts.filter { !$0.wasRemoved }.map(\.id))
+      let visibleIds = Set(hosts.filter { !$0.wasRemoved }.map(\.id))
+      let needsSync =
+        !loadedFromDisk || !pending.isEmpty || fetched || snapshotDirty || lastDay != today
+        || activeIds != lastActiveIds || visibleIds != lastVisibleIds || hostsUnreadable != lastHostsUnreadable
+      if !needsSync {
+        try? await Task.sleep(for: .seconds(20))
+        continue
+      }
+      let (disk, spendLocked) = await Self.readSpendForUpdate(spendFile)
+      if !spendLocked {
+        var store = disk ?? (loadedFromDisk ? cached : HostSpendStore())
+        var storeChanged = false
+        if !loadedFromDisk {
+          loadedFromDisk = true
+          cached = store
         }
+        if !pending.isEmpty {
+          for (id, reading) in pending where store.hosts[id] != reading {
+            store.hosts[id] = reading
+            storeChanged = true
+          }
+        }
+        var pruned = false
+        if !hostsUnreadable {
+          pruned = store.prune(keeping: activeIds)
+          if pruned {
+            storeChanged = true
+            lastFetch = lastFetch.filter { activeIds.contains($0.key) }
+          }
+        }
+        if storeChanged {
+          do {
+            try await Self.writeFile(store, to: spendFile)
+            cached = store
+            pending.removeAll()
+          } catch {
+            Logger.appGroup.error("Could not write per-computer spend readings: \(error.localizedDescription)")
+          }
+        } else {
+          cached = store
+          pending.removeAll()
+        }
+        lastDay = today
+        lastActiveIds = activeIds
+        lastVisibleIds = visibleIds
+        lastHostsUnreadable = hostsUnreadable
+        if fetched || pruned || snapshotDirty || !store.hosts.isEmpty {
+          if !hostsUnreadable, var snapshot = await Self.readFile(file) {
+            let spend = store.spend(
+              for: visibleIds, days: HostSpendStore.dayCount(for: starts), today: today, calendar: calendar,
+              agentName: LiveNames.agent, otherLabel: String(localized: "Other"))
+            if let spend {
+              if snapshot.spend != spend {
+                snapshot.spend = spend
+                snapshot.todayTokens = spend.today
+                try? await Self.writeFile(snapshot, to: file)
+                WidgetCenter.shared.reloadTimelines(ofKind: "usage")
+              }
+              snapshotDirty = false
+            } else if pruned, snapshot.spend != nil {
+              snapshot.spend = nil
+              snapshot.todayTokens = nil
+              try? await Self.writeFile(snapshot, to: file)
+              WidgetCenter.shared.reloadTimelines(ofKind: "usage")
+              snapshotDirty = false
+            } else {
+              snapshotDirty = false
+            }
+          } else if fetched || pruned || !store.hosts.isEmpty {
+            snapshotDirty = true
+          }
+        }
+      } else if fetched {
+        snapshotDirty = true
       }
       // A computer may connect at any time; one already read is not asked until its quarter hour is over.
       try? await Task.sleep(for: .seconds(20))
     }
-  }
-
-  private func spend(of summaries: [UsageSummary], days: Int, today: Double) -> UsageSnapshot.Spend {
-    let rows = summaries.flatMap(\.days)
-    func total(_ rows: [DayUsage]) -> (tokens: Int, cost: Double?) {
-      let costs = rows.compactMap(\.parts.cost)
-      return (rows.reduce(0) { $0 + $1.parts.total }, costs.isEmpty ? nil : costs.reduce(0, +))
-    }
-    let byAgent = Dictionary(grouping: rows) { AgentMark.harness($0.agentId) }
-    let ranked = byAgent.map { ($0.key, total($0.value).tokens) }.sorted { $0.1 > $1.1 }.map(\.0)
-    let shown = Array(ranked.prefix(ranked.count > 5 ? 4 : 5))
-    let first = days - UsageSnapshot.Spend.shownDays
-    let bars = (first..<days).map { day in
-      let today = rows.filter { $0.day == day }
-      var parts = shown.map { agent in
-        today.filter { AgentMark.harness($0.agentId) == agent }.reduce(0) { $0 + $1.parts.total }
-      }
-      if ranked.count > 5 {
-        parts.append(today.filter { !shown.contains(AgentMark.harness($0.agentId)) }.reduce(0) { $0 + $1.parts.total })
-      }
-      return parts
-    }
-    let now = total(rows.filter { $0.day == days - 1 })
-    let month = total(rows)
-    return UsageSnapshot.Spend(
-      days: bars, agents: shown.map(LiveNames.agent) + (ranked.count > 5 ? [String(localized: "Other")] : []),
-      today: now.tokens, todayCost: now.cost, month: month.tokens, monthCost: month.cost, day: today)
   }
 }
 
