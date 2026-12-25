@@ -113,7 +113,7 @@ struct SubagentBar: View {
 /// A sub-agent's model and effort as the menus of the session it works for name them; nothing until
 /// those are read, so an id does not turn into a name.
 struct SubagentRan {
-  var model: String?
+  var model: ModelTitle?
   var effort: String?
 
   init(_ session: SessionModel) {
@@ -122,7 +122,9 @@ struct SubagentRan {
       return
     }
     let ran = SubagentModel(session.session?.subagent)
-    model = ran.modelName(in: config)
+    let agentId = host.summary(above)?.agentId ?? session.session?.agentId ?? ""
+    let provider = host.loadedThread(above)?.session.provider
+    model = host.modelTitle(ran, in: config, provider: provider, agentId: agentId)
     effort = ran.effortName(in: config)
   }
 }

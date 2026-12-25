@@ -44754,6 +44754,16 @@
         }
       }
     },
+    "No longer offered": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上游已下架"
+          }
+        }
+      }
+    },
     "No longer returned upstream": {
       "localizations": {
         "zh-Hans": {

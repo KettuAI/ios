@@ -48,10 +48,10 @@ struct SubagentModels {
 
   @Test func namesTheModelAsTheMenuDoes() throws {
     let config = try config()
-    #expect(try ran(["model": "claude-haiku-5-5-20261001"]).modelName(in: config) == "Haiku 5.5")
-    #expect(try ran(["model": "claude-opus-5-6"]).modelName(in: config) == "Opus 5.6")
-    #expect(try ran(["model": "other/model"]).modelName(in: config) == "other/model")
-    #expect(try ran([:]).modelName(in: config) == nil)
+    #expect(try ran(["model": "claude-haiku-5-5-20261001"]).choice(in: config)?.name == "Haiku 5.5")
+    #expect(try ran(["model": "claude-opus-5-6"]).choice(in: config)?.name == "Opus 5.6")
+    #expect(try ran(["model": "other/model"]).choice(in: config) == nil)
+    #expect(try ran([:]).choice(in: config) == nil)
   }
 
   @Test func namesTheEffortAsTheMenuDoes() throws {
