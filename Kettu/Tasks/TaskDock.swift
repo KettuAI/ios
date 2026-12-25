@@ -47,7 +47,7 @@ enum TaskDockWords {
     switch need {
     case .review(let step, let round): "review/\(step)/\(round)"
     case .person(let step, let round): "person/\(step)/\(round)"
-    case .asking(let step, let round, _): "asking/\(step)/\(round)"
+    case .asking(let step, let round, _, _): "asking/\(step)/\(round)"
     case .blocked(let step, _): "blocked/\(step)"
     case .stuck(let step, let round, _, _): "stuck/\(step)/\(round)"
     case .endMerge(let step, _, _): "merge/\(step)"
@@ -65,7 +65,8 @@ enum TaskDockWords {
     switch need {
     case .review(let step, _): String(localized: "\(TaskWords.step(view, step)) is waiting for your review")
     case .person(let step, _): String(localized: "Your turn: \(TaskWords.step(view, step))")
-    case .asking(let step, let round, _):
+    case .asking(let step, _, _, .some): String(localized: "Waiting for you · \(TaskWords.step(view, step))")
+    case .asking(let step, let round, _, nil):
       String(
         localized:
           "\(agent(view.rounds.first { $0.id == round }, host: host)) in \(TaskWords.step(view, step)) is asking you")
@@ -252,6 +253,9 @@ private struct TaskNeedDock: View {
       if let step = view.workflow.steps.first(where: { $0.id == stepId }) { person(step) }
     case .paused:
       paragraph(Text("Continue it on your computer."))
+    case .asking(_, _, _, let question?):
+      MarkdownText(markdown: question, font: Typography.scaled(14, relativeTo: .footnote))
+        .padding(.horizontal, 2)
     case .asking:
       paragraph(Text("Its session waits for a permission or an answer."))
     case .blocked(let stepId, let reason):
@@ -482,13 +486,13 @@ private struct TaskNeedDock: View {
       } others: {
         EmptyView()
       }
-    case .asking(_, _, let sessionId):
+    case .asking(_, _, let sessionId, let question):
       DockActions {
         Button {
           actions.openSession(sessionId)
         } label: {
           Label {
-            Text("Open session")
+            question == nil ? Text("Open session") : Text("Open session to reply")
           } icon: {
             Image(icon: .external)
           }

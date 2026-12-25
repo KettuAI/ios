@@ -10114,6 +10114,16 @@
         }
       }
     },
+    "Reply here and the step goes on.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在这里回复后，这一步会接着做。"
+          }
+        }
+      }
+    },
     "Runs once after %@.": {
       "localizations": {
         "zh-Hans": {
@@ -48846,6 +48856,16 @@
         }
       }
     },
+    "Open session to reply": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开会话回复"
+          }
+        }
+      }
+    },
     "Open Settings": {
       "localizations": {
         "zh-Hans": {
@@ -59564,6 +59584,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用 /swarm 启动蜂群后，可在此查看成员泳道和共享消息板。"
+          }
+        }
+      }
+    },
+    "Step waiting for a reply": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for you"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等你回复"
           }
         }
       }
@@ -77027,7 +77063,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在等你 · %@"
+            "value": "等你回复 · %@"
           }
         }
       }

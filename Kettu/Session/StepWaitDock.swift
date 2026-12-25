@@ -75,7 +75,7 @@ private struct Waits {
   @MainActor init?(session: SessionModel, step: StepSessionModel?) {
     guard let step, var view = step.view, let model = step.task else { return nil }
     // What this session itself asks is answered here, on its card or from the composer.
-    view.needs.removeAll { if case .asking(_, _, session.id) = $0 { true } else { false } }
+    view.needs.removeAll { if case .asking(_, _, session.id, _) = $0 { true } else { false } }
     self.view = view
     self.model = model
     needs = TaskDock.needs(view)
