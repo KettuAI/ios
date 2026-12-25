@@ -14,10 +14,18 @@ struct RequestsControlWidget: ControlWidget {
     StaticControlConfiguration(kind: Self.kind, provider: RequestsControlProvider()) { needs in
       ControlWidgetButton(action: OpenWaitingRequestsControlIntent()) {
         Label {
-          needs == 0 ? Text("All clear") : Text("\(needs) need you")
+          switch needs {
+          case nil: Text("Locked")
+          case 0?: Text("All clear")
+          case let count?: Text("\(count) need you")
+          }
           Text(verbatim: "Kettu")
         } icon: {
-          Image(icon: needs == 0 ? .checkCircle : .hand)
+          switch needs {
+          case nil: Image(icon: .lock)
+          case 0?: Image(icon: .checkCircle)
+          default: Image(icon: .hand)
+          }
         }
       }
       .tint(Palette.fox)
@@ -91,8 +99,11 @@ struct ProjectControlWidget: ControlWidget {
 }
 
 nonisolated struct RequestsControlProvider: ControlValueProvider {
-  var previewValue: Int { 3 }
-  func currentValue() async throws -> Int { Glance.sessions()?.needs ?? 0 }
+  var previewValue: Int? { 3 }
+  func currentValue() async throws -> Int? {
+    if let snapshot = Glance.sessions() { return snapshot.needs }
+    return Glance.isLocked ? nil : 0
+  }
 }
 
 struct BotControlConfiguration: ControlConfigurationIntent {
