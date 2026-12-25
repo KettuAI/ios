@@ -178,6 +178,8 @@ struct BotChannelPage: View {
   @State private var testing = false
   @State private var pairing = false
   @State private var code: BotPairingCode?
+  @State private var copiedPairCode = false
+  @State private var pairCodeResetTask: Task<Void, Never>?
   @State private var scopeDraft = ""
 
   private var bot: BotView? { host.bot(botId) }
@@ -321,9 +323,19 @@ struct BotChannelPage: View {
         HStack(spacing: 12) {
           BotRowText(
             Text(verbatim: "/pair \(code.code)").font(Typography.mono(17, relativeTo: .body, weight: .semibold)),
-            note: Text("Send this to it in a private message."))
+            note: copiedPairCode
+              ? Text("Copied on this device · clears in 60 seconds.")
+              : Text("Send this to it in a private message."))
           Spacer(minLength: 8)
-          BotCopyButton(text: "/pair \(code.code)")
+          BotCopyButton(text: "/pair \(code.code)", sensitive: true) {
+            copiedPairCode = true
+            pairCodeResetTask?.cancel()
+            pairCodeResetTask = Task {
+              try? await Task.sleep(for: .seconds(4))
+              guard !Task.isCancelled else { return }
+              copiedPairCode = false
+            }
+          }
         }
       } else {
         Button(action: pair) {

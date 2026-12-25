@@ -22944,6 +22944,16 @@
         }
       }
     },
+    "Copied on this device · clears in 60 seconds.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅在本机复制 · 60 秒后清除。"
+          }
+        }
+      }
+    },
     "Copied prompt": {
       "localizations": {
         "zh-Hans": {
@@ -23020,6 +23030,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "已复制会话 ID"
+          }
+        }
+      }
+    },
+    "Copied · clears in 60s": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已复制 · 60 秒后清除"
           }
         }
       }
