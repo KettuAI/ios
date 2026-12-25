@@ -1428,6 +1428,41 @@ private final class FakeRegionRelays: Sendable {
     #expect(cancelAttempts.withLock { $0 }.isEmpty)
   }
 
+  @Test func relayDialNeverDoubleReportsUnreachableWhenFailureRacesTimeout() async throws {
+    final class FailingOnDelaySocket: RelaySocket {
+      let delay: Duration
+      init(delay: Duration) { self.delay = delay }
+      func open() async throws {
+        try? await Task.sleep(for: delay)
+        throw URLError(.cannotConnectToHost)
+      }
+      func send(_ message: RelaySocketMessage) {}
+      func receive() async throws -> RelaySocketMessage { throw URLError(.cancelled) }
+      func drained(below limit: Int) async {}
+      func close() {}
+    }
+
+    let hk = "https://hk-1.relay.kettu.test"
+    let endpoints = [RelayEndpoint(origin: hk)]
+    let hostId = Relay.hostId(publicKey: Data(repeating: 9, count: 32))
+
+    // Run repeated tight timeout races where open() throws right around the dial deadline; each
+    // attempt must be reported at most once so a single timeout cannot trigger repeat cooldown.
+    for _ in 0..<20 {
+      let recorded = Mutex<[(String, RelayAttempt)]>([])
+      let result = try await Relay.dial(
+        relays: endpoints, id: hostId, token: "kr1.1",
+        timeout: .milliseconds(10), stagger: .seconds(5),
+        open: { _, _ in FailingOnDelaySocket(delay: .milliseconds(10)) },
+        attempted: { origin, outcome in recorded.withLock { $0.append((origin, outcome)) } })
+      if case .unreachable = result {} else { Issue.record("Expected .unreachable, got \(result)") }
+      let attempts = recorded.withLock { $0 }
+      #expect(attempts.count == 1)
+      #expect(attempts.first?.0 == hk)
+      #expect(attempts.first?.1 == .unreachable)
+    }
+  }
+
   @Test func rotatesCoolingDownRegionsIncludingUnknownHostLegWhenAllCoolDown() async throws {
     let file = try #require(RegionVectors.file)
     let regions = FakeRegionRelays(file)

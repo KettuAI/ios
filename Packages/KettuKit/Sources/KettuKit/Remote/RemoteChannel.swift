@@ -1452,6 +1452,7 @@ public actor RemoteChannel: HostChannel {
           },
           uniquingKeysWith: { first, _ in first })
         let openAttempts = OSAllocatedUnfairLock<[String: Int]>(initialState: [:])
+        let validSocketOrigins = Set(socketOrigins.values)
         let pendingStats = OSAllocatedUnfairLock<[Task<Void, Never>]>(initialState: [])
 
         let recordAttempt: @Sendable (String, RelayAttempt) -> Void = { origin, attempt in
@@ -1477,14 +1478,21 @@ public actor RemoteChannel: HostChannel {
               return try access.open(url, pin)
             },
             attempted: { origin, attempt in
-              openAttempts.withLock { counts in
-                if let count = counts[origin], count > 1 {
-                  counts[origin] = count - 1
-                } else {
-                  counts.removeValue(forKey: origin)
+              let shouldRecord: Bool
+              if validSocketOrigins.contains(origin) {
+                shouldRecord = openAttempts.withLock { counts in
+                  guard let count = counts[origin], count > 0 else { return false }
+                  if count > 1 {
+                    counts[origin] = count - 1
+                  } else {
+                    counts.removeValue(forKey: origin)
+                  }
+                  return true
                 }
+              } else {
+                shouldRecord = true
               }
-              recordAttempt(origin, attempt)
+              if shouldRecord { recordAttempt(origin, attempt) }
             })
           let stats = pendingStats.withLock { tasks in
             defer { tasks.removeAll() }

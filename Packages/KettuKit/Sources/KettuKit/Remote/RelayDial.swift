@@ -61,9 +61,9 @@ extension Relay {
     }
 
     enum Event: Sendable {
-      case joined(any RelaySocket, String)
-      /// A relay that did not join, with its refusal, tier index (for priority mode), and attempt id.
-      case settled(SettledRefusal?, tierIndex: Int, attemptId: Int)
+      case joined(any RelaySocket, String, attemptId: Int)
+      /// A relay that did not join, with its refusal, attempt outcome, tier index, and attempt id.
+      case settled(SettledRefusal?, outcome: RelayAttempt?, tierIndex: Int, attemptId: Int)
       /// The wait after the `started`th relay or tier ran out.
       case stagger(Int)
       case timeout
@@ -73,33 +73,31 @@ extension Relay {
     @Sendable func attempt(_ endpoint: RelayEndpoint, tierIndex: Int, attemptId: Int) async -> Event {
       let relay = endpoint.origin
       guard let url = socketURL(relay, path: connectPath(id)), let socket = try? open(url, endpoint.pin) else {
-        attempted(relay, .unreachable)
-        return .settled(nil, tierIndex: tierIndex, attemptId: attemptId)
+        return .settled(nil, outcome: .unreachable, tierIndex: tierIndex, attemptId: attemptId)
       }
       do {
         try await socket.open()
       } catch {
         socket.close()
-        if !Task.isCancelled { attempted(relay, .unreachable) }
-        return .settled(nil, tierIndex: tierIndex, attemptId: attemptId)
+        return .settled(
+          nil, outcome: Task.isCancelled ? nil : .unreachable, tierIndex: tierIndex, attemptId: attemptId)
       }
       socket.send(.text(connectMessage(token: endpoint.sendsToken ? token : nil)))
       do {
         while true {
           if case .text(let text) = try await socket.receive(), isJoined(text) {
-            attempted(relay, .joined)
-            return .joined(socket, relay)
+            return .joined(socket, relay, attemptId: attemptId)
           }
         }
       } catch let closed as RelaySocketClosed {
-        if !Task.isCancelled { attempted(relay, .answered) }
         // A relay that closed without a reason answered, but said nothing of the host.
         let refusal = closed.code.flatMap(RelayRefusal.init(closeCode:)) ?? .offline
         return .settled(
-          SettledRefusal(refusal: refusal, sendsToken: endpoint.sendsToken), tierIndex: tierIndex, attemptId: attemptId)
+          SettledRefusal(refusal: refusal, sendsToken: endpoint.sendsToken),
+          outcome: Task.isCancelled ? nil : .answered, tierIndex: tierIndex, attemptId: attemptId)
       } catch {
         socket.close()
-        return .settled(nil, tierIndex: tierIndex, attemptId: attemptId)
+        return .settled(nil, outcome: nil, tierIndex: tierIndex, attemptId: attemptId)
       }
     }
 
@@ -180,7 +178,7 @@ extension Relay {
       func finish(_ result: RelayDialResult) async -> RelayDialResult {
         group.cancelAll()
         while let late = await group.next() {
-          if case .joined(let socket, _) = late { socket.close() }
+          if case .joined(let socket, _, _) = late { socket.close() }
         }
         return result
       }
@@ -196,10 +194,15 @@ extension Relay {
       startNextBatch()
       while let event = await group.next() {
         switch event {
-        case .joined(let socket, let relay):
+        case .joined(let socket, let relay, let attemptId):
+          if inFlight.removeValue(forKey: attemptId) != nil {
+            attempted(relay, .joined)
+          }
           return await finish(.joined(socket, relay: relay))
-        case .settled(let refusal, let tierIndex, let attemptId):
-          inFlight.removeValue(forKey: attemptId)
+        case .settled(let refusal, let outcome, let tierIndex, let attemptId):
+          if let origin = inFlight.removeValue(forKey: attemptId), let outcome {
+            attempted(origin, outcome)
+          }
           unsettled -= 1
           remainingPerBatch[tierIndex] -= 1
           if let refusal { refusals.append(refusal) }
@@ -217,7 +220,7 @@ extension Relay {
           // advances to relays later in the list instead of repeating the same timed-out prefix.
           if !Task.isCancelled {
             for attemptId in inFlight.keys.sorted() {
-              if let origin = inFlight[attemptId] {
+              if let origin = inFlight.removeValue(forKey: attemptId) {
                 attempted(origin, .unreachable)
               }
             }
