@@ -148,8 +148,39 @@ struct LiveShown {
     return text
   }
 
-  /// Whether all of a command or a file is drawn, so it may be allowed from here.
-  var isShownWhole: Bool { !isCode || command.map(AskedSubject.fitsLine) == true }
+  /// Layout fit for a command or file path in either the expanded Dynamic Island or the Lock Screen card.
+  func commandFit(inIsland: Bool) -> AskedSubject.CardCommandFit {
+    guard isCode, let command else {
+      return AskedSubject.CardCommandFit(fitsWhole: true, lines: 1)
+    }
+    let maxLines: Int
+    var width: Double
+    if inIsland {
+      let hasCaution = !hasOptions && caution != nil
+      maxLines = hasCaution ? 1 : 2
+      width = AskedSubject.CardCommandFit.expandedIslandWidth
+    } else {
+      maxLines = 1
+      width = AskedSubject.CardCommandFit.lockScreenWidth
+      if let added = shown.facts.diffAdded, let removed = shown.facts.diffRemoved {
+        let chars = String(added).count + String(removed).count + 3
+        width -= Double(chars) * 8.5 + 14
+      } else if let count = shown.facts.diffAdded ?? shown.facts.diffRemoved {
+        let chars = String(count).count + 1
+        width -= Double(chars) * 8.5 + 8
+      }
+    }
+    return AskedSubject.cardCommandFit(
+      command,
+      maxLines: maxLines,
+      availableWidth: max(0, width),
+      isCommand: shown.facts.actionKind == "execute")
+  }
+
+  /// Whether all of a command or file path is drawn at a readable size, so Allow may be offered.
+  func isShownWhole(inIsland: Bool) -> Bool {
+    commandFit(inIsland: inIsland).fitsWhole
+  }
 
   var isDestructive: Bool { shown.facts.risk == .destructive }
 
@@ -225,8 +256,9 @@ struct LiveCard: View {
   /// What a request would do, what to know before allowing it, and its answers.
   @ViewBuilder private var asked: some View {
     if let command = shown.command {
+      let fit = shown.commandFit(inIsland: false)
       HStack(spacing: 8) {
-        CodeLine(text: command, isCode: shown.isCode)
+        CodeLine(text: command, isCode: shown.isCode, maxLines: 1, fitsWhole: fit.fitsWhole)
         CardLineCounts(added: shown.shown.facts.diffAdded, removed: shown.shown.facts.diffRemoved)
       }
       .padding(.top, 1)
@@ -267,17 +299,32 @@ struct LiveCard: View {
         }
       }
     } else {
-      let denied = shown.shown.feedbackTone == "deny"
+      let tone = shown.shown.resolvedFeedbackTone
+      let headingColor: Color =
+        switch tone {
+        case .deny: inks.danger
+        case .allow, .option: inks.allowInk
+        case .sending, .gone: inks.second
+        }
       HStack(spacing: 8) {
-        Image(icon: denied ? .close : .checkCircle).font(.system(size: 17, weight: .semibold))
-        Text(verbatim: shown.shown.title ?? "").font(.system(size: 14, weight: .semibold))
+        switch tone {
+        case .sending:
+          StillDots(size: 14)
+        case .gone:
+          Image(icon: .info).font(.system(size: 17, weight: .semibold))
+        case .deny:
+          Image(icon: .close).font(.system(size: 17, weight: .semibold))
+        case .allow, .option:
+          Image(icon: .checkCircle).font(.system(size: 17, weight: .semibold))
+        }
+        Text(verbatim: shown.shown.title ?? "").font(.system(size: 14, weight: .semibold)).lineLimit(2)
         Spacer(minLength: 0)
         if !shown.isStale, let pill = shown.shown.facts.feedbackPill {
           Text(verbatim: pill).font(.system(size: 13)).foregroundStyle(inks.third)
         }
       }
-      .foregroundStyle(denied ? inks.danger : inks.allowInk)
-      .frame(height: 20)
+      .foregroundStyle(headingColor)
+      .frame(minHeight: 20)
       if let text = shown.shown.text {
         Text(verbatim: text).font(.system(size: 13, design: .monospaced)).tracking(-0.25).foregroundStyle(inks.second)
           .lineLimit(1).padding(.top, 7)
@@ -478,16 +525,19 @@ private struct LiveNote: ViewModifier {
 private struct CodeLine: View {
   let text: String
   let isCode: Bool
+  var maxLines: Int = 1
+  var fitsWhole: Bool = false
   @Environment(\.inks) private var inks
 
   var body: some View {
     Text(verbatim: text)
-      .font(.system(size: 13, design: isCode ? .monospaced : .default))
-      .tracking(isCode ? -0.25 : 0)
+      .font(.system(size: AskedSubject.CardCommandFit.fontSize, design: isCode ? .monospaced : .default))
+      .tracking(isCode ? AskedSubject.CardCommandFit.tracking : 0)
       .foregroundStyle(inks.second)
-      .lineLimit(1)
-      // A command short enough to allow from here is drawn whole.
-      .minimumScaleFactor(isCode && AskedSubject.fitsLine(text) ? 0.6 : 1)
+      .lineLimit(isCode ? (fitsWhole ? maxLines : 1) : 1)
+      // A command short enough to allow from here stays readable (at least 11pt), never shrinking to ~8pt.
+      .minimumScaleFactor(isCode && fitsWhole ? AskedSubject.CardCommandFit.minScaleFactor : 1)
+      .fixedSize(horizontal: false, vertical: true)
   }
 }
 
@@ -639,19 +689,20 @@ extension LiveAnswers {
             more: max(0, quick.total - quick.items.count),
             notice: answer, url: url, height: height - 4, inIsland: inIsland)
         } else {
+          let shownWhole = shown.isShownWhole(inIsland: inIsland)
           HStack(spacing: 8) {
             if answer.deny != nil {
               Button(intent: DenyRequestIntent(answer)) {
                 CardButtonLabel("Deny", icon: .close, role: .deny, height: height)
               }
             }
-            if answer.allow != nil, shown.isShownWhole {
+            if answer.allow != nil, shownWhole {
               Button(intent: AllowRequestIntent(answer)) {
                 CardButtonLabel("Allow once", icon: .check, role: .allow, height: height)
               }
             } else if let url = shown.url {
               Link(destination: url) {
-                if facts.requireFaceIDToAllow, shown.isShownWhole {
+                if facts.requireFaceIDToAllow, shownWhole {
                   CardButtonLabel("Allow once", icon: .face, role: .allow, height: height)
                 } else {
                   open
@@ -751,9 +802,16 @@ struct IslandHow: View {
             WaitMark()
           }
         } else {
-          let denied = shown.shown.feedbackTone == "deny"
-          Image(icon: denied ? .close : .check).font(.system(size: 17, weight: .bold))
-            .foregroundStyle(denied ? inks.danger : inks.done)
+          switch shown.shown.resolvedFeedbackTone {
+          case .sending:
+            IslandDots(size: 14)
+          case .gone:
+            Image(icon: .info).font(.system(size: 16, weight: .semibold)).foregroundStyle(inks.second)
+          case .deny:
+            Image(icon: .close).font(.system(size: 17, weight: .bold)).foregroundStyle(inks.danger)
+          case .allow, .option:
+            Image(icon: .check).font(.system(size: 17, weight: .bold)).foregroundStyle(inks.done)
+          }
         }
       case .limit:
         if let at = shown.shown.facts.resetsAt, at > .now {
@@ -1020,8 +1078,11 @@ struct IslandBody: View {
           Text("Unlock to see them").liveNote()
         } else {
           // The system shows 160 points: where it runs stands beside the heading, and only what to
-          // know before allowing takes a line of its own, over lower buttons.
+          // know before allowing takes a line of its own, over lower buttons. Without a caution, a
+          // readable command may use two lines over the same lower buttons.
           let caution = shown.hasOptions ? nil : shown.caution
+          let fit = shown.commandFit(inIsland: true)
+          let compactButtons = caution != nil || (fit.fitsWhole && fit.lines > 1)
           HStack(spacing: 10) {
             Text(verbatim: shown.heading).liveTitle().lineLimit(1).layoutPriority(1)
             if !shown.hasOptions && caution == nil {
@@ -1030,7 +1091,7 @@ struct IslandBody: View {
             }
           }
           if let command = shown.command {
-            CodeLine(text: command, isCode: shown.isCode)
+            CodeLine(text: command, isCode: shown.isCode, maxLines: caution == nil ? 2 : 1, fitsWhole: fit.fitsWhole)
           }
           if let caution {
             HStack(spacing: 8) {
@@ -1041,8 +1102,8 @@ struct IslandBody: View {
             }
             .padding(.top, 2)
           }
-          LiveAnswers.Buttons(shown: shown, height: caution == nil ? 36 : 32, inIsland: true)
-            .padding(.top, caution == nil && !shown.hasOptions ? 10 : 8)
+          LiveAnswers.Buttons(shown: shown, height: compactButtons ? 32 : 36, inIsland: true)
+            .padding(.top, compactButtons || shown.hasOptions ? 8 : 10)
         }
       case .running:
         // A Bot is named above it, and what it does says more than the name of its chat.
@@ -1082,7 +1143,8 @@ struct IslandBody: View {
           Text("\(waiting) need you").liveTitle().lineLimit(1)
           if let host = shown.shown.hostName, !host.isEmpty { Text(verbatim: host).liveNote().lineLimit(1) }
         } else {
-          Text(verbatim: shown.shown.title ?? "").liveTitle().lineLimit(1)
+          Text(verbatim: shown.shown.title ?? "").liveTitle()
+            .lineLimit(shown.shown.resolvedFeedbackTone == .gone ? 2 : 1)
           if let text = shown.shown.text {
             Text(verbatim: text).liveNote().lineLimit(1)
           } else if let host = shown.shown.hostName, !host.isEmpty {
