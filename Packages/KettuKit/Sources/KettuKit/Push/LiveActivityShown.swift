@@ -56,6 +56,15 @@ public struct LiveActivityShown: Hashable, Sendable {
             host: content.host, hostName: content.hostName, tag: content.tag, kind: .permission,
             sessionId: sessionId, agentId: facts.agentId, requestId: requestId, deny: denyId,
             requestText: requestText)
+        } else if facts.requireFaceIDToAllow {
+          // Face ID approval lock hides Allow while keeping Deny available without unlocking.
+          let denyId = facts.denyOnly?.optionId ?? facts.actions?.deny?.optionId
+          if denyId != nil || facts.actions != nil {
+            answer = PushNotice(
+              host: content.host, hostName: content.hostName, tag: content.tag, kind: .permission,
+              sessionId: sessionId, agentId: facts.agentId, requestId: requestId, deny: denyId,
+              requestText: requestText)
+          }
         } else if let actions = facts.actions {
           answer = PushNotice(
             host: content.host, hostName: content.hostName, tag: content.tag, kind: .permission,
@@ -150,6 +159,108 @@ public struct LiveActivityShown: Hashable, Sendable {
     }
     return remaining
   }
+
+  /// Whether the line under the heading is a command or file path rather than the agent's words.
+  public var isCodeRequest: Bool {
+    ["execute", "edit"].contains(facts.actionKind)
+  }
+
+  /// Whether this is a question whose inline options take the space otherwise used by metadata.
+  public var hasQuestionOptions: Bool {
+    facts.quickOptions?.target == .question && answer != nil
+  }
+
+  /// Whether allowing this request cannot be undone.
+  public var isDestructiveRequest: Bool {
+    facts.risk == .destructive
+  }
+
+  /// Whether a caution line is shown under the command (either destructive warning or host caution).
+  public var hasRequestCaution: Bool {
+    isDestructiveRequest || facts.caution != nil
+  }
+
+  /// What it asks, in words: the agent's, the question, or what kind of thing it wants to do.
+  public func requestHeading(
+    runCommand: String = "Run a command",
+    changeFile: String = "Change a file",
+    waitingForYou: String = "Waiting for you"
+  ) -> String {
+    if let ask = facts.ask { return ask }
+    guard let text else { return title ?? waitingForYou }
+    switch facts.actionKind {
+    case "question", "review": return text
+    case "edit": return changeFile
+    case "execute": return runCommand
+    default: return text
+    }
+  }
+
+  /// The command or file path shown under `heading`; nil when there is no body or it repeats `heading`.
+  public func requestCommand(heading: String) -> String? {
+    guard let text, text != heading else { return nil }
+    let leads = facts.ask == nil ? ["Run ", "Edit "] : ["Run ", "Edit ", "Delete ", "Move ", "Read ", "Fetch "]
+    for lead in leads where text.hasPrefix(lead) { return String(text.dropFirst(lead.count)) }
+    return text
+  }
+
+  /// Layout fit for a command or file path in either the expanded Dynamic Island or Lock Screen card.
+  /// Non-code requests have no command to clip and count as whole. Code requests (`execute` / `edit`)
+  /// with no displayable command (nil body or body matching `heading`) never count as whole.
+  public func commandFit(heading: String, inIsland: Bool) -> AskedSubject.CardCommandFit {
+    guard isCodeRequest else {
+      return AskedSubject.CardCommandFit(fitsWhole: true, lines: 1)
+    }
+    guard let command = requestCommand(heading: heading) else {
+      return AskedSubject.CardCommandFit(fitsWhole: false, lines: 1)
+    }
+    let maxLines: Int
+    var width: Double
+    if inIsland {
+      let hasCaution = !hasQuestionOptions && hasRequestCaution
+      maxLines = hasCaution ? 1 : 2
+      width = AskedSubject.CardCommandFit.expandedIslandWidth
+    } else {
+      maxLines = 1
+      width = AskedSubject.CardCommandFit.lockScreenWidth
+      if let added = facts.diffAdded, let removed = facts.diffRemoved {
+        let chars = String(added).count + String(removed).count + 3
+        width -= Double(chars) * 8.5 + 14
+      } else if let count = facts.diffAdded ?? facts.diffRemoved {
+        let chars = String(count).count + 1
+        width -= Double(chars) * 8.5 + 8
+      }
+    }
+    return AskedSubject.cardCommandFit(
+      command,
+      maxLines: maxLines,
+      availableWidth: max(0, width),
+      isCommand: facts.actionKind == "execute")
+  }
+
+  /// Whether all of a command or file path is drawn at a readable size, so Allow may be offered.
+  public func isShownWhole(heading: String, inIsland: Bool) -> Bool {
+    commandFit(heading: heading, inIsland: inIsland).fitsWhole
+  }
+
+  /// Primary action button shown alongside Deny for a permission request. Never offers Allow (with
+  /// or without Face ID) unless the command or file path is shown whole and non-destructive.
+  public func primaryAction(heading: String, inIsland: Bool) -> LiveActivityPrimaryAction {
+    guard let answer, !isDestructiveRequest, isShownWhole(heading: heading, inIsland: inIsland) else {
+      return .open
+    }
+    if facts.requireFaceIDToAllow {
+      return .allowOnceWithFaceID
+    }
+    return answer.allow != nil ? .allowOnce : .open
+  }
+}
+
+/// Primary action offered beside Deny on a Lock Screen card or expanded Dynamic Island.
+public enum LiveActivityPrimaryAction: Hashable, Sendable {
+  case allowOnce
+  case allowOnceWithFaceID
+  case open
 }
 
 /// Content and queue counts for a brief `.feedback` confirmation card after answering a request.

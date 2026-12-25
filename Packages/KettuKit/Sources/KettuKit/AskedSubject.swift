@@ -122,16 +122,28 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
   public struct CardCommandFit: Equatable, Sendable {
     /// Base monospaced point size on Live Activity cards.
     public static let fontSize: Double = 13
+    /// Base monospaced point size on Home Screen widget cards (`CardText.code`).
+    public static let widgetFontSize: Double = 12.5
     /// Tracking applied to monospaced card lines.
     public static let tracking: Double = -0.25
     /// Smallest readable point size allowed when fitting a command whole.
     public static let minFontSize: Double = 11
     /// Corresponding SwiftUI `minimumScaleFactor`.
     public static let minScaleFactor: Double = minFontSize / fontSize
+    /// Corresponding SwiftUI `minimumScaleFactor` on Home Screen widget cards.
+    public static let widgetMinScaleFactor: Double = minFontSize / widgetFontSize
     /// Conservative text column width in the expanded Dynamic Island (371pt minus margins and safety slack).
     public static let expandedIslandWidth: Double = 315
     /// Conservative text column width in a Lock Screen Live Activity card.
     public static let lockScreenWidth: Double = 315
+    /// Conservative text column width in `SessionsMediumCard` (364pt minus padding and safety slack).
+    public static let widgetMediumWidth: Double = 326
+    /// Conservative text column width in `RequestBox` (364pt minus card/box padding and safety slack).
+    public static let widgetRequestBoxWidth: Double = 300
+    /// Conservative text column width in `BotMediumCard` (364pt minus avatar/trailing padding and slack).
+    public static let widgetBotMediumWidth: Double = 211
+    /// Conservative text column width in `BotLargeCard` (364pt minus card/sheet padding and safety slack).
+    public static let widgetBotLargeWidth: Double = 296
 
     /// Whether every character fits within `maxLines` at `>= minFontSize` with no hidden characters.
     public let fitsWhole: Bool
@@ -151,9 +163,12 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
     _ text: String,
     maxLines: Int,
     availableWidth: Double,
-    isCommand: Bool = true
+    isCommand: Bool = true,
+    fontSize: Double = CardCommandFit.fontSize
   ) -> CardCommandFit {
     let lineCap = max(1, maxLines)
+    let baseSize = max(fontSize, CardCommandFit.minFontSize)
+    let minSize = min(baseSize, CardCommandFit.minFontSize)
     guard availableWidth > 0, availableWidth.isFinite, VisibleText.marked(text) == text else {
       return CardCommandFit(fitsWhole: false, lines: 1)
     }
@@ -173,24 +188,24 @@ public struct AskedSubject: Codable, Hashable, Sendable, Identifiable {
       return CardCommandFit(fitsWhole: false, lines: 1)
     }
 
-    let oneAtBase = measureCardLines(trimmed, size: CardCommandFit.fontSize, width: availableWidth, maxLines: 1)
+    let oneAtBase = measureCardLines(trimmed, size: baseSize, width: availableWidth, maxLines: 1)
     if oneAtBase.fits {
       return CardCommandFit(fitsWhole: true, lines: 1)
     }
     if lineCap > 1 {
       let multiAtBase = measureCardLines(
-        trimmed, size: CardCommandFit.fontSize, width: availableWidth, maxLines: lineCap)
+        trimmed, size: baseSize, width: availableWidth, maxLines: lineCap)
       if multiAtBase.fits {
         return CardCommandFit(fitsWhole: true, lines: max(1, multiAtBase.lineCount))
       }
       let multiAtMin = measureCardLines(
-        trimmed, size: CardCommandFit.minFontSize, width: availableWidth, maxLines: lineCap)
+        trimmed, size: minSize, width: availableWidth, maxLines: lineCap)
       if multiAtMin.fits {
         return CardCommandFit(fitsWhole: true, lines: max(1, multiAtMin.lineCount))
       }
       return CardCommandFit(fitsWhole: false, lines: 1)
     }
-    let oneAtMin = measureCardLines(trimmed, size: CardCommandFit.minFontSize, width: availableWidth, maxLines: 1)
+    let oneAtMin = measureCardLines(trimmed, size: minSize, width: availableWidth, maxLines: 1)
     return CardCommandFit(fitsWhole: oneAtMin.fits, lines: 1)
   }
 

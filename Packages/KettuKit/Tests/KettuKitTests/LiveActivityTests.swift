@@ -1268,3 +1268,221 @@ private func content(_ fields: [String: JSONValue]) -> PushContent? {
     }
   }
 }
+
+@Suite struct LiveActivityCommandFitTests {
+  private func waiting(
+    actionKind: String?,
+    title: String? = "Deploy",
+    ask: String? = nil,
+    body: String?,
+    caution: String? = nil,
+    risk: String? = nil,
+    diffAdded: Int? = nil,
+    diffRemoved: Int? = nil,
+    requireFaceIDToAllow: Bool = false
+  ) throws -> LiveActivityShown {
+    var fields: [String: JSONValue] = [
+      "kind": "waiting",
+      "count": 1,
+      "sessionId": "s-1",
+      "requestId": "req-1",
+    ]
+    if let title { fields["title"] = .string(title) }
+    if let actionKind { fields["actionKind"] = .string(actionKind) }
+    if let ask { fields["ask"] = .string(ask) }
+    if let body { fields["body"] = .string(body) }
+    if let caution { fields["caution"] = .string(caution) }
+    if let risk { fields["risk"] = .string(risk) }
+    if let diffAdded { fields["diffAdded"] = .int(diffAdded) }
+    if let diffRemoved { fields["diffRemoved"] = .int(diffRemoved) }
+    if requireFaceIDToAllow {
+      fields["requireFaceIDToAllow"] = .bool(true)
+      fields["denyOnly"] = ["optionId": "deny", "label": "Deny"]
+    } else {
+      fields["actions"] = [
+        "allow": ["optionId": "allow", "label": "Allow once"],
+        "deny": ["optionId": "deny", "label": "Deny"],
+      ]
+    }
+    return LiveActivityShown(try #require(content(fields)))
+  }
+
+  @Test(arguments: ["execute", "edit"])
+  func missingBodyNeverOffersAllowOnLockScreenOrIsland(actionKind: String) throws {
+    for requireFaceID in [false, true] {
+      let shown = try waiting(actionKind: actionKind, body: nil, requireFaceIDToAllow: requireFaceID)
+      let heading = shown.requestHeading()
+      #expect(shown.requestCommand(heading: heading) == nil)
+      for inIsland in [false, true] {
+        #expect(!shown.commandFit(heading: heading, inIsland: inIsland).fitsWhole)
+        #expect(!shown.isShownWhole(heading: heading, inIsland: inIsland))
+        #expect(shown.primaryAction(heading: heading, inIsland: inIsland) == .open)
+      }
+    }
+  }
+
+  @Test func bodyMatchingHeadingNeverOffersAllowOnLockScreenOrIsland() throws {
+    let cases: [(actionKind: String, ask: String?, body: String)] = [
+      ("execute", nil, "Run a command"),
+      ("execute", "Run npm test", "Run npm test"),
+      ("edit", nil, "Change a file"),
+      ("edit", "Sources/App.swift", "Sources/App.swift"),
+    ]
+    for item in cases {
+      for requireFaceID in [false, true] {
+        let shown = try waiting(
+          actionKind: item.actionKind, ask: item.ask, body: item.body, requireFaceIDToAllow: requireFaceID)
+        let heading = shown.requestHeading()
+        #expect(shown.requestCommand(heading: heading) == nil)
+        for inIsland in [false, true] {
+          #expect(!shown.commandFit(heading: heading, inIsland: inIsland).fitsWhole)
+          #expect(shown.primaryAction(heading: heading, inIsland: inIsland) == .open)
+        }
+      }
+    }
+  }
+
+  @Test func bodyThatFitsOffersAllowAndRespectsFaceID() throws {
+    // Short command fits on both Lock Screen (1 line) and expanded Dynamic Island.
+    for (actionKind, body) in [("execute", "Run npm test"), ("edit", "Edit Sources/App/Main.swift")] {
+      let direct = try waiting(actionKind: actionKind, body: body, requireFaceIDToAllow: false)
+      let faceID = try waiting(actionKind: actionKind, body: body, requireFaceIDToAllow: true)
+      for inIsland in [false, true] {
+        #expect(direct.isShownWhole(heading: direct.requestHeading(), inIsland: inIsland))
+        #expect(direct.primaryAction(heading: direct.requestHeading(), inIsland: inIsland) == .allowOnce)
+        #expect(faceID.isShownWhole(heading: faceID.requestHeading(), inIsland: inIsland))
+        #expect(faceID.primaryAction(heading: faceID.requestHeading(), inIsland: inIsland) == .allowOnceWithFaceID)
+      }
+    }
+
+    // 60-character command fits across two lines in the expanded island without caution, but not on
+    // the 1-line Lock Screen card or in the island when a caution line restricts it to 1 line.
+    let sixty = "Run cp -R build/web ../shop-live/public --remove-destination -v2"
+    for requireFaceID in [false, true] {
+      let expectedWhenFits: LiveActivityPrimaryAction = requireFaceID ? .allowOnceWithFaceID : .allowOnce
+      let clear = try waiting(actionKind: "execute", body: sixty, requireFaceIDToAllow: requireFaceID)
+      let heading = clear.requestHeading()
+      #expect(!clear.isShownWhole(heading: heading, inIsland: false))
+      #expect(clear.primaryAction(heading: heading, inIsland: false) == .open)
+      let islandFit = clear.commandFit(heading: heading, inIsland: true)
+      #expect(islandFit.fitsWhole && islandFit.lines == 2)
+      #expect(clear.primaryAction(heading: heading, inIsland: true) == expectedWhenFits)
+
+      let cautioned = try waiting(
+        actionKind: "execute", body: sixty, caution: "Everyone in the repository will see it",
+        requireFaceIDToAllow: requireFaceID)
+      #expect(!cautioned.isShownWhole(heading: cautioned.requestHeading(), inIsland: true))
+      #expect(cautioned.primaryAction(heading: cautioned.requestHeading(), inIsland: true) == .open)
+    }
+  }
+
+  @Test func bodyThatDoesNotFitOffersOpenOnly() throws {
+    let unallowable = [
+      "Run " + String(repeating: "a", count: AskedSubject.lineLength + 1),
+      "Run npm test && rm -rf build",
+      "Run npm test\necho done",
+      "Run rm \u{202E}txt.sh",
+      "Run    ",
+    ]
+    for body in unallowable {
+      for requireFaceID in [false, true] {
+        let shown = try waiting(actionKind: "execute", body: body, requireFaceIDToAllow: requireFaceID)
+        let heading = shown.requestHeading()
+        for inIsland in [false, true] {
+          #expect(!shown.isShownWhole(heading: heading, inIsland: inIsland), "\(body.debugDescription)")
+          #expect(shown.primaryAction(heading: heading, inIsland: inIsland) == .open, "\(body.debugDescription)")
+        }
+      }
+    }
+  }
+
+  @Test func nonCodeRequestsStillCountAsWholeEvenWithoutBody() throws {
+    for actionKind in [nil, "review"] as [String?] {
+      for body in [nil, "Let Dev change habits-web?"] as [String?] {
+        let direct = try waiting(
+          actionKind: actionKind, ask: "Let Dev change habits-web?", body: body, requireFaceIDToAllow: false)
+        let faceID = try waiting(
+          actionKind: actionKind, ask: "Let Dev change habits-web?", body: body, requireFaceIDToAllow: true)
+        for inIsland in [false, true] {
+          #expect(direct.isShownWhole(heading: direct.requestHeading(), inIsland: inIsland))
+          #expect(direct.primaryAction(heading: direct.requestHeading(), inIsland: inIsland) == .allowOnce)
+          #expect(faceID.isShownWhole(heading: faceID.requestHeading(), inIsland: inIsland))
+          #expect(faceID.primaryAction(heading: faceID.requestHeading(), inIsland: inIsland) == .allowOnceWithFaceID)
+        }
+      }
+    }
+  }
+
+  @Test func destructiveRequestsAlwaysOpenEvenWithFaceIDAndShortCommand() throws {
+    for requireFaceID in [false, true] {
+      let shown = try waiting(
+        actionKind: "execute", body: "Run rm -rf tmp", risk: "destructive", requireFaceIDToAllow: requireFaceID)
+      for inIsland in [false, true] {
+        #expect(shown.primaryAction(heading: shown.requestHeading(), inIsland: inIsland) == .open)
+      }
+    }
+  }
+
+  @Test func homeWidgetInlineNoticeFollowsSameCompletenessRule() {
+    func row(
+      isCommand: Bool? = true, isFile: Bool? = nil, ask: String? = nil, line: String?, destructive: Bool? = nil
+    ) -> SessionsSnapshot.Row {
+      var item = SessionsSnapshot.Row(
+        hostId: "h1", itemId: "s1", title: "Deploy", agentId: "claude-code", waits: true,
+        line: line, since: 1000, hostName: "MacBook Pro", platform: "macOS", isCommand: isCommand,
+        signingHostId: hostId, requestId: "req-1", allowOptionId: "allow", denyOptionId: "deny")
+      item.isFile = isFile
+      item.ask = ask
+      item.destructive = destructive
+      return item
+    }
+
+    // Missing command or command matching heading never offers Allow.
+    #expect(row(line: nil).inlineNotice == nil)
+    #expect(row(line: "   ").inlineNotice == nil)
+    #expect(row(ask: "npm test", line: "npm test").inlineNotice == nil)
+    #expect(row(line: "Run a command").inlineNotice == nil)
+    #expect(row(line: "npm test && rm -rf tmp").inlineNotice == nil)
+    #expect(row(line: "npm test", destructive: true).inlineNotice == nil)
+
+    // File requests follow the same rule when the path is missing or hidden behind the heading.
+    #expect(row(isCommand: false, isFile: true, ask: "Change a file", line: nil).inlineNotice == nil)
+    #expect(row(isCommand: false, isFile: true, ask: "Change a file", line: "Change a file").inlineNotice == nil)
+    #expect(row(isCommand: false, isFile: true, ask: "Change a file", line: "App/Main.swift").inlineNotice != nil)
+
+    // Non-code Bot approvals still offer Allow.
+    let botApproval = row(
+      isCommand: nil, isFile: nil, ask: "Let Dev change habits-web?", line: "Let Dev change habits-web?")
+    #expect(botApproval.inlineNotice?.allow == "allow")
+
+    // Slot-aware widget fit: short commands fit everywhere, while 60-character commands only allow
+    // in multi-line widget slots and fall back to Open on 1-line slots.
+    let push = row(line: "git push -u origin fix/streak-reset")
+    #expect(
+      push.inlineNotice(
+        heading: push.requestHeading(), maxLines: 1, availableWidth: AskedSubject.CardCommandFit.widgetRequestBoxWidth)
+        != nil)
+    #expect(
+      push.inlineNotice(
+        heading: push.requestHeading(), maxLines: 1, availableWidth: AskedSubject.CardCommandFit.widgetMediumWidth)
+        != nil)
+
+    let sixty = row(line: "cp -R build/web ../shop-live/public --remove-destination -v2")
+    #expect(
+      sixty.inlineNotice(
+        heading: sixty.requestHeading(), maxLines: 1, availableWidth: AskedSubject.CardCommandFit.widgetRequestBoxWidth)
+        == nil)
+    #expect(
+      sixty.inlineNotice(
+        heading: sixty.requestHeading(), maxLines: 1, availableWidth: AskedSubject.CardCommandFit.widgetMediumWidth)
+        == nil)
+    #expect(
+      sixty.inlineNotice(
+        heading: sixty.requestHeading(), maxLines: 2, availableWidth: AskedSubject.CardCommandFit.widgetBotLargeWidth)
+        != nil)
+    #expect(
+      sixty.inlineNotice(
+        heading: sixty.requestHeading(), maxLines: 3, availableWidth: AskedSubject.CardCommandFit.widgetBotMediumWidth)
+        != nil)
+  }
+}

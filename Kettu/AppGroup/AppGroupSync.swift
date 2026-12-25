@@ -462,6 +462,7 @@ extension SessionsSnapshot.Row {
       ask = words.ask
       line = words.line
       isCommand = tool.toolKind == .execute
+      isFile = [.edit, .delete, .move, .read, .fetch].contains(tool.toolKind) ? true : nil
       caution = words.caution
       destructive = words.destructive ? true : nil
       guard !words.destructive, !requireFaceIDToAllow, let permission = tool.permission,
