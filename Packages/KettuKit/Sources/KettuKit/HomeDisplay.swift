@@ -171,6 +171,30 @@ public enum HomeSequenceOrder {
     savedOrder.filter { $0 != removedId }
   }
 
+  /// Resolves a saved order array once preferences can be read again, keeping any reorder or host
+  /// removal made while it was unreadable without dropping hidden entries from disk.
+  public static func resolveAfterUnlock(
+    saved: PreferenceLookup<[String]>,
+    current: [String],
+    edited: Bool,
+    removedHostIds: Set<String>,
+    matchPrefix: Bool
+  ) -> (order: [String], persist: Bool, stillUnread: Bool) {
+    guard saved != .unreadable else { return (current, false, true) }
+    let base = saved.value ?? []
+    guard edited || !removedHostIds.isEmpty else { return (base, false, false) }
+    var next = edited ? seed(shownIds: current, savedOrder: base) : base
+    if !removedHostIds.isEmpty {
+      if matchPrefix {
+        let prefixes = removedHostIds.map { "\($0)/" }
+        next.removeAll { entry in prefixes.contains { entry.hasPrefix($0) } }
+      } else {
+        next.removeAll { removedHostIds.contains($0) }
+      }
+    }
+    return (next, true, false)
+  }
+
   /// 将重排后的可见 ID 列表回填进原有全量序列的对应槽位，保留隐藏项原本的相对位置。
   private static func merge(shownReordered: [String], savedOrder: [String]) -> [String] {
     var all: [String] = []

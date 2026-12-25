@@ -33,21 +33,37 @@ extension AppModel {
     try await Task.detached(priority: .utility) { try file.write(value) }.value
   }
 
+  nonisolated static func readUsageForUpdate(_ file: AppGroupFile<UsageSnapshot>) async -> (
+    snapshot: UsageSnapshot?, locked: Bool
+  ) {
+    await Task.detached(priority: .utility) { UsageSnapshot.readForUpdate(file) }.value
+  }
+
   private func keepUsage(_ file: AppGroupFile<UsageSnapshot>) async {
     var written = await Self.readFile(file)
     while !Task.isCancelled {
-      var snapshot = UsageSnapshot(hosts: usageReadings, previous: written)
-      snapshot.spend = await Self.readFile(file)?.spend
-      snapshot.hostNames = Dictionary(hosts.map { ($0.id, $0.displayName) }, uniquingKeysWith: { a, _ in a })
-      snapshot.hostSystems = Dictionary(
-        hosts.compactMap { host in host.info.system.map { (host.id, $0) } }, uniquingKeysWith: { a, _ in a })
-      if snapshot != written {
-        do {
-          try await Self.writeFile(snapshot, to: file)
-          written = snapshot
-          WidgetCenter.shared.reloadAllTimelines()
-        } catch {
-          Logger.appGroup.error("Could not write the widgets' snapshot: \(error.localizedDescription)")
+      let (disk, locked) = await Self.readUsageForUpdate(file)
+      let hostsUnreadable =
+        if case .file = knownHostsIssue {
+          true
+        } else {
+          false
+        }
+      if !locked && !hostsUnreadable {
+        if written == nil { written = disk }
+        var snapshot = UsageSnapshot(hosts: usageReadings, previous: written)
+        snapshot.spend = disk?.spend
+        snapshot.hostNames = Dictionary(hosts.map { ($0.id, $0.displayName) }, uniquingKeysWith: { a, _ in a })
+        snapshot.hostSystems = Dictionary(
+          hosts.compactMap { host in host.info.system.map { (host.id, $0) } }, uniquingKeysWith: { a, _ in a })
+        if snapshot != written {
+          do {
+            try await Self.writeFile(snapshot, to: file)
+            written = snapshot
+            WidgetCenter.shared.reloadAllTimelines()
+          } catch {
+            Logger.appGroup.error("Could not write the widgets' snapshot: \(error.localizedDescription)")
+          }
         }
       }
       await nextChange {
