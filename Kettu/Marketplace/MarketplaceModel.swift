@@ -174,6 +174,8 @@ final class MarketplaceModel {
   var pluginChannelQueues: [String: PluginSwitchQueue<[String]>] = [:]
   /// Per-plugin queued edits for tool-agent assignment, keyed by plugin id.
   var pluginToolAgentQueues: [String: PluginSwitchQueue<MarketAgents>] = [:]
+  /// Plugins whose tool-agent assignment drawer is currently open.
+  var openToolAgentsDrawers: Set<String> = []
   @ObservationIgnored var pluginTurns: [String: Task<Void, Never>] = [:]
   var connecting: ConnectFlow?
   /// The latest change, for the page's toast.

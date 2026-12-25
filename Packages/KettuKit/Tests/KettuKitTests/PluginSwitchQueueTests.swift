@@ -102,4 +102,32 @@ struct PluginSwitchQueueTests {
     ])
     #expect(result == ["permission", "planLimits", "alpha", "zeta"])
   }
+
+  @Test("Toggling a known channel kind preserves unknown kinds from newer hosts")
+  func togglingChannelKindPreservesUnknownKinds() {
+    let added = PluginSwitchQueue<[String]>.togglingChannelKind(
+      "permission", on: true, in: ["futureEvent", "turnEnded"])
+    #expect(added == ["permission", "turnEnded", "futureEvent"])
+
+    let removed = PluginSwitchQueue<[String]>.togglingChannelKind(
+      "turnEnded", on: false, in: added)
+    #expect(removed == ["permission", "futureEvent"])
+  }
+
+  @Test("Failure after drawer closes returns a toast message and leaves no stale queue error")
+  func failureAfterDrawerClosesSurfacesToast() {
+    var queue = PluginSwitchQueue<MarketAgents>()
+    let started = queue.enqueue(stored: .all, next: .some(["codex"]))
+    #expect(started)
+    let step1 = queue.nextStep()
+    #expect(step1 == .send(.some(["codex"])))
+    let step2 = queue.nextStep()
+    #expect(step2 == .done)
+
+    let toast = queue.finish(error: "Offline", keepingErrorInQueue: false)
+    #expect(toast == "Offline")
+    #expect(queue.error == nil)
+    #expect(!queue.running)
+    #expect(queue.effective(.all) == .all)
+  }
 }

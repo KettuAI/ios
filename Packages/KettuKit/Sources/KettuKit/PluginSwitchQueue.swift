@@ -56,11 +56,23 @@ public struct PluginSwitchQueue<Value: Equatable & Sendable>: Sendable {
   /// Ends draining and clears `pending`, so `effective(_:)` falls back to the last confirmed
   /// server state, keeping `failure` when the last request failed.
   public mutating func finish(error failure: String?) {
+    _ = finish(error: failure, keepingErrorInQueue: true)
+  }
+
+  /// Ends draining and clears `pending`. Keeps `failure` in `error` while an inline surface is
+  /// open; otherwise clears `error` and returns `failure` so the caller can show a page toast.
+  @discardableResult
+  public mutating func finish(error failure: String?, keepingErrorInQueue: Bool) -> String? {
     pending = nil
     confirmed = nil
     dirty = false
     running = false
-    error = failure
+    if keepingErrorInQueue {
+      error = failure
+      return nil
+    }
+    error = nil
+    return failure
   }
 
   /// Deduplicates notice kinds and places known kinds in canonical order, keeping unknown kinds
@@ -72,5 +84,12 @@ public struct PluginSwitchQueue<Value: Equatable & Sendable>: Sendable {
     let knownSet = Set(knownOrder)
     let unknown = set.filter { !knownSet.contains($0) }.sorted()
     return known + unknown
+  }
+
+  /// Toggles one notice kind while preserving any unknown kinds reported by newer hosts.
+  public static func togglingChannelKind(_ kind: String, on: Bool, in current: [String]) -> [String] {
+    var next = Set(current)
+    if on { next.insert(kind) } else { next.remove(kind) }
+    return normalizeChannelKinds(Array(next))
   }
 }

@@ -134,6 +134,16 @@ extension MarketplaceModel {
     }
   }
 
+  func toolAgentsDrawerOpened(for pluginId: String) {
+    openToolAgentsDrawers.insert(pluginId)
+    clearToolAgentsError(for: pluginId)
+  }
+
+  func toolAgentsDrawerClosed(for pluginId: String) {
+    openToolAgentsDrawers.remove(pluginId)
+    clearToolAgentsError(for: pluginId)
+  }
+
   /// 更新插件某个通知渠道订阅的系统事件种类列表；连续点击时按顺序合并提交，失败时退回已确认状态。
   func setPluginChannelKinds(_ plugin: InstalledKettuPlugin, channel: String, kinds: [String]) async {
     let queueKey = Self.channelQueueKey(plugin.id, channel)
@@ -211,8 +221,10 @@ extension MarketplaceModel {
         pluginToolAgentQueues[pluginId] = nil
         return
       case .done:
-        pluginToolAgentQueues[pluginId]?.finish(error: failure)
-        if failure == nil { pluginToolAgentQueues[pluginId] = nil }
+        let keepingError = openToolAgentsDrawers.contains(pluginId)
+        let toastFailure = pluginToolAgentQueues[pluginId]?.finish(error: failure, keepingErrorInQueue: keepingError)
+        if !keepingError || failure == nil { pluginToolAgentQueues[pluginId] = nil }
+        if let toastFailure { show(toastFailure, ok: false) }
         return
       case .send(let target):
         let outcome: Result<InstalledKettuPlugin?, Error> = await runPluginSerial(pluginId) {
