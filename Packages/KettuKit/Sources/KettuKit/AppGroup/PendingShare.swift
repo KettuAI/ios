@@ -190,12 +190,26 @@ public enum PendingSharePlanner {
     !entry.progress.opened && !isOpeningNewSession && !openedShareIds.contains(entry.id)
   }
 
-  /// Whether New session may take over a share for `shareHostId` now. When another computer still
-  /// holds unsent attachments on the page, a share for a different computer waits until those
-  /// attachments are sent or removed.
-  public static func canTakeNewSessionShare(shareHostId: String?, holderHostId: String?) -> Bool {
-    guard let holderHostId, let shareHostId else { return true }
-    return holderHostId == shareHostId
+  /// The files that shares for New session still hold back from a draft, counted by computer:
+  /// those the page has taken over, and the one it is `opening` with.
+  public static func newSessionFileCounts(_ entries: [PendingShareEntry], opening: UUID?) -> [String: Int] {
+    entries.reduce(into: [:]) { counts, entry in
+      guard case .newSession(let hostId, _, _) = entry.share.destination,
+        entry.progress.opened || entry.id == opening, !entry.remainingFileIndices.isEmpty
+      else { return }
+      counts[hostId, default: 0] += entry.remainingFileIndices.count
+    }
+  }
+
+  /// The computer whose shared files New session says are waiting, while the draft's attachments are
+  /// on `holdingHostId`: the one shown, else the one of the share the page was opened with.
+  public static func waitingNewSessionFiles(
+    _ counts: [String: Int], holdingHostId: String, shownHostId: String?, openedForHostId: String?
+  ) -> (hostId: String, count: Int)? {
+    for case let hostId? in [shownHostId, openedForHostId] where hostId != holdingHostId {
+      if let count = counts[hostId] { return (hostId, count) }
+    }
+    return nil
   }
 }
 
