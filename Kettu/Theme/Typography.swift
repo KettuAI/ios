@@ -7,11 +7,25 @@ import UIKit
 /// Serif 4 only for New session's greeting, the first run and an artifact's documents. Chinese
 /// falls back to the system font in every role. Every size follows Dynamic Type.
 enum Typography {
+  /// Clears cached scaled fonts whenever the system Dynamic Type category changes while following iOS.
+  nonisolated(unsafe) private static var contentSizeObserver: NSObjectProtocol?
+
   /// The bundled faces carry only their Latin subset; other scripts fall back to the system font.
   static func registerFonts() {
     let urls = Bundle.main.urls(forResourcesWithExtension: "ttf", subdirectory: nil) ?? []
     for url in urls {
       CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+    }
+    if contentSizeObserver == nil {
+      contentSizeObserver = NotificationCenter.default.addObserver(
+        forName: UIContentSizeCategory.didChangeNotification,
+        object: nil,
+        queue: nil
+      ) { _ in
+        if sizeTraits == nil {
+          scaledFonts.withLock { $0.removeAll() }
+        }
+      }
     }
   }
 
@@ -181,8 +195,11 @@ enum Typography {
   static var code: Font { mono(13, relativeTo: .footnote) }
 
   /// The system font at a size the text styles do not have, scaled like `style`.
-  static func scaled(_ size: CGFloat, _ weight: UIFont.Weight = .regular, relativeTo style: Font.TextStyle) -> Font {
-    scaledFont(size, weight, like: style.uiStyle).font
+  static func scaled(
+    _ size: CGFloat, _ weight: UIFont.Weight = .regular, relativeTo style: Font.TextStyle,
+    maximumPointSize: CGFloat? = nil
+  ) -> Font {
+    scaledFont(size, weight, like: style.uiStyle, maximumPointSize: maximumPointSize).font
   }
 
   // MARK: Icons

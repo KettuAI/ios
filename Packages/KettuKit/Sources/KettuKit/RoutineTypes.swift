@@ -141,7 +141,7 @@ public struct RoutineRun: Codable, Hashable, Sendable, Identifiable {
   /// Scheduled times it stands for: more than 1 for a catch-up or merged skips.
   public var count: Int
   public var status: RunStatus
-  /// Why it was skipped: "overlap" or "plan_limit".
+  /// Why it was skipped: "overlap", "plan_limit", "bot_limit" or "bot_unavailable".
   public var reason: String?
   /// nil for a skip, and once the session is deleted or removed.
   public var sessionId: String?

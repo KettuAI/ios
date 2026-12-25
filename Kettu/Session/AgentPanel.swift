@@ -201,7 +201,7 @@ struct AgentPanel: View {
         card(id, sources: sources, short: short, more: total - short.count)
       }
     }
-    foot(footWords(id, item: item, signedOut: signedOut, held: short.first?.disabled == true))
+    foot(footWords(id, item: item, signedOut: signedOut, held: heldReason(short)))
   }
 
   private func head(_ id: String, item: AgentStatus?, columns: Bool) -> some View {
@@ -711,7 +711,16 @@ struct AgentPanel: View {
       .animation(.easeOut(duration: 0.2), value: hint)
   }
 
-  private func footWords(_ id: String, item: AgentStatus?, signedOut: Bool, held: Bool) -> Text {
+  /// Why models in `short` cannot be picked; a stopped provider wins over a running turn because
+  /// waiting does not bring it back.
+  private func heldReason(_ short: [ModelSources.Entry]) -> String? {
+    let blocked = short.filter(\.disabled)
+    if let note = blocked.first(where: { $0.provider != nil })?.note, !note.isEmpty { return note }
+    guard !blocked.isEmpty else { return nil }
+    return running ? String(localized: "Changes between turns") : blocked.first?.note
+  }
+
+  private func footWords(_ id: String, item: AgentStatus?, signedOut: Bool, held: String?) -> Text {
     let name = host.agentName(id)
     if signedOut { return Text("Sign in to use \(name)") }
     if id != agentId {
@@ -719,7 +728,7 @@ struct AgentPanel: View {
         ? Text("Switch between turns") : takeoverNote ?? Text("Pick a model to start with \(name)")
     }
     if let hint { return Text(verbatim: hint) }
-    if held { return Text("Changes between turns") }
+    if let held { return Text(verbatim: held) }
     if activeProvider == nil, let item, let near = limit(item) {
       let resets = near.limit.resetsAt.map(UsageFormat.resetShort)
       if near.reached {

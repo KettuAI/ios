@@ -50,8 +50,11 @@ struct MarkdownText: View {
   @Environment(\.githubReferences) private var references
   @Environment(\.threadMarks) private var marks
   @Environment(\.threadRefs) private var threadRefs
+  @State private var mathRetention = BlockRenderer.Retention()
+  @State private var nonSelectableWidth: CGFloat = 0
 
   var body: some View {
+    let _ = dynamicTypeSize
     let context = ReferenceContext(
       table: references, repository: projectPath.flatMap { references?.repositories[$0] }, session: pr,
       enabled: references != nil)
@@ -62,7 +65,6 @@ struct MarkdownText: View {
     let media = mediaUnder == nil ? [:] : Self.mediaByBlock(written, after: mediaBefore)
     let parsed = threadRefs.map { refs in written.map { Self.referring($0, refs, sent) } } ?? written
     let formulas = Self.formulaNumbers(parsed, after: formulasBefore)
-    let inlineMath = Self.inlineFormulas(parsed)
     let dark = colorScheme == .dark
     let named = Self.named(parsed, context)
     let rawLinks: [URL] = parsed.flatMap { block -> [URL] in
@@ -82,6 +84,7 @@ struct MarkdownText: View {
     // The reply's own type is UIKit text, which draws inline code's rounded box. Without selection,
     // as in a preview, the text is SwiftUI's, which costs far less than a text view.
     let selectable = selectsText && (onReply != nil || self.font == nil)
+    let inlineKeys = Self.inlineMathKeys(parsed, replyFont: replyFont, selectable: selectable, dark: dark)
     VStack(alignment: .leading, spacing: 0) {
       if selectable && self.font == nil {
         let drawn = Drawn(parsed: parsed, media: media, context: context, font: replyFont, spacing: spacing)
@@ -115,11 +118,22 @@ struct MarkdownText: View {
     .foregroundStyle(Palette.prose)
     .modifier(TextSelection(enabled: selectsText))
     .environment(\.openURL, linkAction)
+    .onGeometryChange(for: CGFloat.self) { proxy in
+      let width = proxy.size.width
+      return width.isFinite && width > 0 ? width : 0
+    } action: { newWidth in
+      if !selectable, GeometrySafety.valueChangedMeaningfully(from: nonSelectableWidth, to: newWidth) {
+        nonSelectableWidth = newWidth
+      }
+    }
     .task(id: links) { await SiteIcons.shared.load(links) }
-    .task(id: inlineMath.map { "\($0)\(dark)\(replyFont.pointSize)" }) {
-      guard !inlineMath.isEmpty else { return }
-      let keys = inlineMath.map { InlineMath.key($0, size: replyFont.pointSize, dark: dark) }
-      await BlockRenderer.shared.keepAlive(keys)
+    .task {
+      mathRetention.update(inlineKeys)
+      defer { mathRetention.clear() }
+      while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+    }
+    .onChange(of: inlineKeys) { _, next in
+      mathRetention.update(next)
     }
     .task(id: repositoryOf) { if let repositoryOf { references?.needRepository(repositoryOf) } }
     .task(id: named) {
@@ -204,7 +218,13 @@ struct MarkdownText: View {
           } else {
             MermaidBlockView(code: code)
           }
-        case "math" where !(streaming && last): MathBlockView(tex: code, number: formulas[block.id] ?? 1)
+        case "math":
+          let hasContent = !code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+          if hasContent && !(streaming && last && MathMarkup.hasOpenCodeFence(markdown)) {
+            MathBlockView(tex: code, number: formulas[block.id] ?? 1)
+          } else {
+            CodeFrame(code: code, fence: fence, incomplete: incomplete)
+          }
         case "svg":
           if streaming && last {
             DiagramStreamingView(kind: "svg", code: code)
@@ -601,14 +621,31 @@ struct MarkdownText: View {
     return out
   }
 
-  /// The inline formulas the blocks hold.
-  private static func inlineFormulas(_ blocks: [MarkdownBlock]) -> [String] {
-    blocks.flatMap { block in
-      block.text.runs.compactMap { run in
-        run.inlinePresentationIntent?.contains(.code) == true
-          ? MathMarkup.tex(String(block.text[run.range].characters)) : nil
+  /// The inline formula render keys the blocks hold, matched to each block's rendered font size
+  /// (so H1/H2 headings retain and request their larger 17pt formula bitmaps as well).
+  private static func inlineMathKeys(
+    _ blocks: [MarkdownBlock], replyFont: UIFont, selectable: Bool, dark: Bool
+  ) -> [BlockRenderer.Key] {
+    var keys: [BlockRenderer.Key] = []
+    var seen: Set<BlockRenderer.Key> = []
+    let headingPointSize = ReplyType.font(17, weight: .semibold).pointSize
+    for block in blocks {
+      let pointSize: CGFloat
+      if selectable, case .heading(let level) = block.kind, level <= 2 {
+        pointSize = headingPointSize
+      } else {
+        pointSize = replyFont.pointSize
+      }
+      for run in block.text.runs where run.inlinePresentationIntent?.contains(.code) == true {
+        if let tex = MathMarkup.tex(String(block.text[run.range].characters)) {
+          let key = InlineMath.key(tex, size: pointSize, dark: dark)
+          if seen.insert(key).inserted {
+            keys.append(key)
+          }
+        }
       }
     }
+    return keys
   }
 
   /// The block with the sessions and Bot requests it names put in as references.
@@ -800,7 +837,9 @@ struct MarkdownText: View {
       } else if run.inlinePresentationIntent?.contains(.code) == true,
         let tex = MathMarkup.tex(String(piece.characters))
       {
-        parts.append(InlineMath.text(tex, size: ReplyType.font().pointSize, dark: colorScheme == .dark))
+        let capWidth: CGFloat? = nonSelectableWidth > 48 ? max(48, nonSelectableWidth - 24) : nil
+        parts.append(
+          InlineMath.text(tex, size: ReplyType.font().pointSize, dark: colorScheme == .dark, maxWidth: capWidth))
       } else if run.inlinePresentationIntent?.contains(.code) == true {
         piece.font = Typography.mono(13.5, relativeTo: .callout)
         piece.backgroundColor = Palette.codeInlineBg
@@ -1189,27 +1228,20 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
   let kind: Kind
   var text: AttributedString
 
-  /// A formula on lines of its own, which the message numbers.
-  var isFormula: Bool { if case .code(let fence) = kind { fence.language?.lowercased() == "math" } else { false } }
+  /// A formula on lines of its own, which the message numbers. Empty fences stay raw code blocks.
+  var isFormula: Bool {
+    if case .code(let fence) = kind {
+      fence.language?.lowercased() == "math"
+        && !String(text.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    } else {
+      false
+    }
+  }
 
   /// Every single line break kept as one, as the desktop keeps it: a hard break on each line that
   /// another line follows in the same block, fenced code aside.
   fileprivate static func keepingLineBreaks(_ markdown: String) -> String {
-    let lines = markdown.split(separator: "\n", omittingEmptySubsequences: false)
-    var fenced = false
-    var kept: [String] = []
-    for (index, line) in lines.enumerated() {
-      let trimmed = line.trimmingCharacters(in: .whitespaces)
-      if trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~") {
-        fenced.toggle()
-        kept.append(String(line))
-        continue
-      }
-      let next = index + 1 < lines.count ? lines[index + 1].trimmingCharacters(in: .whitespaces) : ""
-      let breaks = !fenced && !trimmed.isEmpty && !next.isEmpty && !line.hasSuffix("  ") && !line.hasSuffix("\\")
-      kept.append(breaks ? line + "  " : String(line))
-    }
-    return kept.joined(separator: "\n")
+    MathMarkup.keepingLineBreaks(markdown)
   }
 
   /// A text's blocks, kept for a text that no longer changes, so a reply drawn again, as when it
@@ -1411,7 +1443,8 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
   }
 
   static func parse(_ markdown: String) -> [MarkdownBlock] {
-    parsePrepared(MarkdownHtmlComments.strip(markdown))
+    let stripped = MarkdownHtmlComments.strip(markdown)
+    return parsePrepared(MathMarkup.prepare(stripped))
   }
 
   private static func parsePrepared(_ markdown: String) -> [MarkdownBlock] {
