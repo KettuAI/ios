@@ -1301,7 +1301,7 @@ final class SessionModel {
     attachments.putBack(taken.attachments)
     comments = taken.comments + comments
     if !taken.draft.isEmpty {
-      draft = draft.isEmpty ? taken.draft : "\(taken.draft)\n\(draft)"
+      draft = SessionDraft.text(taken.draft, aheadOf: draft)
     }
     if let picked = taken.switchTo, switchingTo == nil {
       switchingTo = picked.agentId
@@ -2023,8 +2023,7 @@ final class SessionModel {
       switchOptions = handoffOpts
       providerSwitchNotice = SessionProviderNotice(
         target: nextTarget,
-        targetProviderName: selection.provider?.name ?? String(localized: "Official"),
-        targetModelName: selection.modelName,
+        targetTitle: host.switchTitle(selection, agentId: currentAgentId),
         mode: .handoff,
         previousProvider: currentBase,
         previousModelValue: previousModelValue
@@ -2046,8 +2045,7 @@ final class SessionModel {
       if decision == .applySameProtocol, hasTurns {
         providerSwitchNotice = SessionProviderNotice(
           target: nextTarget,
-          targetProviderName: selection.provider?.name ?? String(localized: "Official"),
-          targetModelName: selection.modelName,
+          targetTitle: host.switchTitle(selection, agentId: currentAgentId),
           mode: .sameProtocol,
           previousProvider: currentBase,
           previousModelValue: previousModelValue

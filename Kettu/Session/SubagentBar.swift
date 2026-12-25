@@ -113,17 +113,16 @@ struct SubagentBar: View {
 /// A sub-agent's model and effort as the menus of the session it works for name them; nothing until
 /// those are read, so an id does not turn into a name.
 struct SubagentRan {
-  var model: String?
+  var model: ModelTitle?
   var effort: String?
 
   init(_ session: SessionModel) {
     let host = session.host
-    guard let above = host.session(aboveSubagent: session.id), let config = host.subSessionDetails.configs[above] else {
-      return
-    }
-    let ran = SubagentModel(session.session?.subagent)
-    model = ran.modelName(in: config)
-    effort = ran.effortName(in: config)
+    guard let above = host.session(aboveSubagent: session.id), let menus = host.modelMenus(of: above) else { return }
+    let agentId = host.summary(above)?.agentId ?? session.session?.agentId ?? ""
+    let ran = host.ranModel(session.session?.subagent, in: menus, agentId: agentId)
+    model = ran?.title
+    effort = ran?.effort
   }
 }
 
@@ -158,7 +157,7 @@ private struct SubagentTrayRow: View {
     .accessibilityHint("Opens session info")
     .task(id: host.state.isConnected) {
       if let above = host.session(aboveSubagent: model.id) {
-        await host.subSessionDetails.readConfig(host, of: above)
+        await host.subSessionDetails.readMenus(host, of: above)
       }
     }
   }

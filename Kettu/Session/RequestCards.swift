@@ -265,7 +265,7 @@ struct AnsweredLine: View {
     } else if answer?.optionId == kettuAllowSessionOptionId {
       words = String(localized: "Always allowed in this session")
     } else if let name = answer?.details?.name {
-      words = name
+      words = VisibleText.marked(name)
     } else {
       switch answer?.kind {
       case .allowOnce: words = String(localized: "Allowed once")
