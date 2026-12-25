@@ -283,10 +283,13 @@ struct DocumentTableView: View {
   var onReply: ((String) -> Void)?
   var context = ReferenceContext()
   var pr: PullRequestRef?
+  var followsReply = false
 
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @Environment(\.threadMarks) private var marks
+  @AppStorage(TextSizeChoice.replyKey) private var replyTextSize = TextSizeChoice.followsInterface
+  @AppStorage(TextSizeChoice.codeKey) private var codeTextSize = TextSizeChoice.followsInterface
   @State private var copied = false
   /// The width to fit the columns in: that of the last table drawn until this one is measured, as
   /// a thread's tables are of one width, so its columns are not laid out twice.
@@ -295,12 +298,18 @@ struct DocumentTableView: View {
 
   private static var lastWidth: CGFloat = 0
 
+  private var textRole: TextSizeRole { followsReply ? .reply : .interface }
+
+  private var textTraits: UITraitCollection? {
+    followsReply ? TextSizeChoice.effectiveTraits(replyTextSize) : Typography.sizeTraits
+  }
+
   private var headerFont: UIFont {
-    Typography.system(13, .medium, like: .footnote)
+    Typography.system(13, .medium, like: .footnote, for: textRole, traitsOverride: textTraits)
   }
 
   private var bodyFont: UIFont {
-    Self.tabularDigits(Typography.system(14, .regular, like: .subheadline))
+    Self.tabularDigits(Typography.system(14, .regular, like: .subheadline, for: textRole, traitsOverride: textTraits))
   }
 
   /// 收集表格表头与表体中的所有行内公式渲染键，确保单元格可见期间持续保活。
@@ -479,7 +488,10 @@ struct DocumentTableView: View {
       lineSpacing: isHeader ? 3 : 4,
       pr: pr,
       references: context,
-      traits: traits
+      traits: traits,
+      baseSize: isHeader ? 13 : 14,
+      baseStyle: isHeader ? .footnote : .subheadline,
+      codeChoice: codeTextSize
     ).make(cell)
     return marks.apply(to: attributed)
   }
@@ -524,7 +536,10 @@ struct DocumentTableView: View {
     let linkedCell = marks.apply(to: Self.linked(cell))
     let dark = colorScheme == .dark
     let size = font.pointSize
-    let codeFont = Font(ReplyType.mono((size * 0.9 * 2).rounded() / 2))
+    let codeFont = Font(
+      ReplyType.inlineCode(
+        for: font, baseSize: isHeader ? 13 : 14, style: isHeader ? .footnote : .subheadline, codeChoice: codeTextSize))
+    let codeTraits = TextSizeChoice.effectiveTraits(codeTextSize)
     var parts: [Text] = []
     for run in linkedCell.runs {
       var piece = AttributedString(linkedCell[run.range])
@@ -533,7 +548,7 @@ struct DocumentTableView: View {
       } else if run.inlinePresentationIntent?.contains(.code) == true,
         let tex = MathMarkup.tex(String(piece.characters))
       {
-        parts.append(InlineMath.text(tex, size: size, dark: dark))
+        parts.append(InlineMath.text(tex, size: size, dark: dark, codeTraits: codeTraits))
       } else if run.inlinePresentationIntent?.contains(.code) == true {
         piece.font = codeFont
         piece.backgroundColor = Palette.codeInlineBg
@@ -546,7 +561,8 @@ struct DocumentTableView: View {
         } else if run.inlinePresentationIntent?.contains(.stronglyEmphasized) == true {
           piece.foregroundColor = Palette.ink
           if isHeader {
-            piece.font = Font(Typography.system(13, .semibold, like: .footnote))
+            piece.font = Font(
+              Typography.system(13, .semibold, like: .footnote, for: textRole, traitsOverride: textTraits))
           }
         }
         parts.append(Text(piece))

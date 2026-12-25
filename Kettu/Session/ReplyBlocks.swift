@@ -482,10 +482,14 @@ struct MathBlockView: View {
   let tex: String
   let number: Int
   @Environment(\.colorScheme) private var colorScheme
-  @ScaledMetric(relativeTo: .callout) private var size: CGFloat = 16
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @AppStorage(TextSizeChoice.replyKey) private var replyTextSize = TextSizeChoice.followsInterface
 
   private var key: BlockRenderer.Key {
-    .init(kind: .math(display: true), source: tex, dark: colorScheme == .dark, size: (size * 1.1).rounded())
+    let _ = dynamicTypeSize
+    let pointSize = ReplyType.font(sizeChoice: replyTextSize).pointSize
+    return .init(
+      kind: .math(display: true), source: tex, dark: colorScheme == .dark, size: (pointSize * 1.1).rounded())
   }
 
   private var numberLabel: some View {
@@ -707,7 +711,9 @@ enum InlineMath {
     .init(kind: .math(display: false), source: tex, dark: dark, size: size.rounded())
   }
 
-  static func text(_ tex: String, size: CGFloat, dark: Bool, maxWidth: CGFloat? = nil) -> Text {
+  static func text(
+    _ tex: String, size: CGFloat, dark: Bool, maxWidth: CGFloat? = nil, codeTraits: UITraitCollection? = nil
+  ) -> Text {
     switch BlockRenderer.shared.drawn[key(tex, size: size, dark: dark)] {
     case .image(let image, let drawn, let baseline, _):
       if let maxWidth, maxWidth > 24, drawn.width > maxWidth, let cg = image.cgImage {
@@ -721,16 +727,19 @@ enum InlineMath {
     case .failed(_, let start):
       let (fine, wrong) = MathSource.split(tex, at: start)
       return Text("\(Text(verbatim: fine))\(Text(verbatim: wrong).foregroundStyle(Palette.dangerStrong))")
-        .font(Typography.mono(13.5, relativeTo: .callout))
+        .font(Typography.codeMono(13.5, relativeTo: .callout, traits: codeTraits))
     case nil:
-      return Text(verbatim: tex).font(Typography.mono(13.5, relativeTo: .callout)).foregroundStyle(Palette.ink3)
+      return Text(verbatim: tex)
+        .font(Typography.codeMono(13.5, relativeTo: .callout, traits: codeTraits))
+        .foregroundStyle(Palette.ink3)
     }
   }
 
   static func attributed(
-    _ tex: String, font: UIFont, base: [NSAttributedString.Key: Any], dark: Bool, lookups: ReplyLookups? = nil
+    _ tex: String, font: UIFont, base: [NSAttributedString.Key: Any], dark: Bool, lookups: ReplyLookups? = nil,
+    baseSize: CGFloat = 16, style: UIFont.TextStyle = .callout, codeChoice: Int? = nil
   ) -> NSAttributedString {
-    let mono = ReplyType.mono((font.pointSize * 0.9 * 2).rounded() / 2)
+    let mono = ReplyType.inlineCode(for: font, baseSize: baseSize, style: style, codeChoice: codeChoice)
     let formula = key(tex, size: font.pointSize, dark: dark)
     lookups?.formulas.append(formula)
     switch BlockRenderer.shared.drawn[formula] {

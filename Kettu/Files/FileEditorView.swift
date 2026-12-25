@@ -72,6 +72,8 @@ struct FileEditorView: View {
   @FocusState private var findFieldFocused: Bool
 
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+  @AppStorage(TextSizeChoice.codeKey) private var codeTextSize = TextSizeChoice.followsInterface
 
   init(
     host: HostModel, projectPath: String, path: String, initialText: String, initialVersion: String?,
@@ -108,6 +110,8 @@ struct FileEditorView: View {
           changes: changes,
           matches: showingFind ? matches : [],
           currentMatchIndex: currentMatchIndex,
+          codeTraits: TextSizeChoice.effectiveTraits(codeTextSize),
+          dynamicTypeSize: dynamicTypeSize,
           bridge: editorBridge,
           onUndoStateChanged: { undo, redo in
             canUndo = undo
@@ -480,6 +484,8 @@ private struct CodeEditorRepresentable: UIViewRepresentable {
   let changes: CodeChanges?
   let matches: [NSRange]
   let currentMatchIndex: Int
+  let codeTraits: UITraitCollection?
+  let dynamicTypeSize: DynamicTypeSize
   let bridge: CodeEditorBridge
   let onUndoStateChanged: (Bool, Bool) -> Void
 
@@ -489,6 +495,7 @@ private struct CodeEditorRepresentable: UIViewRepresentable {
     let view = GutterCodeTextView()
     view.delegate = context.coordinator
     view.onUndoState = onUndoStateChanged
+    view.applyCodeTraits(codeTraits)
     view.text = text
     view.changes = changes
     view.applyHighlights(matches: matches, currentIndex: currentMatchIndex)
@@ -501,6 +508,7 @@ private struct CodeEditorRepresentable: UIViewRepresentable {
     bridge.textView = view
     view.onUndoState = onUndoStateChanged
     view.changes = changes
+    view.applyCodeTraits(codeTraits)
     if view.text != text {
       let selected = view.selectedRange
       view.text = text
@@ -531,7 +539,9 @@ private struct CodeEditorRepresentable: UIViewRepresentable {
 private final class GutterCodeTextView: UITextView {
   var changes: CodeChanges?
   var onUndoState: ((Bool, Bool) -> Void)?
-  private let gutterWidth: CGFloat = 46
+  private var gutterWidth: CGFloat = 46
+  private var numFont: UIFont = .monospacedSystemFont(ofSize: 11, weight: .regular)
+  private var activeNumFont: UIFont = .monospacedSystemFont(ofSize: 11, weight: .semibold)
   private var lastMatches: [NSRange] = []
   private var lastCurrentIndex = 0
 
@@ -551,6 +561,23 @@ private final class GutterCodeTextView: UITextView {
     keyboardDismissMode = .interactive
     textContainerInset = UIEdgeInsets(top: 10, left: gutterWidth + 8, bottom: 32, right: 12)
     textContainer.lineFragmentPadding = 0
+  }
+
+  func applyCodeTraits(_ traits: UITraitCollection?) {
+    let nextFont = Typography.codeMonoUI(13, like: .footnote, traits: traits)
+    let nextNumFont = Typography.codeMonoUI(11, like: .caption2, traits: traits)
+    let nextActiveNumFont = Typography.codeMonoUI(11, like: .caption2, weight: .semibold, traits: traits)
+    let nextGutter = max(46, (nextNumFont.pointSize / 11) * 46)
+    let changed =
+      font?.pointSize != nextFont.pointSize || numFont.pointSize != nextNumFont.pointSize
+      || gutterWidth != nextGutter
+    guard changed else { return }
+    font = nextFont
+    numFont = nextNumFont
+    activeNumFont = nextActiveNumFont
+    gutterWidth = nextGutter
+    textContainerInset = UIEdgeInsets(top: 10, left: gutterWidth + 8, bottom: 32, right: 12)
+    setNeedsDisplay()
   }
 
   @available(*, unavailable)
@@ -649,8 +676,6 @@ private final class GutterCodeTextView: UITextView {
       scan = NSMaxRange(r)
     }
 
-    let numFont = UIFont.monospacedSystemFont(ofSize: 11, weight: .regular)
-    let activeNumFont = UIFont.monospacedSystemFont(ofSize: 11, weight: .semibold)
     let mutedAttrs: [NSAttributedString.Key: Any] = [
       .font: numFont,
       .foregroundColor: UIColor(Palette.faint),
