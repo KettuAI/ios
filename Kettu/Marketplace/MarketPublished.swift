@@ -1113,7 +1113,13 @@ struct MineListingPage: View {
     .alert(Text("Unlist \(listing.name)?"), isPresented: $unlisting) {
       Button("Cancel", role: .cancel) {}
       Button("Unlist", role: .destructive) {
-        Task { try? await model.updateListing(listing, ListingChange(visibility: .unlisted)) }
+        Task {
+          do {
+            try await model.updateListing(listing, ListingChange(visibility: .unlisted))
+          } catch {
+            model.show(error.localizedDescription, ok: false)
+          }
+        }
       }
     } message: {
       Text(unlistBody(listing.installs.total))
