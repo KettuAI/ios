@@ -895,13 +895,66 @@ private func content(_ fields: [String: JSONValue]) -> PushContent? {
 
     // Widget row notices also carry their own request line when present.
     let row = SessionsSnapshot.Row(
-      hostId: "h", itemId: "s-w", title: "Session", waits: true, line: "  Run cargo check  ", since: 1,
+      hostId: "h", itemId: "s-w", title: "Session", agentId: "claude-code", waits: true,
+      line: "  Run cargo check  ", since: 1,
       signingHostId: hostId, requestId: "req-w", allowOptionId: "allow", denyOptionId: "deny")
-    #expect(row.inlineNotice?.requestText == "Run cargo check")
+    let widgetNotice = try #require(row.inlineNotice)
+    #expect(widgetNotice.requestText == "Run cargo check")
+    // When Lock Screen details are hidden, confirmation cards strip both agentId and requestText.
+    let hiddenDetails = widgetNotice.feedbackDetails(showDetails: false)
+    #expect(hiddenDetails.agentId == nil)
+    #expect(hiddenDetails.requestText == nil)
+    let visibleDetails = widgetNotice.feedbackDetails(showDetails: true)
+    #expect(visibleDetails.agentId == "claude-code")
+    #expect(visibleDetails.requestText == "Run cargo check")
     var qRow = row
     qRow.isQuestion = true
     qRow.options = [.init(id: "0", name: "Yes")]
     #expect(qRow.questionNotice?.requestText == "Run cargo check")
+
+    // Live Activity and notification notices use localized shownText from AttentionParts and
+    // suppress requestText whenever facts.redacted is true.
+    let localizedWaiting = LiveActivityShown(
+      try #require(
+        content([
+          "kind": "waiting", "count": 2, "sessionId": "s-loc", "requestId": "req-loc",
+          "title": "Repo", "body": "RAW HOST BODY",
+          "parts": ["kind": "run", "command": "pnpm test"],
+          "actions": ["allow": ["optionId": "allow", "label": "Allow once"]],
+        ])))
+    let localizedWaitingAnswer = try #require(localizedWaiting.answer)
+    #expect(localizedWaitingAnswer.requestText == localizedWaiting.text)
+    #expect(localizedWaitingAnswer.requestText != "RAW HOST BODY")
+
+    let redactedWaiting = LiveActivityShown(
+      try #require(
+        content([
+          "kind": "waiting", "count": 2, "sessionId": "s-red", "requestId": "req-red",
+          "title": "Repo", "body": "Secret command", "redacted": true,
+          "actions": ["allow": ["optionId": "allow", "label": "Allow once"]],
+        ])))
+    let redactedWaitingAnswer = try #require(redactedWaiting.answer)
+    #expect(redactedWaitingAnswer.requestText == nil)
+
+    let localizedPermissionContent = try #require(
+      content([
+        "kind": "permission", "sessionId": "s-loc", "requestId": "req-loc",
+        "title": "Repo", "body": "RAW HOST BODY",
+        "parts": ["kind": "run", "command": "pnpm test"],
+        "actions": ["allow": ["optionId": "allow", "label": "Allow once"]],
+      ]))
+    let localizedPermission = try #require(PushNotice(localizedPermissionContent))
+    #expect(localizedPermission.requestText == localizedPermissionContent.shownText.body)
+    #expect(localizedPermission.requestText != "RAW HOST BODY")
+
+    let redactedPermissionContent = try #require(
+      content([
+        "kind": "permission", "sessionId": "s-red", "requestId": "req-red",
+        "title": "Repo", "body": "Secret command", "redacted": true,
+        "actions": ["allow": ["optionId": "allow", "label": "Allow once"]],
+      ]))
+    let redactedPermission = try #require(PushNotice(redactedPermissionContent))
+    #expect(redactedPermission.requestText == nil)
   }
 
   @Test func sessionPickerFollowsFocusedSessionAcrossRunningAndCrossHostArbitration() throws {

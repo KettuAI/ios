@@ -243,11 +243,12 @@ extension NotificationsModel {
     notice: PushNotice, tone: String, heading: String, pill: String, previousWaitingCount: Int? = nil
   ) async -> Int {
     guard activities.hasActive else { return 0 }
+    let details = notice.feedbackDetails(showDetails: showDetails)
     return await activities.showOptimisticFeedback(
       signingHostId: notice.host,
       hostName: notice.hostName,
-      agentId: notice.agentId,
-      requestText: notice.requestText,
+      agentId: details.agentId,
+      requestText: details.requestText,
       knownPreviousCount: previousWaitingCount,
       tone: tone,
       heading: heading,

@@ -44,7 +44,7 @@ public struct LiveActivityShown: Hashable, Sendable {
       facts = content.facts
       sessionId = content.sessionId
       if let sessionId, let requestId = facts.requestId {
-        let requestText = content.title != nil ? LiveActivityFeedback.normalizeText(content.body) : nil
+        let requestText = (title != nil && !facts.redacted) ? LiveActivityFeedback.normalizeText(text) : nil
         if facts.risk == .destructive {
           // Destructive permissions only offer Deny and Open on the Lock Screen and Dynamic Island.
           let denyId = facts.denyOnly?.optionId ?? facts.actions?.deny?.optionId

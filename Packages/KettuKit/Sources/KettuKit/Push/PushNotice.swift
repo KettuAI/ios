@@ -106,7 +106,9 @@ public struct PushNotice: Codable, Hashable, Sendable {
       kind = .permission
       requestId = request
       actions = answers
-      requestText = content.title != nil ? LiveActivityFeedback.normalizeText(content.body) : nil
+      let shown = content.shownText
+      requestText =
+        (shown.title != nil && !content.facts.redacted) ? LiveActivityFeedback.normalizeText(shown.body) : nil
       let isQuestion = content.facts.actionKind == "question" || content.facts.quickOptions?.target == .question
       // Allow Lock Screen quick choice and inline text reply only when details are visible and this
       // is a single non-multi-select question with a requestId, preventing blind answers.
@@ -156,6 +158,11 @@ public struct PushNotice: Codable, Hashable, Sendable {
       deny: denyId, quickOptionIds: quickOptionIds, allowsTextReply: allowsTextReply,
       soundScenario: content.facts.soundScenario, limitLevel: content.facts.limitLevel,
       requestText: requestText)
+  }
+
+  /// Agent and request text safe to show on the Lock Screen Live Activity confirmation card.
+  public func feedbackDetails(showDetails: Bool) -> (agentId: String?, requestText: String?) {
+    showDetails ? (agentId, requestText) : (nil, nil)
   }
 
   /// The category whose actions answer or manage the notification, nil when none apply.
