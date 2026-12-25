@@ -1370,11 +1370,15 @@ final class HostModel: Identifiable {
 
   func refreshBots() async {
     let startedAtEpoch = cache.botMutationEpoch
+    let botsAskEpoch = cache.listAsked(.bots, reset: false)
+    var botsAnswered = false
+    defer { if !botsAnswered { cache.listFailed(.bots, epoch: botsAskEpoch) } }
     async let listTask = try? client.bots()
     async let targetsTask = try? client.botTargets()
     let groupsTask: BotGroupsState? = supportsSidebarPins ? (try? await client.botGroups()) : nil
     if let list = await listTask {
       invalidateChangedBotAvatars(incoming: list)
+      botsAnswered = true
       cache.load(bots: list, startedAtEpoch: startedAtEpoch)
       gaps[.bots] = nil
       hasLiveBotsSync = true
@@ -2548,6 +2552,14 @@ final class HostModel: Identifiable {
 
     // Apart, since older hosts have no tasks, Bots, or cloud setting fields.
     let botsStartedAtEpoch = cache.botMutationEpoch
+    let tasksAskEpoch = cache.listAsked(.tasks, reset: !inPlace)
+    let botsAskEpoch = cache.listAsked(.bots, reset: !inPlace)
+    var tasksAnswered = false
+    var botsAnswered = false
+    defer {
+      if !tasksAnswered { cache.listFailed(.tasks, epoch: tasksAskEpoch) }
+      if !botsAnswered { cache.listFailed(.bots, epoch: botsAskEpoch) }
+    }
     async let workRead = client.work()
     async let targetsList = try? client.botTargets()
     async let hostCloud = try? client.cloudEnabled()
@@ -2560,10 +2572,14 @@ final class HostModel: Identifiable {
       workRead, targetsList, hostCloud, noProjectRead, inboxList, providersList, agentProvidersMap, rdStatusTask
     )
     guard !Task.isCancelled, connectionRecovery.isCurrentReload(generation) else { return }
-    if case .success(let tasks) = work.tasks { cache.load(tasks: tasks) }
+    if case .success(let tasks) = work.tasks {
+      tasksAnswered = true
+      cache.load(tasks: tasks)
+    }
     var botsLoaded = false
     if case .success(let bots) = work.bots {
       invalidateChangedBotAvatars(incoming: bots)
+      botsAnswered = true
       cache.load(bots: bots, startedAtEpoch: botsStartedAtEpoch)
       clearUnreadForVisibleBots()
       botsLoaded = true

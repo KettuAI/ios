@@ -27,9 +27,40 @@ public struct HostCache: Sendable {
   public var loaded: Bool { known.contains(.sessions) }
   /// 主机会话列表的增量同步修订号（仅在收到支持 `session-list-delta` 的响应或带 `rev` 的事件后维护）。
   public private(set) var sessionsRevision: Int?
-  /// The latest event of each session since the list was asked for, nil once a list is in. The list
-  /// may be older than these, and until it is in they say nothing of what changed before them.
-  private var sinceAsked: [String: HostEvent]?
+  private enum PendingEventKey: Hashable, Sendable {
+    case session(String)
+    case task(String)
+    case bot(String)
+    case botRequest(String)
+    case botChannels
+  }
+
+  private struct PendingListEvents: Sendable {
+    let epoch: Int
+    var inFlight: Int
+    private var nextOrder = 0
+    private var entries: [PendingEventKey: (order: Int, event: HostEvent)] = [:]
+
+    init(epoch: Int, inFlight: Int = 1) {
+      self.epoch = epoch
+      self.inFlight = inFlight
+    }
+
+    mutating func record(_ key: PendingEventKey, _ event: HostEvent) {
+      nextOrder += 1
+      entries[key] = (nextOrder, event)
+    }
+
+    var ordered: [HostEvent] {
+      entries.values.sorted { $0.order < $1.order }.map(\.event)
+    }
+  }
+
+  /// The latest event of each item since its list was asked for, removed once all in-flight reads
+  /// of that list finish. The list may be older than these; for sessions, until it is in they also
+  /// say nothing of what changed before them.
+  private var sinceAsked: [HostList: PendingListEvents] = [:]
+  private var listAskEpoch = 0
   /// Sessions archived here that the host has not answered for yet, with when and any cleared pin.
   private var archiving: [String: (at: Double, pinnedAt: Double?, pinScope: PinScope?)] = [:]
   /// Sub-sessions an archive here leaves in the list, by that archive's time, with their parent and
@@ -131,7 +162,7 @@ public struct HostCache: Sendable {
         resetSessionsRevision()
         replace(sessions: sync.sessions, keeping: sync.unread)
       }
-      sessionsAnswered(upTo: sync.delta?.revision)
+      listAnswered(.sessions, upTo: sync.delta?.revision)
       known.insert(.sessions)
     }
     if case .success(let items) = reply.projects {
@@ -203,23 +234,57 @@ public struct HostCache: Sendable {
     }
   }
 
-  /// The sessions are about to be asked for, before any event of the connection that asks is applied.
-  /// Until their list is in, `sessionsRevision` stays where the last one, or the events after it,
-  /// brought it: were it moved on by an event now, what changed while this device was away would
-  /// never be asked for again.
-  public mutating func sessionsAsked() { sinceAsked = [:] }
+  /// The `list` is about to be asked for, before any event of the request or connection is applied.
+  /// Pass `reset: false` when joining an overlapping read (such as `refreshBots` alongside
+  /// `readLists`) so the existing event buffer stays intact until every in-flight read settles.
+  @discardableResult
+  public mutating func listAsked(_ list: HostList, reset: Bool = true) -> Int {
+    if !reset, var existing = sinceAsked[list] {
+      existing.inFlight += 1
+      sinceAsked[list] = existing
+      return existing.epoch
+    }
+    listAskEpoch += 1
+    let epoch = listAskEpoch
+    sinceAsked[list] = PendingListEvents(epoch: epoch, inFlight: 1)
+    return epoch
+  }
 
-  /// The list asked for is in, up to `revision`: what came since is newer, and goes on top again.
-  private mutating func sessionsAnswered(upTo revision: Int?) {
-    let events = sinceAsked ?? [:]
-    sinceAsked = nil
-    for event in events.values {
-      switch event {
-      case .sessionSummary(_, let rev?), .sessionRemoved(_, let rev?):
-        if let revision, rev <= revision { continue }
-      default: break
+  /// Ends one in-flight read of `list` that failed or was cancelled without loading a list,
+  /// dropping the buffer once no reads remain in flight. Pass the `epoch` from `listAsked` so a
+  /// cancelled earlier round does not decrement a newer reconnect round.
+  public mutating func listFailed(_ list: HostList, epoch: Int? = nil) {
+    guard var pending = sinceAsked[list] else { return }
+    if let epoch, pending.epoch != epoch { return }
+    pending.inFlight -= 1
+    if pending.inFlight <= 0 {
+      sinceAsked.removeValue(forKey: list)
+    } else {
+      sinceAsked[list] = pending
+    }
+  }
+
+  /// The sessions are about to be asked for, before any event of the connection that asks is applied.
+  public mutating func sessionsAsked() { _ = listAsked(.sessions) }
+
+  /// The `list` asked for is in (up to `revision` when the list carries one): what came since is
+  /// newer, and goes on top again. When overlapping reads remain in flight, keeps the buffer until
+  /// the last one finishes.
+  private mutating func listAnswered(_ list: HostList, upTo revision: Int? = nil) {
+    guard var pending = sinceAsked.removeValue(forKey: list) else { return }
+    pending.inFlight -= 1
+    for event in pending.ordered {
+      if let revision {
+        switch event {
+        case .sessionSummary(_, let rev?), .sessionRemoved(_, let rev?):
+          if rev <= revision { continue }
+        default: break
+        }
       }
       apply(event)
+    }
+    if pending.inFlight > 0 {
+      sinceAsked[list] = pending
     }
   }
 
@@ -230,7 +295,7 @@ public struct HostCache: Sendable {
 
   /// 推进本地记录的主机列表修订号，仅在事件携带更高的 `rev` 时前移。
   private mutating func advanceSessionsRevision(_ rev: Int?) {
-    guard sinceAsked == nil, let rev, rev > (sessionsRevision ?? 0) else { return }
+    guard sinceAsked[.sessions] == nil, let rev, rev > (sessionsRevision ?? 0) else { return }
     sessionsRevision = rev
   }
 
@@ -246,6 +311,7 @@ public struct HostCache: Sendable {
     self.tasks = next
     let live = Set(self.tasks.keys)
     dropSteps { !live.contains($0) }
+    listAnswered(.tasks)
   }
 
   /// The tasks that could be read, with what was known of the others.
@@ -264,9 +330,10 @@ public struct HostCache: Sendable {
       nextBots[bot.id] = reconcileIncomingBot(bot, startedAtEpoch: startedAtEpoch)
     }
     bots = nextBots
-    pendingCreatedBotChats = pendingCreatedBotChats.filter { nextBots[$0.key] != nil }
     botRequests = Dictionary(list.requests.map { ($0.id, $0) }) { _, last in last }
     botChannels = list.channels
+    listAnswered(.bots)
+    pendingCreatedBotChats = pendingCreatedBotChats.filter { bots[$0.key] != nil }
   }
 
   /// Records the Bot snapshot returned by `bots.newChat`, ensuring the newly created chat slot
@@ -641,7 +708,7 @@ public struct HostCache: Sendable {
         if newer && summary.status == .ready { prepared = summary }
       } else {
         if prepared?.id == summary.id { prepared = nil }
-        sinceAsked?[summary.id] = event
+        sinceAsked[.sessions]?.record(.session(summary.id), event)
         guard !isDeletingSession(summary.id) else { return }
         let shown = listed(summary)
         updateHoldingSnapshot(shown)
@@ -651,7 +718,7 @@ public struct HostCache: Sendable {
       }
     case .sessionRemoved(let id, let rev):
       advanceSessionsRevision(rev)
-      sinceAsked?[id] = event
+      sinceAsked[.sessions]?.record(.session(id), event)
       if prepared?.id == id { prepared = nil }
       if interceptHoldingRemoval(sessionId: id) { return }
       summaries[id] = nil
@@ -672,12 +739,14 @@ public struct HostCache: Sendable {
       load(projects: projects)
       if let noProject { self.noProject = noProject }
     case .taskChanged(let task):
+      sinceAsked[.tasks]?.record(.task(task.id), event)
       guard !isDeletingTask(task.id) else { return }
       if pendingTaskDeletes[task.id]?.holding == true {
         pendingTaskDeletes[task.id]?.task = task
       }
       tasks[task.id] = task
     case .taskRemoved(let id):
+      sinceAsked[.tasks]?.record(.task(id), event)
       if pendingTaskDeletes[id]?.holding == true {
         pendingTaskDeletes[id]?.hostConfirmed = true
         return
@@ -685,18 +754,22 @@ public struct HostCache: Sendable {
       tasks[id] = nil
       dropSteps { $0 == id }
     case .botChanged(let bot):
+      sinceAsked[.bots]?.record(.bot(bot.id), event)
       bots[bot.id] = reconcileIncomingBot(bot, startedAtEpoch: nil)
     case .botRemoved(let id):
+      sinceAsked[.bots]?.record(.bot(id), event)
       bots[id] = nil
       botPins[id] = nil
       pendingCreatedBotChats[id] = nil
       botRequests = botRequests.filter { $0.value.botId != id }
       botMemoryProposals[id] = nil
     case .botRequest(let request):
+      sinceAsked[.bots]?.record(.botRequest(request.id), event)
       botRequests[request.id] = request
     case .botMemoryProposals(let botId, let proposals):
       botMemoryProposals[botId] = proposals
     case .botChannelsChanged(let channels):
+      sinceAsked[.bots]?.record(.botChannels, event)
       botChannels = channels
     case .botGroupsChanged(let state):
       botPins = state.pins

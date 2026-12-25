@@ -92,15 +92,24 @@ struct PublishedSections: View {
 
   var body: some View {
     if !model.accountLoaded {
-      FormLoadingRow().padding(.vertical, 40).formBareRow()
+      if let error = model.accountError {
+        accountReadFailed(error)
+      } else {
+        FormLoadingRow().padding(.vertical, 40).formBareRow()
+      }
     } else if model.account == nil {
+      if let error = model.accountError { accountReadFailed(error) }
       signedOutGuide
     } else if let published = model.published {
       if published.account == nil {
+        if let error = model.accountError { accountReadFailed(error) }
         signedOutGuide
       } else {
+        if let error = model.accountError { accountReadFailed(error) }
         content(published)
       }
+    } else if let error = model.accountError {
+      accountReadFailed(error)
     } else if let error = model.publishedError {
       readFailed(error)
     } else {
@@ -190,6 +199,15 @@ struct PublishedSections: View {
       phone.caseInsensitiveCompare(hostEmail) != .orderedSame
     else { return nil }
     return String(localized: "Publishing uses \(host.displayName)'s Kettu account, \(hostEmail), not this iPhone's.")
+  }
+
+  private func accountReadFailed(_ error: String) -> some View {
+    Section {
+      Text("Couldn't check sign-in status: \(error)")
+        .font(Typography.scaled(14, relativeTo: .subheadline))
+        .foregroundStyle(Palette.ink2)
+      Button("Try again") { Task { await model.loadAccount() } }
+    }
   }
 
   private func readFailed(_ error: String) -> some View {
