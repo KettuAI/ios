@@ -86,6 +86,7 @@ struct BotChatView: View {
   @State private var firstKeyboard = KeyboardInsetObserver()
   @State private var pendingModel: PendingBotModel?
   @State private var showPausedCalls = false
+  @State private var showAllChats = false
   @State private var showArchived = false
   @State private var header = BotHeaderState()
   /// The room an empty chat has between its header and the composer.
@@ -303,8 +304,16 @@ struct BotChatView: View {
     .drawer(isPresented: $showPausedCalls) {
       if let bot { BotPausedCallsDrawer(bot: bot) }
     }
-    .drawer(isPresented: $showArchived) {
-      BotArchivedChatsDrawer(host: host, botId: botId) { switchToChat($0) }
+    .overlay(alignment: .topTrailing) {
+      // Under the chats button, where these hang as cards beside a split layout.
+      Color.clear.frame(width: 44, height: 1)
+        .padding(.trailing, 12)
+        .drawer(isPresented: $showAllChats) {
+          BotAllChatsDrawer(host: host, botId: botId, current: shownChatId) { switchToChat($0) }
+        }
+        .drawer(isPresented: $showArchived) {
+          BotArchivedChatsDrawer(host: host, botId: botId) { switchToChat($0) }
+        }
     }
     .drawer(isPresented: $showQuickDispatch) {
       if let bot { BotJobDrawer(host: host, bot: bot) }
@@ -528,7 +537,7 @@ struct BotChatView: View {
 
   /// The chats that are not this one and have something the user has not seen or must answer.
   private func hasNewElsewhere(_ bot: BotView) -> Bool {
-    let shown = chatResolution?.effectiveChatId ?? currentChatId
+    let shown = shownChatId
     return bot.allChats.contains { other in
       guard !other.archived, other.id != shown, let id = other.sessionId else { return false }
       let attention = host.summary(id)?.attention
@@ -569,9 +578,11 @@ struct BotChatView: View {
 
   private func chatItems(_ bot: BotView) -> [PopItem] {
     BotChatsMenu.items(
-      bot, on: host, current: chatResolution?.effectiveChatId ?? currentChatId, pick: { switchToChat($0) },
-      new: { startNewChat(bot) }, archived: { showArchived = true }, this: thisChatItems(bot))
+      bot, on: host, current: shownChatId, pick: { switchToChat($0) }, new: { startNewChat(bot) },
+      all: { showAllChats = true }, archived: { showArchived = true }, this: thisChatItems(bot))
   }
+
+  private var shownChatId: String { chatResolution?.effectiveChatId ?? currentChatId }
 
   /// What can be done with the chat on screen.
   private func thisChatItems(_ bot: BotView) -> [PopItem] {
