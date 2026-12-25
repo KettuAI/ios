@@ -35,7 +35,8 @@ public final class FileDrafts: Sendable {
     _ path: String, in projectPath: String, on hostId: String, current: String, store: DraftStore?
   ) -> FileDraft? {
     guard let kept = draft(path, in: projectPath, on: hostId, store: store) else { return nil }
-    guard kept.text == current else { return kept }
+    // The editor's text has LF breaks whatever the file's are.
+    guard EditorLineBreaks(kept.text).text == EditorLineBreaks(current).text else { return kept }
     remove(path, in: projectPath, on: hostId, store: store)
     return nil
   }
