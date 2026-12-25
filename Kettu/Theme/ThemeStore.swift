@@ -29,7 +29,7 @@ final class ThemeStore {
   private let cache: KettuThemeCache
   private let fontRegistrar = ThemeFontRegistrar()
 
-  private(set) var selectedId: String
+  private(set) var selectedId = KettuThemeConstants.builtinId
   private(set) var installed: [InstalledTheme] = []
   private(set) var failed: [FailedThemeEntry] = []
   private(set) var failedPlugins: [FailedPluginTheme] = []
@@ -44,9 +44,22 @@ final class ThemeStore {
   private(set) var optionValuesByTheme: [String: [String: KettuThemeOptionValue]] = [:]
 
   @ObservationIgnored private var assetSyncTask: Task<Void, Never>?
+  /// The cache could not be read, so what is here is not the user's choice and is not saved.
+  @ObservationIgnored private var unread = false
 
   private init(cache: KettuThemeCache = KettuThemeCache(rootDirectory: KettuThemeCache.defaultDirectory())) {
     self.cache = cache
+    read()
+    readAgainAfterUnlock { [weak self] in self?.readIfUnread() }
+  }
+
+  private func readIfUnread() {
+    if unread { read() }
+  }
+
+  private func read() {
+    unread = cache.isUnreadable
+    if unread { return }
     var state = cache.load()
 
     // Migrate one-time from v1 UserDefaults storage when the file-based cache is empty.
@@ -447,6 +460,8 @@ final class ThemeStore {
   // MARK: Private
 
   private func applyHostThemes(_ hostThemes: HostThemes, hostId: String, hostName: String) {
+    readIfUnread()
+    if unread { return }
     let sameSourceHost = sourceHostId == nil || sourceHostId == hostId
     installed = hostThemes.installed
     failed = hostThemes.failed

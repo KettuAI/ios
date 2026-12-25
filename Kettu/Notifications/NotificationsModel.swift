@@ -26,7 +26,9 @@ final class NotificationsModel {
   /// The hosts that cannot tell whether the user is at them, as the daemon, which has no screen.
   private(set) var screenless: Set<String> = []
   /// Device-local notification sound preferences shared with `KettuNotifications` and hosts.
-  private(set) var soundPreferences: NotificationSoundPreferences = NotificationsModel.loadSoundPreferences()
+  private(set) var soundPreferences = NotificationSoundPreferences()
+  /// The kept sounds could not be read, so the defaults shown meanwhile are not saved.
+  @ObservationIgnored private var soundsUnread = true
 
   /// The Live Activity while requests wait or sessions run, on every host; this device's, not a host's.
   var liveActivity: Bool {
@@ -171,23 +173,36 @@ final class NotificationsModel {
   /// Serializes `push-hosts.json` writes and supports synchronous flushing before backgrounding.
   @ObservationIgnored private let pushHostsQueue = DispatchQueue(label: "sh.kettu.ios.push-hosts", qos: .utility)
 
-  private init() {}
+  private init() {
+    readSoundPreferences()
+    readAgainAfterUnlock { [weak self] in
+      if self?.readSoundPreferences() == true { self?.syncAll() }
+    }
+  }
 
-  private static func loadSoundPreferences() -> NotificationSoundPreferences {
-    if let container = AppGroup.container,
-      let stored = AppGroupFile.notificationSounds(in: container).read()
-    {
-      return stored
-    }
-    if let data = UserDefaults.standard.data(forKey: soundPreferencesKey),
-      let decoded = try? JSONDecoder().decode(NotificationSoundPreferences.self, from: data)
-    {
-      return decoded
-    }
-    return NotificationSoundPreferences()
+  /// Reads the sounds if they were not yet; true when this call did.
+  @discardableResult
+  private func readSoundPreferences() -> Bool {
+    guard soundsUnread, let kept = Self.loadSoundPreferences() else { return false }
+    soundPreferences = kept
+    soundsUnread = false
+    return true
+  }
+
+  /// Nil when they cannot be read, as before the first unlock.
+  private static func loadSoundPreferences() -> NotificationSoundPreferences? {
+    KeptData.read(
+      AppGroup.container.map { AppGroupFile.notificationSounds(in: $0) },
+      fallback: {
+        let data =
+          UserDefaults.standard.data(forKey: soundPreferencesKey)
+          ?? KeptData.preference(soundPreferencesKey) as? Data
+        return data.flatMap { try? JSONDecoder().decode(NotificationSoundPreferences.self, from: $0) }
+      }, unset: NotificationSoundPreferences())
   }
 
   private func persistSoundPreferences() {
+    if soundsUnread { return }
     if let data = try? JSONEncoder().encode(soundPreferences) {
       UserDefaults.standard.set(data, forKey: Self.soundPreferencesKey)
     }
@@ -275,6 +290,7 @@ final class NotificationsModel {
   /// entered the background, eliminating foreground/background dual-write races.
   func prepareForBackground() {
     _ = try? LiveActivityKeyStore.shared.key()
+    readSoundPreferences()
     persistSoundPreferences()
     flushPushHosts()
     syncLiveActivitiesNow(force: true)

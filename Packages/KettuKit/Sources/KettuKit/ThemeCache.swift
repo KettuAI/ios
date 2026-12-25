@@ -81,6 +81,11 @@ public struct KettuThemeCache: Sendable {
     return base.appendingPathComponent("Kettu/ThemesCache", isDirectory: true)
   }
 
+  /// Whether a file kept here is there and cannot be read, as before the first unlock.
+  public var isUnreadable: Bool {
+    [selectionFile, hostThemesFile, optionsFile].contains(where: KeptData.isUnreadable)
+  }
+
   /// Loads selection, cached host themes, and the chosen theme snapshot from disk.
   public func load() -> KettuCachedThemesState {
     let decoder = JSONDecoder()
