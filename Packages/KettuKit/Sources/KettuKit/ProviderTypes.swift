@@ -1105,8 +1105,12 @@ public enum ProviderFormat {
     let number: String
     if amount.isFinite, amount.rounded() == amount, let whole = GeometrySafety.finiteInt(amount) {
       number = String(whole)
+    } else if amount.isFinite {
+      let fixed = String(
+        format: abs(amount) < 1 ? "%.4f" : "%.2f", locale: Locale(identifier: "en_US_POSIX"), amount)
+      number = fixed.replacingOccurrences(of: #"\.?0+$"#, with: "", options: .regularExpression)
     } else {
-      number = String(format: "%.2g", amount)
+      number = String(amount)
     }
     if let sym = currencySymbol(currency) {
       return "\(sym)\(number)"
