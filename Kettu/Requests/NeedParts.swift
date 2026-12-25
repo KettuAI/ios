@@ -290,7 +290,7 @@ struct TaskNeedBody: View {
         .buttonStyle(AnswerCapsule(tone: .allow))
       }
       AnswerLine(title: Text("Read it first"), icon: .doc) {
-        app.openDocument(of: TaskRef(hostId: host.id, taskId: task.id), roundId: roundId)
+        app.openDocument(of: TaskRef(hostId: host.id, taskId: task.id), roundId: roundId, toReview: true)
       }
       .padding(.top, 2)
       AnswerLine(title: Text("Open task"), icon: .external, action: open)
