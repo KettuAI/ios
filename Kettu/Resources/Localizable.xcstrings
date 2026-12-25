@@ -3684,7 +3684,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ stopped on %#@n@"
+            "value": "%1$@ stopped on %#@n@"
           },
           "substitutions": {
             "n": {
