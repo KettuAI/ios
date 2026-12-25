@@ -22,6 +22,13 @@ private func listed(_ sessions: [SessionSummary]) -> HostCache {
   return cache
 }
 
+private func reply(_ delta: SessionListDelta) -> HostListsReply {
+  let away: any Error = CancellationError()
+  return HostListsReply(
+    sessions: .success(SessionListSync(delta: delta, sessions: delta.changed, runState: true)),
+    projects: .failure(away), agents: .failure(away), agentOptions: .failure(away))
+}
+
 @Suite struct HostCacheChanges {
   @Test func namesTheSessionsEachChangeTouched() throws {
     var cache = listed([try summary("a"), try summary("b"), try summary("c")])
@@ -95,5 +102,51 @@ private func listed(_ sessions: [SessionSummary]) -> HostCache {
     #expect(cache.noProject?.sessionSort == .custom)
     #expect(cache.noProject?.sessionOrder == ["s1"])
     #expect(cache.setPinnedProjectOrder(["/b", "/a"]) == false)
+  }
+
+  /// The lists are taken together once the slowest of them is in, so newer events come first.
+  @Test func keepsWhatCameWhileTheSessionsWereRead() throws {
+    for full in [true, false] {
+      var cache = listed([try summary("a"), try summary("b"), try summary("c")])
+      cache.apply(delta: SessionListDelta(revision: 10, full: false, changed: [], removed: []))
+
+      cache.sessionsAsked()
+      cache.apply(.sessionSummary(try summary("a", title: "Before the answer"), rev: 11))
+      cache.apply(.sessionSummary(try summary("b", title: "After the answer"), rev: 13))
+      cache.apply(.sessionRemoved(sessionId: "c", rev: 14))
+      cache.apply(.sessionSummary(try summary("new", title: "Started"), rev: 15))
+      let answered = [
+        try summary("a", title: "As answered"), try summary("b", title: "As answered"), try summary("c"),
+      ]
+      cache.load(reply(SessionListDelta(revision: 12, full: full, changed: answered, removed: [])))
+
+      #expect(cache.summaries["a"]?.title == "As answered")
+      #expect(cache.summaries["b"]?.title == "After the answer")
+      #expect(cache.summaries["c"] == nil)
+      #expect(cache.summaries["new"]?.title == "Started")
+      #expect(cache.sessionsRevision == 15)
+    }
+  }
+
+  /// A connection that ends before the list is in leaves what changed while it was gone to the next.
+  @Test func asksAgainForWhatNoListBrought() throws {
+    var cache = listed([try summary("a"), try summary("b")])
+    cache.apply(delta: SessionListDelta(revision: 10, full: false, changed: [], removed: []))
+    cache.apply(.sessionSummary(try summary("a"), rev: 11))
+    #expect(cache.sessionsRevision == 11)
+
+    // `b` changed at 12 while the phone was away.
+    cache.sessionsAsked()
+    cache.apply(.sessionSummary(try summary("a", title: "Live"), rev: 13))
+    #expect(cache.summaries["a"]?.title == "Live")
+    #expect(cache.sessionsRevision == 11)
+
+    cache.sessionsAsked()
+    #expect(cache.sessionsRevision == 11)
+    let missed = [try summary("a", title: "Live"), try summary("b", title: "While away")]
+    cache.load(reply(SessionListDelta(revision: 13, full: false, changed: missed, removed: [])))
+    #expect(cache.summaries["b"]?.title == "While away")
+    cache.apply(.sessionSummary(try summary("a"), rev: 14))
+    #expect(cache.sessionsRevision == 14)
   }
 }
