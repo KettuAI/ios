@@ -41,7 +41,8 @@ extension NotificationsModel {
         notice: notice,
         tone: allow ? "allow" : "deny",
         heading: allow ? String(localized: "Allowed once") : String(localized: "Denied"),
-        pill: String(localized: "Sent"))
+        pill: String(localized: "Sent"),
+        previousWaitingCount: previousCount > 0 ? previousCount : nil)
       await finishAnswered(
         notice, sessionId: sessionId, feedbackShownAt: feedbackShownAt, previousWaitingCount: previousCount)
     } catch let error as HostRequestError where error.code == "not_found" {
@@ -91,7 +92,8 @@ extension NotificationsModel {
         }
       }
       await showFeedbackIfActive(
-        notice: notice, tone: tone, heading: heading, pill: String(localized: "Sent"))
+        notice: notice, tone: tone, heading: heading, pill: String(localized: "Sent"),
+        previousWaitingCount: previousCount > 0 ? previousCount : nil)
       await finishAnswered(
         notice, sessionId: sessionId, feedbackShownAt: feedbackShownAt, previousWaitingCount: previousCount)
     } catch let error as HostRequestError where error.code == "not_found" {
@@ -127,7 +129,8 @@ extension NotificationsModel {
         try await client.respondToQuestions(sessionId, requestId: requestId, answers: [answer])
       }
       await showFeedbackIfActive(
-        notice: notice, tone: "option", heading: heading, pill: String(localized: "Sent"))
+        notice: notice, tone: "option", heading: heading, pill: String(localized: "Sent"),
+        previousWaitingCount: previousCount > 0 ? previousCount : nil)
       await finishAnswered(
         notice, sessionId: sessionId, feedbackShownAt: feedbackShownAt, previousWaitingCount: previousCount)
     } catch let error as HostRequestError where error.code == "not_found" {
@@ -237,13 +240,15 @@ extension NotificationsModel {
 
   @discardableResult
   private func showFeedbackIfActive(
-    notice: PushNotice, tone: String, heading: String, pill: String
+    notice: PushNotice, tone: String, heading: String, pill: String, previousWaitingCount: Int? = nil
   ) async -> Int {
     guard activities.hasActive else { return 0 }
     return await activities.showOptimisticFeedback(
       signingHostId: notice.host,
       hostName: notice.hostName,
       agentId: notice.agentId,
+      requestText: notice.requestText,
+      knownPreviousCount: previousWaitingCount,
       tone: tone,
       heading: heading,
       pill: pill)

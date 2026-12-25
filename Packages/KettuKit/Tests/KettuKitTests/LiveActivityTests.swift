@@ -74,7 +74,7 @@ private func content(_ fields: [String: JSONValue]) -> PushContent? {
       shown.answer
         == PushNotice(
           host: hostId, hostName: "Studio", tag: "t", kind: .permission, sessionId: "s-1", requestId: "r-1",
-          allow: "allow", deny: "deny"))
+          allow: "allow", deny: "deny", requestText: "Run pnpm test"))
 
     // Privacy-hidden waiting payloads carry only the positive count and still show requests.
     let privatePayload: PushContent = try #require(content(["kind": "waiting", "count": 3]))
@@ -789,7 +789,7 @@ private func content(_ fields: [String: JSONValue]) -> PushContent? {
     let feedbackPayload: JSONValue = [
       "v": 1, "host": .string(host), "hostName": "MacBook Pro", "at": 1_000, "tag": "local",
       "kind": "feedback", "tone": "allow", "title": "Allowed once", "body": "pnpm test",
-      "feedbackPill": "Sent", "feedbackSubnote": "1 more waiting",
+      "feedbackPill": "Sent", "feedbackSubnote": "1 more waiting", "feedbackRemaining": 1,
     ]
     let feedbackShown = LiveActivityShown(PushContent(localJSON: feedbackPayload))
     #expect(feedbackShown.kind == .feedback)
@@ -797,12 +797,111 @@ private func content(_ fields: [String: JSONValue]) -> PushContent? {
     #expect(feedbackShown.hasContent)
     #expect(feedbackShown.facts.feedbackPill == "Sent")
     #expect(feedbackShown.facts.feedbackSubnote == "1 more waiting")
+    #expect(feedbackShown.facts.feedbackRemaining == 1)
 
     var snap = LocalActivitySnapshot()
     let now = Date(timeIntervalSince1970: 1_795_800_000)
     snap.markDismissed("error:host-a:s-1:100", now: now, ttl: 60)
     #expect(snap.isDismissed("error:host-a:s-1:100", now: now.addingTimeInterval(30)))
     #expect(!snap.isDismissed("error:host-a:s-1:100", now: now.addingTimeInterval(61)))
+  }
+
+  @Test func feedbackCarriesAnsweredTextKeepsCountAndStaysOutOfPausedWhenStale() throws {
+    let otherWaiting = LiveActivityShown(
+      try #require(
+        content([
+          "kind": "waiting", "count": 3, "sessionId": "s-a", "title": "Deploy", "body": "Run git push -u origin main",
+          "requestId": "req-a",
+        ])))
+
+    // First confirmation ("Sending…") uses the answered request's text, never the card's other request.
+    let sending = LiveActivityFeedback(
+      requestText: "  Run pnpm test  ",
+      knownPreviousCount: nil,
+      previousShown: otherWaiting)
+    #expect(sending.previousCount == 3)
+    #expect(sending.remaining == 2)
+    #expect(sending.bodyText == "Run pnpm test")
+
+    let sendingShown = LiveActivityShown(
+      try #require(
+        content([
+          "kind": "feedback", "tone": "allow", "title": "Allowed once", "body": "Run pnpm test",
+          "feedbackPill": "Sending…", "feedbackSubnote": "2 more waiting…", "feedbackRemaining": 2,
+        ])))
+
+    // Second confirmation ("Sent") keeps the count from "Sending…" instead of collapsing to 1/0.
+    let sent = LiveActivityFeedback(
+      requestText: "Run pnpm test",
+      knownPreviousCount: sending.previousCount,
+      previousShown: sendingShown)
+    #expect(sent.previousCount == 3)
+    #expect(sent.remaining == 2)
+    #expect(sent.bodyText == "Run pnpm test")
+
+    // Missing or blank text stays nil rather than borrowing the card's waiting request body.
+    let noText = LiveActivityFeedback(
+      requestText: "   \n  ",
+      knownPreviousCount: nil,
+      previousShown: otherWaiting)
+    #expect(noText.bodyText == nil)
+    #expect(noText.previousCount == 3)
+    #expect(noText.remaining == 2)
+
+    // A rapid follow-up answer while a feedback card is up decrements its stored remaining count.
+    let consecutive = LiveActivityFeedback(
+      requestText: "Run swift test",
+      knownPreviousCount: nil,
+      previousShown: sendingShown)
+    #expect(consecutive.previousCount == 2)
+    #expect(consecutive.remaining == 1)
+
+    // Single waiting request ends at zero remaining; negative feedbackRemaining is ignored on decode.
+    let lastWaiting = LiveActivityShown(
+      try #require(content(["kind": "waiting", "count": 1, "sessionId": "s-last", "body": "Run ls"])))
+    let last = LiveActivityFeedback(requestText: "Run ls", knownPreviousCount: nil, previousShown: lastWaiting)
+    #expect(last.previousCount == 1)
+    #expect(last.remaining == 0)
+
+    let negativeRemaining = LiveActivityShown(
+      try #require(content(["kind": "feedback", "tone": "allow", "title": "Allowed once", "feedbackRemaining": -1])))
+    #expect(negativeRemaining.facts.feedbackRemaining == nil)
+
+    // Overlong request text is capped at AttentionParts.maxText.
+    let longText = String(repeating: "a", count: AttentionParts.maxText + 50)
+    #expect(LiveActivityFeedback.normalizeText(longText)?.count == AttentionParts.maxText)
+
+    // Stale confirmation stays `.feedback` and exposes remaining waiting count; non-feedback goes `.paused`.
+    #expect(sendingShown.resolvedKind(isStale: false) == .feedback)
+    #expect(sendingShown.staleWaitingCount(isStale: false) == nil)
+    #expect(sendingShown.resolvedKind(isStale: true) == .feedback)
+    #expect(sendingShown.staleWaitingCount(isStale: true) == 2)
+
+    let zeroFeedback = LiveActivityShown(
+      try #require(
+        content(["kind": "feedback", "tone": "allow", "title": "Allowed once", "feedbackRemaining": 0])))
+    #expect(zeroFeedback.resolvedKind(isStale: true) == .feedback)
+    #expect(zeroFeedback.staleWaitingCount(isStale: true) == nil)
+
+    #expect(negativeRemaining.resolvedKind(isStale: true) == .feedback)
+    #expect(negativeRemaining.staleWaitingCount(isStale: true) == nil)
+
+    let running = LiveActivityShown(try #require(content(["kind": "running", "sessionId": "s-1"])))
+    #expect(otherWaiting.resolvedKind(isStale: true) == .paused)
+    #expect(otherWaiting.staleWaitingCount(isStale: true) == nil)
+    #expect(running.resolvedKind(isStale: true) == .paused)
+    #expect(running.staleWaitingCount(isStale: true) == nil)
+    #expect(LiveActivityShown(nil).resolvedKind(isStale: false) == .paused)
+
+    // Widget row notices also carry their own request line when present.
+    let row = SessionsSnapshot.Row(
+      hostId: "h", itemId: "s-w", title: "Session", waits: true, line: "  Run cargo check  ", since: 1,
+      signingHostId: hostId, requestId: "req-w", allowOptionId: "allow", denyOptionId: "deny")
+    #expect(row.inlineNotice?.requestText == "Run cargo check")
+    var qRow = row
+    qRow.isQuestion = true
+    qRow.options = [.init(id: "0", name: "Yes")]
+    #expect(qRow.questionNotice?.requestText == "Run cargo check")
   }
 
   @Test func sessionPickerFollowsFocusedSessionAcrossRunningAndCrossHostArbitration() throws {

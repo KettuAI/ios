@@ -99,7 +99,8 @@ public struct SessionsSnapshot: Codable, Hashable, Sendable {
         agentId: agentId,
         requestId: requestId,
         allow: allowOptionId,
-        deny: denyOptionId)
+        deny: denyOptionId,
+        requestText: LiveActivityFeedback.normalizeText(line))
     }
 
     /// The question a tap on one of `options` answers, by the option's place in the list.
@@ -109,7 +110,8 @@ public struct SessionsSnapshot: Codable, Hashable, Sendable {
       else { return nil }
       return PushNotice(
         host: signingHostId, hostName: hostName ?? "", tag: "widget:\(itemId):\(requestId)", kind: .permission,
-        sessionId: itemId, agentId: agentId, requestId: requestId)
+        sessionId: itemId, agentId: agentId, requestId: requestId,
+        requestText: LiveActivityFeedback.normalizeText(line))
     }
 
     public init(
