@@ -169,7 +169,7 @@ struct MarkdownText: View {
         } else if selectable {
           SelectableReplyText(text: uiText(block.text, replyFont, context, baseSize: 16), onReply: onReply)
         } else {
-          inline(block.text, context, leading: index == 0, replyPointSize: replyFont.pointSize)
+          inline(block.text, context, leading: index == 0, replyFont: replyFont)
             .font(font).lineSpacing(spacing)
             .modifier(ChipsDrawn(on: chips))
         }
@@ -183,7 +183,7 @@ struct MarkdownText: View {
                 color: Palette.ink, baseSize: headingBase),
               onReply: onReply)
           } else {
-            inline(block.text, context, replyPointSize: replyFont.pointSize)
+            inline(block.text, context, replyFont: replyFont)
               .font(
                 serifTitle && level == 1
                   ? .system(.title3, design: .serif, weight: .semibold)
@@ -204,7 +204,7 @@ struct MarkdownText: View {
                   baseSize: 16),
                 onReply: onReply)
             } else {
-              inline(block.text, context, replyPointSize: replyFont.pointSize).font(font).lineSpacing(spacing)
+              inline(block.text, context, replyFont: replyFont).font(font).lineSpacing(spacing)
                 .foregroundStyle(task ? Palette.ink3 : Palette.prose)
                 .strikethrough(task)
             }
@@ -215,7 +215,7 @@ struct MarkdownText: View {
             if selectable {
               SelectableReplyText(text: uiText(block.text, replyFont, context, baseSize: 16), onReply: onReply)
             } else {
-              inline(block.text, context, replyPointSize: replyFont.pointSize).font(font).lineSpacing(spacing)
+              inline(block.text, context, replyFont: replyFont).font(font).lineSpacing(spacing)
             }
           }
         }
@@ -264,7 +264,7 @@ struct MarkdownText: View {
                 SelectableReplyText(
                   text: uiText(block.text, replyFont, context, color: Palette.prose, baseSize: 16), onReply: onReply)
               } else {
-                inline(block.text, context, replyPointSize: replyFont.pointSize)
+                inline(block.text, context, replyFont: replyFont)
                   .font(font).foregroundStyle(Palette.prose)
               }
             }
@@ -278,7 +278,7 @@ struct MarkdownText: View {
               SelectableReplyText(
                 text: uiText(block.text, replyFont, context, color: Palette.ink2, baseSize: 16), onReply: onReply)
             } else {
-              inline(block.text, context, replyPointSize: replyFont.pointSize)
+              inline(block.text, context, replyFont: replyFont)
                 .font(font).foregroundStyle(Palette.ink2)
             }
           }
@@ -761,10 +761,15 @@ struct MarkdownText: View {
   /// A block's runs as one text, with a link's site or file icon before it: a gray globe for a site
   /// without one.
   private func inline(
-    _ text: AttributedString, _ context: ReferenceContext, leading: Bool = false, replyPointSize: CGFloat
+    _ text: AttributedString, _ context: ReferenceContext, leading: Bool = false, replyFont: UIFont
   ) -> Text {
     let text = marks.apply(to: text)
+    let replyPointSize = replyFont.pointSize
     let codeTraits = TextSizeChoice.effectiveTraits(codeTextSize)
+    let inlineCodeFont =
+      self.font == nil
+      ? Font(ReplyType.inlineCode(for: replyFont, baseSize: 16, style: .callout, codeChoice: codeTextSize))
+      : Typography.codeMono(13.5, relativeTo: .callout, traits: codeTraits)
     var parts: [Text] = []
     var first = leading && chips
     var chip: (id: Int, parts: [Text])?
@@ -872,7 +877,7 @@ struct MarkdownText: View {
           InlineMath.text(
             tex, size: replyPointSize, dark: colorScheme == .dark, maxWidth: capWidth, codeTraits: codeTraits))
       } else if run.inlinePresentationIntent?.contains(.code) == true {
-        piece.font = Typography.codeMono(13.5, relativeTo: .callout, traits: codeTraits)
+        piece.font = inlineCodeFont
         piece.backgroundColor = Palette.codeInlineBg
         piece.foregroundColor = Palette.codeInline
         parts.append(Text(piece))
