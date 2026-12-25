@@ -32,6 +32,36 @@ private final class ScriptedMuxTransport: StreamMuxTransport {
   func sendBytes(stream: UInt32, data: Data) throws {}
 }
 
+/// Wraps a `Transport` so a test can deterministically pause or fail a single outbound frame.
+private final class InterceptingTransport: Transport {
+  private let base: any Transport
+  private let onNextSend = Mutex<(@Sendable () throws -> Void)?>(nil)
+
+  init(_ base: any Transport) {
+    self.base = base
+  }
+
+  func interceptNextSend(_ handler: @escaping @Sendable () throws -> Void) {
+    onNextSend.withLock { $0 = handler }
+  }
+
+  func send(_ message: Data) throws {
+    let handler = onNextSend.withLock { current -> (@Sendable () throws -> Void)? in
+      let next = current
+      current = nil
+      return next
+    }
+    if let handler {
+      try handler()
+    }
+    try base.send(message)
+  }
+
+  func receive() async throws -> Data { try await base.receive() }
+  func close() { base.close() }
+  func drained(below limit: Int) async { await base.drained(below: limit) }
+}
+
 private func makeNoiseChannelPair() throws -> (client: NoiseChannel, host: NoiseChannel) {
   let hostKey = NoiseKeyPair()
   let deviceKey = NoiseKeyPair()
@@ -306,6 +336,153 @@ private func makeNoiseChannelPair() throws -> (client: NoiseChannel, host: Noise
 
     // Once activeCount drops back to 0, ClientDataLane must idle-close promptly.
     try await waitFor { lane.isClosed }
+    #expect(lane.isClosed)
+  }
+
+  /// Scenario 7: If a stream opens and fails back to 0 while `StreamMux.notifyActiveCount()` is
+  /// delivering `0`, `StreamMux` must still deliver another notification after the callback
+  /// finishes (even though the numeric count returned to `0`), and `ClientDataLane` must re-arm
+  /// its idle timer and idle-close even when the first `0` delivery observed live `activeCount == 1`
+  /// and cancelled the timer.
+  @Test func renotifiesZeroAndArmsIdleTimerAfterFailingOpenDuringZeroDelivery() async throws {
+    // Part A: Synchronous failing open inside `StreamMux`'s `0` callback triggers a follow-up `0`.
+    let transport = ScriptedMuxTransport()
+    let muxBox = Mutex<StreamMux?>(nil)
+    let delivered = Mutex<[Int]>([])
+    let injectedInMuxCallback = Mutex(false)
+    let target = self.target
+
+    let mux = StreamMux(
+      role: .responder,
+      transport: transport,
+      defaultWindowBytes: 4096,
+      onIncoming: { request in
+        _ = request.accept(initWindow: 4096)
+      },
+      onActiveCountChange: { count in
+        delivered.withLock { $0.append(count) }
+        guard count == 0 else { return }
+        let shouldInject = injectedInMuxCallback.withLock { done -> Bool in
+          guard !done else { return false }
+          done = true
+          return true
+        }
+        guard shouldInject else { return }
+        // Synchronously open a stream whose `lane.ack ok` send fails, bouncing activeCount 0 -> 1 -> 0
+        // while `notifyActiveCount()` is already delivering `0`.
+        transport.setOnSendJson { message in
+          if case .ackOk(let streamId, _) = message, streamId == 3 {
+            throw TransportError.closed
+          }
+        }
+        muxBox.withLock { $0 }?.handleJson(
+          DataLaneControlMessage.open(stream: 3, target: target, initWindow: 4096, meta: nil).json)
+      }
+    )
+    muxBox.withLock { $0 = mux }
+
+    mux.handleJson(DataLaneControlMessage.open(stream: 1, target: target, initWindow: 4096, meta: nil).json)
+    #expect(mux.activeCount == 1)
+    mux.handleJson(DataLaneControlMessage.cancel(stream: 1, error: nil).json)
+
+    #expect(mux.activeCount == 0)
+    #expect(delivered.withLock { $0 } == [1, 0, 0])
+
+    // Part B: End-to-end `ClientDataLane` race where an open-and-fail during `handleActiveCountChange(0)`
+    // causes the first delivery to read live `activeCount == 1` and cancel the idle timer.
+    let (rawClientTransport, hostTransport) = MemoryTransport.pair()
+    let clientTransport = InterceptingTransport(rawClientTransport)
+    let (clientChannel, hostChannel) = try makeNoiseChannelPair()
+    let lane = ClientDataLane(
+      transport: clientTransport,
+      channel: clientChannel,
+      routeKind: .lanDirect,
+      welcomeVersion: 4,
+      welcomeFeatures: [dataLaneFeature],
+      idleTimeout: .milliseconds(80),
+      quietInterval: .seconds(60)
+    )
+
+    let hostReadTask = Task {
+      var recv = hostChannel
+      var send = hostChannel
+      while let frame = try? await hostTransport.receive() {
+        guard case .json(let json) = try? recv.open(frame),
+          case .open(let streamId, _, _, _) = DataLaneControlMessage(json: json)
+        else { continue }
+        let ack = DataLaneControlMessage.ackOk(stream: streamId, initWindow: 4096).json
+        if let frames = try? send.seal(.json(ack)) {
+          for f in frames { try? hostTransport.send(f) }
+        }
+      }
+    }
+    defer {
+      lane.setActiveCountChangeHookForTesting(nil)
+      hostReadTask.cancel()
+      hostTransport.close()
+      lane.close()
+    }
+
+    let stream1 = try await lane.openStream(target: target, initWindow: 4096)
+    #expect(lane.activeStreams == 1)
+    #expect(!lane.hasIdleTimer)
+
+    let zeroDeliveries = Mutex(0)
+    let injectedInLaneCallback = Mutex(false)
+    let observedDuringFirstZero = Mutex<Int?>(nil)
+
+    lane.setActiveCountChangeHookForTesting { count, apply in
+      if count == 0 {
+        zeroDeliveries.withLock { $0 += 1 }
+      }
+      let shouldInject = injectedInLaneCallback.withLock { done -> Bool in
+        guard count == 0, !done else { return false }
+        done = true
+        return true
+      }
+      guard shouldInject else {
+        apply()
+        return
+      }
+
+      let openInFlight = DispatchSemaphore(value: 0)
+      let releaseFailingSend = DispatchSemaphore(value: 0)
+      let openFinished = DispatchSemaphore(value: 0)
+
+      clientTransport.interceptNextSend {
+        openInFlight.signal()
+        _ = releaseFailingSend.wait(timeout: .now() + .seconds(2))
+        throw TransportError.closed
+      }
+
+      Task.detached { [target] in
+        _ = try? await lane.openStream(target: target, initWindow: 4096)
+        openFinished.signal()
+      }
+
+      // Hold the new stream open while `ClientDataLane.handleActiveCountChange` runs so it reads
+      // live `activeCount == 1` and cancels its idle timer, then fail the send back to `0`.
+      _ = openInFlight.wait(timeout: .now() + .seconds(2))
+      observedDuringFirstZero.withLock { $0 = lane.activeStreams }
+      apply()
+      releaseFailingSend.signal()
+      _ = openFinished.wait(timeout: .now() + .seconds(2))
+    }
+
+    await withCheckedContinuation { continuation in
+      DispatchQueue.global().async {
+        stream1.cancel()
+        continuation.resume()
+      }
+    }
+
+    #expect(observedDuringFirstZero.withLock { $0 } == 1)
+    #expect(lane.activeStreams == 0)
+    #expect(zeroDeliveries.withLock { $0 } == 2)
+    #expect(lane.hasIdleTimer)
+    if lane.hasIdleTimer {
+      try await waitFor { lane.isClosed }
+    }
     #expect(lane.isClosed)
   }
 }

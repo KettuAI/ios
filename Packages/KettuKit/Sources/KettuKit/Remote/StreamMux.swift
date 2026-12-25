@@ -544,8 +544,8 @@ public final class StreamMux: Sendable {
     var pendingOpens: [UInt32: PendingOpen] = [:]
     var closed = false
     var closeError: HostRequestError?
-    var notifiedActiveCount = -1
     var notifyingActiveCount = false
+    var activeCountDirty = false
   }
 
   public let role: StreamMuxRole
@@ -765,7 +765,9 @@ public final class StreamMux: Sendable {
     for stream in teardown.streams {
       stream.finalize(error)
     }
-    notifyActiveCount()
+    if !teardown.streams.isEmpty || !teardown.pending.isEmpty {
+      notifyActiveCount()
+    }
   }
 
   // MARK: - Internal helpers
@@ -881,7 +883,6 @@ public final class StreamMux: Sendable {
       return
     }
     pending.timer.cancel()
-    notifyActiveCount()
     pending.continuation.resume(returning: stream)
   }
 
@@ -933,25 +934,28 @@ public final class StreamMux: Sendable {
     state.withLock { $0.pendingOpens.removeValue(forKey: id) }
   }
 
-  /// Serializes `onActiveCountChange` outside `state`'s lock while draining the live count, so a
-  /// stale `count > 0` callback cannot overtake a `0` transition and cancel an idle-close timer.
+  /// Serializes `onActiveCountChange` outside `state`'s lock while draining the live count.
+  /// Any change signaled while a callback is in flight sets `activeCountDirty` so the loop
+  /// delivers another notification with the live count even if the count returned to its
+  /// previous value (e.g. `0 -> 1 -> 0` while a listener already observed `1`).
   private func notifyActiveCount() {
     guard let listener = onActiveCountChange else { return }
     let initial: Int? = state.withLock { state in
-      let current = state.streams.count + state.pendingOpens.count
-      guard !state.notifyingActiveCount, current != state.notifiedActiveCount else { return nil }
+      if state.notifyingActiveCount {
+        state.activeCountDirty = true
+        return nil
+      }
       state.notifyingActiveCount = true
-      state.notifiedActiveCount = current
-      return current
+      state.activeCountDirty = false
+      return state.streams.count + state.pendingOpens.count
     }
     guard var nextCount = initial else { return }
     while true {
       listener(nextCount)
       let more: Int? = state.withLock { state in
-        let current = state.streams.count + state.pendingOpens.count
-        if current != state.notifiedActiveCount {
-          state.notifiedActiveCount = current
-          return current
+        if state.activeCountDirty {
+          state.activeCountDirty = false
+          return state.streams.count + state.pendingOpens.count
         }
         state.notifyingActiveCount = false
         return nil
