@@ -221,6 +221,8 @@ extension HostClient {
     onProgress: (@Sendable (_ received: Int, _ total: Int) -> Void)? = nil
   ) async throws -> (url: URL, name: String, size: Int) {
     let first = try await readRawFile(path: path, projectPath: projectPath, offset: 0, length: chunkSize)
+    // A part asked for before the caller gave up still arrives, and ends the download there.
+    try Task.checkCancellation()
     guard case .granted(let name, let totalSize, _, _, let firstBytes) = first else { throw first.failure }
     let safeName = name.isEmpty ? FilePath.name(path) : name
     let folder = FileManager.default.temporaryDirectory.appending(
@@ -236,8 +238,8 @@ extension HostClient {
     var received = firstBytes.count
     onProgress?(received, totalSize)
     while received < totalSize {
-      try Task.checkCancellation()
       let next = try await readRawFile(path: path, projectPath: projectPath, offset: received, length: chunkSize)
+      try Task.checkCancellation()
       guard case .granted(_, _, _, let got, let bytes) = next else { throw next.failure }
       // A file cut shorter while it downloads must not pass for the whole of it.
       guard got > 0 else { throw RawFileRead.notFound.failure }
@@ -247,6 +249,60 @@ extension HostClient {
     }
     complete = true
     return (fileURL, safeName, totalSize)
+  }
+
+  /// The part a video download reads at a time. A part is one round trip, and progress moves once a
+  /// part: at 100 KB/s this is under three seconds a step, while the round trips stay a small share
+  /// of the time.
+  public static let videoDownloadPart = 256 * 1024
+
+  /// Downloads a video to a temporary file with `file.read`, or with `media.read` when the host is
+  /// too old to know `file.read`. Any other failure, such as a dropped connection, is thrown.
+  public func downloadVideoToTemp(
+    path: String, projectPath: String, sessionId: String?, name: String,
+    onProgress: (@Sendable (_ received: Int, _ total: Int) -> Void)? = nil
+  ) async throws -> URL {
+    let part = Self.videoDownloadPart
+    do {
+      return try await downloadFileToTemp(
+        path: path, projectPath: projectPath, chunkSize: part, onProgress: onProgress
+      ).url
+    } catch let error as HostRequestError where error.unknownMethod {
+      // An older host: read it as the player does.
+    }
+    try Task.checkCancellation()
+    let first = try await readMediaResolvingFallback(
+      projectPath: projectPath, path: path, sessionId: sessionId, offset: 0, length: part)
+    try Task.checkCancellation()
+    guard case .granted(let info, _, _, let firstBytes) = first.read else {
+      throw HostRequestError(code: "unavailable", message: t("Couldn't download this video."))
+    }
+    let folder = FileManager.default.temporaryDirectory.appending(
+      path: "kettu-vid-\(UUID().uuidString)", directoryHint: .isDirectory)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    var complete = false
+    defer { if !complete { try? FileManager.default.removeItem(at: folder) } }
+    let url = folder.appending(path: name)
+    FileManager.default.createFile(atPath: url.path, contents: nil)
+    let handle = try FileHandle(forWritingTo: url)
+    defer { try? handle.close() }
+    if !firstBytes.isEmpty { try handle.write(contentsOf: firstBytes) }
+    var received = firstBytes.count
+    onProgress?(received, info.size)
+    while received < info.size {
+      let next = try await readMedia(
+        projectPath: projectPath, path: first.resolvedPath ?? path, sessionId: sessionId,
+        offset: received, length: part)
+      try Task.checkCancellation()
+      guard case .granted(_, _, let got, let bytes) = next, got > 0 else {
+        throw HostRequestError(code: "unavailable", message: t("Couldn't download this video."))
+      }
+      try handle.write(contentsOf: bytes)
+      received += got
+      onProgress?(received, info.size)
+    }
+    complete = true
+    return url
   }
 
   /// Requests a live-streamed ZIP archive of one or more host paths via `file.archive`.

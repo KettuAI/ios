@@ -11,6 +11,16 @@
         }
       }
     },
+    "Couldn't download this video.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没能下载这个视频。"
+          }
+        }
+      }
+    },
     "Larger than 20 MB, the most a computer takes.": {
       "localizations": {
         "zh-Hans": {
