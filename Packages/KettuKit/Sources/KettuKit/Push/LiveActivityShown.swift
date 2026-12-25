@@ -44,27 +44,31 @@ public struct LiveActivityShown: Hashable, Sendable {
       facts = content.facts
       sessionId = content.sessionId
       if let sessionId, let requestId = facts.requestId {
+        let requestText = (title != nil && !facts.redacted) ? LiveActivityFeedback.normalizeText(text) : nil
         if facts.risk == .destructive {
           // Destructive permissions only offer Deny and Open on the Lock Screen and Dynamic Island.
           let denyId = facts.denyOnly?.optionId ?? facts.actions?.deny?.optionId
           answer = PushNotice(
             host: content.host, hostName: content.hostName, tag: content.tag, kind: .permission,
-            sessionId: sessionId, requestId: requestId, allow: nil, deny: denyId)
+            sessionId: sessionId, agentId: facts.agentId, requestId: requestId, deny: denyId,
+            requestText: requestText)
         } else if let actions = facts.actions {
           answer = PushNotice(
             host: content.host, hostName: content.hostName, tag: content.tag, kind: .permission,
-            sessionId: sessionId, requestId: requestId, allow: actions.allow.optionId, deny: actions.deny?.optionId)
+            sessionId: sessionId, agentId: facts.agentId, requestId: requestId, allow: actions.allow.optionId,
+            deny: actions.deny?.optionId, requestText: requestText)
         } else if let denyOnly = facts.denyOnly {
           // Face ID approval lock hides Allow while keeping Deny available without unlocking.
           answer = PushNotice(
             host: content.host, hostName: content.hostName, tag: content.tag, kind: .permission,
-            sessionId: sessionId, requestId: requestId, allow: nil, deny: denyOnly.optionId)
+            sessionId: sessionId, agentId: facts.agentId, requestId: requestId, deny: denyOnly.optionId,
+            requestText: requestText)
         } else if facts.quickOptions != nil {
           // Question quick options or requests without binary actions still need session and
           // request identifiers so LiveActivityIntent can respond to the host.
           answer = PushNotice(
             host: content.host, hostName: content.hostName, tag: content.tag, kind: .permission,
-            sessionId: sessionId, requestId: requestId)
+            sessionId: sessionId, agentId: facts.agentId, requestId: requestId, requestText: requestText)
         }
       }
     case .error:
@@ -115,6 +119,72 @@ public struct LiveActivityShown: Hashable, Sendable {
     case .feedback: title != nil || text != nil
     case .paused, .unavailable: false
     }
+  }
+
+  /// What to draw once staleness is applied: an expired `.feedback` card stays `.feedback` instead
+  /// of claiming the computer has not been heard from for half an hour.
+  public func resolvedKind(isStale: Bool) -> Kind {
+    if isStale {
+      return kind == .feedback ? .feedback : .paused
+    }
+    switch kind {
+    case .requests:
+      guard let count, count > 0 else { return .paused }
+      return .requests
+    case .unavailable, .paused:
+      return .paused
+    case .error, .running, .background, .ended, .limit, .feedback:
+      return kind
+    }
+  }
+
+  /// How many requests still wait once a confirmation goes stale without a follow-up push, or nil
+  /// when none wait or this is not a stale confirmation.
+  public func staleWaitingCount(isStale: Bool) -> Int? {
+    guard isStale, kind == .feedback, let remaining = facts.feedbackRemaining, remaining > 0 else {
+      return nil
+    }
+    return remaining
+  }
+}
+
+/// Content and queue counts for a brief `.feedback` confirmation card after answering a request.
+public struct LiveActivityFeedback: Equatable, Sendable {
+  /// The waiting count before this answer, carried from `"Sending…"` to `"Sent"`.
+  public var previousCount: Int
+  /// Requests still waiting after this answer (`max(0, previousCount - 1)`).
+  public var remaining: Int
+  /// The answered request's own text when available; nil when missing or redacted so the card never
+  /// borrows another request's text.
+  public var bodyText: String?
+
+  public init(
+    requestText: String?,
+    knownPreviousCount: Int?,
+    previousShown: LiveActivityShown
+  ) {
+    let resolvedCount: Int
+    if let knownPreviousCount, knownPreviousCount > 0 {
+      resolvedCount = knownPreviousCount
+    } else if previousShown.kind == .requests {
+      resolvedCount = max(1, previousShown.count ?? 1)
+    } else if previousShown.kind == .feedback, let previousRemaining = previousShown.facts.feedbackRemaining {
+      resolvedCount = max(1, previousRemaining)
+    } else {
+      resolvedCount = 1
+    }
+    previousCount = resolvedCount
+    remaining = max(0, resolvedCount - 1)
+    bodyText = Self.normalizeText(requestText)
+  }
+
+  /// Trims whitespace and caps confirmation text length; empty text becomes nil.
+  public static func normalizeText(_ raw: String?) -> String? {
+    guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+      return nil
+    }
+    if trimmed.utf16.count <= AttentionParts.maxText { return trimmed }
+    return String(trimmed.prefix(AttentionParts.maxText))
   }
 }
 

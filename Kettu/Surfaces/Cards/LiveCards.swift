@@ -82,20 +82,15 @@ struct LiveShown {
   }
 
   /// What to draw: a state that is out of date, empty or cannot be opened says that the computer
-  /// went quiet, so nothing blank ever stays up.
+  /// went quiet, except an expired confirmation which stays `.feedback` instead of claiming half an
+  /// hour without news.
   var effectiveKind: LiveActivityShown.Kind {
-    if isStale {
-      return .paused
-    }
-    switch shown.kind {
-    case .requests:
-      guard let count = shown.count, count > 0 else { return .paused }
-      return .requests
-    case .unavailable, .paused:
-      return .paused
-    case .error, .running, .background, .ended, .limit, .feedback:
-      return shown.kind
-    }
+    shown.resolvedKind(isStale: isStale)
+  }
+
+  /// How many requests still wait once a confirmation expires without a follow-up push.
+  var staleWaitingCount: Int? {
+    shown.staleWaitingCount(isStale: isStale)
   }
 
   /// Whether the state says only that something waits: the user keeps details off the Lock Screen.
@@ -256,23 +251,48 @@ struct LiveCard: View {
   }
 
   @ViewBuilder private var answered: some View {
-    let denied = shown.shown.feedbackTone == "deny"
-    HStack(spacing: 8) {
-      Image(icon: denied ? .close : .checkCircle).font(.system(size: 17, weight: .semibold))
-      Text(verbatim: shown.shown.title ?? "").font(.system(size: 14, weight: .semibold))
-      Spacer(minLength: 0)
-      if let pill = shown.shown.facts.feedbackPill {
-        Text(verbatim: pill).font(.system(size: 13)).foregroundStyle(inks.third)
+    if let waiting = shown.staleWaitingCount {
+      VStack(alignment: .leading, spacing: 10) {
+        LiveWho(
+          title: Text("\(waiting) need you"),
+          line: shown.shown.hostName.flatMap { $0.isEmpty ? nil : Text(verbatim: $0) }
+        ) {
+          FoxMark(size: 38)
+        } end: {
+          WaitMark()
+        }
+        HStack(spacing: 8) {
+          Button(intent: DismissActivityIntent()) { CardButtonLabel("Close", role: .plain) }.buttonStyle(.plain)
+          Link(destination: CardLink.home) { CardButtonLabel("Open Kettu", role: .open) }
+        }
       }
-    }
-    .foregroundStyle(denied ? inks.danger : inks.allowInk)
-    .frame(height: 20)
-    if let text = shown.shown.text {
-      Text(verbatim: text).font(.system(size: 13, design: .monospaced)).tracking(-0.25).foregroundStyle(inks.second)
-        .lineLimit(1).padding(.top, 7)
-    }
-    if let note = shown.shown.facts.feedbackSubnote {
-      Text(verbatim: note).liveNote().padding(.top, 3)
+    } else {
+      let denied = shown.shown.feedbackTone == "deny"
+      HStack(spacing: 8) {
+        Image(icon: denied ? .close : .checkCircle).font(.system(size: 17, weight: .semibold))
+        Text(verbatim: shown.shown.title ?? "").font(.system(size: 14, weight: .semibold))
+        Spacer(minLength: 0)
+        if !shown.isStale, let pill = shown.shown.facts.feedbackPill {
+          Text(verbatim: pill).font(.system(size: 13)).foregroundStyle(inks.third)
+        }
+      }
+      .foregroundStyle(denied ? inks.danger : inks.allowInk)
+      .frame(height: 20)
+      if let text = shown.shown.text {
+        Text(verbatim: text).font(.system(size: 13, design: .monospaced)).tracking(-0.25).foregroundStyle(inks.second)
+          .lineLimit(1).padding(.top, 7)
+      } else if let hostName = shown.shown.hostName, !hostName.isEmpty {
+        Text(verbatim: hostName).liveNote().lineLimit(1).padding(.top, 7)
+      }
+      if !shown.isStale, let note = shown.shown.facts.feedbackSubnote {
+        Text(verbatim: note).liveNote().padding(.top, 3)
+      }
+      if shown.isStale {
+        HStack(spacing: 8) {
+          Button(intent: DismissActivityIntent()) { CardButtonLabel("Close", role: .plain) }.buttonStyle(.plain)
+        }
+        .padding(.top, 10)
+      }
     }
   }
 
@@ -679,7 +699,7 @@ struct IslandWho: View {
     if shown.effectiveKind == .limit {
       ShareRing(share: 1, color: Palette.limitBad, size: size, width: 2.6)
     } else if !opened && (shown.shown.count ?? 1) > 1 || shown.manyRunning != nil || shown.isHidden
-      || shown.effectiveKind == .paused
+      || shown.effectiveKind == .paused || shown.staleWaitingCount != nil
     {
       FoxMark(size: size)
     } else if let id = shown.shown.sessionId, let bot = faces.index.face(forSession: id) {
@@ -724,9 +744,17 @@ struct IslandHow: View {
       case .ended: Image(icon: .check).font(.system(size: 17, weight: .bold)).foregroundStyle(inks.done)
       case .error: Image(icon: .alert).font(.system(size: 16, weight: .semibold)).foregroundStyle(inks.danger)
       case .feedback:
-        let denied = shown.shown.feedbackTone == "deny"
-        Image(icon: denied ? .close : .check).font(.system(size: 17, weight: .bold))
-          .foregroundStyle(denied ? inks.danger : inks.done)
+        if let waiting = shown.staleWaitingCount {
+          if waiting > 1 {
+            IslandCount(count: waiting) { WaitMark() }.foregroundStyle(inks.hot)
+          } else {
+            WaitMark()
+          }
+        } else {
+          let denied = shown.shown.feedbackTone == "deny"
+          Image(icon: denied ? .close : .check).font(.system(size: 17, weight: .bold))
+            .foregroundStyle(denied ? inks.danger : inks.done)
+        }
       case .limit:
         if let at = shown.shown.facts.resetsAt, at > .now {
           if at.timeIntervalSinceNow < 3600 {
@@ -879,6 +907,12 @@ struct IslandMinimal: View {
       }
     } else if shown.effectiveKind == .limit {
       ShareRing(share: 1, color: Palette.limitBad, size: 20, width: 2.6)
+    } else if let waiting = shown.staleWaitingCount {
+      if waiting > 1 {
+        Text(waiting, format: .number).font(.system(size: 14, weight: .semibold)).foregroundStyle(inks.hot)
+      } else {
+        WaitMark()
+      }
     } else if shown.manyRunning != nil {
       IslandDots(size: 16)
     } else if shown.effectiveKind == .running, let plan = shown.shown.facts.plan {
@@ -910,9 +944,15 @@ struct IslandCorner: View {
         case .ended:
           Image(icon: .check).font(.system(size: 15, weight: .bold)).foregroundStyle(inks.done)
           Text("Done").foregroundStyle(inks.done)
+        case .feedback:
+          if let waiting = shown.staleWaitingCount {
+            NeedCount(count: waiting)
+          } else {
+            IslandHow(shown: shown)
+          }
         default: IslandHow(shown: shown)
         }
-      } else if shown.manyRunning != nil {
+      } else if shown.manyRunning != nil || shown.staleWaitingCount != nil {
         FoxMark(size: 21)
         Text(verbatim: "Kettu")
       } else if let id = shown.shown.sessionId, let bot = faces.index.face(forSession: id) {
@@ -1038,8 +1078,17 @@ struct IslandBody: View {
           Text("Back at \(PlanLimit.moment(at.timeIntervalSince1970 * 1000, now: .now))").liveNote()
         }
       case .feedback:
-        Text(verbatim: shown.shown.title ?? "").liveTitle().lineLimit(1)
-        if let text = shown.shown.text { Text(verbatim: text).liveNote().lineLimit(1) }
+        if let waiting = shown.staleWaitingCount {
+          Text("\(waiting) need you").liveTitle().lineLimit(1)
+          if let host = shown.shown.hostName, !host.isEmpty { Text(verbatim: host).liveNote().lineLimit(1) }
+        } else {
+          Text(verbatim: shown.shown.title ?? "").liveTitle().lineLimit(1)
+          if let text = shown.shown.text {
+            Text(verbatim: text).liveNote().lineLimit(1)
+          } else if let host = shown.shown.hostName, !host.isEmpty {
+            Text(verbatim: host).liveNote().lineLimit(1)
+          }
+        }
       case .paused, .unavailable:
         Text("\(shown.shown.hostName ?? String(localized: "Your computer")) went quiet").liveTitle().lineLimit(1)
         Text("Nothing heard for half an hour").liveNote()
