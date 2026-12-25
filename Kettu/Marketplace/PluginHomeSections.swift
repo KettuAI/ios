@@ -405,7 +405,7 @@ private struct PluginChannelGroup: View {
   let locale: String
 
   private var selected: Set<String> {
-    Set(plugin.channelKinds?[channel.id] ?? [])
+    Set(model.effectiveChannelKinds(for: plugin, channel: channel.id))
   }
 
   var body: some View {
@@ -651,7 +651,7 @@ private struct PluginToolAgentsSheet: View {
   let plugin: InstalledKettuPlugin
 
   private var current: MarketAgents {
-    model.kettuPlugins.plugin(plugin.id)?.toolAgents ?? plugin.toolAgents ?? .all
+    model.effectiveToolAgents(for: plugin)
   }
 
   var body: some View {
@@ -671,7 +671,14 @@ private struct PluginToolAgentsSheet: View {
           }
         }
       }
+      if let failure = model.toolAgentsError(for: plugin.id) {
+        Text(verbatim: failure)
+          .font(Typography.scaled(13.5, relativeTo: .footnote))
+          .foregroundStyle(Palette.danger)
+          .padding(.top, 10)
+      }
     }
+    .onDisappear { model.clearToolAgentsError(for: plugin.id) }
     .marketDrawer()
   }
 

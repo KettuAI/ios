@@ -170,6 +170,11 @@ final class MarketplaceModel {
   private(set) var searching = false
   /// What is being installed or changed, by item id.
   var busy: Set<String> = []
+  /// Per-channel queued edits for installed plugins, keyed by plugin id and channel id.
+  var pluginChannelQueues: [String: PluginSwitchQueue<[String]>] = [:]
+  /// Per-plugin queued edits for tool-agent assignment, keyed by plugin id.
+  var pluginToolAgentQueues: [String: PluginSwitchQueue<MarketAgents>] = [:]
+  @ObservationIgnored var pluginTurns: [String: Task<Void, Never>] = [:]
   var connecting: ConnectFlow?
   /// The latest change, for the page's toast.
   var toast: MarketToast?
