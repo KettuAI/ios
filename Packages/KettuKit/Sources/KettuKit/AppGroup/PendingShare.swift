@@ -161,6 +161,26 @@ public enum PendingSharePlanner {
     }
   }
 
+  /// How `SharedInbox` should handle a share targeting a Bot given the host's current Bot list.
+  public enum BotDisposition: Equatable, Sendable {
+    /// The Bot has a chat session ready to receive the share directly.
+    case chatSession(String)
+    /// The Bot exists without a chat session yet; its empty chat holds the draft and waiting files.
+    case emptyBot
+    /// The host is connected and its live Bot list loaded without this Bot; fall back to New session.
+    case deletedBot
+    /// The host is offline or its live Bot list has not loaded yet; keep waiting.
+    case deferUntilBotsLoaded
+  }
+
+  public static func botDisposition(
+    botExists: Bool, chatSessionId: String?, botsLoadedLive: Bool
+  ) -> BotDisposition {
+    if let chatSessionId, !chatSessionId.isEmpty { return .chatSession(chatSessionId) }
+    if botExists { return .emptyBot }
+    return botsLoadedLive ? .deletedBot : .deferUntilBotsLoaded
+  }
+
   /// Whether an empty-Bot share (whose Bot has no chat draft yet) should open and mark its text
   /// placed now. Deferred while a New session share occupies the navigation slot so the Bot's text
   /// is never marked placed before the Bot page can receive it.
@@ -289,6 +309,41 @@ public struct PendingShareStore: Sendable {
     updateProgress(shareId, now: now) { $0.overflowFiles.formUnion(indices) }
     let dir = shareFolder(shareId)
     for index in indices { try? FileManager.default.removeItem(at: dir.appending(path: String(index))) }
+  }
+
+  /// Retargets a share to a new destination (such as falling back to New session after a Bot is
+  /// deleted), keeping remaining files on disk and resetting placement state so the new
+  /// destination opens and receives the share's text and files. Writes progress before rewriting
+  /// `share.json` so a crash mid-redirect stays idempotent.
+  @discardableResult
+  public func redirect(
+    _ shareId: UUID, to destination: PendingShare.Destination, resetPlacement: Bool = true, now: Date = .now
+  ) -> PendingShareEntry? {
+    let entry = shareFolder(shareId)
+    guard let data = try? Data(contentsOf: entry.appending(path: Self.record)),
+      var share = try? JSONDecoder().decode(PendingShare.self, from: data)
+    else { return nil }
+    var progress = readProgress(in: entry, fallback: share.sharedAt)
+    if resetPlacement {
+      progress.opened = false
+      progress.textPlaced = false
+    }
+    progress.updatedAt = now
+    share.destination = destination
+    let updated = PendingShareEntry(
+      share: share, progress: progress,
+      fileURLs: share.files.indices.map { fileURL(for: share, index: $0) })
+    if updated.isComplete {
+      try? FileManager.default.removeItem(at: entry)
+      return nil
+    }
+    do {
+      try JSONEncoder().encode(progress).write(to: entry.appending(path: Self.progressRecord), options: writeOptions)
+      try JSONEncoder().encode(share).write(to: entry.appending(path: Self.record), options: writeOptions)
+      return updated
+    } catch {
+      return nil
+    }
   }
 
   /// Removes a share and its files, as when its host is gone.

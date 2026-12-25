@@ -205,12 +205,18 @@ final class HostModel: Identifiable {
   @ObservationIgnored private var listsDropped = false
   /// 本次运行周期是否已与主机完成至少一次在线会话列表同步（冷启动仅从磁盘恢复时为 false，确保首次传 since=0 拉全量基线）。
   @ObservationIgnored private var hasLiveSessionSync = false
+  /// True once `bots.list` has succeeded on the current connection (false when only restored from
+  /// disk cache or while disconnected/reloading).
+  @ObservationIgnored private var hasLiveBotsSync = false
   /// The host kept the session through the drop: the next connection reads nothing again.
   @ObservationIgnored private var resuming = false
   /// Attachment records of messages dropped while the host was away, removed once it is back.
   @ObservationIgnored private var unusedAttachments: [String] = []
 
   var id: String { info.id }
+
+  /// True when the host is connected and its live Bot list has been fetched without errors.
+  var botsLoadedLive: Bool { state.isConnected && hasLiveBotsSync && gaps[.bots] == nil }
 
   /// Binary values cross the connection, so the composer can upload pictures and files.
   var carriesBytes: Bool { features.contains(ByteStreams.feature) }
@@ -541,6 +547,7 @@ final class HostModel: Identifiable {
   func deleteCache() {
     cache.resetSessionsRevision()
     hasLiveSessionSync = false
+    hasLiveBotsSync = false
     deviceCache?.remove(id)
     deviceCache = nil
     drafts?.remove(host: id)
@@ -699,6 +706,7 @@ final class HostModel: Identifiable {
       if account != nil || known.account != nil {
         cache.resetSessionsRevision()
         hasLiveSessionSync = false
+        hasLiveBotsSync = false
       }
       account = known.account
     }
@@ -1369,8 +1377,10 @@ final class HostModel: Identifiable {
       invalidateChangedBotAvatars(incoming: list)
       cache.load(bots: list, startedAtEpoch: startedAtEpoch)
       gaps[.bots] = nil
+      hasLiveBotsSync = true
       if let groupsTask { cache.load(botPins: groupsTask.pins) }
       saveLists()
+      app?.retryDeferredBotShares()
     }
     if let targets = await targetsTask, !targets.isEmpty || botTargets.isEmpty {
       botTargets = targets
@@ -2145,6 +2155,7 @@ final class HostModel: Identifiable {
         deviceListWatcher.disconnected()
         daemonBackfillTask?.cancel()
         daemonBackfillTask = nil
+        hasLiveBotsSync = false
       }
       self.state = connectionRecovery.displayedState
       arrival.stateChanged(state)
@@ -2228,6 +2239,7 @@ final class HostModel: Identifiable {
       if reason == .otherAccount {
         cache.resetSessionsRevision()
         hasLiveSessionSync = false
+        hasLiveBotsSync = false
       }
       if reason.forgetsDevice {
         browserTabs.clear()
@@ -2511,7 +2523,10 @@ final class HostModel: Identifiable {
     let lists = await client.lists(since: since)
     guard !Task.isCancelled, connectionRecovery.isCurrentReload(generation) else { return }
     // The host drops a connection's prepared session with the connection.
-    if !inPlace { cache.dropPrepared() }
+    if !inPlace {
+      cache.dropPrepared()
+      hasLiveBotsSync = false
+    }
     cache.load(lists)
     // Only a list read whole is a baseline for the next delta.
     hasLiveSessionSync = false
@@ -2544,10 +2559,12 @@ final class HostModel: Identifiable {
     )
     guard !Task.isCancelled, connectionRecovery.isCurrentReload(generation) else { return }
     if case .success(let tasks) = work.tasks { cache.load(tasks: tasks) }
+    var botsLoaded = false
     if case .success(let bots) = work.bots {
       invalidateChangedBotAvatars(incoming: bots)
       cache.load(bots: bots, startedAtEpoch: botsStartedAtEpoch)
       clearUnreadForVisibleBots()
+      botsLoaded = true
     }
     if let targets { botTargets = targets }
     if let cloud { setCloudEnabled(cloud) }
@@ -2561,6 +2578,10 @@ final class HostModel: Identifiable {
     if let loadedAgentProviders { agentProviders = loadedAgentProviders }
     guard !work.isInterrupted else { return }
     note(work.gaps, of: [.tasks, .bots])
+    if botsLoaded {
+      hasLiveBotsSync = true
+      app?.retryDeferredBotShares()
+    }
     if gaps.isEmpty {
       connectionRecovery.reloadSucceeded(generation: generation)
     } else {

@@ -16,7 +16,7 @@ enum SharedDestination {
 struct SharedNewSession: Identifiable {
   let id: UUID
   let hostId: String
-  let projectPath: String
+  let projectPath: String?
   /// The agent picked in the share, else New session's own choice.
   let agentId: String?
   let draft: String
@@ -81,6 +81,7 @@ extension AppModel {
     // One New session at a time; the others wait for the next return to the foreground.
     let newSession = PendingSharePlanner.newSessionToOpen(pending)
     var sawEmptyBotShare = false
+    var redirectedDeletedBotShare = false
     for entry in pending {
       let share = entry.share
       guard let host = host(share.destination.hostId), !host.wasRemoved else {
@@ -100,7 +101,13 @@ extension AppModel {
           shared = .session(SessionRef(hostId: hostId, sessionId: sessionId))
         }
       case .bot(let hostId, let botId):
-        if let chat = host.bot(botId).flatMap({ $0.mainSessionId ?? $0.defaultChat?.sessionId }) {
+        let bot = host.bot(botId)
+        switch PendingSharePlanner.botDisposition(
+          botExists: bot != nil,
+          chatSessionId: bot.flatMap { $0.mainSessionId ?? $0.defaultChat?.sessionId },
+          botsLoadedLive: host.botsLoadedLive)
+        {
+        case .chatSession(let chat):
           host.session(chat).applyShared(entry, from: store)
           if PendingSharePlanner.shouldOpenShare(
             entry, isOpeningNewSession: isOpeningNewSession, openedShareIds: openedShareIds)
@@ -109,7 +116,7 @@ extension AppModel {
             store.markOpened(share.id)
             shared = .bot(BotRef(hostId: hostId, botId: botId), text: nil)
           }
-        } else if host.bot(botId) != nil {
+        case .emptyBot:
           sawEmptyBotShare = true
           if PendingSharePlanner.shouldOpenEmptyBotShare(
             entry, isOpeningNewSession: isOpeningNewSession, openedShareIds: openedShareIds)
@@ -119,7 +126,13 @@ extension AppModel {
             store.markOpened(share.id)
             shared = .bot(BotRef(hostId: hostId, botId: botId), text: nil)
           }
-        } else {
+        case .deletedBot:
+          // The host's live Bot list loaded without this Bot: move text and files to New session.
+          if store.redirect(share.id, to: .newSession(hostId: hostId, projectPath: "", agentId: nil)) != nil {
+            openedShareIds.remove(share.id)
+            redirectedDeletedBotShare = true
+          }
+        case .deferUntilBotsLoaded:
           // Bots may still be loading on cold launch or while offline; keep the share intact.
           hasDeferredBotShares = true
         }
@@ -127,10 +140,18 @@ extension AppModel {
         guard openedShareIds.insert(share.id).inserted else { continue }
         shared = .newSession(
           SharedNewSession(
-            id: share.id, hostId: hostId, projectPath: projectPath, agentId: agentId, draft: share.text))
+            id: share.id, hostId: hostId, projectPath: projectPath.isEmpty ? nil : projectPath,
+            agentId: agentId, draft: entry.needsText ? share.text : ""))
       }
     }
     if sawEmptyBotShare { sharedInboxRevision &+= 1 }
+    if redirectedDeletedBotShare {
+      toast = Toast(
+        message: String(localized: "That Bot was deleted. Moved what you shared to New session."),
+        action: String(localized: "OK")
+      ) {}
+      receiveShares()
+    }
   }
 
   /// Releases a share that New session deferred so the next foreground read can open it again.
