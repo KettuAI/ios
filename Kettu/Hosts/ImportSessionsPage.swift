@@ -86,6 +86,7 @@ struct ImportSessionsPage: View {
           }
       }
     }
+    .ignoresSafeArea(.keyboard, edges: .bottom)
     .refreshable { await read() }
     .task(id: host.state.isConnected) { if found == nil { await read() } }
     .failureAlert($failure)

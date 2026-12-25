@@ -511,6 +511,8 @@ struct ArtifactViewer: View {
       }
     }
     .animation(.easeOut(duration: 0.2), value: offline)
+    // No inline text input here; ignore keyboard bottom insets so bottom overlays stay at the foot.
+    .ignoresSafeArea(.keyboard, edges: .bottom)
     .allowsHitTesting(!(menuOpen && !menuHidden))
     .overlay {
       // A tap or drag outside the open menu closes it and does not reach the page.

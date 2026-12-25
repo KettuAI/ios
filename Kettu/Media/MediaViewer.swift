@@ -159,6 +159,7 @@ struct MediaViewer: View {
       }
       .animation(reduceMotion ? nil : .snappy(duration: 0.24), value: photoToast?.id)
     }
+    .ignoresSafeArea(.keyboard, edges: .bottom)
     .onGeometryChange(for: EdgeInsets.self) {
       $0.safeAreaInsets
     } action: { next in
