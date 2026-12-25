@@ -124,6 +124,17 @@ public enum Comments {
     ].joined(separator: "\n\n")
   }
 
+  /// `prompt` as `text` to send, and as `sent` for `SendOnce`: the same without its random mark, so
+  /// the same comments sent again after a lost answer count as the same message.
+  public static func message(artifactId: String, title: String, version: Int, threads: [CommentThread])
+    -> (text: String, sent: String)
+  {
+    (
+      prompt(artifactId: artifactId, title: title, version: version, threads: threads),
+      prompt(artifactId: artifactId, title: title, version: version, threads: threads, mark: "")
+    )
+  }
+
   /// A line no text inside the block holds, so the data cannot end it.
   public static func boundary() -> String {
     var bytes = [UInt8](repeating: 0, count: 8)
