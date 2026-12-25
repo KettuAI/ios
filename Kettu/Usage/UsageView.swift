@@ -75,6 +75,7 @@ struct UsageView: View {
     .listGround()
     .modifier(UsageBar(model: model, hosts: hosts, hostId: $hostId, now: now))
     .overlay(alignment: .bottom) { toastView }
+    .ignoresSafeArea(.keyboard, edges: .bottom)
     .task(id: hosts.map { "\($0.id)/\($0.state.isConnected)" }) { await model.open(hosts) }
     .task(id: hosts.filter { $0.state.isConnected && $0.known.contains(.agents) }.map(\.id)) {
       await model.openLimits(hosts)

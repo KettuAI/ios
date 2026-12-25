@@ -101,6 +101,7 @@ struct FilePreview: View {
             .padding(.bottom, 12)
         }
       }
+      .ignoresSafeArea(.keyboard, edges: .bottom)
       .panelPage(Text(verbatim: FilePath.name(target.path)), subtitle: folderLine, gradient: false)
       .toolbar {
         if blocks != nil {

@@ -30,6 +30,7 @@ struct ScannerView: View {
     .overlay(alignment: .top) { topBar }
     .overlay { guide }
     .overlay(alignment: .bottom) { bottomBar }
+    .ignoresSafeArea(.keyboard, edges: .bottom)
     .environment(\.colorScheme, .dark)
     .kettuVerticalBarDisabled()
     .task { camera = await CameraAccess.request() }
