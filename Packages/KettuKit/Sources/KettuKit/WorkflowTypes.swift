@@ -729,6 +729,8 @@ public struct TaskSummary: Codable, Hashable, Sendable, Identifiable {
   /// The step furthest along the workflow that started, 1-based, for step/total; nil before any.
   public var at: Int?
   public var needsYou: Bool
+  /// The kinds of what waits for the user on it; nil from an older host.
+  public var needKinds: [String]?
   public var error: Bool
   public var running: Bool
   /// The task's own branch and worktree; nil outside Git.
@@ -754,7 +756,7 @@ public struct TaskSummary: Codable, Hashable, Sendable, Identifiable {
   }
 
   private enum CodingKeys: String, CodingKey {
-    case id, projectPath, title, workflowId, workflowName, status, end, steps, at, needsYou, error, running
+    case id, projectPath, title, workflowId, workflowName, status, end, steps, at, needsYou, needKinds, error, running
     case branch, worktreePath, agents, pinnedAt, pinScope, archivedAt, unread, createdAt, updatedAt, endedAt, from
   }
 
@@ -770,6 +772,7 @@ public struct TaskSummary: Codable, Hashable, Sendable, Identifiable {
     steps = try container.decode([TaskStepSummary].self, forKey: .steps)
     at = try container.decodeIfPresent(Int.self, forKey: .at)
     needsYou = try container.decode(Bool.self, forKey: .needsYou)
+    needKinds = try container.decodeIfPresent([String].self, forKey: .needKinds)
     error = try container.decode(Bool.self, forKey: .error)
     running = try container.decode(Bool.self, forKey: .running)
     branch = try container.decodeIfPresent(String.self, forKey: .branch)
