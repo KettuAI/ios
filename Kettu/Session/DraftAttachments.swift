@@ -575,8 +575,8 @@ final class DraftAttachments {
     return (numbers.max() ?? 0) + 1
   }
 
-  /// Reads a file from disk with size pre-checking (and bounded bytes for non-images), extracts a
-  /// best-effort first-frame thumbnail for videos, and uploads it to the host.
+  /// Reads a file from disk with size pre-checking and bounded bytes, extracts a best-effort
+  /// first-frame thumbnail for videos, and uploads it to the host.
   private func uploadFile(
     tileId: UUID,
     url: URL,
@@ -595,7 +595,7 @@ final class DraftAttachments {
           }
           let scoped = url.startAccessingSecurityScopedResource()
           defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-          return try Data(contentsOf: url)
+          return try AttachmentFile.readBoundedBytes(at: url, maxBytes: ByteStreams.maxUpload)
         }.value
         return await addImage(tileId, data, name: name)
       }

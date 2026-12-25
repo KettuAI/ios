@@ -311,8 +311,19 @@ private struct AttachmentPickers: ViewModifier {
           switch PhotoLibraryAttachment.mediaKind(for: item.supportedContentTypes) {
           case .image:
             attachments.attachImage {
-              guard let data = try await item.loadTransferable(type: Data.self) else { throw MediaFailure.unreadable }
-              return data
+              guard let transferred = try await item.loadTransferable(type: PickedImageTransfer.self) else {
+                throw AttachmentImage.Failure.unreadable
+              }
+              switch transferred.outcome {
+              case .data(let data):
+                return data
+              case .tooLarge:
+                throw AttachmentFile.ReadFailure.tooLarge
+              case .unreadable:
+                throw AttachmentImage.Failure.unreadable
+              case .failed(let message):
+                throw PickedImageError(errorDescription: message)
+              }
             }
           case .video:
             let contentTypes = item.supportedContentTypes
@@ -338,6 +349,10 @@ private struct AttachmentPickers: ViewModifier {
         CameraPicker { data in attachments?.attachImage { data } }.ignoresSafeArea()
       }
   }
+}
+
+private struct PickedImageError: LocalizedError {
+  let errorDescription: String?
 }
 
 /// The system camera, for a photo to attach; it hands back the photo as JPEG.
