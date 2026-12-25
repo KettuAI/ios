@@ -16122,6 +16122,16 @@
         }
       }
     },
+    "Attachment": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "附件"
+          }
+        }
+      }
+    },
     "Attach the saved file to an issue if you want to share it.": {
       "localizations": {
         "zh-Hans": {
@@ -18516,6 +18526,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法为设备监听"
+          }
+        }
+      }
+    },
+    "Can't open this attachment.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法打开此附件。"
           }
         }
       }
@@ -50032,6 +50052,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "打开这个产物"
+          }
+        }
+      }
+    },
+    "Opens the attachment": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开这个附件"
           }
         }
       }
