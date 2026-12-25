@@ -58,4 +58,15 @@ final class LatestLoadTests: XCTestCase {
     XCTAssertFalse(load.asks)
     XCTAssertFalse(load.finish(ticket))
   }
+
+  func testReloadTargetRefreshesCurrentFolderInsteadOfPendingSubfolder() throws {
+    var load = LatestLoad()
+    _ = try XCTUnwrap(load.begin("/Users/me/Downloads"))
+    XCTAssertEqual(load.reloadTarget(currentPath: "/Users/me", preferPending: false), "/Users/me")
+    XCTAssertEqual(load.reloadTarget(currentPath: "", preferPending: true), "/Users/me/Downloads")
+    XCTAssertNil(load.reloadTarget(currentPath: "", preferPending: false))
+    load.cancel()
+    XCTAssertEqual(load.reloadTarget(currentPath: "/Users/me", preferPending: true), "/Users/me")
+    XCTAssertNil(load.reloadTarget(currentPath: "", preferPending: true))
+  }
 }

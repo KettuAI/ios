@@ -55,7 +55,7 @@ struct HostFileBrowserPage: View {
         if entries.isEmpty, load.pending != nil || !host.state.isConnected {
           LoadingRow(host: host).padding(.horizontal, 20).padding(.top, 20)
         } else if gaveUp, currentPath.isEmpty {
-          Button("Try again") { Task { await reload() } }
+          Button("Try again") { Task { await reload(preferPending: true) } }
             .buttonStyle(.secondary(.small))
             .padding(.top, 20)
         } else if filteredEntries.isEmpty {
@@ -103,7 +103,7 @@ struct HostFileBrowserPage: View {
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if !currentPath.isEmpty, host.state.isConnected { bar }
     }
-    .refreshable { await reload() }
+    .refreshable { await reload(preferPending: currentPath.isEmpty) }
     .task(id: host.state.isConnected) { if entries.isEmpty { await open(currentPath.isEmpty ? nil : currentPath) } }
     .onChange(of: includeHidden) {
       Task { await reload() }
@@ -411,9 +411,9 @@ struct HostFileBrowserPage: View {
 
   // MARK: Reading and changing
 
-  /// Reads the folder again, or the one on its way, as that is where the page is going.
-  private func reload() async {
-    await open(load.pending?.target ?? (currentPath.isEmpty ? nil : currentPath), again: true)
+  /// Reads the current folder again; only an empty initial load retries a pending target.
+  private func reload(preferPending: Bool = false) async {
+    await open(load.reloadTarget(currentPath: currentPath, preferPending: preferPending), again: true)
   }
 
   /// Opens a folder, the one the page starts at for nil, and returns once it is answered, replaced

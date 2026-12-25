@@ -46,4 +46,12 @@ public struct LatestLoad: Equatable, Sendable {
     pending = nil
     asks = false
   }
+
+  /// Target to re-read when refreshing the page: mutating the current folder refreshes what is on
+  /// screen rather than repeating a pending subfolder load; retrying an empty initial load keeps
+  /// any pending target.
+  public func reloadTarget(currentPath: String, preferPending: Bool) -> String? {
+    let current = currentPath.isEmpty ? nil : currentPath
+    return preferPending ? (pending?.target ?? current) : current
+  }
 }
