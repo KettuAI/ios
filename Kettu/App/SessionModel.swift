@@ -143,6 +143,11 @@ final class SessionModel {
   /// up the earlier conversation first.
   var switchOptions: [String: ConfigValue] = [:]
   var switchSummarize = false
+  /// A held agent switch sent to the host, waiting for the session event to confirm it before
+  /// draining another held message.
+  @ObservationIgnored private var awaitingHeldSwitch: SessionDraft.Held.Switch?
+  @ObservationIgnored private var heldBaseProvider: SessionProviderView?
+  @ObservationIgnored private var heldConfig: [ConfigOption] = []
   /// The last request that failed, said over the composer or the dock until it is closed.
   var actionFailure: ActionFailure?
   /// Tracks whether an older host rejected direct `bot_work` approval with `restricted` without a usable fallback.
@@ -450,10 +455,20 @@ final class SessionModel {
       if case .prepended = change { entriesChanged(edit: false) } else { entriesChanged(edit: true) }
     }
     if origin != session?.origin { origin = session?.origin }
-    if agentId != session?.agentId { agentId = session?.agentId }
+    let agentChanged = agentId != session?.agentId
+    if agentChanged { agentId = session?.agentId }
     if projectPath != session?.projectPath { projectPath = session?.projectPath }
     let turned = status != session?.status
     if turned { status = session?.status }
+    let providerChanged = heldBaseProvider != baseProvider
+    if providerChanged { heldBaseProvider = baseProvider }
+    let configChanged = heldConfig != (session?.config ?? [])
+    if configChanged { heldConfig = session?.config ?? [] }
+    if let waiting = awaitingHeldSwitch, let session,
+      waiting.matches(agentId: session.agentId, provider: baseProvider)
+    {
+      awaitingHeldSwitch = nil
+    }
     // Written only when it changed: the composer reads it, and would be drawn again for each piece of
     // a reply.
     var suggestion = suggestionState
@@ -473,8 +488,12 @@ final class SessionModel {
       turns.entries, active: { kind in kept.reduce(0) { $0 + $1.facts.active[kind, default: 0] } },
       subagents: { kept.flatMap(\.facts.subagents) }, waits: session?.status == .awaitingPermission)
     if runActivity != run { runActivity = run }
-    // A held message may wait for the turn to end.
-    if turned, cachedAt == nil, held.first?.switchTo != nil { sendHeld() }
+    // A held message may wait for the turn to end or for a prior switch to update the session.
+    if (turned || agentChanged || providerChanged || configChanged), cachedAt == nil,
+      held.first?.switchTo != nil
+    {
+      sendHeld()
+    }
   }
 
   /// Tells the views that read the entries and the rows, and works out again what they hold.
@@ -762,6 +781,7 @@ final class SessionModel {
     mediaRefreshTask = nil
     MediaLoading.forgetSession(hostId: host.id, sessionId: id)
     heldQueue.cancelDrain()
+    awaitingHeldSwitch = nil
     thread = nil
     threadChanged(.whole)
     cachedAt = nil
@@ -820,6 +840,7 @@ final class SessionModel {
   /// others on screen, so the batches that come from now on wait for its snapshot.
   func reconnecting() {
     awaitingSnapshot = true
+    awaitingHeldSwitch = nil
     pendingReconnectSnapshotTick = optimisticQueue.currentTick
   }
 
@@ -1831,7 +1852,8 @@ final class SessionModel {
     guard cachedAt == nil, let session else { return .wait }
     return target.step(
       agentId: session.agentId, provider: baseProvider, config: session.config,
-      isBusy: session.isActivelyRunning || session.isWaitingBackground)
+      isBusy: session.isActivelyRunning || session.isWaitingBackground,
+      awaitingSwitch: awaitingHeldSwitch)
   }
 
   /// Sends what was held while the computer was away, oldest first, through the usual path. Each
@@ -1856,7 +1878,11 @@ final class SessionModel {
             self.id, content: content, comments: message.marker, requestId: message.send.requestId,
             to: target, step: self.step(for: target))
           {
-          case .switched: return
+          case .switched:
+            if let session = self.session, !target.matches(agentId: session.agentId, provider: self.baseProvider) {
+              self.awaitingHeldSwitch = target
+            }
+            return
           case .queued(let id): queuedId = id
           }
         } else {

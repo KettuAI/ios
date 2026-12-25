@@ -111,7 +111,12 @@ struct HeldSwitchTests {
   @Test("while the session is busy it stays, with those behind it in order")
   func waits() async throws {
     let busy = HostRequestError(code: "busy", message: "")
-    for step in [SessionDraft.Held.Switch.Step.wait, .switchAgent] {
+    let steps: [(SessionDraft.Held.Switch.Step, [String])] = [
+      (.wait, []),
+      (.switchAgent, ["sessions.switchAgent"]),
+      (.setOptions(["model": .string("m2")]), ["sessions.setConfigOption"]),
+    ]
+    for (step, expectedCalls) in steps {
       let channel = Channel(failing: [busy])
       let queue = HeldMessageQueue<Message>()
       queue.append(Message(text: "one"))
@@ -125,8 +130,60 @@ struct HeldSwitchTests {
       await drain?.value
       #expect(queue.messages.map(\.text) == ["one", "two"])
       #expect(back.isEmpty)
-      #expect(channel.calls.map(\.method) == (step == .wait ? [] : ["sessions.switchAgent"]))
+      #expect(channel.calls.map(\.method) == expectedCalls)
     }
+  }
+
+  @Test("a second held message waits for the session to reflect an earlier switch instead of switching twice")
+  func waitsForSwitchConfirmationBeforeDrainingSecondMessage() async throws {
+    let channel = Channel()
+    let queue = HeldMessageQueue<Message>()
+    queue.append(Message(text: "one"))
+    queue.append(Message(text: "two"))
+    var currentAgent = "claude-code"
+    var currentProvider: SessionProviderView? = nil
+    var awaitingSwitch: SessionDraft.Held.Switch?
+
+    let firstDrain = queue.startDrain(
+      canSend: { true },
+      send: { message in
+        let step = self.target.step(
+          agentId: currentAgent, provider: currentProvider, config: [self.model], isBusy: false,
+          awaitingSwitch: awaitingSwitch)
+        if case .switched = try await self.send(channel, step: step, text: message.text) {
+          if !self.target.matches(agentId: currentAgent, provider: currentProvider) {
+            awaitingSwitch = self.target
+          }
+        }
+      },
+      onPutBack: { _, _ in Issue.record("Expected held message to wait, not be put back") },
+      persistAndFlush: {})
+    await firstDrain?.value
+
+    // First message switched; second waited because the host session event had not arrived yet.
+    #expect(channel.calls.map(\.method) == ["sessions.switchAgent"])
+    #expect(queue.messages.map(\.text) == ["two"])
+
+    // Once the host updates the session to the switched agent/provider, the second message queues.
+    currentAgent = "codex"
+    currentProvider = SessionProviderView(providerId: "p1", model: "m2")
+    if let waiting = awaitingSwitch, waiting.matches(agentId: currentAgent, provider: currentProvider) {
+      awaitingSwitch = nil
+    }
+    let secondDrain = queue.startDrain(
+      canSend: { true },
+      send: { message in
+        let step = self.target.step(
+          agentId: currentAgent, provider: currentProvider, config: [self.model], isBusy: true,
+          awaitingSwitch: awaitingSwitch)
+        _ = try await self.send(channel, step: step, text: message.text)
+      },
+      onPutBack: { _, _ in Issue.record("Expected second held message to queue") },
+      persistAndFlush: {})
+    await secondDrain?.value
+
+    #expect(channel.calls.map(\.method) == ["sessions.switchAgent", "sessions.queue"])
+    #expect(queue.messages.isEmpty)
   }
 
   @Test("a refused switch takes what is behind it back too, none of it sent")

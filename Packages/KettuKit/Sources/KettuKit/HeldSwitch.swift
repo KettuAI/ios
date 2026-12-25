@@ -38,10 +38,8 @@ extension SessionDraft.Held {
       case wait
     }
 
-    public func step(
-      agentId current: String, provider currentProvider: SessionProviderView?, config: [ConfigOption],
-      isBusy: Bool
-    ) -> Step {
+    /// Whether the session already runs on this switch's agent and provider.
+    public func matches(agentId current: String, provider currentProvider: SessionProviderView?) -> Bool {
       let sameProvider =
         switch provider {
         case nil: true
@@ -49,7 +47,17 @@ extension SessionDraft.Held {
         case .provider(let view):
           view.providerId == currentProvider?.providerId && view.model == currentProvider?.model
         }
-      guard agentId == current, sameProvider else { return isBusy ? .wait : .switchAgent }
+      return agentId == current && sameProvider
+    }
+
+    public func step(
+      agentId current: String, provider currentProvider: SessionProviderView?, config: [ConfigOption],
+      isBusy: Bool, awaitingSwitch: SessionDraft.Held.Switch? = nil
+    ) -> Step {
+      if let awaitingSwitch, !awaitingSwitch.matches(agentId: current, provider: currentProvider) {
+        return .wait
+      }
+      guard matches(agentId: current, provider: currentProvider) else { return isBusy ? .wait : .switchAgent }
       let differing = options.filter { id, value in
         config.contains { $0.id == id && $0.value != value }
       }
@@ -87,7 +95,11 @@ extension HostClient {
       }
       return .switched
     case .setOptions(let values):
-      for (id, value) in values { try await setConfigOption(sessionId, optionId: id, value: value) }
+      do {
+        for (id, value) in values { try await setConfigOption(sessionId, optionId: id, value: value) }
+      } catch let error as HostRequestError where error.code == "busy" {
+        throw HeldMessageWaits()
+      }
     case .queue:
       break
     }
