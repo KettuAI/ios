@@ -870,34 +870,54 @@ private struct GenUiChartView: View {
     }
   }
 
+  private var scale: GenUiChartScale { GenUiChartScale(values: node.data.map(\.value)) }
+
   private var barChart: some View {
-    let maxVal = max(1.0, node.data.map { abs($0.value) }.max() ?? 1.0)
-    let plotH = max(72, chartHeight - 44)
+    let scale = scale
+    // A negative bar's figure goes under it, which takes a line of its own.
+    let plotH = max(72, chartHeight - (scale.hasNegative ? 62 : 44))
+    let room = scale.barRoom(height: plotH, minimum: 4)
     return ScrollView(.horizontal, showsIndicators: false) {
       HStack(alignment: .bottom, spacing: 10) {
+        if scale.hasNegative {
+          barColumn(room: room) {
+            zeroLabel.frame(height: 0)
+          } below: {
+            EmptyView()
+          } label: {
+            barLabel(" ", selected: false).accessibilityHidden(true)
+          }
+        }
         ForEach(Array(node.data.enumerated()), id: \.offset) { idx, pt in
           let isSelected = selectedLabel == pt.label
-          let ratio = max(0, pt.value) / maxVal
-          let barH = max(4, CGFloat(ratio) * plotH)
+          let negative = scale.hasNegative && pt.value < 0
+          let barH = CGFloat(scale.barLength(of: pt.value, height: plotH, minimum: 4))
+          let bar = RoundedRectangle(cornerRadius: 5, style: .continuous)
+            .fill(GenUiStyle.chartColor(pt.tone, index: idx))
+            .frame(width: 28, height: barH)
+            .opacity(selectedLabel != nil && !isSelected ? 0.38 : 1)
           Button {
             pick(pt.label)
           } label: {
-            VStack(spacing: 4) {
-              Text(verbatim: "\(GenUiValue.formatNumber(pt.value))\(node.unit ?? "")")
-                .threadFont(10.5, relativeTo: .caption2)
-                .monospacedDigit()
-                .foregroundStyle(Palette.ink2)
-                .lineLimit(1)
-              RoundedRectangle(cornerRadius: 5, style: .continuous)
-                .fill(GenUiStyle.chartColor(pt.tone, index: idx))
-                .frame(width: 28, height: barH)
-                .opacity(selectedLabel != nil && !isSelected ? 0.38 : 1)
-              Text(verbatim: pt.label)
-                .threadFont(10.5, isSelected ? .semibold : .regular, relativeTo: .caption2)
-                .foregroundStyle(isSelected ? Palette.primaryInk : Palette.ink3)
-                .lineLimit(1)
+            barColumn(room: room) {
+              if !negative {
+                barValue(pt.value)
+                bar
+              }
+            } below: {
+              if negative {
+                bar
+                barValue(pt.value)
+              }
+            } label: {
+              barLabel(pt.label, selected: isSelected)
             }
             .frame(minWidth: 40)
+            .background(alignment: .top) {
+              if scale.hasNegative {
+                zeroLine(room: room)
+              }
+            }
             .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
@@ -908,35 +928,108 @@ private struct GenUiChartView: View {
     }
   }
 
+  /// A bar's column: what stands on the zero line, what hangs under it, and its name. Each side
+  /// keeps its room, a figure's line included, so that every column's zero line is level.
+  private func barColumn(
+    room: (above: Double, below: Double), @ViewBuilder above: () -> some View,
+    @ViewBuilder below: () -> some View, @ViewBuilder label: () -> some View
+  ) -> some View {
+    VStack(spacing: 4) {
+      VStack(spacing: 0) {
+        ZStack(alignment: .bottom) {
+          VStack(spacing: 4) {
+            barValue(0).hidden()
+            Color.clear.frame(width: 0, height: CGFloat(room.above))
+          }
+          VStack(spacing: 4) { above() }
+        }
+        if room.below > 0 {
+          ZStack(alignment: .top) {
+            VStack(spacing: 4) {
+              Color.clear.frame(width: 0, height: CGFloat(room.below))
+              barValue(0).hidden()
+            }
+            VStack(spacing: 4) { below() }
+          }
+        }
+      }
+      label()
+    }
+  }
+
+  /// The zero line, drawn behind a column and across the gap to its neighbours.
+  private func zeroLine(room: (above: Double, below: Double)) -> some View {
+    VStack(spacing: 4) {
+      barValue(0).hidden()
+      Color.clear.frame(height: CGFloat(room.above))
+    }
+    .overlay(alignment: .bottom) {
+      Palette.line.frame(height: 1).padding(.horizontal, -5)
+    }
+  }
+
+  private var zeroLabel: some View {
+    Text(verbatim: "0")
+      .threadFont(10, relativeTo: .caption2)
+      .foregroundStyle(Palette.ink3)
+      .accessibilityHidden(true)
+  }
+
+  private func barValue(_ value: Double) -> some View {
+    Text(verbatim: "\(GenUiValue.formatNumber(value))\(node.unit ?? "")")
+      .threadFont(10.5, relativeTo: .caption2)
+      .monospacedDigit()
+      .foregroundStyle(Palette.ink2)
+      .lineLimit(1)
+  }
+
+  private func barLabel(_ label: String, selected: Bool) -> some View {
+    Text(verbatim: label)
+      .threadFont(10.5, selected ? .semibold : .regular, relativeTo: .caption2)
+      .foregroundStyle(selected ? Palette.primaryInk : Palette.ink3)
+      .lineLimit(1)
+  }
+
   private var lineChart: some View {
-    let maxVal = max(1.0, node.data.map { abs($0.value) }.max() ?? 1.0)
+    let scale = scale
     return GeometryReader { proxy in
       let width = max(120, proxy.size.width)
       let padTop: CGFloat = 24
-      let padBottom: CGFloat = 24
+      // Room under the lowest point for its figure, and at the left for the zero line's.
+      let padBottom: CGFloat = scale.hasNegative ? 44 : 24
       let padX: CGFloat = 18
-      let plotW = max(20, width - padX * 2)
+      let padLeft: CGFloat = scale.hasNegative ? 28 : padX
+      let plotW = max(20, width - padLeft - padX)
       let plotH = max(50, chartHeight - padTop - padBottom)
       let count = max(1, node.data.count)
+      let zeroY = padTop + CGFloat(scale.position(of: 0)) * plotH
+      // The first and last points keep their figures clear of the zero line's.
+      let inset = scale.hasNegative && count > 1 ? min(18, plotW / CGFloat(count) / 2) : 0
       let points: [(CGPoint, GenUiChartNode.Point, Int)] = node.data.enumerated().map { idx, pt in
-        let x = padX + (count == 1 ? plotW / 2 : (CGFloat(idx) / CGFloat(count - 1)) * plotW)
-        let y = padTop + plotH - CGFloat(max(0, pt.value) / maxVal) * plotH
+        let x =
+          padLeft
+          + (count == 1 ? plotW / 2 : inset + (CGFloat(idx) / CGFloat(count - 1)) * (plotW - inset * 2))
+        let y = padTop + CGFloat(scale.position(of: pt.value)) * plotH
         return (CGPoint(x: x, y: y), pt, idx)
       }
 
       ZStack(alignment: .topLeading) {
         // Baseline + area + polyline
         Path { path in
-          path.move(to: CGPoint(x: padX, y: padTop + plotH))
-          path.addLine(to: CGPoint(x: width - padX, y: padTop + plotH))
+          path.move(to: CGPoint(x: padLeft, y: zeroY))
+          path.addLine(to: CGPoint(x: width - padX, y: zeroY))
         }
-        .stroke(Palette.lineSubtle, lineWidth: 1)
+        .stroke(scale.hasNegative ? Palette.line : Palette.lineSubtle, lineWidth: 1)
+
+        if scale.hasNegative {
+          zeroLabel.position(x: padLeft - 10, y: zeroY)
+        }
 
         if points.count > 1 {
           Path { path in
-            path.move(to: CGPoint(x: points[0].0.x, y: padTop + plotH))
+            path.move(to: CGPoint(x: points[0].0.x, y: zeroY))
             for item in points { path.addLine(to: item.0) }
-            path.addLine(to: CGPoint(x: points[points.count - 1].0.x, y: padTop + plotH))
+            path.addLine(to: CGPoint(x: points[points.count - 1].0.x, y: zeroY))
             path.closeSubpath()
           }
           .fill(Palette.control.opacity(0.12))
@@ -967,7 +1060,7 @@ private struct GenUiChartView: View {
             .threadFont(10, relativeTo: .caption2)
             .monospacedDigit()
             .foregroundStyle(Palette.ink2)
-            .position(x: pos.x, y: max(10, pos.y - 14))
+            .position(x: pos.x, y: pt.value < 0 ? pos.y + 14 : max(10, pos.y - 14))
 
           Text(verbatim: pt.label)
             .threadFont(10, isSelected ? .semibold : .regular, relativeTo: .caption2)
