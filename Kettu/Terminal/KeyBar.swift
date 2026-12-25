@@ -86,47 +86,62 @@ struct KeyBar: View {
   private static let symbols = ["-", "_", ":", "{", "}", "[", "]", "<", ">", "$", "*", "&"]
 
   var body: some View {
-    ScrollView(.horizontal) {
-      HStack(spacing: 5) {
-        key("esc", label: Text("Escape")) { send([0x1b]) }
-        key("tab", label: Text("Tab")) { send([0x09]) }
-        toggle("ctrl", label: "Control", on: state.ctrl) {
-          guard let terminal else { return }
-          state.ctrlLocked = false
-          terminal.controlModifier.toggle()
-          state.ctrl = terminal.controlModifier
-        }
-        .simultaneousGesture(
-          LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+    HStack(spacing: 0) {
+      ScrollView(.horizontal) {
+        HStack(spacing: 5) {
+          key("esc", label: Text("Escape")) { send([0x1b]) }
+          key("tab", label: Text("Tab")) { send([0x09]) }
+          toggle("ctrl", label: "Control", on: state.ctrl) {
+            guard let terminal else { return }
+            state.ctrlLocked = false
+            terminal.controlModifier.toggle()
+            state.ctrl = terminal.controlModifier
+          }
+          .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.4).onEnded { _ in
+              state.ctrlLocked = true
+              terminal?.controlModifier = true
+              state.ctrl = true
+            }
+          )
+          .accessibilityAction(named: Text("Keep Control on")) {
             state.ctrlLocked = true
             terminal?.controlModifier = true
             state.ctrl = true
           }
-        )
-        .accessibilityAction(named: Text("Keep Control on")) {
-          state.ctrlLocked = true
-          terminal?.controlModifier = true
-          state.ctrl = true
+          toggle("alt", label: "Alt", on: state.alt) {
+            guard let terminal else { return }
+            terminal.metaModifier.toggle()
+            state.alt = terminal.metaModifier
+          }
+          ForEach(["~", "|", "/"], id: \.self) { symbol in
+            key(symbol, label: Text(verbatim: symbol)) { type(symbol) }
+          }
+          arrow(.arrowLeft, label: "Left", final: "D")
+          arrow(.arrowUp, label: "Up", final: "A")
+          arrow(.arrowDown, label: "Down", final: "B")
+          arrow(.arrowRight, label: "Right", final: "C")
+          ForEach(Self.symbols, id: \.self) { symbol in
+            key(symbol, label: Text(verbatim: symbol)) { type(symbol) }
+          }
         }
-        toggle("alt", label: "Alt", on: state.alt) {
-          guard let terminal else { return }
-          terminal.metaModifier.toggle()
-          state.alt = terminal.metaModifier
-        }
-        ForEach(["~", "|", "/"], id: \.self) { symbol in
-          key(symbol, label: Text(verbatim: symbol)) { type(symbol) }
-        }
-        arrow(.arrowLeft, label: "Left", final: "D")
-        arrow(.arrowUp, label: "Up", final: "A")
-        arrow(.arrowDown, label: "Down", final: "B")
-        arrow(.arrowRight, label: "Right", final: "C")
-        ForEach(Self.symbols, id: \.self) { symbol in
-          key(symbol, label: Text(verbatim: symbol)) { type(symbol) }
-        }
+        .padding(.horizontal, 6)
       }
-      .padding(.horizontal, 6)
+      .scrollIndicators(.hidden)
+      Rectangle().fill(Palette.line).frame(width: 0.5, height: 24)
+      Button {
+        UIDevice.current.playInputClick()
+        _ = terminal?.resignFirstResponder()
+      } label: {
+        Image(icon: .keyboard)
+          .font(Typography.icon(18))
+          .foregroundStyle(Palette.ink2)
+          .frame(width: 44, height: Self.height)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Dismiss keyboard")
     }
-    .scrollIndicators(.hidden)
     .frame(height: Self.height)
     .background(Palette.subtle.mix(with: Palette.app, by: 0.18))
     .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
