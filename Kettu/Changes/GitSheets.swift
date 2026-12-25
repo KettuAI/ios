@@ -242,6 +242,15 @@ struct CreatePullRequestSheet: View {
 
   private var unpushed: Int { model.status?.upstream?.ahead ?? 0 }
 
+  /// The branches to choose the base from: the default one, then the others as the computer lists
+  /// them, the latest commit first.
+  private var bases: [String] {
+    let first = model.status?.defaultBranch ?? base
+    let others = branches.filter { $0 != first }
+    let chosen = base == first || others.contains(base) ? [] : [base]
+    return ([first] + chosen + others).filter { !$0.isEmpty }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 14) {
       DrawerHead(title: Text("Create pull request"), note: footer).padding(.bottom, -14)
@@ -273,11 +282,10 @@ struct CreatePullRequestSheet: View {
       }
       .padding(.horizontal, 16)
       DrawerCard {
-        PopButton(items: {
-          Set(branches + [base]).filter { !$0.isEmpty }.sorted().map { name in
-            .row(name, icon: .branch, on: name == base) { base = name }
-          }
-        }) {
+        PickButton(
+          title: Text("Base"), prompt: Text("Find a branch"),
+          items: bases.map { name in .row(name, icon: .branch, on: name == base) { base = name } }
+        ) {
           HStack(spacing: 8) {
             Text("Base").foregroundStyle(Palette.ink)
             Spacer(minLength: 8)
