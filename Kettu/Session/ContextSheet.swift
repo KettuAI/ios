@@ -16,6 +16,8 @@ struct ContextSheet: View {
   @State private var estimates: ContextEstimates?
   @State private var autoCompact: AutoCompactSettings?
   @State private var overview: ModelRequestsOverview?
+  @State private var compacting = false
+  @State private var compactFailure: String?
   @ScaledMetric(relativeTo: .subheadline) private var rowSize = 14.5
 
   private var view: SessionView? { session.session }
@@ -78,6 +80,7 @@ struct ContextSheet: View {
       .navigationDestination(for: ContextList.self) { ContextListView(list: $0) }
     }
     .drawerHeight(.full, fill: Palette.card)
+    .failureAlert($compactFailure, title: "Couldn't compact the context")
     .task(id: readKey) { await read() }
     .task { await readExtras() }
     // The account's windows below may be old; the desktop asks for them when its panel opens.
@@ -149,18 +152,28 @@ struct ContextSheet: View {
       HStack(spacing: 10) {
         if canCompact {
           Button {
-            session.draft = "/compact"
-            session.send()
-            putAway()
+            compacting = true
+            Task {
+              defer { compacting = false }
+              if let message = await session.compactNow() {
+                compactFailure = message
+              } else {
+                putAway()
+              }
+            }
           } label: {
             Label {
               Text("Compact now")
             } icon: {
-              Image(icon: .compact)
+              if compacting {
+                ProgressView().controlSize(.mini)
+              } else {
+                Image(icon: .compact)
+              }
             }
           }
           .buttonStyle(.secondary(.small))
-          .disabled(view.status.isRunning || !session.host.state.isConnected)
+          .disabled(compacting || !session.canCompactNow)
         }
         if let at { Text(verbatim: at).font(.footnote).foregroundStyle(.secondary) }
       }
