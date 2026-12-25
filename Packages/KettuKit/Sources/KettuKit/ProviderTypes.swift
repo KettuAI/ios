@@ -1102,7 +1102,12 @@ public enum ProviderFormat {
   }
 
   public static func compactPriceAmount(_ amount: Double, currency: String) -> String {
-    let number = amount.rounded() == amount ? String(Int(amount)) : String(format: "%.2g", amount)
+    let number: String
+    if amount.isFinite, amount.rounded() == amount, let whole = GeometrySafety.finiteInt(amount) {
+      number = String(whole)
+    } else {
+      number = String(format: "%.2g", amount)
+    }
     if let sym = currencySymbol(currency) {
       return "\(sym)\(number)"
     }

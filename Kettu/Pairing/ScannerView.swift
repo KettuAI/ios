@@ -19,7 +19,7 @@ struct ScannerView: View {
       ViewerPalette.background.ignoresSafeArea()
       switch camera {
       case .ready:
-        QRScanner(scans: model.scans) { model.read($0) }
+        QRScanner(scans: model.scans, paused: !model.takesCodes) { model.read($0) }
           .ignoresSafeArea()
           .accessibilityLabel("Camera")
         ScanFrame()

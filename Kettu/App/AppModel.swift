@@ -509,7 +509,8 @@ final class AppModel {
 
   /// Makes a host for each known one that has none yet.
   private func addKnownHosts() {
-    let known = knownHosts.hosts.filter { known in !allHosts.contains { $0.id == known.id } }
+    var seenIds = Set(allHosts.map(\.id))
+    let known = knownHosts.hosts.filter { seenIds.insert($0.id).inserted }
     guard !known.isEmpty else { return }
     let deviceKeys = deviceKeys
     allHosts += known.map { host in
