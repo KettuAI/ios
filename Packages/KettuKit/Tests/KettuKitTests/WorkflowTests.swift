@@ -134,6 +134,53 @@ private func session(origin: String, task: JSONValue? = nil) -> JSONValue {
 
 private enum WorkflowFixtureError: Error { case missingRound }
 
+// A card as `SuggestionService.view` sends it: `pace` and `paceReason` only for a record that has
+// them, and no `device` until a paired device answered.
+private func suggestionFields(answer: JSONValue = ["kind": "waiting"]) -> JSONObject {
+  [
+    "id": "wfs-abcdefgh2345", "sessionId": "s-parent", "purpose": "start",
+    "source": ["kind": "library", "workflowId": "feature-development"], "workflow": workflow,
+    "hash": "abc123", "approves": false, "task": "Add an export shortcut.", "title": nil, "agentId": "codex",
+    "tools": [
+      [
+        "kind": "mcp", "ref": "github", "title": "github", "description": nil, "server": nil, "skill": nil,
+        "setup": "none",
+      ]
+    ],
+    "facts": ["pastMs": nil, "runs": 0, "worktree": true], "answer": answer, "createdAt": 1_000,
+  ]
+}
+
+@Suite struct WorkflowSuggestionDecoding {
+  @Test func readsACardWithoutAPaceFromTheListAndItsEvent() async throws {
+    let channel = RecordingChannel(["workflows.suggestions": [.object(suggestionFields())]])
+    let listed = try await HostClient(channel: channel).workflowSuggestions("s-parent")
+    #expect(listed.map(\.id) == ["wfs-abcdefgh2345"])
+    #expect(listed.first?.pace == nil && listed.first?.paceReason == nil && listed.first?.answer == .waiting)
+    let event = WorkflowSuggestion(
+      event: ["type": "workflows.suggestion", "suggestion": .object(suggestionFields())])
+    #expect(event == listed.first)
+  }
+
+  @Test func readsThePaceAnOlderHostSends() throws {
+    var fields = suggestionFields()
+    fields["pace"] = "thorough"
+    fields["paceReason"] = "It touches sign-in."
+    let card: WorkflowSuggestion = try JSONValue.object(fields).decode()
+    #expect(card.pace == .thorough && card.paceReason == "It touches sign-in.")
+  }
+
+  @Test(
+    arguments: [
+      ["kind": "superseded", "replacedBy": "wfs-bcdefgha3456", "at": 2_000],
+      ["kind": "revoked", "by": "agent", "reason": "The task changed.", "at": 2_000],
+    ] as [JSONValue])
+  func aWithdrawnCardReadsButNoLongerWaits(_ answer: JSONValue) throws {
+    let card: WorkflowSuggestion = try JSONValue.object(suggestionFields(answer: answer)).decode()
+    #expect(card.answer == .unknown)
+  }
+}
+
 @Suite struct WorkflowDecoding {
   @Test func readsATaskWithItsRoundsWaitingStepsAndNeeds() throws {
     let task: TaskView = try taskView().decode()
