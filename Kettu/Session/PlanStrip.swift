@@ -38,6 +38,9 @@ struct PlanStrip: View {
   @Binding var open: Bool
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+  /// The list is on its way out, and can't come back before it has gone.
+  @State private var leaving = false
 
   /// Restrained frosted surface backing integrated with the glass capsule so scrolled thread prose
   /// underneath never ghosts through the plan title in either Light or Dark appearance.
@@ -50,6 +53,15 @@ struct PlanStrip: View {
   /// Crisp 0.5pt hairline border separating the floating pill cleanly from underlying text.
   private var capsuleBorder: Color {
     colorScheme == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.09)
+  }
+
+  /// In dark the list's glass is tinted rather than painted over: a painted background stops
+  /// short of the arrow, which then stays clear while the list turns solid. The glass lifts the
+  /// app's background into a raised surface. Nil leaves the list to be painted, as it has to be
+  /// under Reduce Transparency, where the tinted glass comes out as dark as the thread.
+  private var glassTint: UIColor? {
+    guard #available(iOS 26, *), colorScheme == .dark, !reduceTransparency else { return nil }
+    return UIColor(Palette.app)
   }
 
   var body: some View {
@@ -91,9 +103,24 @@ struct PlanStrip: View {
     .buttonStyle(.plain)
     .kettuGlass(in: Capsule(), interactive: true)
     // 直接锚定在液态玻璃胶囊本体，确保系统气泡尖角精准指向胶囊底边中央。
-    .popover(isPresented: $open, attachmentAnchor: .rect(.bounds), arrowEdge: .top) {
+    .popover(
+      // The system's own "closed", written as the list goes, must not undo that tap.
+      isPresented: Binding(get: { open && !leaving }, set: { if !leaving { open = $0 } }),
+      attachmentAnchor: .rect(.bounds), arrowEdge: .top
+    ) {
       PlanListPopover(plan: plan, phase: phase, width: popoverWidth)
         .presentationCompactAdaptation(.popover)
+        .modifier(PlanListSurface(tinted: glassTint != nil))
+        // The system turns the binding off only once the list has gone, so `open` is turned
+        // off as it starts to leave: the arrow goes with it, and a tap meanwhile asks for
+        // the list again, which then comes back.
+        .background(
+          PopoverProbe(glassTint: glassTint) {
+            leaving = true
+            open = false
+          } left: {
+            leaving = false
+          })
     }
     .padding(.horizontal, 16)
     .animation(.easeOut(duration: 0.2), value: plan.currentIndex)
@@ -155,6 +182,68 @@ struct PlanListPopover: View {
   private func stepState(_ status: PlanItem.Status, current: Bool) -> String {
     if status == .completed { return String(localized: "Done") }
     return current ? String(localized: "Current step") : String(localized: "To do")
+  }
+}
+
+/// The list's own surface, so that it stands clear of the thread and the thread's text doesn't
+/// show through its steps.
+private struct PlanListSurface: ViewModifier {
+  let tinted: Bool
+
+  func body(content: Content) -> some View {
+    if tinted {
+      content
+    } else {
+      content.presentationBackground(Palette.raised)
+    }
+  }
+}
+
+/// Sits in the popover's content: tints its glass, and says when it starts to leave and when
+/// it has gone.
+private struct PopoverProbe: UIViewControllerRepresentable {
+  let glassTint: UIColor?
+  let leaving: () -> Void
+  let left: () -> Void
+
+  final class Probe: UIViewController {
+    var glassTint: UIColor?
+    var leaving: () -> Void = {}
+    var left: () -> Void = {}
+
+    override func viewIsAppearing(_ animated: Bool) {
+      super.viewIsAppearing(animated)
+      tint()
+    }
+
+    /// Assigned only when there is a tint: even nil costs the popover its arrow.
+    func tint() {
+      if let glassTint { popoverPresentationController?.backgroundColor = glassTint }
+    }
+
+    override func viewWillDisappear(_ animated: Bool) {
+      super.viewWillDisappear(animated)
+      leaving()
+    }
+
+    override func viewDidDisappear(_ animated: Bool) {
+      super.viewDidDisappear(animated)
+      left()
+    }
+  }
+
+  func makeUIViewController(context: Context) -> Probe {
+    let probe = Probe()
+    probe.view.isUserInteractionEnabled = false
+    probe.view.backgroundColor = .clear
+    return probe
+  }
+
+  func updateUIViewController(_ probe: Probe, context: Context) {
+    probe.glassTint = glassTint
+    probe.leaving = leaving
+    probe.left = left
+    probe.tint()
   }
 }
 
