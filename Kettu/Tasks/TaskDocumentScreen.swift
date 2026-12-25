@@ -259,7 +259,9 @@ struct TaskDocumentScreen: View {
     }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if reviewing {
-        TaskReviewBar(view: view, round: round, model: model, comments: threads.count) {
+        TaskReviewBar(
+          view: view, round: round, model: model, comments: threads.count, unread: loaded?.version != document.version
+        ) {
           answered = true
           dismiss()
         }
@@ -503,6 +505,8 @@ private struct TaskReviewBar: View {
   let round: RoundView
   let model: TaskPageModel
   let comments: Int
+  /// The handed-in document has not been read, so it cannot be approved yet.
+  var unread = false
   let done: () -> Void
   @State private var noting = false
   @FocusState private var focused: Bool
@@ -566,6 +570,7 @@ private struct TaskReviewBar: View {
             }
           }
           .buttonStyle(ApproveButtonStyle())
+          .disabled(unread)
         }
         .disabled(model.busy || !connected || model.host.taskSends.contains(key))
       }
