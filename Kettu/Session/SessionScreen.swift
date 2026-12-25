@@ -67,8 +67,10 @@ struct SessionScreen: View {
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   /// What is open over the page from the bar, a reference in a reply or the title's menu.
   @State private var drawer: SessionDrawer?
-  /// A project file tapped from a link in a reply.
-  @State private var openedFile: FileTarget?
+  /// A project file tapped from a link or file chip in the thread, with the root it resolved against.
+  @State private var openedFile: OpenedSessionFile?
+  /// A non-image blob or host-side attachment tapped from the thread.
+  @State private var openedAttachment: OpenedSessionAttachment?
   /// What a copy or a removal just did, for a moment over the composer.
   @State private var toast: MarketToast?
   /// Shared per-session panel summary reused by `SessionScreen`, its tools drawer, and
@@ -162,25 +164,43 @@ struct SessionScreen: View {
     }
   }
 
+  /// Candidate project/worktree roots for resolving file links and attachments in this session.
+  private var sessionRoots: [String] {
+    var roots: [String] = []
+    for candidate in [model.folder, model.projectPath, model.session?.projectPath] {
+      if let candidate, !candidate.isEmpty, !roots.contains(candidate) {
+        roots.append(candidate)
+      }
+    }
+    return roots
+  }
+
   /// Routes a tapped local file-path link to the media viewer, audio sheet, or project file preview.
   private func openFileLink(_ url: URL) -> Bool {
     guard let rawTarget = LocalFileLink.unwrap(url) else { return false }
-    guard let folder = model.folder ?? model.projectPath else {
-      toast = MarketToast(text: String(localized: "Can't open this file link."), ok: false)
-      return true
-    }
-    guard let action = LocalFileLink.classify(rawTarget, projectPath: folder) else { return false }
-    switch action {
+    let roots = sessionRoots
+    guard let resolved = LocalFileLink.classify(rawTarget, roots: roots) else { return false }
+    switch resolved.action {
     case .media(let path, _):
-      if let item = MediaItem(path: path, projectPath: folder, sessionId: model.id) {
+      if let root = resolved.matchedRoot ?? roots.first,
+        let item = MediaItem(path: path, projectPath: root, sessionId: model.id)
+      {
         model.view(item)
       } else {
         toast = MarketToast(text: String(localized: "Can't open this file link."), ok: false)
       }
     case .audio(let path):
-      drawer = .audio(AudioSource(path: path, projectPath: folder, sessionId: model.id))
+      if let root = resolved.matchedRoot ?? roots.first {
+        drawer = .audio(AudioSource(path: path, projectPath: root, sessionId: model.id))
+      } else {
+        toast = MarketToast(text: String(localized: "Can't open this file link."), ok: false)
+      }
     case .projectFile(let relativePath, let line):
-      openedFile = FileTarget(path: relativePath, line: line)
+      guard let root = resolved.matchedRoot ?? roots.first else {
+        toast = MarketToast(text: String(localized: "Can't open this file link."), ok: false)
+        return true
+      }
+      openedFile = OpenedSessionFile(projectPath: root, target: FileTarget(path: relativePath, line: line))
     case .unreadable(_, let reason):
       let message: String =
         switch reason {
@@ -190,6 +210,35 @@ struct SessionScreen: View {
       toast = MarketToast(text: message, ok: false)
     }
     return true
+  }
+
+  /// Routes a tapped sent or carried attachment to the media viewer, blob preview, project preview,
+  /// or host file preview (`file.read`).
+  private func openAttachment(_ attachment: Attachment) {
+    switch AttachmentOpenPlan.resolve(attachment, sessionId: model.id, roots: sessionRoots) {
+    case .imageBlob:
+      if let item = MediaItem(attachment: attachment, sessionId: model.id) {
+        model.view(item)
+      } else {
+        toast = MarketToast(text: String(localized: "Can't open this attachment."), ok: false)
+      }
+    case .documentBlob(let sessionId, let hash, let name, let mimeType):
+      openedAttachment = .blob(sessionId: sessionId, hash: hash, name: name, mimeType: mimeType)
+    case .mediaURI(let projectPath, let path, _):
+      if let item = MediaItem(path: path, projectPath: projectPath, sessionId: model.id) {
+        model.view(item)
+      } else {
+        toast = MarketToast(text: String(localized: "Can't open this attachment."), ok: false)
+      }
+    case .audioURI(let projectPath, let path):
+      drawer = .audio(AudioSource(path: path, projectPath: projectPath, sessionId: model.id))
+    case .projectFile(let projectPath, let relativePath, let line):
+      openedFile = OpenedSessionFile(projectPath: projectPath, target: FileTarget(path: relativePath, line: line))
+    case .hostFile(let path, _):
+      openedAttachment = .hostFile(path: path)
+    case .unavailable:
+      toast = MarketToast(text: String(localized: "Can't open this attachment."), ok: false)
+    }
   }
 
   private var ref: SessionRef { SessionRef(hostId: model.host.id, sessionId: model.id) }
@@ -481,7 +530,7 @@ struct SessionScreen: View {
       )
     }
     .modifier(
-      SessionSheetsModifier(model: model, openedFile: $openedFile)
+      SessionSheetsModifier(model: model, openedFile: $openedFile, openedAttachment: $openedAttachment)
     )
     .modifier(
       SessionLinksModifier(
@@ -490,7 +539,8 @@ struct SessionScreen: View {
         supportsNativeBranches: supportsNativeBranches,
         drawer: $drawer,
         nativeBranchCount: $nativeBranchCount,
-        openFileLink: openFileLink
+        openFileLink: openFileLink,
+        openAttachment: openAttachment
       )
     )
     .modifier(
@@ -2200,24 +2250,51 @@ private struct SessionFeedbackAndKeyboardModifier: ViewModifier {
   }
 }
 
+/// A project file opened from a link or attachment in the session, remembering the matched root.
+private struct OpenedSessionFile: Identifiable, Hashable {
+  let projectPath: String
+  let target: FileTarget
+  var id: String { "\(projectPath)::\(target.id)" }
+}
+
+/// A non-image blob or host-side attachment opened from the session thread.
+private enum OpenedSessionAttachment: Identifiable, Hashable {
+  case blob(sessionId: String, hash: String, name: String, mimeType: String?)
+  case hostFile(path: String)
+
+  var id: String {
+    switch self {
+    case .blob(let sessionId, let hash, _, _): "blob:\(sessionId):\(hash)"
+    case .hostFile(let path): "host:\(path)"
+    }
+  }
+}
+
 /// The pages a session opens over itself at full height.
 private struct SessionSheetsModifier: ViewModifier {
   let model: SessionModel
-  @Binding var openedFile: FileTarget?
+  @Binding var openedFile: OpenedSessionFile?
+  @Binding var openedAttachment: OpenedSessionAttachment?
 
   func body(content: Content) -> some View {
     content
-      .sheet(item: $openedFile) { target in
-        if let folder = model.folder ?? model.projectPath {
-          NavigationStack {
-            FilePreview(host: model.host, projectPath: folder, target: target, change: nil)
-              .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                  Button("Close", image: .close) { openedFile = nil }
-                }
+      .sheet(item: $openedFile) { opened in
+        NavigationStack {
+          FilePreview(host: model.host, projectPath: opened.projectPath, target: opened.target, change: nil)
+            .toolbar {
+              ToolbarItem(placement: .cancellationAction) {
+                Button("Close", image: .close) { openedFile = nil }
               }
-          }
-          .popHost()
+            }
+        }
+        .popHost()
+      }
+      .sheet(item: $openedAttachment) { opened in
+        switch opened {
+        case .blob(let sessionId, let hash, let name, let mimeType):
+          SentAttachmentSheet(host: model.host, sessionId: sessionId, hash: hash, name: name, mimeType: mimeType)
+        case .hostFile(let path):
+          DeliveredFileSheet(host: model.host, path: path)
         }
       }
       .sheet(item: Binding(get: { model.reportDraft }, set: { model.reportDraft = $0 })) { draft in
@@ -2242,6 +2319,7 @@ private struct SessionLinksModifier: ViewModifier {
   @Binding var drawer: SessionDrawer?
   @Binding var nativeBranchCount: Int?
   let openFileLink: (URL) -> Bool
+  let openAttachment: (Attachment) -> Void
 
   func body(content: Content) -> some View {
     content
@@ -2264,6 +2342,10 @@ private struct SessionLinksModifier: ViewModifier {
       .environment(
         \.openFileLink,
         OpenFileLinkAction { url in openFileLink(url) }
+      )
+      .environment(
+        \.openAttachment,
+        OpenAttachmentAction { attachment in openAttachment(attachment) }
       )
       .environment(\.githubReferences, model.host.references)
       .environment(\.threadRefs, model.host.threadRefs)

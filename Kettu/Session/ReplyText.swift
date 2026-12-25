@@ -1124,9 +1124,21 @@ struct OpenFileLinkAction: Equatable {
   static func == (_: Self, _: Self) -> Bool { true }
 }
 
+/// Opens a sent or carried file attachment from a session thread. Equatable as a constant so
+/// setting it in the environment never invalidates thread rows.
+struct OpenAttachmentAction: Equatable {
+  let handler: (Attachment) -> Void
+
+  func callAsFunction(_ attachment: Attachment) { handler(attachment) }
+
+  static func == (_: Self, _: Self) -> Bool { true }
+}
+
 extension EnvironmentValues {
   /// Opens the side chat about a selected passage; nil where there is none.
   @Entry var sideChatPassage: SideChatPassage? = nil
   /// Opens a local file-path link in the media viewer or file preview; nil where none is wired.
   @Entry var openFileLink: OpenFileLinkAction? = nil
+  /// Opens a sent or carried attachment in the appropriate viewer; nil where none is wired.
+  @Entry var openAttachment: OpenAttachmentAction? = nil
 }
