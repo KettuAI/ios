@@ -217,7 +217,7 @@ struct WorktreeSettingsPage: View {
   }
 
   private func save() {
-    guard loaded != nil, !saving else { return }
+    guard let loaded, !saving else { return }
     saving = true
     error = nil
     var seen: Set<String> = []
@@ -227,11 +227,13 @@ struct WorktreeSettingsPage: View {
     let trimmedSetup = setup.trimmingCharacters(in: .whitespacesAndNewlines)
     let settings = ProjectWorktreeSettings(
       branchTemplate: trimmedTemplate.isEmpty ? ProjectWorktreeSettings.defaultTemplate : trimmedTemplate,
-      copy: paths, setup: trimmedSetup.isEmpty ? nil : trimmedSetup, waitForSetup: wait)
+      copy: paths, setup: trimmedSetup.isEmpty ? nil : trimmedSetup, waitForSetup: wait,
+      rest: loaded.rest)
     Task {
       defer { saving = false }
       do {
-        try await host.client.setWorktreeSettings(project.path, settings)
+        let updated = try await host.client.updateWorktreeSettings(project.path, settings)
+        self.loaded = updated
         WorktreeChoice.shared.keep(template: settings.branchTemplate, host: host.id, project: project.path)
         dismiss()
       } catch let failure as HostRequestError {
