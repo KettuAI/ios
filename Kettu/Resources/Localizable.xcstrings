@@ -6490,6 +6490,34 @@
         }
       }
     },
+    "%lld files shared to %@ are waiting until what is attached on %@ is sent or removed.": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld file shared to %2$@ is waiting until what is attached on %3$@ is sent or removed."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%1$lld files shared to %2$@ are waiting until what is attached on %3$@ is sent or removed."
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有 %1$lld 个分享给 %2$@ 的文件在等待，%3$@ 上的附件发送或移除后再添加。"
+          }
+        }
+      }
+    },
     "%lld files · %@": {
       "localizations": {
         "en": {
