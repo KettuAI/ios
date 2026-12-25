@@ -96,6 +96,7 @@ struct SettingsEntry: Identifiable {
         ("new-sessions", String(localized: "New sessions"), .newSession, .hostSettings(host.id)),
         ("remote", String(localized: "Remote control"), .devices, .manage(host.id, .remote)),
         ("relay", String(localized: "Relay"), .relay, .manage(host.id, .relay)),
+        ("connection", String(localized: "Connection"), .wifi, .manage(host.id, .connection)),
         ("notify", String(localized: "Notifications from this computer"), .bell, .hostNotifications(host.id)),
         ("updates", String(localized: "Updates"), .download, .manage(host.id, .updates)),
         ("report", String(localized: "Report a problem"), .flag, .manage(host.id, .report)),

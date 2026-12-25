@@ -291,7 +291,7 @@ struct ConnectionView: View {
         } footer: {
           FormFootnoteMark {
             Text(
-              "Owner-hosted relays are configured per computer. Open any computer's page to adjust its relay route preference."
+              "Owner-hosted relays are configured per computer. Open a computer to see how this \(device) reaches it and, when it has more than one relay, which to prefer."
             )
           }
         }
@@ -397,10 +397,10 @@ struct ConnectionView: View {
     }
   }
 
-  /// One computer's live route summary row, linking to its detail page for per-host preferences.
+  /// One computer's live route summary row, linking to its Connection page for this device's preference.
   private func computerRouteRow(_ host: HostModel) -> some View {
     let summary = hostRouteSummary(host)
-    return SetLink(.host(host.id)) {
+    return SetLink(.manage(host.id, .connection)) {
       SetRow(
         Text(verbatim: host.displayName), note: summary.detail.map { Text(verbatim: $0) },
         lead: .view(HostIcon(host.info, size: 20, relativeTo: .callout).opacity(host.signal == .offline ? 0.5 : 1))
