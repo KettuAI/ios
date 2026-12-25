@@ -533,7 +533,9 @@ final class NotificationsModel {
         for host in app.hosts {
           _ = host.cachedNeedsYouCount
           _ = host.cachedOverviewBadge
+          _ = host.isLive
           _ = host.state
+          _ = host.notificationTidyState
         }
       }
       let currentNeedsYou = app.hosts.reduce(0) { $0 + $1.cachedNeedsYouCount }
@@ -570,15 +572,9 @@ final class NotificationsModel {
           continue
         }
         guard host.isLive, let sessionId = notice.sessionId, notice.typed == nil else { continue }
-        let summary = host.summaries[sessionId]
-        let applies =
-          switch notice.kind {
-          case .permission: (summary?.permissionCount ?? 0) > 0
-          case .turnEnded: summary?.attention == .unread
-          case .error: summary?.attention == .error
-          case .routineEnded, .routinePaused, .planLimit, .deviceRequest, .deviceJoined: true
-          }
-        if !applies { stale.append(request.identifier) }
+        if !host.notificationTidyState.applies(sessionId: sessionId, kind: notice.kind) {
+          stale.append(request.identifier)
+        }
       }
       if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
     }

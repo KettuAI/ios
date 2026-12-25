@@ -91,6 +91,9 @@ final class HostModel: Identifiable {
   @ObservationIgnored private var homeTotals = HomeTotals()
   /// The cache's revision of the summaries last published.
   @ObservationIgnored private var summaryRevision = 0
+  /// Lightweight state of sessions that affect stale-notification cleanup, ignoring title,
+  /// `updatedAt`, and streaming progress changes.
+  private(set) var notificationTidyState = NotificationTidyState()
   /// The requests Home's parents hold, as a scalar the notifications' tidying follows without
   /// reading every summary.
   private(set) var cachedNeedsYouCount = 0
@@ -304,6 +307,10 @@ final class HostModel: Identifiable {
       if !touched.isEmpty {
         for model in sessionModels.values { model.summaryChanged(summaries[model.id]) }
         countPermissions(touched, before: before, whole: moved)
+        var nextTidy = notificationTidyState
+        if nextTidy.update(summaries: summaries, touched: touched, whole: moved, isArchived: isArchived) {
+          notificationTidyState = nextTidy
+        }
         readClock()
       }
     }
