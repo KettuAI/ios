@@ -10840,6 +10840,16 @@
         }
       }
     },
+    "Load earlier": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "加载更早的"
+          }
+        }
+      }
+    },
     "Put back in the message box": {
       "localizations": {
         "zh-Hans": {
@@ -11246,6 +11256,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次运行结束后补跑一次。"
+          }
+        }
+      }
+    },
+    "Searches only the loaded chats.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只搜索已加载的对话。"
+          }
+        }
+      }
+    },
+    "Searches only the loaded records.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只搜索已加载的记录。"
           }
         }
       }
