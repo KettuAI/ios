@@ -365,12 +365,13 @@ struct BranchSheet: View {
   let model: ChangesModel
   /// The branch the session's worktree works on.
   let sessionBranch: String?
-  @State private var list: BranchList?
+  @State private var read: BranchRead?
+  @State private var attempt = 0
   @State private var query = ""
   @Environment(\.putAway) private var putAway
 
   var body: some View {
-    let known = list?.branches ?? []
+    let known = read?.list?.branches ?? []
     let typed = query.trimmingCharacters(in: .whitespaces)
     let found = known.filter { typed.isEmpty || $0.name.localizedCaseInsensitiveContains(typed) }
     let ordered = found.filter { $0.name == sessionBranch } + found.filter { $0.name != sessionBranch }
@@ -388,7 +389,19 @@ struct BranchSheet: View {
       .frame(minHeight: 40)
       .background(Palette.selected, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
       .padding(.horizontal, 16)
-      if list == nil {
+      if let error = read?.error {
+        VStack(spacing: 10) {
+          Text("Couldn't list the branches: \(error.components(separatedBy: "\n").first ?? error)")
+            .font(Typography.facts).foregroundStyle(Palette.dangerStrong).multilineTextAlignment(.center)
+          Button("Retry") {
+            read = nil
+            attempt += 1
+          }
+          .buttonStyle(.secondary(.small, pill: true))
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+      } else if read?.list == nil {
         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         ScrollView {
@@ -414,7 +427,14 @@ struct BranchSheet: View {
       }
     }
     .drawerHeight(.full)
-    .task { list = try? await model.host.client.gitBranches(model.projectPath) }
+    .task(id: attempt) {
+      do {
+        read = BranchRead(list: try await model.host.client.gitBranches(model.projectPath))
+      } catch {
+        // The last list read stays while it is read again.
+        if read?.list == nil { read = BranchRead(error: error.localizedDescription) }
+      }
+    }
   }
 
   private func row(_ branch: BranchInfo) -> some View {
