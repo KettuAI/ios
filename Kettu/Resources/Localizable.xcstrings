@@ -73020,6 +73020,46 @@
         }
       }
     },
+    "This memory changed elsewhere": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这条记忆已在别处修改"
+          }
+        }
+      }
+    },
+    "Use my changes": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用我的修改"
+          }
+        }
+      }
+    },
+    "Keep editing": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "继续编辑"
+          }
+        }
+      }
+    },
+    "Saving will replace newer edits to %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存会覆盖别处对“%@”的最新修改。"
+          }
+        }
+      }
+    },
     "This memory entry is no longer here.": {
       "localizations": {
         "zh-Hans": {
