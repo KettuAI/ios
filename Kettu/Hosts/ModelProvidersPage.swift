@@ -280,7 +280,7 @@ struct ModelProviderDetailPage: View {
   let onRemoved: (String) -> Void
 
   @Environment(\.dismiss) private var dismiss
-  @State private var provider: HostModelProvider
+  @State private var live: LiveProvider
   @State private var testing = false
   @State private var result: ProviderTestResult?
   @State private var sync = ProviderModelSyncState()
@@ -301,8 +301,10 @@ struct ModelProviderDetailPage: View {
     _bindings = bindings
     self.onChanged = onChanged
     self.onRemoved = onRemoved
-    _provider = State(initialValue: provider)
+    _live = State(initialValue: LiveProvider(provider, client: host.client))
   }
+
+  private var provider: HostModelProvider { live.provider }
 
   var body: some View {
     Form {
@@ -333,16 +335,22 @@ struct ModelProviderDetailPage: View {
     .confirmation($confirm)
     .failureAlert($failure)
     .drawer(isPresented: $settingKey) { ProviderSecretDrawer(host: host, provider: provider, onUpdated: apply) }
-    .drawer(isPresented: $editing) { EditProviderDrawer(host: host, provider: provider, onUpdated: apply) }
-    .drawer(isPresented: $addingModel) { AddCustomModelDrawer(host: host, provider: provider, onUpdated: apply) }
+    .drawer(isPresented: $editing) {
+      EditProviderDrawer(host: host, provider: provider, latest: live.read, onUpdated: apply)
+    }
+    .drawer(isPresented: $addingModel) {
+      AddCustomModelDrawer(host: host, provider: provider, latest: live.read, onUpdated: apply)
+    }
     .drawer(item: $shownModel) { model in
-      ProviderModelDrawer(provider: provider, model: model) { change in
+      ProviderModelDrawer(provider: provider, model: provider.models.first { $0.id == model.id } ?? model) { change in
         Task { await setModels(change) }
       }
     }
     .drawer(item: $sync.preview) { preview in
       ProviderModelSyncDrawer(host: host, provider: provider, found: preview.result, onUpdated: apply)
     }
+    .task(id: host.state.isConnected) { await reread() }
+    .onChange(of: host.admin.providers) { Task { await reread() } }
   }
 
   // MARK: Head
@@ -579,8 +587,22 @@ struct ModelProviderDetailPage: View {
   // MARK: Actions
 
   private func apply(_ updated: HostModelProvider) {
-    provider = updated
+    live.take(updated)
     onChanged(updated)
+  }
+
+  /// Shows what was changed on the computer, and leaves when the provider was removed there.
+  private func reread() async {
+    guard host.state.isConnected else { return }
+    // A read that fails keeps what is shown.
+    do {
+      if try await live.read() == nil { gone() }
+    } catch {}
+  }
+
+  private func gone() {
+    onRemoved(live.saved.id)
+    dismiss()
   }
 
   private func follow(_ on: Bool) {
@@ -607,7 +629,7 @@ struct ModelProviderDetailPage: View {
   private func readBalance() async {
     do {
       let balance = try await host.client.refreshProviderBalance(provider.id)
-      var updated = provider
+      var updated = live.saved
       updated.balance = balance
       apply(updated)
     } catch {
@@ -625,15 +647,10 @@ struct ModelProviderDetailPage: View {
     }
   }
 
-  private func setModels(_ change: (inout [ProviderModel]) -> Void) async {
-    var next = provider.models
-    change(&next)
-    let before = provider
-    provider.models = next
+  private func setModels(_ change: @escaping LiveProvider.ModelsChange) async {
     do {
-      apply(try await host.client.updateProvider(provider.id, patch: ProviderUpdatePatch(models: next)))
+      if let updated = try await live.change(change) { onChanged(updated) } else { gone() }
     } catch {
-      provider = before
       failure = error.localizedDescription
     }
   }
@@ -812,24 +829,36 @@ private struct ProviderAddresses: View {
 private struct EditProviderDrawer: View {
   let host: HostModel
   let provider: HostModelProvider
+  let latest: () async throws -> HostModelProvider?
   let onUpdated: (HostModelProvider) -> Void
   @Environment(\.putAway) private var putAway
-  @State private var name = ""
-  @State private var endpoints = ProviderEndpoints()
-  @State private var auth = ProviderAuthKind.bearer
+  /// What the user changed; the rest follows the provider as the computer has it.
+  @State private var edit = ProviderDetailsEdit()
   @State private var saving = false
   @State private var failure: String?
+
+  private var name: Binding<String> {
+    Binding(get: { edit.name(of: provider) }, set: { edit.setName($0, on: provider) })
+  }
+  private var endpoints: Binding<ProviderEndpoints> {
+    Binding(get: { edit.endpoints(of: provider) }, set: { edit.setEndpoints($0, on: provider) })
+  }
+  private var auth: Binding<ProviderAuthKind> {
+    Binding(get: { edit.auth(of: provider) }, set: { edit.setAuth($0, on: provider) })
+  }
 
   var body: some View {
     VStack(spacing: 0) {
       DrawerBar(title: Text("Edit \(provider.name)"))
       ScrollView {
         VStack(spacing: 0) {
-          SetFieldCard { SetField(Text("Name"), prompt: Text(verbatim: provider.name), text: $name) }
-          ProviderAddresses(endpoints: $endpoints, auth: $auth)
+          SetFieldCard { SetField(Text("Name"), prompt: Text(verbatim: provider.name), text: name) }
+          ProviderAddresses(endpoints: endpoints, auth: auth)
           Button("Save", action: save)
             .buttonStyle(.primary(.large, fill: true))
-            .disabled(name.trimmedOrNil == nil || endpoints.availableProtocols.isEmpty || saving)
+            .disabled(
+              name.wrappedValue.trimmedOrNil == nil || endpoints.wrappedValue.availableProtocols.isEmpty || saving
+            )
             .padding(16)
         }
       }
@@ -837,22 +866,16 @@ private struct EditProviderDrawer: View {
     }
     .drawerHeight(.full)
     .failureAlert($failure)
-    .onAppear {
-      name = provider.name
-      endpoints = provider.endpoints
-      auth = provider.authKind
-    }
   }
 
   private func save() {
-    guard let name = name.trimmedOrNil else { return }
     saving = true
     Task {
       defer { saving = false }
       do {
-        onUpdated(
-          try await host.client.updateProvider(
-            provider.id, patch: ProviderUpdatePatch(name: name, endpoints: endpoints, authKind: auth)))
+        if let current = try await latest(), let patch = edit.patch(for: current) {
+          onUpdated(try await host.client.updateProvider(current.id, patch: patch))
+        }
         putAway()
       } catch {
         failure = error.localizedDescription
@@ -864,6 +887,7 @@ private struct EditProviderDrawer: View {
 private struct AddCustomModelDrawer: View {
   let host: HostModel
   let provider: HostModelProvider
+  let latest: () async throws -> HostModelProvider?
   let onUpdated: (HostModelProvider) -> Void
   @Environment(\.putAway) private var putAway
   @State private var modelId = ""
@@ -900,6 +924,7 @@ private struct AddCustomModelDrawer: View {
     Task {
       defer { saving = false }
       do {
+        guard let provider = try await latest() else { return putAway() }
         let model = ProviderModel(
           id: id, name: name.trimmedOrNil, contextWindow: context, enabled: true, source: .custom)
         onUpdated(
