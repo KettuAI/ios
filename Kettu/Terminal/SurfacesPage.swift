@@ -53,6 +53,7 @@ struct SurfacesPage: View {
   @State private var deviceTapBubble: CGPoint?
   /// When the recording of the device shown began, while it records.
   @State private var recordingSince: Date?
+  @State private var closingDeviceIds: Set<String> = []
   /// The shown device's appearance, `light` or `dark`; nil where the host can't set it.
   @State private var appearance: String?
   @State private var toast: MarketToast?
@@ -498,7 +499,7 @@ struct SurfacesPage: View {
 
   private func disconnect(_ device: MobileDevice) -> some View {
     Button {
-      Task { await devices.close(device, in: sessionId, shutdown: false) }
+      closeDevice(device, shutdown: false)
     } label: {
       Label("Disconnect", image: .unlink)
       if device.bootedByHost {
@@ -1040,12 +1041,12 @@ struct SurfacesPage: View {
     }
     items.append(
       .row(String(localized: "Disconnect"), icon: .unlink) {
-        Task { await devices.close(device, in: sessionId, shutdown: false) }
+        closeDevice(device, shutdown: false)
       })
     if device.isVirtual && device.state != .shutdown {
       items.append(
         .row(String(localized: "Shut down"), icon: .power, danger: true) {
-          Task { await devices.close(device, in: sessionId, shutdown: true) }
+          closeDevice(device, shutdown: true)
         })
     }
     return items
@@ -1065,17 +1066,34 @@ struct SurfacesPage: View {
     }
   }
 
+  private func closeDevice(_ device: MobileDevice, shutdown: Bool) {
+    guard closingDeviceIds.insert(device.id).inserted else { return }
+    let close: () -> Void = {
+      Task {
+        await devices.close(device, in: sessionId, shutdown: shutdown)
+        closingDeviceIds.remove(device.id)
+      }
+    }
+    // Closing the active device releases its stream, including the recorder.
+    if recordingSince != nil, devices.stream?.deviceId == device.id {
+      stopRecording(then: close)
+    } else {
+      close()
+    }
+  }
+
   private func startRecording() {
-    guard let stream = devices.stream else { return }
+    guard let stream = devices.stream, !closingDeviceIds.contains(stream.deviceId) else { return }
     stream.decoder.startRecording()
     recordingSince = .now
   }
 
-  private func stopRecording() {
+  private func stopRecording(then completion: @escaping () -> Void = {}) {
     recordingSince = nil
-    guard let stream = devices.stream else { return }
+    guard let stream = devices.stream else { return completion() }
     stream.decoder.stopRecording { result in
       Task {
+        defer { completion() }
         do {
           try await PhotoSaver.save(video: try result.get())
           toast = MarketToast(text: String(localized: "Recording saved to Photos"), ok: true)
