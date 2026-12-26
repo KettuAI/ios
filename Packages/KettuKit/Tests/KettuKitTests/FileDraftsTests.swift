@@ -28,6 +28,28 @@ struct FileDraftsTests {
     #expect(FileDrafts().draft("a.swift", in: "/p", on: "other", store: store) == nil)
   }
 
+  @Test(.timeLimit(.minutes(1))) func keptTextIsWrittenWithoutWaitingForTheStore() async throws {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = DraftStore(folder: folder, delay: 60)
+    FileDrafts().keep(
+      FileDraft(text: "typed", version: "v1"), saved: "old", path: "a", in: "/p", on: "h", store: store)
+    // Nothing flushes the store: the write has to start by itself.
+    for _ in 0..<500 where !onDisk("typed") { try await Task.sleep(for: .milliseconds(10)) }
+    #expect(onDisk("typed"))
+    _ = store
+  }
+
+  @Test func aDraftBeingWrittenIsStillRead() {
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let drafts = FileDrafts()
+    let store = DraftStore(folder: folder, delay: 60)
+    for round in 0..<200 {
+      let draft = FileDraft(text: "typed \(round)", version: "v1")
+      drafts.keep(draft, saved: "old", path: "a", in: "/p", on: "h", store: store)
+      #expect(drafts.draft("a", in: "/p", on: "h", store: store) == draft)
+    }
+  }
+
   @Test func textThatIsTheSavedOneAgainLeavesNoDraft() {
     let drafts = FileDrafts()
     let store = DraftStore(folder: folder, delay: 60)

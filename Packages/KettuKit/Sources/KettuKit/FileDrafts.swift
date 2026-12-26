@@ -77,7 +77,8 @@ public final class FileDrafts: Sendable {
       store.remove(key, on: hostId)
       return
     }
-    store.save(SessionDraft(text: String(decoding: data, as: UTF8.self)), for: key, on: hostId)
+    // The editor already waits for a pause in typing, and one being taken down has no time left.
+    store.save(SessionDraft(text: String(decoding: data, as: UTF8.self)), for: key, on: hostId, immediate: true)
   }
 
   /// No session id holds a line break, so a file's draft cannot take a session's place.
