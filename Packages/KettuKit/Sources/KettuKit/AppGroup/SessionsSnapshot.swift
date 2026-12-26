@@ -206,6 +206,16 @@ public struct SessionsSnapshot: Codable, Hashable, Sendable {
   public var running: Int
   /// 按“待处理（最新在前）→ 运行中（最新开始在前）”排序的条目列表。
   public var rows: [Row]
+
+  private struct Counts: Codable, Hashable, Sendable {
+    var needs = 0
+    var running = 0
+  }
+
+  /// Only needed when the global top ten omit activity. Older snapshots have neither field.
+  private var sourceCounts: [String: Counts]?
+  private var extraRows: [Row]?
+
   /// 当前在线电脑数，用于 Large 看板底栏。
   public var onlineHosts: Int?
   /// 今日已完成会话数，用于空闲态与纯运行态底栏提示。
@@ -236,34 +246,58 @@ public struct SessionsSnapshot: Codable, Hashable, Sendable {
   ) {
     self.needs = needs
     self.running = running
-    self.rows = Self.ordered(rows)
+    let ordered = Self.ordered(rows)
+    self.rows = Array(ordered.prefix(Self.shown))
     self.onlineHosts = onlineHosts
     self.finishedToday = finishedToday
     self.syncedAt = syncedAt
     self.hostNames = hostNames
+
+    guard ordered.count > Self.shown else { return }
+    var counts: [String: Counts] = [:]
+    var extra: [Row] = []
+    for (index, row) in ordered.enumerated() {
+      var keys = ["host|" + row.hostId]
+      if let bot = row.faceKey { keys.append("bot|" + bot) }
+      if let path = row.projectPath { keys.append("project|" + ProjectCard.key(hostId: row.hostId, path: path)) }
+      var visible = false
+      for key in keys {
+        var count = counts[key] ?? Counts()
+        if row.waits { count.needs += 1 } else { count.running += 1 }
+        counts[key] = count
+        if count.needs + count.running <= Self.shown { visible = true }
+      }
+      // A row in several sources' top tens still needs just one copy.
+      if index >= Self.shown && visible { extra.append(row) }
+    }
+    let truncated = counts.filter { $0.value.needs + $0.value.running > Self.shown }
+    sourceCounts = truncated.isEmpty ? nil : truncated
+    extraRows = extra.isEmpty ? nil : extra
   }
 
   /// 按指定主机 ID 过滤会话快照；为空时返回全部电脑的汇总视图。
   public func filtered(hostId: String?) -> SessionsSnapshot {
     guard let hostId, !hostId.isEmpty else { return self }
-    var shown = narrowed { $0.hostId == hostId }
+    var shown = narrowed("host|" + hostId) { $0.hostId == hostId }
     shown.bots = bots?.filter { $0.hostId == hostId }
     shown.projects = projects?.filter { $0.hostId == hostId }
     return shown
   }
 
   /// What one Bot has out, with its own requests.
-  public func filtered(bot key: String) -> SessionsSnapshot { narrowed { $0.faceKey == key } }
+  public func filtered(bot key: String) -> SessionsSnapshot { narrowed("bot|" + key) { $0.faceKey == key } }
 
   /// One project's sessions.
   public func filtered(project key: String) -> SessionsSnapshot {
-    narrowed { row in row.projectPath.map { ProjectCard.key(hostId: row.hostId, path: $0) } == key }
+    narrowed("project|" + key) { row in row.projectPath.map { ProjectCard.key(hostId: row.hostId, path: $0) } == key }
   }
 
-  private func narrowed(_ keep: (Row) -> Bool) -> SessionsSnapshot {
-    let matched = rows.filter(keep)
+  private func narrowed(_ key: String, _ keep: (Row) -> Bool) -> SessionsSnapshot {
+    let matched = (rows + (extraRows ?? [])).filter(keep).prefix(Self.shown)
+    let counts = sourceCounts?[key]
     var shown = SessionsSnapshot(
-      needs: matched.count(where: \.waits), running: matched.count { !$0.waits }, rows: matched,
+      needs: counts?.needs ?? matched.count(where: \.waits),
+      running: counts?.running ?? matched.count { !$0.waits }, rows: Array(matched),
       onlineHosts: onlineHosts, syncedAt: syncedAt, hostNames: hostNames)
     shown.hostSystems = hostSystems
     shown.offline = offline
@@ -347,11 +381,11 @@ public struct SessionsSnapshot: Codable, Hashable, Sendable {
     }
   }
 
-  /// 待处理优先排前，其次是运行中，各自按时间倒序并截断至展示上限。
+  /// Order all rows before applying the display limit to each source.
   static func ordered(_ rows: [Row]) -> [Row] {
     let waiting = rows.filter(\.waits).sorted { $0.since > $1.since }
     let running = rows.filter { !$0.waits }.sorted { $0.since > $1.since }
-    return Array((waiting + running).prefix(shown))
+    return waiting + running
   }
 }
 
