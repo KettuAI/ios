@@ -65100,6 +65100,16 @@
         }
       }
     },
+    "Side chat — %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "侧聊 — %@"
+          }
+        }
+      }
+    },
     "Side panel": {
       "localizations": {
         "zh-Hans": {
