@@ -10332,6 +10332,26 @@
         }
       }
     },
+    "Archiving stops what this session is running, and archiving all stops the sub-sessions too. Undo does not bring it back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档会停止本会话正在运行的内容，全部归档还会停止子会话。撤销也无法恢复。"
+          }
+        }
+      }
+    },
+    "Archiving stops what this session is running, and Undo does not bring it back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档会停止本会话正在运行的内容，撤销也无法恢复。"
+          }
+        }
+      }
+    },
     "Checking whether it arrived": {
       "localizations": {
         "zh-Hans": {
@@ -11316,6 +11336,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "还在等这台电脑"
+          }
+        }
+      }
+    },
+    "Stop and archive": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止并归档"
           }
         }
       }
