@@ -487,7 +487,7 @@ struct SessionScreen: View {
     .modifier(RailTitle(title: showsVerticalRail ? AnyView(titleItem) : nil))
     .navigationTitle(showsVerticalRail ? "" : (botHeader?.bot.name ?? displayTitle))
     .navigationBarTitleDisplayMode(.inline)
-    .toolbarBackgroundVisibility(showsVerticalRail || coversBotHeader ? .hidden : .automatic, for: .navigationBar)
+    .toolbarBackgroundVisibility(showsVerticalRail || drawsTopGround ? .hidden : .automatic, for: .navigationBar)
     .provideMenuSafeTop()
     .modifier(FlashedPill(model: model, topInset: topBaseInset, reduceMotion: reduceMotion))
     .modifier(
@@ -635,7 +635,7 @@ struct SessionScreen: View {
           alsoOpenPillView: alsoOpenPillView,
           swarmPillView: swarmHeaderPillView,
           hasWaitingDecision: waitingDecision != nil,
-          plan: plan,
+          plan: floatingPlan,
           phase: phase,
           planPopoverWidth: planPopoverWidth,
           reduceMotion: reduceMotion,
@@ -669,7 +669,7 @@ struct SessionScreen: View {
     let shown = entered || reduceMotion
     let showsFloatingFind = model.finding
     let showsFloatingTaskCrumb = !model.finding && !showsConnectionCapsule && hasTaskCrumb
-    let showsFloatingPlan = !model.finding && plan != nil
+    let showsFloatingPlan = !model.finding && floatingPlan != nil
     let swarmApprovals: [SwarmPendingApproval] =
       if session.origin != .subagent, swarm.hasSwarm, !isSwarmPanelOpen {
         swarm.pendingApprovals.filter { $0.sessionId != model.id }
@@ -1538,10 +1538,11 @@ struct SessionScreen: View {
     verticalBarEdge != nil && botHeader == nil
   }
 
-  /// Before iOS 26 the bar's material would lie over a Bot's picture, which stands under the bar.
-  private var coversBotHeader: Bool {
+  /// Before iOS 26 the thread draws the ground under the bar itself. The bar's own material ends in a
+  /// line across the page, and would lie over a Bot's picture.
+  private var drawsTopGround: Bool {
     if #available(iOS 26.0, *) { return false }
-    return botHeader != nil
+    return true
   }
 
   /// Extra trailing clearance keeping the outline scrubber clear of a right-edge vertical bar.
@@ -1606,9 +1607,18 @@ struct SessionScreen: View {
     return (name: name, icon: model.host.projectIcon(path))
   }
 
+  /// The title says that its computer is being reached, or is just back, in the line under it.
+  private var titleConnects: Bool {
+    !isStep && summary != nil && model.session?.origin != .subagent && (model.host.signal.isBusy || backOnline)
+  }
+
+  /// The plan in a capsule over the thread: a Bot's chat has its picture where a title is.
+  private var floatingPlan: PlanEntry? { botHeader == nil ? nil : plan }
+
+  /// The plan in the line under the title, unless that says something about the connection.
+  private var titlePlan: PlanEntry? { botHeader == nil && !titleConnects ? plan : nil }
+
   @ViewBuilder private var titleItem: some View {
-    let project = titleProject
-    let hostName = model.host.displayName.isEmpty ? nil : model.host.displayName
     if renaming {
       TextField("Title", text: $newTitle)
         .font(.headline)
@@ -1626,7 +1636,28 @@ struct SessionScreen: View {
           try? await Task.sleep(for: .milliseconds(400))
           titleFocused = true
         }
-    } else if isStep {
+        .modifier(TitleGround())
+    } else {
+      // The plan lies over the title's lower line, so all around it still opens the session's menu.
+      ZStack(alignment: showsVerticalRail ? .bottomLeading : .bottom) {
+        titleLabel(planBelow: titlePlan != nil)
+        if let titlePlan {
+          PlanTitleLine(plan: titlePlan, phase: phase, popoverWidth: planPopoverWidth, open: $planOpen)
+            .transition(.opacity)
+        }
+      }
+      .modifier(TitleGround())
+      .frame(maxWidth: titleWidth, alignment: showsVerticalRail ? .leading : .center)
+      // A thread that opens with a plan shows it at once.
+      .animation(entered ? .easeOut(duration: 0.2) : nil, value: titlePlan == nil)
+    }
+  }
+
+  @ViewBuilder private func titleLabel(planBelow: Bool) -> some View {
+    let project = titleProject
+    let hostName = model.host.displayName.isEmpty ? nil : model.host.displayName
+    let reach = planBelow ? PlanTitleLine.reach : 0
+    if isStep {
       let stepTitle =
         summary?.task?.resolvedStepTitle(
           stepName: step?.stepName,
@@ -1639,9 +1670,10 @@ struct SessionScreen: View {
           projectName: project?.name,
           projectIcon: project?.icon,
           hostName: hostName,
-          hostInfo: model.host.info
+          hostInfo: model.host.info,
+          planBelow: planBelow
         )
-        .frame(maxWidth: titleWidth)
+        .padding(.vertical, reach)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
@@ -1651,9 +1683,9 @@ struct SessionScreen: View {
         title: displayTitle, branch: nil, pr: nil,
         subagentOf: model.session?.origin == .subagent
           ? model.session?.parentId.flatMap { model.host.summary($0)?.title } ?? String(localized: "its session") : nil,
-        opens: false, leading: showsVerticalRail
+        opens: false, leading: showsVerticalRail, planBelow: planBelow
       )
-      .frame(maxWidth: titleWidth, alignment: showsVerticalRail ? .leading : .center)
+      .padding(.vertical, reach)
     } else {
       PopButton(items: titleMenu) {
         SessionTitleLabel(
@@ -1661,13 +1693,13 @@ struct SessionScreen: View {
           projectName: project?.name, projectIcon: project?.icon,
           hostName: hostName, hostInfo: model.host.info,
           subSessionOf: parent?.shownTitle,
-          connecting: model.host.signal.isBusy || backOnline ? model.host : nil, back: backOnline,
+          connecting: titleConnects ? model.host : nil, back: backOnline,
           openOn: (viewers?.count ?? 0) + 1,
           hideViewersInSubtitle: showsAlsoOpenPill,
           showViewers: { open(.viewers) },
-          leading: showsVerticalRail
+          leading: showsVerticalRail, planBelow: planBelow
         )
-        .frame(maxWidth: titleWidth, alignment: showsVerticalRail ? .leading : .center)
+        .padding(.vertical, reach)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
@@ -2908,27 +2940,6 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
     }
     .padding(.top, topBaseInset)
     .frame(maxWidth: .infinity)
-    .background(alignment: .top) {
-      if showsFloatingPlan {
-        // Soft top scrim gradient fade behind the floating PlanStrip area so scrolled message
-        // text underneath attenuates smoothly in both Light and Dark appearances.
-        LinearGradient(
-          stops: [
-            .init(color: Palette.app.opacity(0.92), location: 0),
-            .init(color: Palette.app.opacity(0.78), location: 0.48),
-            .init(color: Palette.app.opacity(0.36), location: 0.78),
-            .init(color: Palette.app.opacity(0), location: 1),
-          ],
-          startPoint: .top,
-          endPoint: .bottom
-        )
-        .padding(.bottom, -24)
-        .ignoresSafeArea(.container, edges: .horizontal)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .transition(.opacity)
-      }
-    }
     .animation(.easeOut(duration: 0.2), value: plan == nil)
     .animation(.easeOut(duration: 0.2), value: model.finding)
     .animation(.easeOut(duration: 0.2), value: hasTaskCrumb)
@@ -3065,7 +3076,7 @@ private struct SessionListStyleModifier: ViewModifier {
       .buttonStyle(.borderless)
       // Room for the capsule that floats over the top of the thread; the task's crumb takes its own.
       .contentMargins(.top, topMargin, for: .scrollContent)
-      .kettuScrollEdgeTopHidden(hideTopScrollEdgeEffect)
+      .kettuScrollEdgeSoftTop(hidden: hideTopScrollEdgeEffect)
       .defaultScrollAnchor(.bottom)
       // 底部使用自管键盘垫高底栏，需滚动即收起键盘，避免 .interactively 在上下拖动时无响应。
       .scrollDismissesKeyboard(.immediately)
@@ -3128,8 +3139,11 @@ private struct SessionListScrollModifier: ViewModifier {
         {
           // A tap on the status bar, or VoiceOver, takes the thread up without a drag.
           scrollState.follow(false)
-        } else if scrollState.following && !scrollState.dragging && scrollState.phase == .idle && new > oldToEnd + 2 {
-          // A row that grew once drawn, as a card that reads its state, keeps the end in view.
+        } else if scrollState.following && !scrollState.dragging && scrollState.phase == .idle
+          && (new > oldToEnd + 2 || new > max(oldToEnd, 2) && !scroll.movedUp(since: old))
+        {
+          // A row that grew once drawn, as a card that reads its state, keeps the end in view. So does
+          // one that grows little by little, as while the thread's rows rise when it opens.
           scrollToEnd(false, true)
         }
         if new < 40, !listScroller.isOpening { scrollState.follow(true) }
