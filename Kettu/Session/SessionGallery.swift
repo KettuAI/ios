@@ -165,8 +165,11 @@
       let plan: JSONValue = [
         "kind": "plan", "id": "p-s",
         "items": .array(
-          [("Read the report", "completed"), ("Fill in the form", "completed"), ("Submit the form", "in_progress")]
-            .map { ["content": .string($0.0), "priority": "medium", "status": .string($0.1)] }),
+          [
+            ("Read the report", "completed"), ("Fill in the form", "completed"),
+            ("Submit the form and wait for its answer by mail", "in_progress"),
+          ]
+          .map { ["content": .string($0.0), "priority": "medium", "status": .string($0.1)] }),
       ]
       return Array(turns.dropLast()) + [plan] + turns.suffix(1)
     }

@@ -109,12 +109,12 @@ extension View {
     }
   }
 
-  /// Hides the top scroll-edge blur effect on iOS 26+ when no top navigation bar is displayed
-  /// (such as vertical-bar mode), leaving older iOS releases unchanged.
+  /// Lets the page run up to the screen's top on iOS 26+, fading and blurring there with no line
+  /// across it. `hidden` where no top bar is shown, such as in vertical-bar mode.
   @ViewBuilder
-  func kettuScrollEdgeTopHidden(_ hidden: Bool) -> some View {
+  func kettuScrollEdgeSoftTop(hidden: Bool = false) -> some View {
     if #available(iOS 26.0, *) {
-      scrollEdgeEffectHidden(hidden, for: .top)
+      scrollEdgeEffectStyle(.soft, for: .top).scrollEdgeEffectHidden(hidden, for: .top)
     } else {
       self
     }

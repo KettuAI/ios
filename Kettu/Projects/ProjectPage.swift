@@ -115,6 +115,7 @@ struct ProjectPage: View {
     }
     .environment(\.defaultMinListRowHeight, 0)
     .plainList()
+    .kettuScrollEdgeSoftTop()
     .scrollDismissesKeyboard(.immediately)
     .kettuAnchoredBottomBar(extraBottomMargin: 24, ignoresKeyboardOnContent: false) { newSessionBar }
     .navigationTitle(name)
@@ -410,6 +411,7 @@ struct ProjectPage: View {
       .truncationMode(.middle)
     }
     .lineLimit(1)
+    .modifier(TitleGround())
     .frame(maxWidth: 238)
     .contentShape(Rectangle())
     .accessibilityElement(children: .combine)
