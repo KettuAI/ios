@@ -10382,6 +10382,16 @@
         }
       }
     },
+    "Couldn't read the ports: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取端口列表：%@"
+          }
+        }
+      }
+    },
     "Always show": {
       "localizations": {
         "zh-Hans": {
