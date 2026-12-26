@@ -286,7 +286,7 @@ struct ProjectDrawer: View {
   private func recent(_ host: HostModel) -> [Project] {
     guard host.state.isConnected else { return [] }
     return host.projects
-      .filter { $0.archivedAt == nil || (host.id == selectedHost && $0.path == selectedPath) }
+      .filter { $0.isListed || (host.id == selectedHost && $0.path == selectedPath) }
       .sorted { $0.lastOpenedAt > $1.lastOpenedAt }
   }
 
