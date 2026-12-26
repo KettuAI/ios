@@ -120,6 +120,8 @@ struct FileEditorView: View {
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Palette.app)
+        // The text runs up under the title, unless the find card stands between them.
+        .ignoresSafeArea(.container, edges: showingFind ? [] : .top)
       }
       .background(Palette.app)
       .safeAreaInset(edge: .bottom, spacing: 0) {
