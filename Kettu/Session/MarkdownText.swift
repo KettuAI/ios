@@ -1519,7 +1519,9 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
     func flushTable() {
       guard let found = table else { return }
       table = nil
-      let row = { (index: Int) in (0..<found.columns).map { found.cells[index]?[$0] ?? AttributedString() } }
+      let row = { (index: Int) in
+        (0..<found.columns).map { TableCells.breakingLines(found.cells[index]?[$0] ?? AttributedString()) }
+      }
       let rows = found.cells.keys.filter { $0 > 0 }.sorted().map(row)
       let alignments = MarkdownTableColumnAlignment.normalized(found.alignments, columnCount: found.columns)
       let kind = Kind.table(DocumentTable(header: row(0), rows: rows, alignments: alignments))
