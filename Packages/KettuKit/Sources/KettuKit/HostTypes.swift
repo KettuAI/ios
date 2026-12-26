@@ -1104,7 +1104,9 @@ public enum HostEvent: Sendable {
       let item = json["item"].flatMap { $0 == .null ? nil : try? $0.decode(as: AgentInboxItem.self) }
       let removedId = json["removedId"]?.stringValue
       let allRead = json["allRead"]?.boolValue
-      self = .agentInboxChanged(AgentInboxChangedEvent(item: item, removedId: removedId, allRead: allRead))
+      let muted = json["muted"].flatMap { $0 == .null ? nil : try? $0.decode(as: [AgentInboxSender].self) }
+      self = .agentInboxChanged(
+        AgentInboxChangedEvent(item: item, removedId: removedId, allRead: allRead, muted: muted))
     case "providers.changed":
       self = .providersChanged
     case "agentProviders.changed":

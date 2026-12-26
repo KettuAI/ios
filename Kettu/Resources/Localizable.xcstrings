@@ -317,6 +317,16 @@
         }
       }
     },
+    "%@ failures in a row": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连续失败 %@ 次"
+          }
+        }
+      }
+    },
     "%@ has not answered yet.": {
       "localizations": {
         "zh-Hans": {
@@ -5111,6 +5121,26 @@
         }
       }
     },
+    "%@, failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，失败"
+          }
+        }
+      }
+    },
+    "%@, stopped after %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@，运行 %@ 后停止"
+          }
+        }
+      }
+    },
     "%@, waiting for connection": {
       "localizations": {
         "zh-Hans": {
@@ -5582,6 +5612,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld B"
+          }
+        }
+      }
+    },
+    "%lld failures in a row": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连续失败 %lld 次"
           }
         }
       }
@@ -10042,6 +10082,16 @@
         }
       }
     },
+    "1 step": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 步"
+          }
+        }
+      }
+    },
     "1 to 32 lowercase letters, digits and hyphens, starting and ending with a letter or digit.": {
       "localizations": {
         "zh-Hans": {
@@ -10490,6 +10540,16 @@
         }
       }
     },
+    "Full session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "完整会话"
+          }
+        }
+      }
+    },
     "Its rights and memory": {
       "localizations": {
         "zh-Hans": {
@@ -10840,6 +10900,46 @@
         }
       }
     },
+    "Last run": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次运行"
+          }
+        }
+      }
+    },
+    "Last run failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次运行失败"
+          }
+        }
+      }
+    },
+    "Mute this sender": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "静音此发信人"
+          }
+        }
+      }
+    },
+    "Prompts sent to an agent on a schedule.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按计划定时发给智能体的提示词。"
+          }
+        }
+      }
+    },
     "Put back in the message box": {
       "localizations": {
         "zh-Hans": {
@@ -11180,6 +11280,26 @@
         }
       }
     },
+    "Remove from Inbox": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从收件箱移除"
+          }
+        }
+      }
+    },
+    "Removed from Inbox": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已从收件箱移除"
+          }
+        }
+      }
+    },
     "Reply here and the step goes on.": {
       "localizations": {
         "zh-Hans": {
@@ -11246,6 +11366,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次运行结束后补跑一次。"
+          }
+        }
+      }
+    },
+    "Something waits for you": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有待办事项"
           }
         }
       }
@@ -11596,6 +11726,16 @@
         }
       }
     },
+    "Tomorrow": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "明天"
+          }
+        }
+      }
+    },
     "Try now": {
       "localizations": {
         "zh-Hans": {
@@ -11606,12 +11746,32 @@
         }
       }
     },
+    "Unmute this sender": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "取消静音此发信人"
+          }
+        }
+      }
+    },
     "Unofficial": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "非官方"
+          }
+        }
+      }
+    },
+    "Unread messages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有未读消息"
           }
         }
       }
@@ -79940,6 +80100,16 @@
         }
       }
     },
+    "When a session finishes while you are away, or an agent has something to tell you, it lands here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你不在时会话跑完，或者智能体有话要告诉你，都会出现在这里。"
+          }
+        }
+      }
+    },
     "When a session waits for your answer": {
       "localizations": {
         "zh-Hans": {
@@ -79976,6 +80146,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "需要你决定、批准，或交回给你处理的事，都会出现在这里。"
+          }
+        }
+      }
+    },
+    "When an agent needs a decision, approval, or permission, it lands here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需要你做决定、批准或授权时，会出现在这里。"
           }
         }
       }

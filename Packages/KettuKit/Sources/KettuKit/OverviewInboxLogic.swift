@@ -304,41 +304,142 @@ public struct ScopedAgentInboxItem: Equatable, Hashable, Sendable, Identifiable 
   }
 }
 
-/// Pure multi-host state reducer for non-blocking `agentInbox` items, mirroring `src/shared/home-inbox.ts`.
+/// Identifies one Inbox sender scoped to the computer it lives on.
+public struct ScopedInboxSender: Hashable, Sendable, Identifiable {
+  public var hostId: String
+  public var sender: AgentInboxSender
+
+  public var id: String { "\(hostId)/\(sender.kind.rawValue):\(sender.id)" }
+
+  public init(hostId: String, sender: AgentInboxSender) {
+    self.hostId = hostId
+    self.sender = sender
+  }
+}
+
+/// Indicator dot shown on the Inbox tab icon: orange when an unmuted hand-off waits,
+/// else blue when an unmuted message is unread, else none. Never displays a count.
+public enum InboxTabDot: Equatable, Hashable, Sendable {
+  case none
+  case unread
+  case waiting
+}
+
+/// One row in the Inbox list: all messages from a single sender on one computer, newest first.
+public struct InboxSenderThread: Equatable, Identifiable, Sendable {
+  public var hostId: String
+  public var sender: AgentInboxSender
+  public var latest: AgentInboxItem
+  public var earlier: [AgentInboxItem]
+  public var isMuted: Bool
+  /// False when the host did not return `muted` in `agentInbox.list` (older host).
+  public var supportsSenderActions: Bool
+
+  public var id: String { ScopedInboxSender(hostId: hostId, sender: sender).id }
+  public var scopedSender: ScopedInboxSender { ScopedInboxSender(hostId: hostId, sender: sender) }
+  public var allItems: [AgentInboxItem] { [latest] + earlier }
+
+  /// True when an unmuted `hand_off` item is still open and waiting for the user.
+  public var hasWaitingHandOff: Bool {
+    guard !isMuted else { return false }
+    return allItems.contains { $0.kind == .handOff && $0.status == .open }
+  }
+
+  /// True when this sender has any unread message and is neither muted nor waiting on a hand-off.
+  public var hasUnread: Bool {
+    guard !isMuted, !hasWaitingHandOff else { return false }
+    return allItems.contains(where: \.unread)
+  }
+
+  /// True when the newest message is an unread failure from an unmuted sender (styled in red).
+  public var isUnreadFailure: Bool {
+    !isMuted && latest.kind == .failed && latest.unread
+  }
+
+  /// Ordering timestamp across all computers (newest message or reply first; reading does not jump).
+  public var sortTimestamp: Double {
+    max(latest.createdAt, latest.done?.at ?? 0)
+  }
+
+  public init(
+    hostId: String,
+    sender: AgentInboxSender,
+    latest: AgentInboxItem,
+    earlier: [AgentInboxItem],
+    isMuted: Bool,
+    supportsSenderActions: Bool
+  ) {
+    self.hostId = hostId
+    self.sender = sender
+    self.latest = latest
+    self.earlier = earlier
+    self.isMuted = isMuted
+    self.supportsSenderActions = supportsSenderActions
+  }
+}
+
+/// Pure multi-host state reducer for non-blocking `agentInbox` items, sender grouping, and muted senders.
 public struct AgentInboxReducerState: Equatable, Sendable {
   /// Items keyed by `"\(hostId)/\(item.id)"`.
   public var items: [String: ScopedAgentInboxItem]
   /// Host ids that have completed at least one `agentInbox.list` sync.
   public var loadedHosts: Set<String>
+  /// Muted senders per host, populated from `agentInbox.list` / `agentInbox.changed` / `agentInbox.mute`.
+  public var mutedByHost: [String: Set<AgentInboxSender>]
+  /// Hosts whose `agentInbox.list` or `agentInbox.changed` included `muted`, indicating sender-action support.
+  public var supportsSenderActionsHosts: Set<String>
 
-  public init(items: [String: ScopedAgentInboxItem] = [:], loadedHosts: Set<String> = []) {
+  public init(
+    items: [String: ScopedAgentInboxItem] = [:],
+    loadedHosts: Set<String> = [],
+    mutedByHost: [String: Set<AgentInboxSender>] = [:],
+    supportsSenderActionsHosts: Set<String> = []
+  ) {
     self.items = items
     self.loadedHosts = loadedHosts
+    self.mutedByHost = mutedByHost
+    self.supportsSenderActionsHosts = supportsSenderActionsHosts
   }
 
   /// Replaces every item belonging to `hostId` with the fresh list from `agentInbox.list`.
-  public mutating func applyList(hostId: String, items newItems: [AgentInboxItem]) {
+  /// When `muted` is non-nil, records the host's muted senders and marks sender actions supported;
+  /// when `muted` is nil, treats the host as an older version without mute/remove support.
+  public mutating func applyList(hostId: String, items newItems: [AgentInboxItem], muted: [AgentInboxSender]?) {
     items = items.filter { $0.value.hostId != hostId }
     for item in newItems {
       let scoped = ScopedAgentInboxItem(hostId: hostId, item: item)
       items[scoped.id] = scoped
     }
     loadedHosts.insert(hostId)
+    if let muted {
+      mutedByHost[hostId] = Set(muted)
+      supportsSenderActionsHosts.insert(hostId)
+    } else {
+      mutedByHost.removeValue(forKey: hostId)
+      supportsSenderActionsHosts.remove(hostId)
+    }
+  }
+
+  /// Legacy overload for callers without muted sender info (older host behavior).
+  public mutating func applyList(hostId: String, items newItems: [AgentInboxItem]) {
+    applyList(hostId: hostId, items: newItems, muted: nil)
   }
 
   /// Applies one live `agentInbox.changed` event from `hostId`.
   public mutating func applyEvent(hostId: String, event: AgentInboxChangedEvent) {
+    if let muted = event.muted {
+      mutedByHost[hostId] = Set(muted)
+      supportsSenderActionsHosts.insert(hostId)
+    }
     if event.allRead == true {
       for (key, scoped) in items where scoped.hostId == hostId && scoped.item.unread {
         var copy = scoped
         copy.item.unread = false
         items[key] = copy
       }
-      return
     }
     if let removedId = event.removedId, !removedId.isEmpty {
       items.removeValue(forKey: "\(hostId)/\(removedId)")
-      return
     }
     if let item = event.item {
       let scoped = ScopedAgentInboxItem(hostId: hostId, item: item)
@@ -346,20 +447,133 @@ public struct AgentInboxReducerState: Equatable, Sendable {
     }
   }
 
-  /// Removes every item belonging to a removed/unpaired host.
+  /// Removes every item and muted state belonging to a removed/unpaired host.
   public mutating func removeHost(_ hostId: String) {
     items = items.filter { $0.value.hostId != hostId }
     loadedHosts.remove(hostId)
+    mutedByHost.removeValue(forKey: hostId)
+    supportsSenderActionsHosts.remove(hostId)
   }
 
-  /// Optimistically marks all unread open items read across all hosts (or a specific host),
+  public func supportsSenderActions(on hostId: String) -> Bool {
+    supportsSenderActionsHosts.contains(hostId)
+  }
+
+  public func isMuted(hostId: String, sender: AgentInboxSender) -> Bool {
+    mutedByHost[hostId]?.contains(sender) == true
+  }
+
+  /// Updates the local muted set for a host (used by optimistic mute/unmute).
+  public mutating func setMuted(hostId: String, sender: AgentInboxSender, muted: Bool) {
+    var set = mutedByHost[hostId] ?? []
+    if muted {
+      set.insert(sender)
+    } else {
+      set.remove(sender)
+    }
+    mutedByHost[hostId] = set
+  }
+
+  /// Removes all local items of a sender and returns the removed snapshot for rollback or undo.
+  @discardableResult
+  public mutating func removeSender(hostId: String, sender: AgentInboxSender) -> [AgentInboxItem] {
+    var removed: [AgentInboxItem] = []
+    for (key, scoped) in items where scoped.hostId == hostId && scoped.item.resolvedSender == sender {
+      removed.append(scoped.item)
+      items.removeValue(forKey: key)
+    }
+    return removed
+  }
+
+  /// Restores previously removed items into local state.
+  public mutating func restoreItems(hostId: String, items restored: [AgentInboxItem]) {
+    for item in restored {
+      let scoped = ScopedAgentInboxItem(hostId: hostId, item: item)
+      items[scoped.id] = scoped
+    }
+  }
+
+  /// Returns all currently unread items across all hosts (or a single host) for rollback snapshots.
+  public func unreadItems(hostId: String? = nil) -> [ScopedAgentInboxItem] {
+    items.values.filter { scoped in
+      if let hostId, scoped.hostId != hostId { return false }
+      return scoped.item.unread
+    }
+  }
+
+  /// Groups all messages across all computers into one row per sender, newest first.
+  /// Both open and answered/read messages stay; older hosts group by `botId`/`routineId`/`taskId`/`sessionId`.
+  public func senderThreads() -> [InboxSenderThread] {
+    let grouped = Dictionary(grouping: items.values) { scoped in
+      ScopedInboxSender(hostId: scoped.hostId, sender: scoped.item.resolvedSender)
+    }
+    return grouped.compactMap { scopedSender, entries -> InboxSenderThread? in
+      let sorted = entries.map(\.item).sorted { a, b in
+        if a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
+        if a.updatedAt != b.updatedAt { return a.updatedAt > b.updatedAt }
+        return a.id > b.id
+      }
+      guard let latest = sorted.first else { return nil }
+      return InboxSenderThread(
+        hostId: scopedSender.hostId,
+        sender: scopedSender.sender,
+        latest: latest,
+        earlier: Array(sorted.dropFirst()),
+        isMuted: isMuted(hostId: scopedSender.hostId, sender: scopedSender.sender),
+        supportsSenderActions: supportsSenderActions(on: scopedSender.hostId)
+      )
+    }
+    .sorted { a, b in
+      if a.sortTimestamp != b.sortTimestamp { return a.sortTimestamp > b.sortTimestamp }
+      return a.id < b.id
+    }
+  }
+
+  /// Looks up one sender thread by host and sender.
+  public func senderThread(hostId: String, sender: AgentInboxSender) -> InboxSenderThread? {
+    let matching = items.values
+      .filter { $0.hostId == hostId && $0.item.resolvedSender == sender }
+      .map(\.item)
+      .sorted { a, b in
+        if a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
+        if a.updatedAt != b.updatedAt { return a.updatedAt > b.updatedAt }
+        return a.id > b.id
+      }
+    guard let latest = matching.first else { return nil }
+    return InboxSenderThread(
+      hostId: hostId,
+      sender: sender,
+      latest: latest,
+      earlier: Array(matching.dropFirst()),
+      isMuted: isMuted(hostId: hostId, sender: sender),
+      supportsSenderActions: supportsSenderActions(on: hostId)
+    )
+  }
+
+  /// Inbox tab dot state: orange when an unmuted hand-off waits, else blue when something is unread.
+  public var tabDot: InboxTabDot {
+    var anyUnread = false
+    for scoped in items.values {
+      let sender = scoped.item.resolvedSender
+      guard !isMuted(hostId: scoped.hostId, sender: sender) else { continue }
+      if scoped.item.kind == .handOff && scoped.item.status == .open {
+        return .waiting
+      }
+      if scoped.item.unread {
+        anyUnread = true
+      }
+    }
+    return anyUnread ? .unread : .none
+  }
+
+  /// Optimistically marks all unread items read across all hosts (or a specific host),
   /// returning the set of host ids that had unread items modified.
   @discardableResult
   public mutating func markAllRead(hostId: String? = nil) -> Set<String> {
     var affected: Set<String> = []
     for (key, scoped) in items {
       if let hostId, scoped.hostId != hostId { continue }
-      guard scoped.item.status == .open, scoped.item.unread else { continue }
+      guard scoped.item.unread else { continue }
       var copy = scoped
       copy.item.unread = false
       items[key] = copy

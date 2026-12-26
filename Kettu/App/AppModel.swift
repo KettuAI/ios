@@ -501,7 +501,10 @@ final class AppModel {
         if ArtifactsGallery.isOn { section = .library }
         allHosts.forEach { $0.app = self }
         phase = .main
-        if RoutinesGallery.isOn { section = .routines }
+        if RoutinesGallery.isOn {
+          section = .library
+          paths[.home] = [.routines(hostId: nil)]
+        }
         if HomeGallery.isOn { HomeGallery.stage(self) }
         if YouGallery.isOn { YouGallery.stage(self) }
         if SessionBench.isOn { SessionBench.shared.start(in: self) }
@@ -1184,9 +1187,9 @@ final class AppModel {
     case "home":
       section = .home
       popToRoot()
-    case "overview":
-      section = .home
-      open(.overview)
+    case "inbox", "overview":
+      section = .inbox
+      popToRoot()
     case "pairing":
       openedPairing = PairingStart()
     case "usage":
@@ -1311,17 +1314,18 @@ final class AppModel {
     paths[.home] = [.usage(hostId: scoped ? hostId : nil)]
   }
 
-  /// 外部入口打开例行任务页：优先切到 Routines Tab 根页，仅在当前筛选为其他电脑时压入单主机页。
+  /// Opens the pushed Routines page under Library, scoped to one computer only when the current
+  /// filter is set to a different computer.
   func openExternalRoutines(hostId: String?) {
     pendingExternalBackfill = nil
     let needsScopedPush = ExternalNavigationPlanner.needsHostScopedPush(
       targetHostId: hostId, currentHostFilter: hostFilter)
-    section = .routines
+    section = .library
     if selection != nil { selection = nil }
-    paths[.home] = needsScopedPush ? [.routines(hostId: hostId)] : []
+    paths[.home] = [.routines(hostId: needsScopedPush ? hostId : nil)]
   }
 
-  /// 冷启动时因缺少本地缓存而先以单层打开的外部会话，在拉取到摘要或详情后静默补齐所属父级页。
+  /// Cold-launch backfill: once a session's summary arrives, inserts its parent container pages.
   func backfillExternalSessionIfNeeded(hostId: String, sessionId: String, sessionView: SessionView? = nil) {
     guard !usesSplitSelection,
       let pending = pendingExternalBackfill,
@@ -1333,7 +1337,8 @@ final class AppModel {
       return
     }
     let currentStack = paths[.home] ?? []
-    guard currentStack.count == 1 else {
+    let canBackfillRoutinePlaceholder = section == .library && currentStack.count == 2
+    guard currentStack.count == 1 || canBackfillRoutinePlaceholder else {
       pendingExternalBackfill = nil
       return
     }
@@ -1362,14 +1367,14 @@ final class AppModel {
     }
 
     let parentRoutes = planned.dropLast().compactMap(appRoute(for:))
-    guard !parentRoutes.isEmpty else {
+    guard !parentRoutes.isEmpty, let leaf = currentStack.last else {
       pendingExternalBackfill = nil
       return
     }
     var transaction = Transaction()
     transaction.disablesAnimations = true
     withTransaction(transaction) {
-      paths[.home] = parentRoutes + currentStack
+      paths[.home] = parentRoutes + [leaf]
     }
     pendingExternalBackfill = nil
   }
@@ -1433,6 +1438,8 @@ final class AppModel {
       .bot(BotRef(hostId: hostId, botId: botId))
     case .botChat(let hostId, let botId, let chatId):
       .botChat(BotChatRoute(hostId: hostId, botId: botId, chatId: chatId))
+    case .routines(let hostId):
+      .routines(hostId: hostId)
     case .routine(let hostId, let routineId):
       .routine(hostId: hostId, routineId: routineId)
     case .routineRun(let hostId, let sessionId):

@@ -550,3 +550,267 @@ private func sampleInboxItemJSON(
     #expect(sections[2].items.map(\.id) == ["older"])
   }
 }
+
+@Suite struct InboxSenderGroupingTabDotAndFallbackTests {
+  private func makeItem(
+    id: String,
+    sessionId: String = "s-1",
+    taskId: String? = nil,
+    routineId: String? = nil,
+    botId: String? = nil,
+    sender: AgentInboxSender? = nil,
+    kind: AgentInboxKind = .report,
+    status: AgentInboxStatus = .open,
+    unread: Bool = true,
+    createdAt: Double = 1_000,
+    updatedAt: Double? = nil,
+    done: AgentInboxDone? = nil,
+    finished: AgentInboxFinished? = nil
+  ) -> AgentInboxItem {
+    AgentInboxItem(
+      id: id,
+      sessionId: sessionId,
+      taskId: taskId,
+      routineId: routineId,
+      botId: botId,
+      sender: sender,
+      kind: kind,
+      renderKind: .question,
+      title: "Title \(id)",
+      taskTitle: "Sender \(id)",
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? createdAt,
+      unread: unread,
+      status: status,
+      done: done,
+      finished: finished
+    )
+  }
+
+  @Test func passesFinishedTrueAndCallsSenderMuteRemoveRestoreRPCs() async throws {
+    let sender = AgentInboxSender(kind: .routine, id: "r-nightly")
+    let itemJSON: JSONValue = [
+      "id": "m-fin",
+      "sessionId": "s-run-1",
+      "routineId": "r-nightly",
+      "sender": ["kind": "routine", "id": "r-nightly"],
+      "kind": "report",
+      "renderKind": "question",
+      "title": "All checks passed",
+      "taskTitle": "Nightly sweep",
+      "createdAt": 100_000,
+      "updatedAt": 100_000,
+      "unread": true,
+      "status": "open",
+      "finished": [
+        "steps": 41,
+        "durationMs": 2_280_000,
+        "pullRequests": [
+          ["url": "https://github.com/example/repo/pull/208", "repo": "example/repo", "number": 208]
+        ],
+      ],
+    ]
+
+    let recorder = CallRecorder([
+      "agentInbox.list": ["items": [itemJSON], "muted": [["kind": "routine", "id": "r-muted"]]],
+      "agentInbox.mute": ["muted": [["kind": "routine", "id": "r-muted"], ["kind": "routine", "id": "r-nightly"]]],
+      "agentInbox.removeSender": ["removedIds": ["m-fin"], "undoUntil": 200_000],
+      "agentInbox.restoreSender": ["items": [itemJSON]],
+    ])
+    let client = HostClient(channel: recorder)
+
+    let response = try await client.agentInboxListResponse(status: .all, finished: true)
+    #expect(recorder.requests[0].method == "agentInbox.list")
+    #expect(recorder.requests[0].params["finished"]?.boolValue == true)
+    #expect(response.items.count == 1)
+    #expect(response.items[0].sender == sender)
+    #expect(response.items[0].finished?.steps == 41)
+    #expect(response.items[0].finished?.durationMs == 2_280_000)
+    #expect(response.items[0].finished?.pullRequests?.first?.number == 208)
+    #expect(response.muted == [AgentInboxSender(kind: .routine, id: "r-muted")])
+
+    let muted = try await client.agentInboxMute(sender: sender, muted: true)
+    #expect(recorder.requests[1].method == "agentInbox.mute")
+    #expect(recorder.requests[1].params["sender"]?["kind"]?.stringValue == "routine")
+    #expect(recorder.requests[1].params["sender"]?["id"]?.stringValue == "r-nightly")
+    #expect(recorder.requests[1].params["muted"]?.boolValue == true)
+    #expect(muted.count == 2)
+
+    let removed = try await client.agentInboxRemoveSender(sender)
+    #expect(recorder.requests[2].method == "agentInbox.removeSender")
+    #expect(removed.removedIds == ["m-fin"])
+    #expect(removed.undoUntil == 200_000)
+
+    let restored = try await client.agentInboxRestoreSender(sender)
+    #expect(recorder.requests[3].method == "agentInbox.restoreSender")
+    #expect(restored.map(\.id) == ["m-fin"])
+  }
+
+  @Test func decodesMutedInAgentInboxChangedEvent() throws {
+    let event = try HostEvent(json: [
+      "type": "agentInbox.changed",
+      "muted": [["kind": "session", "id": "s-quiet"]],
+    ])
+    guard case .agentInboxChanged(let payload) = event else {
+      Issue.record("Expected .agentInboxChanged")
+      return
+    }
+    #expect(payload.muted == [AgentInboxSender(kind: .session, id: "s-quiet")])
+  }
+
+  @Test func groupsBySenderAcrossComputersNewestFirstWithEarlierHistory() {
+    var state = AgentInboxReducerState()
+    let routineSender = AgentInboxSender(kind: .routine, id: "r-1")
+    let sessionSender = AgentInboxSender(kind: .session, id: "s-2")
+    let botSender = AgentInboxSender(kind: .bot, id: "b-1")
+    let taskSender = AgentInboxSender(kind: .task, id: "t-1")
+
+    state.applyList(
+      hostId: "h1",
+      items: [
+        makeItem(id: "r-old", sessionId: "run-1", sender: routineSender, status: .done, unread: false, createdAt: 100),
+        makeItem(id: "r-new", sessionId: "run-2", sender: routineSender, kind: .failed, unread: true, createdAt: 500),
+        makeItem(id: "s-msg", sessionId: "s-2", sender: sessionSender, unread: false, createdAt: 300),
+        makeItem(id: "b-msg", sessionId: "b-chat", sender: botSender, unread: true, createdAt: 600),
+      ],
+      muted: []
+    )
+    state.applyList(
+      hostId: "h2",
+      items: [
+        makeItem(id: "t-msg", sessionId: "t-s1", sender: taskSender, kind: .handOff, unread: true, createdAt: 400)
+      ],
+      muted: []
+    )
+
+    let threads = state.senderThreads()
+    #expect(threads.count == 4)
+    #expect(threads.map(\.latest.id) == ["b-msg", "r-new", "t-msg", "s-msg"])
+    #expect(threads[1].earlier.map(\.id) == ["r-old"])
+    #expect(threads[1].isUnreadFailure == true)
+    #expect(threads[2].hasWaitingHandOff == true)
+    #expect(threads[2].hasUnread == false)
+    #expect(threads.allSatisfy { $0.supportsSenderActions })
+  }
+
+  @Test func tabDotPrioritizesWaitingHandOffOverUnreadAndIgnoresMutedSenders() {
+    var state = AgentInboxReducerState()
+    let handOffSender = AgentInboxSender(kind: .routine, id: "r-todo")
+    let unreadSender = AgentInboxSender(kind: .session, id: "s-new")
+
+    #expect(state.tabDot == .none)
+
+    state.applyList(
+      hostId: "h1",
+      items: [
+        makeItem(id: "m-unread", sessionId: "s-new", sender: unreadSender, kind: .report, unread: true, createdAt: 200)
+      ],
+      muted: []
+    )
+    #expect(state.tabDot == .unread)
+
+    // Adding an open hand-off upgrades the dot from blue (.unread) to orange (.waiting).
+    state.applyEvent(
+      hostId: "h1",
+      event: AgentInboxChangedEvent(
+        item: makeItem(
+          id: "m-todo", sessionId: "s-run", sender: handOffSender, kind: .handOff, status: .open, unread: false,
+          createdAt: 300)
+      )
+    )
+    #expect(state.tabDot == .waiting)
+
+    // Muting the hand-off sender drops back to blue (.unread) from the other sender.
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(muted: [handOffSender]))
+    #expect(state.tabDot == .unread)
+
+    // Muting both senders clears the dot completely.
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(muted: [handOffSender, unreadSender]))
+    #expect(state.tabDot == .none)
+
+    // Unmuting and completing the hand-off + marking unread read leaves .none.
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(muted: []))
+    state.applyEvent(
+      hostId: "h1",
+      event: AgentInboxChangedEvent(
+        item: makeItem(
+          id: "m-todo", sessionId: "s-run", sender: handOffSender, kind: .handOff, status: .done, unread: false,
+          createdAt: 300)
+      )
+    )
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(allRead: true))
+    #expect(state.tabDot == .none)
+  }
+
+  @Test func olderHostFallbackGroupsByBotRoutineTaskSessionAndHidesSenderActions() {
+    var state = AgentInboxReducerState()
+    // Older host returns `muted == nil` and items without `sender`.
+    let botItem = makeItem(
+      id: "i-bot", sessionId: "s-b", taskId: "t-x", routineId: "r-x", botId: "bot-9", createdAt: 400)
+    let routineItem = makeItem(id: "i-r", sessionId: "s-r", taskId: "t-y", routineId: "r-7", createdAt: 300)
+    let taskItem = makeItem(id: "i-t", sessionId: "s-t", taskId: "t-5", createdAt: 200)
+    let sessionItem = makeItem(id: "i-s", sessionId: "s-only", createdAt: 100)
+
+    state.applyList(hostId: "legacy", items: [botItem, routineItem, taskItem, sessionItem], muted: nil)
+
+    #expect(state.supportsSenderActions(on: "legacy") == false)
+    let threads = state.senderThreads()
+    #expect(threads.count == 4)
+    #expect(threads[0].sender == AgentInboxSender(kind: .bot, id: "bot-9"))
+    #expect(threads[1].sender == AgentInboxSender(kind: .routine, id: "r-7"))
+    #expect(threads[2].sender == AgentInboxSender(kind: .task, id: "t-5"))
+    #expect(threads[3].sender == AgentInboxSender(kind: .session, id: "s-only"))
+    #expect(threads.allSatisfy { !$0.supportsSenderActions && !$0.isMuted })
+  }
+
+  @Test func routineExternalNavigationRoutesIntoLibraryTabWithBackfill() {
+    let context = ExternalSessionContext(
+      hostId: "h1",
+      sessionId: "s-run",
+      origin: .routine,
+      routineId: "r-daily")
+    let action = ExternalNavigationPlanner.planSession(
+      currentTab: .inbox,
+      currentStacks: [.inbox: []],
+      hostId: "h1",
+      sessionId: "s-run",
+      context: context,
+      hintRoutine: true)
+    #expect(
+      action
+        == .replace(
+          tab: .library,
+          stack: [
+            .routines(hostId: nil),
+            .routine(hostId: "h1", routineId: "r-daily"),
+            .routineRun(hostId: "h1", sessionId: "s-run"),
+          ],
+          needsBackfill: false))
+
+    // Cold-start without routineId opens Routines + RoutineRun and later backfills Routine in between.
+    let cold = ExternalNavigationPlanner.planSession(
+      currentTab: .home,
+      currentStacks: [.home: []],
+      hostId: "h1",
+      sessionId: "s-run",
+      context: nil,
+      hintRoutine: true)
+    #expect(
+      cold
+        == .replace(
+          tab: .library,
+          stack: [.routines(hostId: nil), .routineRun(hostId: "h1", sessionId: "s-run")],
+          needsBackfill: true))
+
+    let backfilled = ExternalNavigationPlanner.backfillSession(
+      tab: .library,
+      currentStack: [.routines(hostId: nil), .routineRun(hostId: "h1", sessionId: "s-run")],
+      context: context)
+    #expect(
+      backfilled == [
+        .routines(hostId: nil),
+        .routine(hostId: "h1", routineId: "r-daily"),
+        .routineRun(hostId: "h1", sessionId: "s-run"),
+      ])
+  }
+}
