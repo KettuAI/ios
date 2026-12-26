@@ -15,6 +15,8 @@ private final class ScrollTracking {
   /// Content lies under the top bar.
   var underBar = false
   @ObservationIgnored var dragging = false
+  /// How far the end is below, as last read.
+  @ObservationIgnored var toEnd: CGFloat = 0
   @ObservationIgnored var phase: ScrollPhase = .idle
   /// The thread that opened has landed at its end. Its list is laid out from the top first, which
   /// is no one scrolling there: earlier items drawn then held up the push for rows no one sees.
@@ -705,8 +707,8 @@ struct SessionScreen: View {
           StepSentBackNote(step: step).listRowInsets(rowInsets)
         }
         ThreadRows(
-          model: model, track: track, start: start, running: session.isActivelyRunning, waiting: waiting,
-          shown: shown, marks: marks, insets: insets)
+          model: model, track: track, scroller: listScroller, start: start, running: session.isActivelyRunning,
+          waiting: waiting, shown: shown, marks: marks, insets: insets)
         Group {
           if waiting, model.items.last?.isUser == true { WorktreeWaitNote() }
           if let worktree = summary?.worktree {
@@ -1402,7 +1404,7 @@ struct SessionScreen: View {
         let start = drawnStart(model.rowCount)
         if start > 0 {
           await restOrNearTop()
-          guard scrollState.visit == visit else { return }
+          guard scrollState.visit == visit, !listScroller.isOpening else { return }
           draw(from: min(start, drawnStart(model.rowCount)) - Self.moreDrawn)
         } else if !(await model.loadOlder(entries: Self.entriesAhead, ready: restOrNearTop)) {
           if scrollState.visit == visit { scrollState.failedAt = .now }
@@ -1416,9 +1418,10 @@ struct SessionScreen: View {
     }
   }
 
-  /// The user reads upwards, or sees the top, and few screens are left above.
+  /// The user reads upwards, or sees the top, and few screens are left above. A row that opens has the
+  /// list to itself meanwhile: rows put above it would take it along.
   private var wantsMoreAbove: Bool {
-    guard model.session != nil, !scrollState.following || !scrollState.underBar,
+    guard model.session != nil, !listScroller.isOpening, !scrollState.following || !scrollState.underBar,
       listScroller.isNearTop(Self.screensAhead)
     else { return false }
     return drawnStart(model.rowCount) > 0
@@ -2987,6 +2990,7 @@ private struct EarlierPageSpinner: View {
 private struct ThreadRows: View {
   let model: SessionModel
   let track: OutlineTrack
+  let scroller: ThreadListScroller
   /// The first item in the list.
   let start: Int
   let running: Bool
@@ -3018,6 +3022,7 @@ private struct ThreadRows: View {
           .modifier(ReadingMark(item: item, track: track))
           .padding(insets(item))
       }
+      .opensInPlace(in: scroller)
       .listRowInsets(EdgeInsets())
     }
   }
@@ -3092,6 +3097,14 @@ private struct SessionListScrollModifier: ViewModifier {
       .onChange(of: botHeader.map(ObjectIdentifier.init), initial: true) {
         listScroller.drag.moved = botHeader.map { header in { header.dragged($0, began: $1) } }
       }
+      .onAppear {
+        listScroller.opening = { [scrollState, followPace, track] now in
+          if now { followPace.cancel() }
+          scrollState.follow(!now && scrollState.toEnd < 40)
+          track.setFollowing(scrollState.following)
+          if !now { reachUp() }
+        }
+      }
       // One rounded reading for both the distance to the end and the outline: to 2 pt within 160 pt of
       // the end, to 12 pt further up, so most scrolling changes nothing.
       .onScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
@@ -3105,6 +3118,7 @@ private struct SessionListScrollModifier: ViewModifier {
       } action: { old, scroll in
         let new = CGFloat(scroll.toEnd)
         let oldToEnd = CGFloat(old.toEnd)
+        scrollState.toEnd = new
         if (new > 120) != scrollState.farFromEnd { scrollState.farFromEnd = new > 120 }
         // Following stops on the user's own drag up, never on new output.
         if scrollState.dragging && new > oldToEnd + 2 && scrollState.following {
@@ -3118,7 +3132,7 @@ private struct SessionListScrollModifier: ViewModifier {
           // A row that grew once drawn, as a card that reads its state, keeps the end in view.
           scrollToEnd(false, true)
         }
-        if new < 40 { scrollState.follow(true) }
+        if new < 40, !listScroller.isOpening { scrollState.follow(true) }
         track.setFollowing(scrollState.following)
         track.apply(scroll)
         reachUp()

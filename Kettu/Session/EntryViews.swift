@@ -248,6 +248,7 @@ extension EnvironmentValues {
 struct UserMessage: View {
   let entry: UserEntry
   let model: SessionModel
+  @Environment(\.openInPlace) private var openInPlace
   @Environment(AppModel.self) private var app
   @Environment(\.sessionUserBubbleLeadingInset) private var bubbleLeadingInset
   @State private var expanded = false
@@ -517,7 +518,7 @@ struct UserMessage: View {
           }
           if folded {
             Button {
-              withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { expanded = true }
+              openInPlace { expanded = true }
             } label: {
               Text("Show more").threadFont(13.5, .semibold, relativeTo: .footnote).foregroundStyle(Palette.control)
             }
@@ -844,6 +845,7 @@ struct SubagentCard: View {
 struct NoticeCard: View {
   let entry: NoticeEntry
   let model: SessionModel
+  @Environment(\.openInPlace) private var openInPlace
   @Environment(AppModel.self) private var app
   @State private var opened = false
   @State private var resumed = false
@@ -931,7 +933,7 @@ struct NoticeCard: View {
             .padding(.leading, 26)
             .padding(.top, 3)
             .contentShape(Rectangle())
-            .onTapGesture { withAnimation(.easeOut(duration: 0.18)) { opened.toggle() } }
+            .onTapGesture { openInPlace { opened.toggle() } }
             .environment(\.openURL, OpenURLAction { LinkConfirmation.shared.ask($0) ? .handled : .discarded })
         }
       }
@@ -1274,6 +1276,7 @@ struct QuietLine: View {
 struct TakeoverLine: View {
   let entry: TakeoverEntry
   let host: HostModel
+  @Environment(\.openInPlace) private var openInPlace
   /// 默认折叠交接上下文，点击分隔条后再展开（与桌面端保持一致）
   @State private var open = false
   @State private var whole = false
@@ -1283,7 +1286,7 @@ struct TakeoverLine: View {
     let carried = entry.carried.flatMap { $0.isEmpty ? nil : $0 }
     VStack(spacing: 0) {
       Button {
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { open.toggle() }
+        openInPlace { open.toggle() }
       } label: {
         ThreadDivider {
           AgentMark(entry.agentId, size: 14)
@@ -1346,7 +1349,7 @@ struct TakeoverLine: View {
         }
       }
       Button {
-        withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) { whole.toggle() }
+        openInPlace { whole.toggle() }
       } label: {
         HStack(spacing: 4) {
           Image(icon: whole ? .chevronUp : .chevronDown).font(Typography.icon(13))
@@ -2009,6 +2012,7 @@ struct AnsweredStep: View {
   let tool: ToolEntry
   let model: SessionModel
 
+  @Environment(\.openInPlace) private var openInPlace
   /// 仅失败且非用户拒绝的工具默认展开；运行中默认折叠为精炼摘要。
   private var defaultOpen: Bool {
     tool.status == .failed && !Self.denied(tool) && ToolCallCard.hasDetails(tool)
@@ -2068,6 +2072,6 @@ struct AnsweredStep: View {
   }
 
   private func toggle() {
-    model.toggleToolExpanded(tool.id, defaultOpen: defaultOpen)
+    openInPlace { model.toggleToolExpanded(tool.id, defaultOpen: defaultOpen) }
   }
 }
