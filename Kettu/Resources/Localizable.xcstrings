@@ -64726,6 +64726,38 @@
         }
       }
     },
+    "Showing the first %lld of %lld columns.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing the first %1$lld of %2$lld columns."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅显示前 %1$lld 列，共 %2$lld 列。"
+          }
+        }
+      }
+    },
+    "Showing the first %lld of %lld rows.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing the first %1$lld of %2$lld rows."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "仅显示前 %1$lld 行，共 %2$lld 行。"
+          }
+        }
+      }
+    },
     "Showing the first portion of this large file.": {
       "localizations": {
         "zh-Hans": {

@@ -31,6 +31,9 @@ struct SheetArtifactView: View {
         inspectorBar(grid: grid)
         SheetGridView(grid: grid, selectedCell: $selectedCell)
           .frame(maxWidth: .infinity, maxHeight: .infinity)
+        if grid.totalRows > grid.rowCount || grid.totalCols > grid.colCount {
+          cutNotice(grid: grid)
+        }
       } else {
         ContentUnavailableView {
           Label("Empty workbook", image: .table)
@@ -136,6 +139,27 @@ struct SheetArtifactView: View {
     }
   }
 
+  /// Says what the render caps leave out, so a long sheet does not look complete.
+  private func cutNotice(grid: SheetGridData) -> some View {
+    VStack(alignment: .leading, spacing: 2) {
+      if grid.totalRows > grid.rowCount {
+        Text("Showing the first \(grid.rowCount) of \(grid.totalRows) rows.")
+      }
+      if grid.totalCols > grid.colCount {
+        Text("Showing the first \(grid.colCount) of \(grid.totalCols) columns.")
+      }
+    }
+    .font(Typography.facts)
+    .foregroundStyle(Palette.ink3)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .padding(.horizontal, 12)
+    .padding(.vertical, 8)
+    .background(Palette.card)
+    .overlay(alignment: .top) {
+      Rectangle().fill(Palette.line).frame(height: 0.5)
+    }
+  }
+
   private var sheetTabs: some View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 6) {
@@ -181,6 +205,9 @@ struct SheetGridData {
 
   let rowCount: Int
   let colCount: Int
+  /// The sheet's own size, which the render caps may cut.
+  let totalRows: Int
+  let totalCols: Int
   let colWidths: [CGFloat]
   let rowHeights: [CGFloat]
   let cellsByAt: [CellAt: ResolvedCell]
@@ -207,6 +234,8 @@ struct SheetGridData {
     let range = Workbook.usedRange(of: resolved, merges: sheet.merges)
     let rawRows = (range?.r2 ?? 0) + 1
     let rawCols = (range?.c2 ?? 0) + 1
+    totalRows = rawRows
+    totalCols = rawCols
     rowCount = min(maxRows, max(rawRows, range == nil ? 8 : rawRows))
     colCount = min(maxCols, max(rawCols, range == nil ? 4 : rawCols))
 
