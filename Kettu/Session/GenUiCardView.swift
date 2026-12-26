@@ -19,11 +19,15 @@ struct GenUiCardView: View {
   @State private var promotedArtifactId: String?
   @State private var promoting = false
   @State private var saveTask: Task<Void, Never>?
+  @State private var attached = false
 
   init(entry: GenUiEntry, model: SessionModel) {
     self.entry = entry
     self.model = model
-    _draftState = State(initialValue: entry.state)
+    // Pure read-only lookup so SwiftUI re-initializing this view never mutates coordinator state
+    // before `onChange(of: entry.state)` reconciles it.
+    let initial = model.genUiState.currentDraft(key: entry.id) ?? entry.state
+    _draftState = State(initialValue: initial)
   }
 
   private var readOnly: Bool { entry.isSettled }
@@ -54,15 +58,36 @@ struct GenUiCardView: View {
         activeCard
       }
     }
-    .onChange(of: entry.state) { _, nextRemote in
-      // Sync local state when the agent updates the card in place via `render_ui(id, patchState)`.
-      if draftState != nextRemote {
-        draftState = nextRemote
+    .onAppear {
+      model.genUiState.open(key: entry.id, initialState: entry.state, status: entry.status)
+      if !attached {
+        attached = true
+        model.genUiState.attach(key: entry.id)
+      }
+      syncFromRemote()
+      if connected && saveTask == nil && model.genUiState.hasPendingSave(key: entry.id) {
+        armSaveTimer()
+      }
+    }
+    .onChange(of: entry.state) { _, _ in
+      syncFromRemote()
+    }
+    .onChange(of: entry.status) { _, _ in
+      syncFromRemote()
+    }
+    .onChange(of: connected) { wasConnected, nowConnected in
+      if !wasConnected && nowConnected && model.genUiState.hasPendingSave(key: entry.id) {
+        armSaveTimer()
       }
     }
     .onDisappear {
+      guard attached else { return }
+      attached = false
       saveTask?.cancel()
       saveTask = nil
+      if model.genUiState.detach(key: entry.id) {
+        flushPendingSave()
+      }
     }
   }
 
@@ -330,38 +355,74 @@ struct GenUiCardView: View {
 
   // MARK: - Actions & Debounced State Sync
 
-  private func scheduleSave(_ nextState: GenUiState) {
+  private func syncFromRemote() {
+    let result = model.genUiState.syncRemote(key: entry.id, state: entry.state, status: entry.status)
+    // Compare against the coordinator's current draft rather than only `result.draft` so another
+    // view instance that already reconciled this card still updates our visible state.
+    if let coordinated = model.genUiState.currentDraft(key: entry.id), draftState != coordinated {
+      draftState = coordinated
+    }
+    if result.needsResave {
+      armSaveTimer()
+    }
+  }
+
+  private func armSaveTimer() {
     saveTask?.cancel()
     guard connected else { return }
     saveTask = Task {
-      try? await Task.sleep(for: .milliseconds(400))
+      try? await Task.sleep(for: .milliseconds(GenUiStateCoordinator.debounceMilliseconds))
       guard !Task.isCancelled else { return }
-      await model.genUiSaveState(entryId: entry.id, state: nextState)
+      saveTask = nil
+      flushPendingSave()
+    }
+  }
+
+  private func flushPendingSave() {
+    guard connected, let ticket = model.genUiState.takePendingSave(key: entry.id) else { return }
+    let coordinator = model.genUiState
+    let entryId = entry.id
+    let hostModel = model
+    Task { @MainActor in
+      guard coordinator.shouldSend(key: entryId, ticket: ticket) else {
+        coordinator.finishSave(key: entryId, ticket: ticket, succeeded: false)
+        return
+      }
+      do {
+        try await hostModel.genUiSaveState(entryId: entryId, state: ticket.state)
+        coordinator.finishSave(key: entryId, ticket: ticket, succeeded: true)
+      } catch {
+        coordinator.finishSave(key: entryId, ticket: ticket, succeeded: false)
+        if attached {
+          errorMessage = hostModel.host.words(for: error) ?? error.localizedDescription
+        }
+      }
     }
   }
 
   private func handleFieldChange(key: String, value: GenUiValue) {
     guard !readOnly, connected else { return }
+    guard let next = model.genUiState.editField(key: entry.id, field: key, value: value) else { return }
     errorMessage = nil
-    draftState[key] = value
-    scheduleSave(draftState)
+    draftState = next
+    armSaveTimer()
   }
 
   private func handleStatePatch(_ patch: GenUiState) {
     guard !readOnly, connected else { return }
+    guard let next = model.genUiState.patchState(key: entry.id, patch: patch) else { return }
     errorMessage = nil
-    for (key, value) in patch {
-      draftState[key] = value
-    }
-    scheduleSave(draftState)
+    draftState = next
+    armSaveTimer()
   }
 
   private func handleReset() {
     guard !readOnly, connected else { return }
     let base = entry.initialState ?? entry.state
-    draftState = base
+    guard let next = model.genUiState.replaceState(key: entry.id, nextState: base) else { return }
+    draftState = next
     errorMessage = nil
-    scheduleSave(base)
+    armSaveTimer()
   }
 
   private func handleButton(_ button: GenUiButtonNode) {
@@ -388,6 +449,7 @@ struct GenUiCardView: View {
       guard !readOnly, !busy, connected else { return }
       saveTask?.cancel()
       saveTask = nil
+      model.genUiState.beginTerminalAction(key: entry.id)
       busy = true
       errorMessage = nil
       let summarySource = button.summaryTemplate ?? entry.spec?.footer?.summaryTemplate
@@ -406,7 +468,11 @@ struct GenUiCardView: View {
             summary: summary?.isEmpty == true ? nil : summary,
             state: stateSnapshot,
             payload: nil)
+          model.genUiState.endTerminalAction(key: entry.id, succeeded: true)
         } catch {
+          if model.genUiState.endTerminalAction(key: entry.id, succeeded: false) {
+            armSaveTimer()
+          }
           errorMessage = model.host.words(for: error) ?? error.localizedDescription
         }
       }
@@ -419,6 +485,7 @@ struct GenUiCardView: View {
     guard !readOnly, !busy, connected else { return }
     saveTask?.cancel()
     saveTask = nil
+    model.genUiState.beginTerminalAction(key: entry.id)
     busy = true
     errorMessage = nil
     Task {
@@ -431,7 +498,11 @@ struct GenUiCardView: View {
           summary: summary,
           state: state,
           payload: payload)
+        model.genUiState.endTerminalAction(key: entry.id, succeeded: true)
       } catch {
+        if model.genUiState.endTerminalAction(key: entry.id, succeeded: false) {
+          armSaveTimer()
+        }
         errorMessage = model.host.words(for: error) ?? error.localizedDescription
       }
     }
@@ -441,13 +512,18 @@ struct GenUiCardView: View {
     guard !readOnly, !busy, connected else { return }
     saveTask?.cancel()
     saveTask = nil
+    model.genUiState.beginTerminalAction(key: entry.id)
     busy = true
     errorMessage = nil
     Task {
       defer { busy = false }
       do {
         try await model.genUiDismiss(entryId: entry.id)
+        model.genUiState.endTerminalAction(key: entry.id, succeeded: true)
       } catch {
+        if model.genUiState.endTerminalAction(key: entry.id, succeeded: false) {
+          armSaveTimer()
+        }
         errorMessage = model.host.words(for: error) ?? error.localizedDescription
       }
     }
