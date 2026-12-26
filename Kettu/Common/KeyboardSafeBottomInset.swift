@@ -34,6 +34,8 @@ final class KeyboardInsetObserver {
   @ObservationIgnored private var scrollRevealTask: Task<Void, Never>?
   /// 已挂接完成回调的模态转场协调器标识，避免重复注册同一个关闭动画回调。
   @ObservationIgnored private var observedDismissCoordinatorID: ObjectIdentifier?
+  /// A back swipe is dragging the screen: the inset stays as it is until the transition ends.
+  @ObservationIgnored private var heldByTransition = false
 
   init() {
     bridge.owner = self
@@ -162,6 +164,7 @@ final class KeyboardInsetObserver {
 
   /// 立即根据窗口挂载、模态遮挡、当前可编辑第一响应者与实时 `UIKeyboardLayoutGuide` 对账底部垫高。
   func reconcileNow() {
+    guard !holdsForInteractiveTransition() else { return }
     guard let view = anchorView, let window = view.window else {
       let update = state.windowAttachmentChanged(attached: false)
       apply(update)
@@ -210,6 +213,7 @@ final class KeyboardInsetObserver {
 
   fileprivate func handleWindowAttachmentChanged(attached: Bool, from view: KeyboardInsetAnchorView) {
     guard anchorView === view else { return }
+    if !attached { heldByTransition = false }
     if let window = view.window, attached {
       syncSceneFlags(from: window)
       refreshBottomSafeAreaSink(from: view, window: window)
@@ -229,6 +233,7 @@ final class KeyboardInsetObserver {
   /// （此时调用方不应更新去重缓存，以免遮挡/锁期解除后漏掉恢复事件）。
   fileprivate func handleGuideFrameChanged(_ guideFrame: KeyboardRect, from view: KeyboardInsetAnchorView) -> Bool {
     guard anchorView === view, let window = view.window else { return false }
+    guard !holdsForInteractiveTransition() else { return false }
     ensureWindowAttached(view: view, window: window)
     syncSceneFlags(from: window)
     refreshBottomSafeAreaSink(from: view, window: window)
@@ -268,6 +273,7 @@ final class KeyboardInsetObserver {
   // MARK: Notification Handlers
 
   fileprivate func handleKeyboardWillChange(_ notification: Notification) {
+    guard !holdsForInteractiveTransition() else { return }
     guard let view = anchorView, let window = view.window else {
       apply(state.windowAttachmentChanged(attached: false), immediatePublish: true)
       return
@@ -302,6 +308,7 @@ final class KeyboardInsetObserver {
   }
 
   fileprivate func handleKeyboardDidChange(_ notification: Notification) {
+    guard !holdsForInteractiveTransition() else { return }
     guard let view = anchorView, let window = view.window else {
       apply(state.windowAttachmentChanged(attached: false), immediatePublish: true)
       return
@@ -331,12 +338,14 @@ final class KeyboardInsetObserver {
   }
 
   fileprivate func handleKeyboardWillHide(_ notification: Notification) {
+    guard !holdsForInteractiveTransition() else { return }
     let animation = Self.animation(from: notification)
     let update = state.keyboardWillHide(animation: animation, now: ProcessInfo.processInfo.systemUptime)
     apply(update, immediatePublish: true)
   }
 
   fileprivate func handleKeyboardDidHide() {
+    guard !holdsForInteractiveTransition() else { return }
     let update = state.keyboardDidHide()
     apply(update, immediatePublish: true)
     // 第三方输入法切换内部面板时偶发瞬态 hide 通知而键盘并未真正收起；若仍有活跃输入焦点，稍后按真实 guide 复核。
@@ -391,6 +400,28 @@ final class KeyboardInsetObserver {
   }
 
   // MARK: Geometry & Publishing Helpers
+
+  /// UIKit posts the keyboard's hide as soon as a back swipe starts to drag the screen, although the
+  /// keyboard stays up and moves with the page, and shows it again only if the swipe is cancelled.
+  /// Until the transition ends, neither notifications nor the layout guide say where it will be.
+  private func holdsForInteractiveTransition() -> Bool {
+    if heldByTransition { return true }
+    guard
+      let coordinator = anchorView.flatMap(Self.viewController(of:))?.transitionCoordinator,
+      coordinator.isInteractive
+    else {
+      return false
+    }
+    heldByTransition = coordinator.animate(alongsideTransition: nil) { [weak self] context in
+      self?.heldByTransition = false
+      self?.scheduleReconcile(retryIfStillHidden: context.isCancelled)
+    }
+    return heldByTransition
+  }
+
+  private static func viewController(of view: UIView) -> UIViewController? {
+    sequence(first: view as UIResponder, next: \.next).lazy.compactMap { $0 as? UIViewController }.first
+  }
 
   /// 若当前锚点确实已在 window 内但状态机仍记录为未挂载，自动同步为已挂载。
   private func ensureWindowAttached(view: KeyboardInsetAnchorView, window: UIWindow) {
@@ -1025,6 +1056,22 @@ private extension KeyboardRect {
       width: Double(rect.size.width),
       height: Double(rect.size.height)
     )
+  }
+}
+
+extension UIApplication {
+  /// Whether a finger is dragging a page away, as in a back swipe. The keyboard's hide is posted as
+  /// that starts, while the keyboard stays up.
+  var isDraggingPage: Bool {
+    connectedScenes.contains { scene in
+      (scene as? UIWindowScene)?.keyWindow?.rootViewController?.hasInteractiveTransition == true
+    }
+  }
+}
+
+private extension UIViewController {
+  var hasInteractiveTransition: Bool {
+    transitionCoordinator?.isInteractive == true || children.contains(where: \.hasInteractiveTransition)
   }
 }
 
