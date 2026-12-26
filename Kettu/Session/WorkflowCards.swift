@@ -352,7 +352,7 @@ private struct SuggestionPending: View {
     Task {
       defer { busy = false }
       do {
-        let view = try await host.client.startTask(start)
+        let view = try await SendOnce.shared.startTask(start, picks: start.options, on: host.id, client: host.client)
         WorkflowCardAnswers.shared.set(.started(taskId: view.id), session: model.id, entry: tool.id)
         app.open(TaskRef(hostId: host.id, taskId: view.id))
       } catch {

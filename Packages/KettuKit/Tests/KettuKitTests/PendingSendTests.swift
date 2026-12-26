@@ -295,6 +295,55 @@ private let refused = HostRequestError(code: "invalid_params", message: "No")
       #expect(try await once.startSession(first, on: "h1", client: client).id == "made-1")
     }
   }
+
+  @Test func aTaskStartedAgainAfterALostAnswerCarriesTheSameIdUnlessItChanged() async throws {
+    let first = TaskStart(
+      projectPath: "/repo", workflowId: "w1", text: "Fix the test", pace: .balanced, agentId: "codex",
+      options: ["model": .string("large")], worktree: .init(base: "main", branch: nil))
+    var reread = first
+    reread.options = [:]
+    reread.worktree = .init(base: "other", branch: nil)
+    #expect(try await secondId(after: first, sending: reread) == true)
+    let changes: [(inout TaskStart) -> Void] = [
+      { $0.text = "Fix all tests" }, { $0.workflowId = "w2" }, { $0.pace = .quick }, { $0.agentId = "claude-code" },
+      { $0.projectPath = "/other" }, { $0.pins = ["review": StepPick(agentId: "codex", model: nil, effort: nil)] },
+    ]
+    for change in changes {
+      var changed = first
+      change(&changed)
+      #expect(try await secondId(after: first, sending: changed) == false)
+    }
+    #expect(try await secondId(after: first, sending: first, picks: ["model": .string("small")]) == false)
+  }
+
+  /// Whether `second`, sent after the answer to `first` was lost, carries the first one's id.
+  private func secondId(
+    after first: TaskStart, sending second: TaskStart, picks: [String: ConfigValue] = [:]
+  ) async throws -> Bool {
+    let host = LostTaskHost()
+    let once = SendOnce(wait: { _ in })
+    let client = HostClient(channel: host)
+    for (start, chosen) in [(first, [:]), (second, picks)] {
+      await #expect(throws: HostRequestError.self) {
+        _ = try await once.startTask(start, picks: chosen, on: "h1", client: client)
+      }
+    }
+    let ids = host.ids.withLock { $0 }
+    try #require(ids.count == 2)
+    return ids[0] == ids[1]
+  }
+}
+
+/// A host that never answers a task start, and notes the id each one carried.
+private final class LostTaskHost: HostChannel {
+  let ids = Mutex<[String]>([])
+
+  func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
+    ids.withLock { $0.append(params["requestId"]?.stringValue ?? "") }
+    throw HostRequestError(code: "timeout", message: "No answer")
+  }
+
+  func messages() -> AsyncStream<ChannelMessage> { AsyncStream { $0.finish() } }
 }
 
 /// A host that makes one session and worktree for each `requestId` and answers a repeat with them.
