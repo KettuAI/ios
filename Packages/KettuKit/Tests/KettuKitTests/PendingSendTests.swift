@@ -375,4 +375,24 @@ private final class CheckingHost: HostChannel {
     let old: JSONValue = ["text": "Go", "items": [], "surfaces": []]
     #expect(try old.decode(as: SessionDraft.self).sending.isEmpty)
   }
+
+  @Test(.timeLimit(.minutes(1))) func aMessageOfAttachmentsAloneOutlastsTheWritesQueuedBeforeIt() async throws {
+    let folder = FileManager.default.temporaryDirectory.appending(path: "kettu-sending-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let store = DraftStore(folder: folder, delay: 0.05)
+    let attachment = Attachment(id: "a1", type: "file", name: "notes.pdf")
+    let sending = SessionDraft(
+      text: "", sending: [.init(text: "", items: [.init(attachment: attachment)], pending: send)])
+    // What the box saved on its way to empty: typing not written yet, then its removal.
+    store.save(SessionDraft(text: "typed"), for: "s1", on: "h1")
+    store.save(SessionDraft(text: ""), for: "s1", on: "h1")
+    store.save(sending, for: "s1", on: "h1", immediate: true)
+    // Past the delayed write, which must not take the message with it.
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(DraftStore(folder: folder).draft("s1", on: "h1") == sending)
+    // Answered, it goes, so the next launch has nothing to ask about.
+    store.save(SessionDraft(text: ""), for: "s1", on: "h1", immediate: true)
+    await store.flushAndWait()
+    #expect(DraftStore(folder: folder).draft("s1", on: "h1") == nil)
+  }
 }

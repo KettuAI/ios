@@ -336,13 +336,14 @@ final class SessionModel {
     drawCached()
     if let saved = host.savedDraft(id) {
       attachments.restore(saved)
-      draft = saved.text
       appliedShares = Set(saved.appliedShares ?? [])
       let options = runsWith
       heldQueue.restore(saved.held.map { HeldMessage(saved: $0, in: id, options: options) })
       pendingSend = saved.pending
       unconfirmed = saved.sending.filter { $0.pending != nil }
       if saved.pending?.unsure == true { actionFailure = .unsure(host.unsureWords) }
+      // Last, since setting it saves the draft, which has to hold all of the above by then.
+      draft = saved.text
     }
     attachments.changed = { [weak self] in self?.keepDraft() }
     attachments.persistNow = { [weak self] in await self?.persistDraftNow() }
@@ -1426,6 +1427,9 @@ final class SessionModel {
     pendingSend = nil
     draft = ""
     comments = []
+    // Emptying the box may not have saved anything: a message of attachments or comments alone
+    // leaves the text as it was.
+    if keeps { keepDraft(immediate: true) }
     return taken
   }
 
@@ -1638,6 +1642,7 @@ final class SessionModel {
       keepSending(taken)
       pendingSend = nil
       draft = ""
+      keepDraft(immediate: true)
       sideChatOpen = true
       send(taken) {
         try await self.host.client.sideAsk(self.id, question: question, requestId: asked.requestId)
