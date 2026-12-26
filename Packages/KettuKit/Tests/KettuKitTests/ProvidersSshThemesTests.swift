@@ -268,6 +268,18 @@ private final class StubChannel: HostChannel {
     }
   }
 
+  @Test func leavesOutALengthCodexDoesNotGoBy() throws {
+    func length(_ marks: [String: JSONValue], for agentId: String) throws -> Int? {
+      var json: [String: JSONValue] = ["id": "gpt", "enabled": true, "source": "synced", "contextWindow": 1_050_000]
+      json.merge(marks) { $1 }
+      let model = try JSONDecoder().decode(ProviderModel.self, from: JSONEncoder().encode(JSONValue.object(json)))
+      return model.contextWindow(for: agentId)
+    }
+    #expect(try length(["codexKeepsWindow": true], for: "codex~work") == nil)
+    #expect(try length(["codexKeepsWindow": true], for: "claude-code") == 1_050_000)
+    #expect(try length([:], for: "codex") == 1_050_000)
+  }
+
   @Test func resolvesRoutingSwitchPolicyAndEffortLevels() throws {
     let magpie = HostModelProvider(
       id: "prov_magpie",
