@@ -65,7 +65,11 @@ final class FaceFlight {
     let id = take(off: key, face, on: nav, at: view.convert(view.bounds, to: nav.view))
     coordinator.animateAlongsideTransition(in: nav.view) { _ in
       self.place(end)
-    } completion: { _ in
+    } completion: { context in
+      // A swipe let go early leaves the page up, but the flyer's own frame is still the one at the row.
+      if context.isCancelled, id == self.flight {
+        UIView.performWithoutAnimation { self.place(view.convert(view.bounds, to: nav.view)) }
+      }
       self.land(id)
     }
   }
