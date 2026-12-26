@@ -58,7 +58,13 @@ struct HomeSessionMenu: View {
       }
       if let muted = NotificationsModel.shared.states[host.id]?.choices.muted.contains(summary.id) {
         Button {
-          Task { try? await NotificationsModel.shared.setMuted(!muted, session: summary.id, on: host) }
+          Task {
+            do {
+              try await NotificationsModel.shared.setMuted(!muted, session: summary.id, on: host)
+            } catch {
+              host.actionError = host.words(for: error)
+            }
+          }
         } label: {
           Label {
             muted ? Text("Unmute notifications") : Text("Mute notifications")
