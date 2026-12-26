@@ -1548,12 +1548,13 @@ struct NewSessionView: View {
       projectPath: project, workflowId: entry.id, text: text, pace: pace, agentId: agent,
       options: options.filter { $0.category != .mode }.startValues(picks: values),
       pins: taskPins.isEmpty ? nil : taskPins, worktree: gitBase.map { TaskStart.Worktree(base: $0, branch: nil) })
+    let picked = picks
     let waiting = optionSyncTail
     Task {
       defer { starting = false }
       await waiting?.value
       do {
-        let view = try await host.client.startTask(start)
+        let view = try await SendOnce.shared.startTask(start, picks: picked, on: host.id, client: host.client)
         pace = .balanced
         taskPins = [:]
         finishDraftAfterSend()
