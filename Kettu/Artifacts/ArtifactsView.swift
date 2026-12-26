@@ -261,7 +261,7 @@ struct ArtifactsView: View {
       rename($0)
     }
     .alert(
-      Text("Delete ^[\(activeSelected.count) artifact](inflect: true)?"),
+      Inflected.text("Delete ^[\(activeSelected.count) artifact](inflect: true)?"),
       isPresented: $confirmingBatchDelete
     ) {
       Button("Delete", role: .destructive) { deleteSelected(activeSelected) }
