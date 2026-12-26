@@ -40,24 +40,20 @@ struct BotIdentityPage: View {
   let host: HostModel
   let bot: BotView
 
-  @State private var name: String
-  @State private var handle: String
-  @State private var summary: String
+  /// What the user changed; the rest follows the Bot as the computer has it.
+  @State private var edit = BotIdentityEdit()
   @State private var picking = false
   @State private var saving = false
   @FocusState private var typing: Bool
 
-  init(host: HostModel, bot: BotView) {
-    self.host = host
-    self.bot = bot
-    _name = State(initialValue: bot.name)
-    _handle = State(initialValue: bot.handle)
-    _summary = State(initialValue: bot.description)
-  }
-
   private var online: Bool { host.state.isConnected }
-  private var trimmedName: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
-  private var changed: Bool { trimmedName != bot.name || handle != bot.handle || summary != bot.description }
+  private var changes: BotChanges? { edit.changes(for: bot) }
+  private var name: Binding<String> {
+    Binding(get: { edit.name(of: bot) }, set: { edit.setName($0, on: bot) })
+  }
+  private var summary: Binding<String> {
+    Binding(get: { edit.summary(of: bot) }, set: { edit.setSummary($0, on: bot) })
+  }
 
   var body: some View {
     Form {
@@ -83,23 +79,23 @@ struct BotIdentityPage: View {
         .padding(.bottom, 2)
       }
       Section {
-        field("Name", $name)
+        field("Name", name)
         // The handle is shown with its sign and kept without it.
         field(
           "Handle",
           Binding {
-            "@\(handle)"
+            "@\(edit.handle(of: bot))"
           } set: {
-            handle = String($0.drop { $0 == "@" })
+            edit.setHandle(String($0.drop { $0 == "@" }), on: bot)
           }
         )
         .textInputAutocapitalization(.never)
         .autocorrectionDisabled()
-        .onChange(of: handle) { _, next in
+        .onChange(of: edit.handle(of: bot)) { _, next in
           let clean = BotDisplay.sanitizeHandleInput(next)
-          if clean != next { handle = clean }
+          if clean != next { edit.setHandle(clean, on: bot) }
         }
-        field("In a line", $summary)
+        field("In a line", summary)
       }
       Section {
         BotRoleCard(bot: bot)
@@ -122,7 +118,7 @@ struct BotIdentityPage: View {
     .scrollDismissesKeyboard(.interactively)
     .toolbar {
       ToolbarItem(placement: .confirmationAction) {
-        Button("Save", action: save).disabled(!changed || trimmedName.isEmpty || saving || !online)
+        Button("Save", action: save).disabled(changes == nil || saving || !online)
       }
     }
     .drawer(isPresented: $picking) {
@@ -146,15 +142,14 @@ struct BotIdentityPage: View {
   }
 
   private func save() {
+    guard let changes else { return }
+    let sent = edit
     saving = true
     Task {
       defer { saving = false }
       do {
-        _ = try await host.updateBot(
-          bot.id,
-          changes: BotChanges(
-            name: trimmedName, handle: handle.lowercased(),
-            description: summary.trimmingCharacters(in: .whitespacesAndNewlines)))
+        _ = try await host.updateBot(bot.id, changes: changes)
+        edit.saved(sent)
         typing = false
       } catch {
         host.actionError = host.words(for: error)
