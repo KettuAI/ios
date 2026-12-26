@@ -95,7 +95,7 @@ struct IdleBotsSheet: View {
           .disabled(working)
         }
       }
-      .navigationTitle("Clean up idle Bots")
+      .kettuNavigationTitle(Text("Clean up idle Bots"), ground: Color(.systemBackground))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {

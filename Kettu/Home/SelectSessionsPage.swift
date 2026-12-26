@@ -31,7 +31,7 @@ struct SelectSessionsPage: View {
       .environment(\.defaultMinListHeaderHeight, 0)
       .plainList()
       .listSectionSpacing(0)
-      .navigationTitle(picked.isEmpty ? Text("Select sessions") : Text("\(picked.count) selected"))
+      .kettuNavigationTitle(picked.isEmpty ? Text("Select sessions") : Text("\(picked.count) selected"))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {

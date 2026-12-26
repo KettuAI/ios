@@ -159,6 +159,7 @@ struct FileEditorView: View {
                 .lineLimit(1)
             }
           }
+          .modifier(TitleGround())
         }
         ToolbarItem(placement: .topBarTrailing) {
           Button {
@@ -493,6 +494,7 @@ private struct CodeEditorRepresentable: UIViewRepresentable {
 
   func makeUIView(context: Context) -> GutterCodeTextView {
     let view = GutterCodeTextView()
+    if #available(iOS 26.0, *) { view.topEdgeEffect.style = .soft }
     view.delegate = context.coordinator
     view.onUndoState = onUndoStateChanged
     view.applyCodeTraits(codeTraits)

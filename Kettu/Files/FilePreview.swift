@@ -250,8 +250,6 @@ struct FilePreview: View {
           .padding(.top, 8)
           .padding(.bottom, 84)
         }
-        // Text scrolled under the bar would show through its title.
-        .kettuScrollEdgeHardTop()
       } else {
         CodeView(code: code, marked: target.line, changes: changes, facts: facts(code, changes, size: size))
           .safeAreaPadding(.bottom, 64)

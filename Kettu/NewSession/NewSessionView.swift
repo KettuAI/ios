@@ -53,6 +53,7 @@ struct NewSessionView: View {
   @State private var focused = false
   @State private var pageHeight: CGFloat = 0
   @State private var openingHeight: CGFloat = 0
+  @State private var scrolled = false
   @State private var composerHeight: CGFloat = 0
   @State private var keyboard = KeyboardInsetObserver()
   /// The pictures and files for the first message, added on the host they were picked for.
@@ -233,7 +234,7 @@ struct NewSessionView: View {
 
   var body: some View {
     follow(page)
-      .navigationTitle(title)
+      .kettuNavigationTitle(title)
       .navigationBarTitleDisplayMode(.inline)
       .alert(
         workflow == nil ? "Couldn't start the session" : "Couldn't start the task",
@@ -277,6 +278,14 @@ struct NewSessionView: View {
         .frame(maxWidth: .infinity)
     }
     .defaultScrollAnchor(wide ? .bottom : .top, for: .alignment)
+    // The keyboard moves the insets by a hair as it comes up, which the system takes for a scroll and
+    // then blurs the greeting at the page's top.
+    .onScrollGeometryChange(for: Bool.self) {
+      $0.contentOffset.y + $0.contentInsets.top > 1
+    } action: { _, now in
+      scrolled = now
+    }
+    .kettuScrollEdgeTopHidden(!scrolled)
     .scrollBounceBehavior(.basedOnSize)
     .scrollDismissesKeyboard(.immediately)
     .onScrollPhaseChange { oldPhase, phase in

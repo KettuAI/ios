@@ -868,7 +868,7 @@ struct BotTaskDetailView: View {
         .kettuAnchoredBottomBar {
           bottomActionBar(req)
         }
-        .kettuNavigationTitle(Text("Task details"), subtitle: bot.name)
+        .kettuNavigationTitle(Text("Task details"), subtitle: bot.name, ground: Palette.desk)
         .navigationBarTitleDisplayMode(.inline)
         .drawer(isPresented: $moveOpen) {
           BotMoveRequestDrawer(host: host, bot: bot, request: req) { _ in }

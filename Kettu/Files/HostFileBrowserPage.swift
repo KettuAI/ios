@@ -117,7 +117,7 @@ struct HostFileBrowserPage: View {
       NavigationStack {
         QuickLookPreview(url: item.url)
           .ignoresSafeArea(edges: .bottom)
-          .navigationTitle(Text(verbatim: item.name))
+          .kettuNavigationTitle(Text(verbatim: item.name), ground: Color(.systemBackground))
           .navigationBarTitleDisplayMode(.inline)
           .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -652,7 +652,7 @@ private struct HostFsTextEditorPage: View {
         }
       }
     }
-    .navigationTitle(Text(verbatim: entry.name))
+    .kettuNavigationTitle(Text(verbatim: entry.name), ground: Color(.systemBackground))
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       ToolbarItem(placement: .cancellationAction) {

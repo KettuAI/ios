@@ -307,7 +307,7 @@ struct ExternalConnectPage: View {
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity)
     .background(Palette.desk.ignoresSafeArea())
-    .navigationTitle(Text("Connect \(provider.name)"))
+    .kettuNavigationTitle(Text("Connect \(provider.name)"), ground: Palette.desk)
     .navigationBarTitleDisplayMode(.inline)
   }
 
