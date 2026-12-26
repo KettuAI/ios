@@ -19,9 +19,10 @@ struct WorkflowPage: View {
   @State private var removing = false
   @State private var checking = false
   @State private var checked: String?
-  /// What the computer keeps and how its servers are connected, for what it uses.
+  /// What the computer keeps and how its servers are connected, for what it uses; nil until read.
   @State private var kept: MarketSettings?
-  @State private var connections: [String: MarketConnection] = [:]
+  @State private var connections: [String: MarketConnection]?
+  @State private var usesFailed = false
 
   private var library: WorkflowLibrary { WorkflowLibrary.of(host) }
 
@@ -67,13 +68,7 @@ struct WorkflowPage: View {
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)
     .task { await library.follow() }
-    .task(id: host.state.isConnected) {
-      guard host.state.isConnected else { return }
-      async let settings = try? host.client.marketplace()
-      async let links = try? host.client.marketConnections()
-      kept = await settings
-      connections = await links ?? [:]
-    }
+    .task(id: host.state.isConnected) { await readUses() }
     .drawer(item: $picking) { choice in
       if let entry { pinSheet(choice, entry: entry) }
     }
@@ -336,22 +331,50 @@ struct WorkflowPage: View {
 
   // MARK: What it uses
 
+  private func readUses() async {
+    guard host.state.isConnected else { return }
+    usesFailed = false
+    async let settings = try? host.client.marketplace()
+    async let links = try? host.client.marketConnections()
+    let (read, linked) = await (settings, links)
+    guard !Task.isCancelled else { return }
+    // A read that fails leaves what an earlier one said.
+    kept = read ?? kept
+    connections = linked ?? connections
+    usesFailed = read == nil || linked == nil
+  }
+
   @ViewBuilder private func uses(_ workflow: Workflow) -> some View {
     let servers = Self.unique(workflow.steps.flatMap(\.tools.mcp))
     let skills = Self.unique(workflow.steps.flatMap(\.tools.skills))
     if !servers.isEmpty || !skills.isEmpty {
+      let serverUses = servers.map { name in
+        let server = kept?.mcp.first { $0.name == name || $0.id == name }
+        let use = WorkflowUse.server(
+          server, kept: kept, connections: connections, connected: host.state.isConnected, failed: usesFailed)
+        return (name: name, server: server, use: use)
+      }
+      let skillUses = skills.map { name in
+        let use = WorkflowUse.skill(name, kept: kept, connected: host.state.isConnected, failed: usesFailed)
+        return (name: name, skill: kept?.skills.first { $0.name == name || $0.id == name }, use: use)
+      }
       Section {
-        ForEach(servers, id: \.self) { name in
-          let server = kept?.mcp.first { $0.name == name || $0.id == name }
+        ForEach(serverUses, id: \.name) { row in
           useRow(
-            art: server.map { MarketTileArt.of(.kept($0)) } ?? .glyph(MarketTileArt.server),
-            name: server?.title ?? name, state: serverState(server))
+            art: row.server.map { MarketTileArt.of(.kept($0)) } ?? .glyph(MarketTileArt.server),
+            name: row.server?.title ?? row.name, state: state(row.use))
         }
-        ForEach(skills, id: \.self) { name in
-          let skill = kept?.skills.first { $0.name == name || $0.id == name }
-          useRow(
-            art: MarketTileArt.skillArt(skill?.name ?? name), name: MarketText.title(skill?.name ?? name),
-            state: skill == nil ? Text("Not installed").foregroundStyle(Palette.att) : Text("Ready"))
+        ForEach(skillUses, id: \.name) { row in
+          let name = row.skill?.name ?? row.name
+          useRow(art: MarketTileArt.skillArt(name), name: MarketText.title(name), state: state(row.use))
+        }
+        let unread = (serverUses.map(\.use) + skillUses.map(\.use)).contains { $0 == .unread || $0 == .signInUnread }
+        if unread && host.state.isConnected {
+          Button {
+            Task { await readUses() }
+          } label: {
+            Label("Try again", image: .refresh)
+          }
         }
       } header: {
         Text("Uses")
@@ -370,12 +393,17 @@ struct WorkflowPage: View {
     }
   }
 
-  private func serverState(_ server: MarketServer?) -> Text {
-    guard let server else { return Text("Not installed").foregroundStyle(Palette.att) }
-    if !server.on { return Text("Off") }
-    guard server.spec.oauthFlow != nil else { return Text("Ready") }
-    if case .connected? = connections[server.id] { return Text("Ready") }
-    return Text("Not signed in").foregroundStyle(Palette.att)
+  private func state(_ use: WorkflowUse) -> Text {
+    switch use {
+    case .loading: Text("Loading…")
+    case .offline: Text("Offline")
+    case .unread: Text("Couldn't read").foregroundStyle(Palette.att)
+    case .notInstalled: Text("Not installed").foregroundStyle(Palette.att)
+    case .off: Text("Off")
+    case .ready: Text("Ready")
+    case .notSignedIn: Text("Not signed in").foregroundStyle(Palette.att)
+    case .signInUnread: Text("Couldn't check sign-in").foregroundStyle(Palette.att)
+    }
   }
 
   private static func unique(_ names: [String]) -> [String] {
