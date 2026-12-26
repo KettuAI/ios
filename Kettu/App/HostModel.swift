@@ -199,6 +199,8 @@ final class HostModel: Identifiable {
   @ObservationIgnored private(set) var deviceCache: DeviceCache?
   /// Where its sessions' drafts are kept; nil once the host is removed, like the cache.
   @ObservationIgnored private var drafts: DraftStore?
+  /// The editor's unsaved files, which outlive the pages that edit them.
+  @ObservationIgnored private let fileDrafts = FileDrafts()
   /// Notes written for tasks' waiting steps, and the steps whose answer is on its way.
   var taskDrafts: [String: String] = [:]
   var taskSends: Set<String> = []
@@ -554,7 +556,30 @@ final class HostModel: Identifiable {
     deviceCache = nil
     drafts?.remove(host: id)
     drafts = nil
+    fileDrafts.removeAll()
     client.artifactCache.clearAll()
+  }
+
+  /// The file's unsaved edits, kept from an editor that went away without the user closing it.
+  func fileDraft(_ projectPath: String, path: String) -> FileDraft? {
+    fileDrafts.draft(path, in: projectPath, on: id, store: drafts)
+  }
+
+  /// The unsaved edits to bring back over the file as just read, dropping those it already holds.
+  func unsavedFileDraft(_ projectPath: String, path: String, current: String) -> FileDraft? {
+    fileDrafts.unsaved(path, in: projectPath, on: id, current: current, store: drafts)
+  }
+
+  func keepFileDraft(_ draft: FileDraft, saved: String, projectPath: String, path: String) {
+    fileDrafts.keep(draft, saved: saved, path: path, in: projectPath, on: id, store: drafts)
+  }
+
+  func removeFileDraft(_ projectPath: String, path: String) {
+    fileDrafts.remove(path, in: projectPath, on: id, store: drafts)
+  }
+
+  func fileSaved(_ sent: String, version: String?, projectPath: String, path: String) {
+    fileDrafts.saved(sent, version: version, path: path, in: projectPath, on: id, store: drafts)
   }
 
   /// The session's draft as this device kept it.

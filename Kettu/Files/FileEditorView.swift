@@ -56,6 +56,8 @@ struct FileEditorView: View {
   @State private var saveError: String?
   @State private var confirmDiscard = false
   @State private var conflictAlert = false
+  /// Waits for a pause in typing before the text is kept; nil once it has been.
+  @State private var keeping: Task<Void, Never>?
 
   // Editor interaction state
   @State private var editorBridge = CodeEditorBridge()
@@ -72,6 +74,7 @@ struct FileEditorView: View {
   @FocusState private var findFieldFocused: Bool
 
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.scenePhase) private var scenePhase
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @AppStorage(TextSizeChoice.codeKey) private var codeTextSize = TextSizeChoice.followsInterface
 
@@ -86,9 +89,12 @@ struct FileEditorView: View {
     self.initialVersion = initialVersion
     self.changes = changes
     self.onSaved = onSaved
-    _text = State(initialValue: initialText)
+    // Edits an earlier editor left come back on the version they started from, so a file that
+    // changed on the computer since is a conflict when saved.
+    let kept = host.fileDraft(projectPath, path: path).flatMap { $0.text == initialText ? nil : $0 }
+    _text = State(initialValue: kept?.text ?? initialText)
     _savedText = State(initialValue: initialText)
-    _version = State(initialValue: initialVersion)
+    _version = State(initialValue: kept?.version ?? initialVersion)
   }
 
   private var fileName: String { FilePath.name(path) }
@@ -175,11 +181,21 @@ struct FileEditorView: View {
         }
       }
       .interactiveDismissDisabled(isDirty || saving)
-      .onChange(of: text) { recomputeMatches() }
+      .onChange(of: text) {
+        recomputeMatches()
+        keepSoon()
+      }
+      // The system takes the editor down, or the app leaves the screen, before the pause is over.
+      .onDisappear { keepPending() }
+      .onChange(of: scenePhase) { if scenePhase != .active { keepPending() } }
       .onChange(of: findQuery) { recomputeMatches(resetIndex: true) }
       .onChange(of: findOptions) { recomputeMatches(resetIndex: true) }
       .alert("Save changes to \(fileName)?", isPresented: $confirmDiscard) {
-        Button("Don't save", role: .destructive) { dismiss() }
+        Button("Don't save", role: .destructive) {
+          dropPending()
+          host.removeFileDraft(projectPath, path: path)
+          dismiss()
+        }
         Button("Save") { Task { await saveAndDismiss() } }
         Button("Cancel", role: .cancel) {}
       } message: {
@@ -386,6 +402,29 @@ struct FileEditorView: View {
     editorBridge.replaceAll(with: replaced)
   }
 
+  // MARK: Keeping unsaved text
+
+  /// Encoding a large file takes long enough to be felt at every keystroke.
+  private func keepSoon() {
+    keeping?.cancel()
+    keeping = Task {
+      try? await Task.sleep(for: .milliseconds(500))
+      if !Task.isCancelled { keepPending() }
+    }
+  }
+
+  private func keepPending() {
+    guard keeping != nil else { return }
+    dropPending()
+    host.keepFileDraft(
+      FileDraft(text: text, version: version), saved: savedText, projectPath: projectPath, path: path)
+  }
+
+  private func dropPending() {
+    keeping?.cancel()
+    keeping = nil
+  }
+
   // MARK: Save & conflict resolution
 
   private func save(force: Bool) async {
@@ -401,8 +440,11 @@ struct FileEditorView: View {
     do {
       let written = try await host.client.writeFile(
         projectPath, path: path, text: sent, version: force ? nil : version)
+      // What was typed while it was on its way is kept before the saved text moves on.
+      keepPending()
       savedText = sent
       version = written.version
+      host.fileSaved(sent, version: written.version, projectPath: projectPath, path: path)
       onSaved(sent, written)
     } catch let error as HostRequestError where error.isFileConflict && !force {
       conflictAlert = true
@@ -432,6 +474,8 @@ struct FileEditorView: View {
         text = latest
         savedText = latest
         version = latestVersion
+        dropPending()
+        host.removeFileDraft(projectPath, path: path)
         onSaved(latest, FileWritten(version: latestVersion, size: Data(latest.utf8).count))
       }
     } catch {
