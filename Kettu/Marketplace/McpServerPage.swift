@@ -760,6 +760,7 @@ private struct McpServerActivityPage: View {
       .navigationTitle(Text("Activity & settings"))
       .navigationBarTitleDisplayMode(.inline)
       .marketSheets(model, $sheet)
+      .marketToasts(quiet: sheet != nil, bottom: 16)
     }
   }
 }
