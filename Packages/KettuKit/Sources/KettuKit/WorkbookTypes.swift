@@ -583,7 +583,7 @@ public struct Workbook: Codable, Hashable, Sendable {
     return CellRange(r1: 0, c1: 0, r2: maxRow, c2: maxCol)
   }
 
-  /// Formats a `CellValue` for display using common Excel-style number formats (currency, percent, grouping, decimals).
+  /// Formats a `CellValue` for display under an Excel number format, as the computer's grid does.
   public static func formatCellValue(_ value: CellValue, format: String?) -> String {
     switch value {
     case .empty:
@@ -594,8 +594,8 @@ public struct Workbook: Codable, Hashable, Sendable {
       return b ? "TRUE" : "FALSE"
     case .number(let n):
       guard n.isFinite else { return "\(n)" }
-      if let format, !format.isEmpty {
-        return formatNumber(n, format: format)
+      if let format, !format.isEmpty, let text = ExcelNumberFormats.shared[format].string(n) {
+        return text
       }
       if n.rounded() == n && abs(n) < 1e15 {
         return String(Int64(n))
@@ -604,62 +604,4 @@ public struct Workbook: Codable, Hashable, Sendable {
     }
   }
 
-  private static func formatNumber(_ value: Double, format: String) -> String {
-    // Use the positive section of multi-section Excel formats (e.g. `$#,##0;($#,##0);"-"`).
-    let section = format.split(separator: ";", maxSplits: 1).first.map(String.init) ?? format
-    let isPercent = section.contains("%")
-    let scaled = isPercent ? value * 100.0 : value
-    let usesGrouping = section.contains(",")
-
-    // Extract leading/trailing literal currency prefix (e.g. "$", "¥", "€", "£", "USD ").
-    let currencyPrefix: String
-    if section.hasPrefix("$") || section.hasPrefix("¥") || section.hasPrefix("€") || section.hasPrefix("£") {
-      currencyPrefix = String(section.prefix(1))
-    } else if let quoted = section.firstMatch(of: /^"([^"]+)"/) {
-      currencyPrefix = String(quoted.1)
-    } else {
-      currencyPrefix = ""
-    }
-
-    // Count required decimal places after `.`.
-    var fractionDigits: Int?
-    if let dotIdx = section.firstIndex(of: ".") {
-      let afterDot = section[section.index(after: dotIdx)...]
-      var count = 0
-      for ch in afterDot {
-        if ch == "0" || ch == "#" {
-          count += 1
-        } else {
-          break
-        }
-      }
-      fractionDigits = count
-    }
-
-    let formatter = NumberFormatter()
-    formatter.locale = Locale(identifier: "en_US_POSIX")
-    formatter.numberStyle = .decimal
-    formatter.usesGroupingSeparator = usesGrouping
-    formatter.groupingSeparator = ","
-    formatter.decimalSeparator = "."
-    if let fractionDigits {
-      formatter.minimumFractionDigits = fractionDigits
-      formatter.maximumFractionDigits = fractionDigits
-    } else if isPercent {
-      formatter.minimumFractionDigits = 0
-      formatter.maximumFractionDigits = 2
-    } else if scaled.rounded() == scaled && abs(scaled) < 1e15 {
-      formatter.minimumFractionDigits = 0
-      formatter.maximumFractionDigits = 0
-    } else {
-      formatter.minimumFractionDigits = 0
-      formatter.maximumFractionDigits = 4
-    }
-
-    let negative = scaled < 0
-    let absFormatted = formatter.string(from: NSNumber(value: abs(scaled))) ?? String(abs(scaled))
-    let sign = negative ? "-" : ""
-    let suffix = isPercent ? "%" : ""
-    return "\(sign)\(currencyPrefix)\(absFormatted)\(suffix)"
-  }
 }
