@@ -1124,6 +1124,62 @@ private func content(_ fields: [String: JSONValue]) -> PushContent? {
       ])
   }
 
+  @Test func filtersBeforeLimitingRowsAcrossComputersProjectsAndBots() throws {
+    let limit = SessionsSnapshot.shown
+    let busy: [SessionsSnapshot.Row] = (1...limit).map {
+      .init(hostId: "a", itemId: "a-\($0)", title: "New", waits: true, since: Double(100 + $0))
+    }
+    let bot = BotCard.key(hostId: "b", botId: "build")
+    let project = ProjectCard.key(hostId: "b", path: "/demo")
+    let older: [SessionsSnapshot.Row] = (0...limit).map { index in
+      var row = SessionsSnapshot.Row(
+        hostId: "b", itemId: "b-\(index)", title: "Older", waits: index == 0, since: Double(index))
+      row.projectPath = "/demo"
+      row.faceKey = bot
+      return row
+    }
+    let snapshot = SessionsSnapshot(needs: limit + 1, running: limit, rows: busy + older)
+    let data = try JSONEncoder().encode(snapshot)
+    let saved = try JSONDecoder().decode(SessionsSnapshot.self, from: data)
+    #expect(saved.rows.map(\.hostId) == Array(repeating: "a", count: limit))
+    #expect(saved.filtered(hostId: nil) == snapshot)
+    for scoped in [saved.filtered(hostId: "b"), saved.filtered(project: project), saved.filtered(bot: bot)] {
+      #expect(scoped.needs == 1)
+      #expect(scoped.running == limit)
+      #expect(scoped.rows.count == limit)
+      #expect(scoped.rows.first == older.first)
+      #expect(scoped.rows.last == older[2])
+    }
+    #expect(saved.filtered(project: ProjectCard.key(hostId: "a", path: "/demo")).rows.isEmpty)
+    // Only one copy of a visible row, and no details beyond every source's display limit.
+    let json = String(decoding: data, as: UTF8.self)
+    #expect(json.components(separatedBy: #""b-0""#).count == 2)
+    #expect(!json.contains(#""b-1""#))
+  }
+
+  @Test func aProjectCanNeedRowsBeyondItsComputersLimit() {
+    let busy: [SessionsSnapshot.Row] = (1...SessionsSnapshot.shown).map {
+      .init(hostId: "a", itemId: "a-\($0)", title: "New", waits: true, since: Double($0))
+    }
+    var other = SessionsSnapshot.Row(hostId: "a", itemId: "other", title: "Other", waits: true, since: 0)
+    other.projectPath = "/demo"
+    let snapshot = SessionsSnapshot(needs: busy.count + 1, rows: busy + [other])
+    #expect(snapshot.filtered(hostId: "a").needs == busy.count + 1)
+    #expect(snapshot.filtered(hostId: "a").rows.count == busy.count)
+    #expect(snapshot.filtered(project: ProjectCard.key(hostId: "a", path: "/demo")).rows == [other])
+  }
+
+  @Test func oldSnapshotsStillFilterTheirVisibleRows() throws {
+    let old = """
+      {"needs":1,"running":0,"rows":[
+        {"hostId":"a","itemId":"1","isTask":false,"title":"A","waits":true,"since":0}
+      ]}
+      """
+    let saved = try JSONDecoder().decode(SessionsSnapshot.self, from: Data(old.utf8))
+    #expect(saved.filtered(hostId: "a").needs == 1)
+    #expect(saved.filtered(hostId: "b").needs == 0)
+  }
+
   @Test func tellsATaskFromASessionOfTheSameId() {
     let session = SessionsSnapshot.Row(hostId: "h", itemId: "x", title: "A", waits: true, since: 0)
     let task = SessionsSnapshot.Row(hostId: "h", itemId: "x", isTask: true, title: "A", waits: true, since: 0)
