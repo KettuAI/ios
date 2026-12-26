@@ -10332,6 +10332,16 @@
         }
       }
     },
+    "Earlier messages are not included.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不含更早的消息。"
+          }
+        }
+      }
+    },
     "Checking whether it arrived": {
       "localizations": {
         "zh-Hans": {
@@ -10836,6 +10846,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "继续等"
+          }
+        }
+      }
+    },
+    "Reading earlier messages…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在读取更早的消息…"
           }
         }
       }
@@ -11452,6 +11472,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "主目录不是项目，这个终端开在了 %@。"
+          }
+        }
+      }
+    },
+    "This is a saved copy; earlier messages may be missing.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这是保存的副本，可能缺少更早的消息。"
           }
         }
       }
