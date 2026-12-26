@@ -14,11 +14,8 @@ struct EditProjectSheet: View {
   var onRemoved: (() -> Void)? = nil
 
   @Environment(\.dismiss) private var dismiss
-  @State private var displayName: String
-  @State private var draftIcon: ProjectIcon?
-  @State private var draftFolders: [String]
-  @State private var draftIgnored: [String]
-  @State private var initialIgnored: [String]
+  /// What the user changed; the rest follows the project as the computer has it.
+  @State private var edit = ProjectEdit()
   @State private var repositories: [ProjectRepository]
   @State private var pickingIcon = false
   @State private var addingFolder = false
@@ -32,14 +29,6 @@ struct EditProjectSheet: View {
     self.host = host
     self.project = project
     self.onRemoved = onRemoved
-    let initialName = project.customName == true ? project.name : ""
-    _displayName = State(initialValue: initialName)
-    _draftIcon = State(initialValue: project.icon)
-    let rawFolders = project.folders?.isEmpty == false ? project.folders! : [project.path]
-    _draftFolders = State(initialValue: rawFolders)
-    let ignored = project.ignoreRepositories ?? []
-    _draftIgnored = State(initialValue: ignored)
-    _initialIgnored = State(initialValue: ignored)
     _repositories = State(initialValue: project.repositories ?? [])
   }
 
@@ -50,14 +39,12 @@ struct EditProjectSheet: View {
     repositories.first { samePath($0.path, project.path) }?.git ?? liveProject.isRepository
   }
 
-  private var hasChanges: Bool {
-    let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-    let initialName = project.customName == true ? project.name : ""
-    let initialFolders = project.folders?.isEmpty == false ? project.folders! : [project.path]
-    return trimmed != initialName
-      || draftIcon != project.icon
-      || draftFolders != initialFolders
-      || draftIgnored != initialIgnored
+  private var draftIcon: ProjectIcon? { edit.icon(of: liveProject) }
+  private var draftFolders: [String] { edit.folders(of: liveProject) }
+  private var draftIgnored: [String] { edit.ignored(of: liveProject) }
+  private var hasChanges: Bool { !edit.patch(for: liveProject).isEmpty }
+  private var displayName: Binding<String> {
+    Binding(get: { edit.name(of: liveProject) }, set: { edit.setName($0, on: liveProject) })
   }
 
   private var visibleDiscovered: [(repo: ProjectRepository, relativePath: String)] {
@@ -132,12 +119,13 @@ struct EditProjectSheet: View {
         }
       }
     }
+    .onChange(of: liveProject.repositories) { _, next in repositories = next ?? [] }
     .presentationDetents([.large])
     .kettuSheet(desk: true)
     .interactiveDismissDisabled(saving || removing)
     .sheet(isPresented: $pickingIcon) {
       ProjectIconPickerSheet(host: host, project: liveProject, initialIcon: draftIcon) { picked in
-        draftIcon = picked
+        edit.setIcon(picked, on: liveProject)
       }
     }
     .sheet(isPresented: $addingFolder) {
@@ -194,7 +182,7 @@ struct EditProjectSheet: View {
             .font(Typography.scaled(13, .medium, relativeTo: .footnote))
             .foregroundStyle(Palette.ink3)
           TextField(
-            text: $displayName,
+            text: displayName,
             prompt: Text(verbatim: folderName).foregroundStyle(Palette.faint)
           ) {
             Text("Display name")
@@ -348,9 +336,7 @@ struct EditProjectSheet: View {
       Spacer(minLength: 8)
       Button("Ignore") {
         withAnimation(.snappy(duration: 0.2)) {
-          if !draftIgnored.contains(where: { ignoreKey($0) == ignoreKey(relativePath) }) {
-            draftIgnored.append(relativePath)
-          }
+          edit.ignore(relativePath, in: liveProject)
         }
       }
       .font(Typography.scaled(14, .medium, relativeTo: .subheadline))
@@ -387,7 +373,7 @@ struct EditProjectSheet: View {
       Spacer(minLength: 8)
       Button {
         withAnimation(.snappy(duration: 0.2)) {
-          draftFolders.removeAll { samePath($0, folder) && !samePath($0, project.path) }
+          edit.removeFolder(folder, from: liveProject)
         }
       } label: {
         Image(icon: .close)
@@ -440,7 +426,7 @@ struct EditProjectSheet: View {
             Spacer(minLength: 8)
             Button("Restore") {
               withAnimation(.snappy(duration: 0.2)) {
-                draftIgnored.removeAll { ignoreKey($0) == ignoreKey(rel) }
+                edit.restore(rel, in: liveProject)
               }
             }
             .font(Typography.scaled(14, .medium, relativeTo: .subheadline))
@@ -522,30 +508,24 @@ struct EditProjectSheet: View {
         throw EditProjectValidationError.otherProject(other.name)
       }
     }
-    draftFolders.append(pickedPath)
+    edit.addFolder(pickedPath, to: liveProject)
   }
 
   private func save() {
-    guard online, !saving, hasChanges else { return }
+    let patch = edit.patch(for: liveProject)
+    guard online, !saving, !patch.isEmpty else { return }
     saving = true
     errorMessage = nil
-    let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-    let namePatch: FieldPatch<String?> = .set(trimmed.isEmpty ? nil : trimmed)
-    let foldersPatch: FieldPatch<[String]> = .set(draftFolders)
-    let iconPatch = ProjectIcon.iconPatch(initial: project.icon, draft: draftIcon)
-    let ignoredChanged = draftIgnored != initialIgnored
-    let ignoredPatch: FieldPatch<[String]> =
-      (ignoredChanged || !draftIgnored.isEmpty) ? .set(draftIgnored) : .unchanged
 
     Task {
       defer { saving = false }
       do {
         _ = try await host.client.updateProject(
           project.path,
-          name: namePatch,
-          folders: foldersPatch,
-          icon: iconPatch,
-          ignoreRepositories: ignoredPatch
+          name: patch.name,
+          folders: patch.folders,
+          icon: patch.icon,
+          ignoreRepositories: patch.ignoreRepositories
         )
         dismiss()
       } catch {
@@ -577,15 +557,7 @@ struct EditProjectSheet: View {
     return trimmed.replacingOccurrences(of: #"[/\\]+$"#, with: "", options: .regularExpression)
   }
 
-  private func samePath(_ a: String, _ b: String) -> Bool {
-    let na = normalizedPath(a)
-    let nb = normalizedPath(b)
-    if na.contains("\\") || nb.contains("\\") {
-      return na.replacingOccurrences(of: "/", with: "\\").lowercased()
-        == nb.replacingOccurrences(of: "/", with: "\\").lowercased()
-    }
-    return na == nb
-  }
+  private func samePath(_ a: String, _ b: String) -> Bool { ProjectEdit.samePath(a, b) }
 
   private func relativeRepoPath(_ repoPath: String) -> String? {
     let root = normalizedPath(project.path).replacingOccurrences(of: "\\", with: "/")
