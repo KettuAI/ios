@@ -70742,6 +70742,16 @@
         }
       }
     },
+    "This list may be out of date." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此列表可能已过时。"
+          }
+        }
+      }
+    },
     "This %@": {
       "localizations": {
         "zh-Hans": {
