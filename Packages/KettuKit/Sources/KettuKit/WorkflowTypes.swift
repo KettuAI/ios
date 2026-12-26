@@ -1023,6 +1023,8 @@ public struct TaskStart: Encodable, Hashable, Sendable {
   public var worktree: Worktree?
   /// The session whose agent suggested it.
   public var from: From?
+  /// The same on each try of one start, so the host starts it once; `SendOnce` sets it.
+  public var requestId: String?
 
   public init(
     projectPath: String, workflowId: String, text: String, title: String? = nil, pace: Pace,

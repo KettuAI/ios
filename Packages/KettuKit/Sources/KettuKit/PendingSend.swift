@@ -218,6 +218,30 @@ public final class SendOnce {
       })
   }
 
+  /// Starts the workflow task `start` asks for on `hostId`. The same start sent again after a lost
+  /// answer gets the task the first try made. `picks` are the option values the user chose: the rest
+  /// of `start.options`, and the branch a worktree is cut from, are what the page last read of the
+  /// host, which can be something else by the next try.
+  public func startTask(
+    _ start: TaskStart, picks: [String: ConfigValue] = [:], on hostId: String, client: HostClient
+  ) async throws -> TaskView {
+    var asked: JSONObject = [
+      "projectPath": .string(start.projectPath), "workflowId": .string(start.workflowId), "text": .string(start.text),
+      "pace": try JSONValue(encoding: start.pace), "agentId": .string(start.agentId),
+      "options": .object(picks.mapValues(\.json)), "pins": try JSONValue(encoding: start.pins),
+    ]
+    asked["title"] = start.title.map(JSONValue.string)
+    asked["from"] = start.from.map { .string($0.sessionId) }
+    return try await self(
+      from: "task-start", on: hostId, to: "tasks.start", sent: JSONValue.object(asked), client: client,
+      untilAnswered: true,
+      send: { requestId in
+        var start = start
+        start.requestId = requestId
+        return try await client.startTask(start)
+      })
+  }
+
   private func ask(
     _ pending: PendingSend, _ key: Key, _ client: HostClient, _ arrived: @escaping @MainActor () -> Void
   ) {
