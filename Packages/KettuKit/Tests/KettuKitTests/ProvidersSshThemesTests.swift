@@ -580,6 +580,40 @@ private final class StubChannel: HostChannel {
     #expect(maxOption.stringValue == "max")
   }
 
+  @Test func keepsCodexModesAboveTheLevelsAProviderLists() throws {
+    func levels(_ marks: [String: JSONValue], listed: [String], own: [String]) throws -> [String]? {
+      var json: [String: JSONValue] = [
+        "id": "gpt", "enabled": true, "source": "synced", "reasoning": true,
+        "reasoningLevels": .array(listed.map { .string($0) }),
+      ]
+      json.merge(marks) { $1 }
+      let model = try JSONDecoder().decode(ProviderModel.self, from: JSONEncoder().encode(JSONValue.object(json)))
+      let known = ConfigOption(
+        id: "reasoning_effort", name: "Reasoning effort", description: nil, category: .thoughtLevel, type: "select",
+        value: .string("medium"), choices: own.map { ConfigOption.Choice(value: $0, name: $0) }, idleOnly: nil)
+      return AgentProviderRouting.resolveEffortOption(
+        agentId: "codex",
+        providerView: SessionProviderView(providerId: "relay", model: "gpt", protocol: .responses),
+        providerRecord: HostModelProvider(
+          id: "relay", name: "Relay", endpoints: ProviderEndpoints(responses: "https://relay.example.com/v1"),
+          models: [model]),
+        knownLevels: own.isEmpty ? [:] : ["gpt": known]
+      )?.choices?.map(\.value)
+    }
+    let listed = ["low", "medium", "high", "xhigh", "max"]
+    let own = listed + ["ultra", "persistent"]
+
+    #expect(try levels([:], listed: listed, own: own) == own)
+    #expect(try levels(["userModified": true, "onlyTicked": true], listed: listed, own: own) == own)
+    #expect(try levels(["userModified": true, "edits": ["name": true]], listed: listed, own: own) == own)
+    // Levels the user set, a list that ends below them, and a model Codex does not know.
+    #expect(try levels(["userModified": true, "edits": ["reasoning": true]], listed: listed, own: own) == listed)
+    #expect(try levels(["userModified": true, "edits": ["reasoning": "maybe"]], listed: listed, own: own) == listed)
+    #expect(try levels(["userModified": true], listed: listed, own: own) == listed)
+    #expect(try levels([:], listed: ["low", "high"], own: own) == ["low", "high"])
+    #expect(try levels([:], listed: listed, own: []) == listed)
+  }
+
   @Test func resolveEffortOptionGuardsDegenerateKnownLevelsAndFallback() throws {
     let defaultPiLevels = ["off", "minimal", "low", "medium", "high"]
 
