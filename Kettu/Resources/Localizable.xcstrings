@@ -103506,6 +103506,16 @@
         }
       }
     },
+    "A model with this ID already exists.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经有这个 ID 的模型。"
+          }
+        }
+      }
+    },
     "A skill with that name already exists": {
       "localizations": {
         "zh-Hans": {

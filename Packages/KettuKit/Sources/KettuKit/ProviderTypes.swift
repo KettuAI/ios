@@ -618,11 +618,13 @@ public struct ProviderUpdatePatch: Hashable, Sendable {
   public var headers: [String: String]?
   public var currency: String?
   public var models: [ProviderModel]?
+  public var addedModelIds: [String]?
 
   public init(
     name: String? = nil, icon: String? = nil, followPresetUpdates: Bool? = nil,
     endpoints: ProviderEndpoints? = nil, authKind: ProviderAuthKind? = nil,
-    headers: [String: String]? = nil, currency: String? = nil, models: [ProviderModel]? = nil
+    headers: [String: String]? = nil, currency: String? = nil, models: [ProviderModel]? = nil,
+    addedModelIds: [String]? = nil
   ) {
     self.name = name
     self.icon = icon
@@ -632,6 +634,7 @@ public struct ProviderUpdatePatch: Hashable, Sendable {
     self.headers = headers
     self.currency = currency
     self.models = models
+    self.addedModelIds = addedModelIds
   }
 
   public var json: JSONValue {
@@ -644,6 +647,9 @@ public struct ProviderUpdatePatch: Hashable, Sendable {
     if let headers { obj["headers"] = .object(headers.mapValues(JSONValue.string)) }
     if let currency { obj["currency"] = .string(currency) }
     if let models, let encoded = try? JSONValue(encoding: models) { obj["models"] = encoded }
+    if let addedModelIds, !addedModelIds.isEmpty {
+      obj["addedModelIds"] = .array(addedModelIds.map(JSONValue.string))
+    }
     return .object(obj)
   }
 }
