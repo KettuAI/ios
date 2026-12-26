@@ -263,6 +263,48 @@ private let scan: JSONValue = [
   }
 }
 
+@Suite struct MemoryDraftMergeTests {
+  private let original = MemoryDraft(title: "Tea", description: "Green", body: "Steep for two minutes.")
+
+  @Test func keepsNewerFieldsWhenOnlyTheTitleWasEdited() {
+    var local = original
+    local.title = "Green tea"
+    let latest = MemoryDraft(title: "Tea", description: "Loose leaf", body: "Steep for one minute.")
+    let result = local.merged(from: original, with: latest)
+    #expect(result.draft == MemoryDraft(title: local.title, description: latest.description, body: latest.body))
+    #expect(result.conflicts.isEmpty)
+  }
+
+  @Test func identicalChangesAndClearedFieldsDoNotConflict() {
+    var local = original
+    local.description = ""
+    local.body = "One minute"
+    var latest = original
+    latest.title = "Green tea"
+    latest.body = local.body
+    let result = local.merged(from: original, with: latest)
+    #expect(result.draft == MemoryDraft(title: latest.title, description: "", body: local.body))
+    #expect(result.conflicts.isEmpty)
+  }
+
+  @Test func flagsOnlyDivergentEditsAndKeepsTheOtherRemoteChanges() {
+    var local = original
+    local.description = "Leaves"
+    let latest = MemoryDraft(title: "Sencha", description: "Loose leaf", body: "")
+    let result = local.merged(from: original, with: latest)
+    #expect(result.conflicts == [.description])
+    #expect(result.draft == MemoryDraft(title: "Sencha", description: "Leaves", body: ""))
+  }
+
+  @Test func reportsEveryConflictingFieldWithoutLosingTheDraft() {
+    let local = MemoryDraft(title: "Green tea", description: "", body: "One minute")
+    let latest = MemoryDraft(title: "Sencha", description: "Loose leaf", body: "")
+    let result = local.merged(from: original, with: latest)
+    #expect(result.conflicts == [.title, .description, .body])
+    #expect(result.draft == local)
+  }
+}
+
 @Suite struct MemoryRequests {
   @Test func readsTheOverviewAndALayerByScope() async throws {
     let channel = RecordingChannel(["memory.overview": overview, "memory.list": [agentEntry]])

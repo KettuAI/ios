@@ -530,6 +530,30 @@ public struct MemoryDraft: Hashable, Sendable {
     self.body = body
   }
 
+  public init(_ entry: MemoryEntry) {
+    self.init(title: entry.title, description: entry.description, body: entry.body)
+  }
+
+  public enum Field: Hashable, Sendable {
+    case title, description, body
+  }
+
+  /// Keep local edits and take untouched fields from the host. Conflicts need confirmation before writing.
+  public func merged(from original: Self, with latest: Self) -> (draft: Self, conflicts: [Field]) {
+    var conflicts: [Field] = []
+    func merge(_ field: Field, _ key: KeyPath<Self, String>) -> String {
+      let base = original[keyPath: key]
+      let local = self[keyPath: key]
+      let remote = latest[keyPath: key]
+      if local == base { return remote }
+      if remote != base && remote != local { conflicts.append(field) }
+      return local
+    }
+    let draft = Self(
+      title: merge(.title, \.title), description: merge(.description, \.description), body: merge(.body, \.body))
+    return (draft, conflicts)
+  }
+
   /// The host's limits, which it refuses a write beyond.
   public static let titleChars = 80
   public static let descriptionChars = 200
