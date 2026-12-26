@@ -1012,6 +1012,7 @@ struct CodeBlockView: View {
   let code: String
   let fence: CodeFence
   var incomplete = false
+  @Environment(\.openInPlace) private var openInPlace
   @State private var copied = false
   @State private var expanded = false
   @State private var colored: Colored?
@@ -1130,7 +1131,7 @@ struct CodeBlockView: View {
       if canCollapse {
         let remaining = max(1, lineCount - Self.collapsedPreviewLines)
         Button {
-          withAnimation(.snappy(duration: 0.2)) { expanded.toggle() }
+          openInPlace { expanded.toggle() }
         } label: {
           HStack(spacing: 4) {
             if expanded {
