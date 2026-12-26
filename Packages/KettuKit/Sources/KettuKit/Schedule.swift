@@ -379,7 +379,8 @@ extension Schedule {
             // A clock change moves a time by at most a couple of hours; anything earlier is past.
             if utcMillis(time) < afterWall - 3 * 3_600_000 { continue }
             let run = resolve(timeZone, time)
-            if run.at <= after { continue }
+            // The times a spring change skips all land on its end, where the hour after it starts too.
+            if run.at <= runs.last?.at ?? after { continue }
             if run.at > until { return runs }
             runs.append(run)
             if runs.count >= count { return runs }
