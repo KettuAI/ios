@@ -5,17 +5,32 @@ import SwiftUI
 struct ExternalProviderRows: View {
   let hostId: String?
 
+  @Environment(\.dynamicTypeSize) private var textSize
+
   var body: some View {
     ForEach([ExternalProvider.muse, .cue, .dots], id: \.self) { provider in
       NavigationLink(value: AppRoute.externalConnect(hostId: hostId, provider)) {
-        LabeledContent {
-          Text(kind(provider))
-        } label: {
-          HStack(spacing: 12) {
-            ExternalTile(provider: provider, size: 34)
-            BotRowText(Text(verbatim: provider.name), note: Text(can(provider)))
+        // In the accessibility sizes the tag goes under the name's lines: beside them there is no
+        // room for both.
+        if textSize.isAccessibilitySize {
+          row(provider, tagged: true)
+        } else {
+          LabeledContent {
+            Text(kind(provider)).fixedSize()
+          } label: {
+            row(provider, tagged: false)
           }
         }
+      }
+    }
+  }
+
+  private func row(_ provider: ExternalProvider, tagged: Bool) -> some View {
+    HStack(spacing: 12) {
+      ExternalTile(provider: provider, size: 34)
+      VStack(alignment: .leading, spacing: 2) {
+        BotRowText(Text(verbatim: provider.name), note: Text(can(provider)))
+        if tagged { Text(kind(provider)).foregroundStyle(.secondary) }
       }
     }
   }
