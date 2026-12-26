@@ -348,6 +348,23 @@ import Testing
     #expect(firstFacts.turns == 3)
   }
 
+  @Test func checksAttachmentRoomBeforeRewinding() throws {
+    let earlier: [UserContent] = try (1...11).map { index in
+      let file: KettuKit.Attachment = try JSONValue.object([
+        "id": .string("file-\(index)"), "type": "file", "name": "README.md",
+      ]).decode()
+      return .ref(.attachment(file))
+    }
+    let draft: [String?] = (1...10).map { "draft-\($0)" }
+    #expect(!Rewind.attachmentsFit(in: earlier, existingRecordIds: draft))
+    let nine = Array(draft.dropLast())
+    #expect(Rewind.attachmentsFit(in: earlier, existingRecordIds: nine))
+    #expect(!Rewind.attachmentsFit(in: earlier, existingRecordIds: nine + [nil]))
+    let repeated = earlier + [earlier[0], .ref(.terminal(id: "term-12345678", name: "zsh"))]
+    #expect(Rewind.attachmentsFit(in: repeated, existingRecordIds: nine + ["file-1"]))
+    #expect(Rewind.attachmentsFit(in: [.text("Edit")], existingRecordIds: draft + draft))
+  }
+
   @Test func extractsDraftPayloadAndPrependsRewoundText() throws {
     let attachment: KettuKit.Attachment = try JSONValue.object([
       "id": "att-1",
