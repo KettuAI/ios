@@ -480,6 +480,18 @@ private struct DecisionOptionRow: View {
     return option.label
   }
 
+  private var title: some View {
+    Text(verbatim: heading)
+      .font(Typography.scaled(14.5, .semibold, relativeTo: .callout))
+      .foregroundStyle(Palette.ink)
+  }
+
+  @ViewBuilder private var recommendedPill: some View {
+    if option.recommended == true {
+      Pill(Text("Recommended"), tone: .blue)
+    }
+  }
+
   var body: some View {
     Button(action: select) {
       HStack(alignment: .top, spacing: 10) {
@@ -499,13 +511,15 @@ private struct DecisionOptionRow: View {
         .padding(.top, 1)
 
         VStack(alignment: .leading, spacing: 2) {
-          HStack(spacing: 6) {
-            Text(verbatim: heading)
-              .font(Typography.scaled(14.5, .semibold, relativeTo: .callout))
-              .foregroundStyle(Palette.ink)
-              .lineLimit(1)
-            if option.recommended == true {
-              Pill(Text("Recommended"), tone: .blue)
+          // Recommended goes under a name it would cut off.
+          ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+              title.lineLimit(1)
+              recommendedPill
+            }
+            VStack(alignment: .leading, spacing: 2) {
+              title.fixedSize(horizontal: false, vertical: true)
+              recommendedPill
             }
           }
 
@@ -608,6 +622,51 @@ struct DecisionCompareSheet: View {
     return option.label
   }
 
+  private var modePicker: some View {
+    // Three names share one row, which the largest sizes would cut.
+    let font = Typography.scaled(13, .medium, relativeTo: .subheadline, maximumPointSize: 19)
+    return Segmented(selection: $mode, options: DecisionCompareMode.allCases, small: true) { item in
+      switch item {
+      case .swipe: Text("Swipe").font(font)
+      case .side: Text("Side by side").font(font)
+      case .flip: Text("Flip").font(font)
+      }
+    }
+  }
+
+  @ViewBuilder private var pairMenu: some View {
+    if ordered.count >= 2, let leftOption, let rightOption {
+      Menu {
+        ForEach(allPairs, id: \.id) { pair in
+          Button {
+            leftId = pair.left.id
+            rightId = pair.right.id
+          } label: {
+            let text = "\(pairLabel(pair.left)) → \(pairLabel(pair.right))"
+            if pair.left.id == leftId && pair.right.id == rightId {
+              Label(text, image: .check)
+            } else {
+              Text(verbatim: text)
+            }
+          }
+        }
+      } label: {
+        HStack(spacing: 4) {
+          Text(verbatim: pairLabel(leftOption)).lineLimit(1)
+          Image(icon: .arrowRight).font(Typography.icon(11))
+          Text(verbatim: pairLabel(rightOption)).lineLimit(1)
+          Image(icon: .chevronDown).font(Typography.icon(11)).foregroundStyle(Palette.ink3)
+        }
+        .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
+        .foregroundStyle(Palette.ink)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 30)
+        .background(Palette.subtle, in: Capsule())
+      }
+      .menuOrder(.fixed)
+    }
+  }
+
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       // Sheet header
@@ -631,46 +690,16 @@ struct DecisionCompareSheet: View {
       .padding(.top, 18)
       .padding(.bottom, 10)
 
-      // Mode selector + pair picker
-      HStack(spacing: 10) {
-        Segmented(selection: $mode, options: DecisionCompareMode.allCases, small: true) { item in
-          switch item {
-          case .swipe: Text("Swipe")
-          case .side: Text("Side by side")
-          case .flip: Text("Flip")
-          }
+      // Mode selector + pair picker, on two rows when the pair's names leave the modes no room
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 10) {
+          modePicker.fixedSize(horizontal: true, vertical: false)
+          Spacer(minLength: 0)
+          pairMenu.fixedSize()
         }
-
-        if ordered.count >= 2, let leftOption, let rightOption {
-          Menu {
-            ForEach(allPairs, id: \.id) { pair in
-              Button {
-                leftId = pair.left.id
-                rightId = pair.right.id
-              } label: {
-                let text = "\(pairLabel(pair.left)) → \(pairLabel(pair.right))"
-                if pair.left.id == leftId && pair.right.id == rightId {
-                  Label(text, image: .check)
-                } else {
-                  Text(verbatim: text)
-                }
-              }
-            }
-          } label: {
-            HStack(spacing: 4) {
-              Text(verbatim: pairLabel(leftOption))
-              Image(icon: .arrowRight).font(Typography.icon(11))
-              Text(verbatim: pairLabel(rightOption))
-              Image(icon: .chevronDown).font(Typography.icon(11)).foregroundStyle(Palette.ink3)
-            }
-            .font(Typography.scaled(12.5, .medium, relativeTo: .caption))
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(Palette.subtle, in: Capsule())
-          }
-          .menuOrder(.fixed)
-          .fixedSize()
+        VStack(alignment: .trailing, spacing: 8) {
+          modePicker
+          pairMenu
         }
       }
       .padding(.horizontal, 16)
