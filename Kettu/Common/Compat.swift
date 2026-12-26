@@ -33,22 +33,23 @@ extension View {
 
   /// A page's title, on `ground` as the others below.
   func kettuNavigationTitle(_ title: Text, ground: Color = Palette.app) -> some View {
-    kettuNavigationTitle(title, ground: ground) { EmptyView() }
+    modifier(PageTitle(title: title, ground: ground, hasSubtitle: false) { EmptyView() })
   }
 
   /// A page's title with the line under it, if it has one. Both lie on `ground`, the page's own color:
   /// no bar stands behind them, and the page scrolls under them. The system keeps the plain title for
   /// the back button's menu.
   func kettuNavigationTitle(_ title: Text, subtitle: Text?, ground: Color = Palette.app) -> some View {
-    kettuNavigationTitle(title, ground: ground) {
-      if let subtitle {
-        subtitle
-          .font(Typography.scaled(12.5, relativeTo: .caption))
-          .foregroundStyle(Palette.ink3)
-          .lineLimit(1)
-          .truncationMode(.middle)
-      }
-    }
+    modifier(
+      PageTitle(title: title, ground: ground, hasSubtitle: subtitle != nil) {
+        if let subtitle {
+          subtitle
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
+            .lineLimit(1)
+            .truncationMode(.middle)
+        }
+      })
   }
 
   /// A page's title with a line of text under it, which an empty string leaves out.
@@ -62,16 +63,7 @@ extension View {
     _ title: Text, ground: Color = Palette.app,
     @ViewBuilder subtitle: @escaping () -> Subtitle
   ) -> some View {
-    kettuScrollEdgeSoftTop()
-      .navigationTitle(title)
-      .toolbar {
-        // A page with no title here draws its own, such as one that opens on a head.
-        if title != Text(verbatim: "") {
-          ToolbarItem(placement: .principal) {
-            NavTitleStack(title: title, subtitle: subtitle).modifier(TitleGround(color: ground))
-          }
-        }
-      }
+    modifier(PageTitle(title: title, ground: ground, hasSubtitle: true, subtitle: subtitle))
   }
 
   /// Lets the page run up to the screen's top on iOS 26+, fading and blurring there with no line
@@ -299,6 +291,38 @@ private struct AnchoredBottomBarModifier<Bar: View>: ViewModifier {
         barHeight = measured
       }
     }
+  }
+}
+
+/// The title of a page and the line under it, drawn on the page's own ground in the middle of the bar.
+/// Where the bar stands at the screen's side, the system draws both at the page's start and scrolls
+/// them away with the page, so nothing passes under them and they need no ground.
+private struct PageTitle<Subtitle: View>: ViewModifier {
+  let title: Text
+  let ground: Color
+  let hasSubtitle: Bool
+  @ViewBuilder let subtitle: () -> Subtitle
+  @State private var barAtSide = false
+
+  func body(content: Content) -> some View {
+    content
+      .kettuScrollEdgeSoftTop()
+      .navigationTitle(title)
+      .toolbar {
+        // A page with no title here draws its own, such as one that opens on a head.
+        if title != Text(verbatim: "") {
+          if #available(iOS 26.0, *), barAtSide {
+            if hasSubtitle {
+              ToolbarItem(placement: .subtitle) { subtitle() }
+            }
+          } else {
+            ToolbarItem(placement: .principal) {
+              NavTitleStack(title: title, subtitle: subtitle).modifier(TitleGround(color: ground))
+            }
+          }
+        }
+      }
+      .kettuOnVerticalBarEdgeChange { barAtSide = $0 != nil }
   }
 }
 
