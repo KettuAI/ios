@@ -302,7 +302,7 @@ struct BotRoleEditor: View {
         .padding(.bottom, 8)
     }
     .background(Palette.desk.ignoresSafeArea())
-    .kettuNavigationTitle(Text(verbatim: "ROLE.md"), subtitle: name)
+    .kettuNavigationTitle(Text(verbatim: "ROLE.md"), subtitle: name, ground: Palette.desk)
     .navigationBarTitleDisplayMode(.inline)
     .navigationBarBackButtonHidden()
     .toolbar {

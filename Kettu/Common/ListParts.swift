@@ -260,17 +260,24 @@ struct Answers: View {
   }
 }
 
-/// The page's color behind a title and the line under it, with no edge: the thread runs up to the
+/// The page's color behind a title and the line under it, with no edge: the page runs up to the
 /// screen's top, and only the words keep clear of what scrolls under them.
 struct TitleGround: ViewModifier {
+  var color = Palette.app
+
   func body(content: Content) -> some View {
-    content.background {
-      Capsule().fill(Palette.app.opacity(0.86))
-        .padding(.horizontal, -8)
-        .padding(.vertical, -3)
-        .blur(radius: 9)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    // Before iOS 26 a bar has a ground of its own.
+    if #available(iOS 26.0, *) {
+      content.background {
+        Capsule().fill(color.opacity(0.86))
+          .padding(.horizontal, -8)
+          .padding(.vertical, -3)
+          .blur(radius: 9)
+          .allowsHitTesting(false)
+          .accessibilityHidden(true)
+      }
+    } else {
+      content
     }
   }
 }

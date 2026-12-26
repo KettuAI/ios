@@ -75,6 +75,7 @@ struct InboxDetailPage: View {
       }
     }
     .background(Palette.app)
+    .kettuScrollEdgeSoftTop()
     .navigationBarTitleDisplayMode(.inline)
     .toolbar(.hidden, for: .tabBar)
     .toolbar {
@@ -85,6 +86,7 @@ struct InboxDetailPage: View {
             .foregroundStyle(Palette.ink3)
             .monospacedDigit()
             .lineLimit(1)
+            .modifier(TitleGround())
         }
       }
       if section.routes.count > 1 {

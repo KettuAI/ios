@@ -3076,7 +3076,8 @@ private struct SessionListStyleModifier: ViewModifier {
       .buttonStyle(.borderless)
       // Room for the capsule that floats over the top of the thread; the task's crumb takes its own.
       .contentMargins(.top, topMargin, for: .scrollContent)
-      .kettuScrollEdgeSoftTop(hidden: hideTopScrollEdgeEffect)
+      .kettuScrollEdgeSoftTop()
+      .kettuScrollEdgeTopHidden(hideTopScrollEdgeEffect)
       .defaultScrollAnchor(.bottom)
       // 底部使用自管键盘垫高底栏，需滚动即收起键盘，避免 .interactively 在上下拖动时无响应。
       .scrollDismissesKeyboard(.immediately)

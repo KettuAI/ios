@@ -71,6 +71,7 @@ struct NeedPage: View {
       .frame(maxWidth: .infinity)
     }
     .background(Palette.desk.ignoresSafeArea())
+    .kettuScrollEdgeSoftTop()
     .overlay {
       if nothing {
         ContentUnavailableView {

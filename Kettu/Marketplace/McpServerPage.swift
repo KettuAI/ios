@@ -69,7 +69,7 @@ struct McpServerPage: View {
       }
     }
     .deskForm()
-    .navigationTitle(Text(verbatim: ""))
+    .kettuNavigationTitle(Text(verbatim: ""))
     .navigationBarTitleDisplayMode(.inline)
     .marketSheets(model, $sheet)
     .navigationDestination(item: $openSession) { ref in
@@ -701,7 +701,7 @@ private struct McpServerToolsPage: View {
         McpToolsTab(model: model, server: server, insight: insight, changes: changes, sheet: $sheet)
       }
       .deskForm()
-      .navigationTitle(Text("Tools"))
+      .kettuNavigationTitle(Text("Tools"), ground: Palette.desk)
       .navigationBarTitleDisplayMode(.inline)
       .marketSheets(model, $sheet)
     }
@@ -757,7 +757,7 @@ private struct McpServerActivityPage: View {
         }
       }
       .deskForm()
-      .navigationTitle(Text("Activity & settings"))
+      .kettuNavigationTitle(Text("Activity & settings"), ground: Palette.desk)
       .navigationBarTitleDisplayMode(.inline)
       .marketSheets(model, $sheet)
     }
