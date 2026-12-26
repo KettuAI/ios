@@ -443,25 +443,64 @@ public struct MarketSkill: Hashable, Sendable, Codable, Identifiable {
   public var id: String
   public var name: String
   public var description: String
-  /// `catalog`, `github`, `local` or `kettu`.
+  /// `catalog`, `github`, `local`, `kettu`, or `plugin`.
   public var source: String
   public var origin: String
   public var version: String?
   public var agents: MarketAgents
   public var on: Bool
+  /// Fields this version does not model (such as `displayName`, `copy`, and future keys),
+  /// preserved verbatim across round-trip saves.
+  public var rest: JSONObject
 
-  private enum Keys: String, CodingKey { case id, name, description, source, origin, version, agents, on }
+  public init(
+    id: String, name: String, description: String, source: String, origin: String, version: String?,
+    agents: MarketAgents, on: Bool, rest: JSONObject = [:]
+  ) {
+    self.id = id
+    self.name = name
+    self.description = description
+    self.source = source
+    self.origin = origin
+    self.version = version
+    self.agents = agents
+    self.on = on
+    self.rest = rest
+  }
 
+  private static let modeled: Set<String> = [
+    "id", "name", "description", "source", "origin", "version", "agents", "on",
+  ]
+
+  public init(from decoder: any Decoder) throws {
+    let all = try JSONValue(from: decoder)
+    guard let object = all.objectValue else {
+      throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "Not a skill"))
+    }
+    func field<T: Decodable>(_ key: String) throws -> T { try (object[key] ?? .null).decode() }
+    id = try field("id")
+    name = try field("name")
+    description = try field("description")
+    source = try field("source")
+    origin = try field("origin")
+    version = try field("version")
+    agents = try field("agents")
+    on = try field("on")
+    rest = object.filter { !Self.modeled.contains($0.key) }
+  }
+
+  // Keep `version: null` explicitly while preserving unmodeled keys in `rest`.
   public func encode(to encoder: any Encoder) throws {
-    var c = encoder.container(keyedBy: Keys.self)
-    try c.encode(id, forKey: .id)
-    try c.encode(name, forKey: .name)
-    try c.encode(description, forKey: .description)
-    try c.encode(source, forKey: .source)
-    try c.encode(origin, forKey: .origin)
-    try c.encode(version, forKey: .version)
-    try c.encode(agents, forKey: .agents)
-    try c.encode(on, forKey: .on)
+    var object = rest
+    object["id"] = .string(id)
+    object["name"] = .string(name)
+    object["description"] = .string(description)
+    object["source"] = .string(source)
+    object["origin"] = .string(origin)
+    object["version"] = version.map(JSONValue.string) ?? .null
+    object["agents"] = try JSONValue(encoding: agents)
+    object["on"] = .bool(on)
+    try JSONValue.object(object).encode(to: encoder)
   }
 }
 
