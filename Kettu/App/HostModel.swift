@@ -207,6 +207,8 @@ final class HostModel: Identifiable {
   var taskDrafts: [String: String] = [:]
   /// What was typed in the Commit and Create pull request sheets, until the write it was for goes through.
   var gitDrafts: [String: GitMessage] = [:]
+  /// What is written for each session's side chat, which outlives its panel.
+  var sideDrafts: [String: SideChatDraft] = [:]
   var taskSends: Set<String> = []
   /// The lists went stale only because the connection dropped, so a resumed session makes them
   /// live again.
