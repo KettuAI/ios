@@ -1,4 +1,5 @@
 import Foundation
+import KettuKit
 import Observation
 
 /// Which parents on Home the user folded or unfolded, kept on this device alone by computer and
@@ -11,7 +12,7 @@ final class HomeFolds {
   private static let kept = 400
 
   /// The choices, the latest last.
-  private var choices: [Choice] {
+  private var choices: [Choice] = [] {
     didSet { index = Self.index(choices) }
   }
   /// Each parent's choice by its key, which Home asks for every node on every draw.
@@ -22,10 +23,35 @@ final class HomeFolds {
     var open: Bool
   }
 
+  /// The kept choices could not be read, so nothing is saved over them.
+  @ObservationIgnored private var unread = false
+
   init() {
-    let saved = UserDefaults.standard.data(forKey: Self.key)
+    read()
+    readAgainAfterUnlock { [weak self] in self?.readIfUnread() }
+  }
+
+  private func read() {
+    let saved = UserDefaults.standard.data(forKey: Self.key) ?? KeptData.preference(Self.key) as? Data
+    unread = saved == nil && KeptData.isUnreadable(KeptData.preferencesFile)
     choices = saved.flatMap { try? JSONDecoder().decode([Choice].self, from: $0) } ?? []
     index = Self.index(choices)
+  }
+
+  /// Takes up the kept choices once they can be read, those made meanwhile over them.
+  private func readIfUnread() {
+    guard unread else { return }
+    let made = choices
+    read()
+    guard !made.isEmpty else { return }
+    let keys = Set(made.map(\.key))
+    choices = choices.filter { !keys.contains($0.key) } + made
+    save()
+  }
+
+  private func save() {
+    if unread { return }
+    if let data = try? JSONEncoder().encode(choices) { UserDefaults.standard.set(data, forKey: Self.key) }
   }
 
   private static func index(_ choices: [Choice]) -> [String: Bool] {
@@ -56,20 +82,22 @@ final class HomeFolds {
 
   /// Persists the user's fold choice for a parent identified by `key`.
   func set(key: String, open: Bool) {
+    readIfUnread()
     choices.removeAll { $0.key == key }
     choices.append(Choice(key: key, open: open))
     if choices.count > Self.kept { choices.removeFirst(choices.count - Self.kept) }
-    if let data = try? JSONEncoder().encode(choices) { UserDefaults.standard.set(data, forKey: Self.key) }
+    save()
   }
 
   /// 批量持久化多个父节点的折叠状态，避免一键折叠/展开全部时重复编码和多次刷新。
   func setMany(_ updates: [(key: String, open: Bool)]) {
     guard !updates.isEmpty else { return }
+    readIfUnread()
     let keys = Set(updates.map(\.key))
     var next = choices.filter { !keys.contains($0.key) }
     next.append(contentsOf: updates.map { Choice(key: $0.key, open: $0.open) })
     if next.count > Self.kept { next.removeFirst(next.count - Self.kept) }
     choices = next
-    if let data = try? JSONEncoder().encode(choices) { UserDefaults.standard.set(data, forKey: Self.key) }
+    save()
   }
 }
