@@ -147,7 +147,11 @@ final class AccountModel {
         throw SignInCancelled()
       }
     }
-    let task = Task { await core.signIn(with: web) }
+    let client = Self.client
+    let task = Task {
+      await core.describe(client)
+      return await core.signIn(with: web)
+    }
     signing = task
     defer { signing = nil }
     return await task.value
@@ -167,6 +171,13 @@ final class AccountModel {
       if gallery != nil { return }
     #endif
     await core.check()
+  }
+
+  /// Reads the kept sign-in again when the launch could not, as before the first unlock; true when
+  /// that brought it back.
+  func readStored() async -> Bool {
+    await core.describe(Self.client)
+    return await core.readStored()
   }
 
   /// The clients signed in to the account, this device's marked as `current`.
@@ -215,11 +226,16 @@ final class AccountModel {
 
   /// Stable installation identifier persisted in UserDefaults so re-sign-ins replace this device's entry.
   nonisolated private static let deviceIdKey = "accountDeviceId"
+  /// Set once the identifier could not be read, so this launch makes none in its place.
+  private static var deviceIdUnread = false
 
-  private static var deviceId: String {
+  private static var deviceId: String? {
     if let existing = AccountClientInfo.normalizedDeviceId(UserDefaults.standard.string(forKey: deviceIdKey)) {
       return existing
     }
+    // Before the first unlock the one kept cannot be read, and is not to be written over.
+    if !UIApplication.shared.isProtectedDataAvailable { deviceIdUnread = true }
+    if deviceIdUnread { return nil }
     let created = UUID().uuidString.lowercased()
     UserDefaults.standard.set(created, forKey: deviceIdKey)
     return created

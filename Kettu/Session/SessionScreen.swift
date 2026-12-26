@@ -15,6 +15,8 @@ private final class ScrollTracking {
   /// Content lies under the top bar.
   var underBar = false
   @ObservationIgnored var dragging = false
+  /// How far the end is below, as last read.
+  @ObservationIgnored var toEnd: CGFloat = 0
   @ObservationIgnored var phase: ScrollPhase = .idle
   /// The thread that opened has landed at its end. Its list is laid out from the top first, which
   /// is no one scrolling there: earlier items drawn then held up the push for rows no one sees.
@@ -474,10 +476,10 @@ struct SessionScreen: View {
           )
         }
       }
-      ToolbarItem(placement: .topBarTrailing) {
-        if let botHeader {
-          BotNavTrailingActions(context: botHeader)
-        } else {
+      if let botHeader {
+        BotNavTrailingActions(context: botHeader)
+      } else {
+        ToolbarItem(placement: .topBarTrailing) {
           SessionToolsButton(panelSummary: panelSummary, open: toggleTools, openLast: openLastPart)
         }
       }
@@ -485,7 +487,7 @@ struct SessionScreen: View {
     .modifier(RailTitle(title: showsVerticalRail ? AnyView(titleItem) : nil))
     .navigationTitle(showsVerticalRail ? "" : (botHeader?.bot.name ?? displayTitle))
     .navigationBarTitleDisplayMode(.inline)
-    .toolbarBackgroundVisibility(showsVerticalRail || coversBotHeader ? .hidden : .automatic, for: .navigationBar)
+    .toolbarBackgroundVisibility(showsVerticalRail || drawsTopGround ? .hidden : .automatic, for: .navigationBar)
     .provideMenuSafeTop()
     .modifier(FlashedPill(model: model, topInset: topBaseInset, reduceMotion: reduceMotion))
     .modifier(
@@ -633,7 +635,7 @@ struct SessionScreen: View {
           alsoOpenPillView: alsoOpenPillView,
           swarmPillView: swarmHeaderPillView,
           hasWaitingDecision: waitingDecision != nil,
-          plan: plan,
+          plan: floatingPlan,
           phase: phase,
           planPopoverWidth: planPopoverWidth,
           reduceMotion: reduceMotion,
@@ -667,7 +669,7 @@ struct SessionScreen: View {
     let shown = entered || reduceMotion
     let showsFloatingFind = model.finding
     let showsFloatingTaskCrumb = !model.finding && !showsConnectionCapsule && hasTaskCrumb
-    let showsFloatingPlan = !model.finding && plan != nil
+    let showsFloatingPlan = !model.finding && floatingPlan != nil
     let swarmApprovals: [SwarmPendingApproval] =
       if session.origin != .subagent, swarm.hasSwarm, !isSwarmPanelOpen {
         swarm.pendingApprovals.filter { $0.sessionId != model.id }
@@ -705,8 +707,8 @@ struct SessionScreen: View {
           StepSentBackNote(step: step).listRowInsets(rowInsets)
         }
         ThreadRows(
-          model: model, track: track, start: start, running: session.isActivelyRunning, waiting: waiting,
-          shown: shown, marks: marks, insets: insets)
+          model: model, track: track, scroller: listScroller, start: start, running: session.isActivelyRunning,
+          waiting: waiting, shown: shown, marks: marks, insets: insets)
         Group {
           if waiting, model.items.last?.isUser == true { WorktreeWaitNote() }
           if let worktree = summary?.worktree {
@@ -1058,6 +1060,7 @@ struct SessionScreen: View {
       whole: model.origin == .botMain,
       own: { ownDock($0, answerer: answerer) }
     )
+    .environment(\.askingProvider, ExternalProvider(agentId: model.agentId))
     .id(request.id)
     .padding(.bottom, 4)
   }
@@ -1401,7 +1404,7 @@ struct SessionScreen: View {
         let start = drawnStart(model.rowCount)
         if start > 0 {
           await restOrNearTop()
-          guard scrollState.visit == visit else { return }
+          guard scrollState.visit == visit, !listScroller.isOpening else { return }
           draw(from: min(start, drawnStart(model.rowCount)) - Self.moreDrawn)
         } else if !(await model.loadOlder(entries: Self.entriesAhead, ready: restOrNearTop)) {
           if scrollState.visit == visit { scrollState.failedAt = .now }
@@ -1415,9 +1418,10 @@ struct SessionScreen: View {
     }
   }
 
-  /// The user reads upwards, or sees the top, and few screens are left above.
+  /// The user reads upwards, or sees the top, and few screens are left above. A row that opens has the
+  /// list to itself meanwhile: rows put above it would take it along.
   private var wantsMoreAbove: Bool {
-    guard model.session != nil, !scrollState.following || !scrollState.underBar,
+    guard model.session != nil, !listScroller.isOpening, !scrollState.following || !scrollState.underBar,
       listScroller.isNearTop(Self.screensAhead)
     else { return false }
     return drawnStart(model.rowCount) > 0
@@ -1534,10 +1538,11 @@ struct SessionScreen: View {
     verticalBarEdge != nil && botHeader == nil
   }
 
-  /// Before iOS 26 the bar's material would lie over a Bot's picture, which stands under the bar.
-  private var coversBotHeader: Bool {
+  /// Before iOS 26 the thread draws the ground under the bar itself. The bar's own material ends in a
+  /// line across the page, and would lie over a Bot's picture.
+  private var drawsTopGround: Bool {
     if #available(iOS 26.0, *) { return false }
-    return botHeader != nil
+    return true
   }
 
   /// Extra trailing clearance keeping the outline scrubber clear of a right-edge vertical bar.
@@ -1602,9 +1607,18 @@ struct SessionScreen: View {
     return (name: name, icon: model.host.projectIcon(path))
   }
 
+  /// The title says that its computer is being reached, or is just back, in the line under it.
+  private var titleConnects: Bool {
+    !isStep && summary != nil && model.session?.origin != .subagent && (model.host.signal.isBusy || backOnline)
+  }
+
+  /// The plan in a capsule over the thread: a Bot's chat has its picture where a title is.
+  private var floatingPlan: PlanEntry? { botHeader == nil ? nil : plan }
+
+  /// The plan in the line under the title, unless that says something about the connection.
+  private var titlePlan: PlanEntry? { botHeader == nil && !titleConnects ? plan : nil }
+
   @ViewBuilder private var titleItem: some View {
-    let project = titleProject
-    let hostName = model.host.displayName.isEmpty ? nil : model.host.displayName
     if renaming {
       TextField("Title", text: $newTitle)
         .font(.headline)
@@ -1622,7 +1636,28 @@ struct SessionScreen: View {
           try? await Task.sleep(for: .milliseconds(400))
           titleFocused = true
         }
-    } else if isStep {
+        .modifier(TitleGround())
+    } else {
+      // The plan lies over the title's lower line, so all around it still opens the session's menu.
+      ZStack(alignment: showsVerticalRail ? .bottomLeading : .bottom) {
+        titleLabel(planBelow: titlePlan != nil)
+        if let titlePlan {
+          PlanTitleLine(plan: titlePlan, phase: phase, popoverWidth: planPopoverWidth, open: $planOpen)
+            .transition(.opacity)
+        }
+      }
+      .modifier(TitleGround())
+      .frame(maxWidth: titleWidth, alignment: showsVerticalRail ? .leading : .center)
+      // A thread that opens with a plan shows it at once.
+      .animation(entered ? .easeOut(duration: 0.2) : nil, value: titlePlan == nil)
+    }
+  }
+
+  @ViewBuilder private func titleLabel(planBelow: Bool) -> some View {
+    let project = titleProject
+    let hostName = model.host.displayName.isEmpty ? nil : model.host.displayName
+    let reach = planBelow ? PlanTitleLine.reach : 0
+    if isStep {
       let stepTitle =
         summary?.task?.resolvedStepTitle(
           stepName: step?.stepName,
@@ -1635,9 +1670,10 @@ struct SessionScreen: View {
           projectName: project?.name,
           projectIcon: project?.icon,
           hostName: hostName,
-          hostInfo: model.host.info
+          hostInfo: model.host.info,
+          planBelow: planBelow
         )
-        .frame(maxWidth: titleWidth)
+        .padding(.vertical, reach)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
@@ -1647,9 +1683,9 @@ struct SessionScreen: View {
         title: displayTitle, branch: nil, pr: nil,
         subagentOf: model.session?.origin == .subagent
           ? model.session?.parentId.flatMap { model.host.summary($0)?.title } ?? String(localized: "its session") : nil,
-        opens: false, leading: showsVerticalRail
+        opens: false, leading: showsVerticalRail, planBelow: planBelow
       )
-      .frame(maxWidth: titleWidth, alignment: showsVerticalRail ? .leading : .center)
+      .padding(.vertical, reach)
     } else {
       PopButton(items: titleMenu) {
         SessionTitleLabel(
@@ -1657,13 +1693,13 @@ struct SessionScreen: View {
           projectName: project?.name, projectIcon: project?.icon,
           hostName: hostName, hostInfo: model.host.info,
           subSessionOf: parent?.shownTitle,
-          connecting: model.host.signal.isBusy || backOnline ? model.host : nil, back: backOnline,
+          connecting: titleConnects ? model.host : nil, back: backOnline,
           openOn: (viewers?.count ?? 0) + 1,
           hideViewersInSubtitle: showsAlsoOpenPill,
           showViewers: { open(.viewers) },
-          leading: showsVerticalRail
+          leading: showsVerticalRail, planBelow: planBelow
         )
-        .frame(maxWidth: titleWidth, alignment: showsVerticalRail ? .leading : .center)
+        .padding(.vertical, reach)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
@@ -2904,27 +2940,6 @@ private struct SessionConversationOverlaysModifier: ViewModifier {
     }
     .padding(.top, topBaseInset)
     .frame(maxWidth: .infinity)
-    .background(alignment: .top) {
-      if showsFloatingPlan {
-        // Soft top scrim gradient fade behind the floating PlanStrip area so scrolled message
-        // text underneath attenuates smoothly in both Light and Dark appearances.
-        LinearGradient(
-          stops: [
-            .init(color: Palette.app.opacity(0.92), location: 0),
-            .init(color: Palette.app.opacity(0.78), location: 0.48),
-            .init(color: Palette.app.opacity(0.36), location: 0.78),
-            .init(color: Palette.app.opacity(0), location: 1),
-          ],
-          startPoint: .top,
-          endPoint: .bottom
-        )
-        .padding(.bottom, -24)
-        .ignoresSafeArea(.container, edges: .horizontal)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-        .transition(.opacity)
-      }
-    }
     .animation(.easeOut(duration: 0.2), value: plan == nil)
     .animation(.easeOut(duration: 0.2), value: model.finding)
     .animation(.easeOut(duration: 0.2), value: hasTaskCrumb)
@@ -2986,6 +3001,7 @@ private struct EarlierPageSpinner: View {
 private struct ThreadRows: View {
   let model: SessionModel
   let track: OutlineTrack
+  let scroller: ThreadListScroller
   /// The first item in the list.
   let start: Int
   let running: Bool
@@ -3017,6 +3033,7 @@ private struct ThreadRows: View {
           .modifier(ReadingMark(item: item, track: track))
           .padding(insets(item))
       }
+      .opensInPlace(in: scroller)
       .listRowInsets(EdgeInsets())
     }
   }
@@ -3059,6 +3076,7 @@ private struct SessionListStyleModifier: ViewModifier {
       .buttonStyle(.borderless)
       // Room for the capsule that floats over the top of the thread; the task's crumb takes its own.
       .contentMargins(.top, topMargin, for: .scrollContent)
+      .kettuScrollEdgeSoftTop()
       .kettuScrollEdgeTopHidden(hideTopScrollEdgeEffect)
       .defaultScrollAnchor(.bottom)
       // 底部使用自管键盘垫高底栏，需滚动即收起键盘，避免 .interactively 在上下拖动时无响应。
@@ -3091,6 +3109,14 @@ private struct SessionListScrollModifier: ViewModifier {
       .onChange(of: botHeader.map(ObjectIdentifier.init), initial: true) {
         listScroller.drag.moved = botHeader.map { header in { header.dragged($0, began: $1) } }
       }
+      .onAppear {
+        listScroller.opening = { [scrollState, followPace, track] now in
+          if now { followPace.cancel() }
+          scrollState.follow(!now && scrollState.toEnd < 40)
+          track.setFollowing(scrollState.following)
+          if !now { reachUp() }
+        }
+      }
       // One rounded reading for both the distance to the end and the outline: to 2 pt within 160 pt of
       // the end, to 12 pt further up, so most scrolling changes nothing.
       .onScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
@@ -3104,6 +3130,7 @@ private struct SessionListScrollModifier: ViewModifier {
       } action: { old, scroll in
         let new = CGFloat(scroll.toEnd)
         let oldToEnd = CGFloat(old.toEnd)
+        scrollState.toEnd = new
         if (new > 120) != scrollState.farFromEnd { scrollState.farFromEnd = new > 120 }
         // Following stops on the user's own drag up, never on new output.
         if scrollState.dragging && new > oldToEnd + 2 && scrollState.following {
@@ -3113,11 +3140,14 @@ private struct SessionListScrollModifier: ViewModifier {
         {
           // A tap on the status bar, or VoiceOver, takes the thread up without a drag.
           scrollState.follow(false)
-        } else if scrollState.following && !scrollState.dragging && scrollState.phase == .idle && new > oldToEnd + 2 {
-          // A row that grew once drawn, as a card that reads its state, keeps the end in view.
+        } else if scrollState.following && !scrollState.dragging && scrollState.phase == .idle
+          && (new > oldToEnd + 2 || new > max(oldToEnd, 2) && !scroll.movedUp(since: old))
+        {
+          // A row that grew once drawn, as a card that reads its state, keeps the end in view. So does
+          // one that grows little by little, as while the thread's rows rise when it opens.
           scrollToEnd(false, true)
         }
-        if new < 40 { scrollState.follow(true) }
+        if new < 40, !listScroller.isOpening { scrollState.follow(true) }
         track.setFollowing(scrollState.following)
         track.apply(scroll)
         reachUp()

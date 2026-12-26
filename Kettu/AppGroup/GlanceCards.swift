@@ -200,12 +200,14 @@ extension AppModel {
     hosts.filter { !$0.wasRemoved && $0.loaded }.flatMap { host in host.bots.map { (host, $0) } }
       .sorted { ($0.1.lastActivityAt ?? $0.1.createdAt) > ($1.1.lastActivityAt ?? $1.1.createdAt) }
       .prefix(BotFaces.most)
-      .map { host, bot in
-        BotFaceWriter.Subject(
+      .map { host, bot -> BotFaceWriter.Subject in
+        let sessions = hosts.flatMap { host in
+          host.summaries.values.filter { $0.bot?.botId == bot.id && $0.archivedAt == nil }
+        }
+        return BotFaceWriter.Subject(
           key: BotCard.key(hostId: host.id, botId: bot.id), name: bot.name, avatar: bot.avatar,
-          updatedAt: bot.updatedAt,
-          sessions: hosts.flatMap { $0.summaries.values.filter { $0.bot?.botId == bot.id && $0.archivedAt == nil } }
-            .sorted { $0.updatedAt > $1.updatedAt }.prefix(40).map(\.id).sorted(),
+          updatedAt: bot.updatedAt, external: bot.externalMark == nil ? nil : bot.external,
+          sessions: sessions.sorted { $0.updatedAt > $1.updatedAt }.prefix(40).map(\.id).sorted(),
           load: { [weak host] file in await host?.botAvatarImage(bot.id, file: file) })
       }
   }

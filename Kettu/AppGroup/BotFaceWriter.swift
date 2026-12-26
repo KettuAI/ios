@@ -14,6 +14,8 @@ enum BotFaceWriter {
     var avatar: BotAvatar
     /// The Bot's own change date, which moves when the picture behind the same file name does.
     var updatedAt: Double
+    /// The account whose service's mark is its picture.
+    var external: ExternalBotAccount?
     var sessions: [String]
     /// Reads one of the avatar's files from its computer; nil while it cannot be reached.
     var load: (String) async -> UIImage?
@@ -54,7 +56,9 @@ enum BotFaceWriter {
     encoder.outputFormatting = .sortedKeys
     let avatar = (try? encoder.encode(subject.avatar)).map { String(decoding: $0, as: UTF8.self) } ?? ""
     switch subject.avatar {
-    case .preset, .monogram: return "\(version)|\(avatar)"
+    case .preset, .monogram:
+      let service = subject.external.map { "|\($0.provider.rawValue)|\($0.color?.rawValue ?? "")" } ?? ""
+      return "\(version)|\(avatar)\(service)"
     case .image, .pack:
       let stampMs = GeometrySafety.finiteInt(subject.updatedAt).map(String.init) ?? "invalid"
       return "\(version)|\(stampMs)|\(avatar)"
@@ -81,6 +85,13 @@ enum BotFaceWriter {
             preset: preset, palette: palette, size: side, status: mood.status, unread: mood == .done, quiet: true,
             glows: false))
       }
+    case .monogram where subject.external != nil:
+      guard let account = subject.external else { return nil }
+      shape = .tile
+      color = account.color.map { CardColor(hex: $0.hex) }
+      images[.idle] = render(
+        ExternalFace(provider: account.provider, color: account.color, size: side)
+          .clipShape(RoundedRectangle(cornerRadius: side * 0.265, style: .continuous)))
     case .monogram(let text, let palette):
       shape = .tile
       color = palette.cardColor

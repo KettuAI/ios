@@ -219,11 +219,19 @@ struct BotTasksView: View {
       $0.id == ask.id || $0.id == ask.entryId
     }
     return BotWaitCard {
-      BotRowTile(raised: true) { Image(icon: ask.ssh != nil ? .server : .folder).font(Typography.icon(17)) }
+      BotRowTile(raised: true) {
+        if let handoff = ask.handoff {
+          BotHandoffMark(handoff: handoff, host: host, size: 22)
+        } else {
+          Image(icon: ask.ssh != nil ? .server : .folder).font(Typography.icon(17))
+        }
+      }
     } content: {
-      waitTitle(ask.ssh?.alias ?? ask.projectName ?? ask.hostName)
+      waitTitle(ask.handoff?.name ?? ask.ssh?.alias ?? ask.projectName ?? ask.hostName)
       Group {
-        if let ssh = ask.ssh {
+        if let handoff = ask.handoff {
+          Text("Wants to hand it work: \(VisibleText.marked(handoff.text))").lineLimit(4)
+        } else if let ssh = ask.ssh {
           Text("Wants SSH from \(ask.hostName): \(BotV2Labels.sshLevelTitle(ssh.level))")
         } else if ask.registerProjectOnly {
           Text("Wants to add this folder on \(ask.hostName) as a project")
@@ -860,7 +868,7 @@ struct BotTaskDetailView: View {
         .kettuAnchoredBottomBar {
           bottomActionBar(req)
         }
-        .kettuNavigationTitle(Text("Task details"), subtitle: bot.name)
+        .kettuNavigationTitle(Text("Task details"), subtitle: bot.name, ground: Palette.desk)
         .navigationBarTitleDisplayMode(.inline)
         .drawer(isPresented: $moveOpen) {
           BotMoveRequestDrawer(host: host, bot: bot, request: req) { _ in }
