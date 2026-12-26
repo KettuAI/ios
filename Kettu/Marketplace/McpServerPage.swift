@@ -197,8 +197,9 @@ struct McpServerPage: View {
             isOn: Binding(
               get: { server.agents.includes(cost.agentId) },
               set: { on in
-                let next = server.agents.setting(cost.agentId, on, in: model)
-                Task { await model.changeServer(server.id) { $0.agents = next } }
+                Task {
+                  await model.changeServer(server.id) { $0.agents = $0.agents.setting(cost.agentId, on, in: model) }
+                }
               })
           ) {
             HStack(spacing: 8) {
@@ -383,10 +384,13 @@ struct McpServerPage: View {
   }
 
   private func toggleTool(server: MarketServer, name: String, on: Bool) {
-    var off = Set(server.toolsOff)
-    if on { off.remove(name) } else { off.insert(name) }
-    let next = off.sorted()
-    Task { await model.changeServer(server.id) { $0.toolsOff = next } }
+    Task {
+      await model.changeServer(server.id) { server in
+        var off = Set(server.toolsOff)
+        if on { off.remove(name) } else { off.insert(name) }
+        server.toolsOff = off.sorted()
+      }
+    }
   }
 
   // MARK: Account / Keys
@@ -891,8 +895,9 @@ struct McpOverviewTab: View {
           isOn: Binding(
             get: { server.agents.includes(cost.agentId) },
             set: { on in
-              let next = server.agents.setting(cost.agentId, on, in: model)
-              Task { await model.changeServer(server.id) { $0.agents = next } }
+              Task {
+                await model.changeServer(server.id) { $0.agents = $0.agents.setting(cost.agentId, on, in: model) }
+              }
             })
         ) {
           HStack(spacing: 8) {

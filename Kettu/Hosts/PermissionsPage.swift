@@ -470,8 +470,9 @@ struct AllowedBotToolsPage: View {
         ) {}
       },
       takeBack: { item in
-        let left = item.bot.effectiveGrants.filter { $0.id != item.grant.id }
-        _ = try await host.client.updateBot(item.bot.id, changes: BotChanges(grants: left))
+        try await host.editBotInTurn(item.bot.id) {
+          BotChanges(grants: $0.effectiveGrants.filter { $0.id != item.grant.id })
+        }
       }
     ) {}
   }
