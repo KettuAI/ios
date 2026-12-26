@@ -160,11 +160,16 @@ final class MobileDevicesModel {
 
   /// Takes the device from the session; `shutdown` also shuts a simulator or emulator down.
   func close(_ device: MobileDevice, in sessionId: String, shutdown: Bool) async {
-    if stream?.deviceId == device.id { endStream() }
+    let shown = stream?.deviceId == device.id ? stream : nil
+    shown?.stop()
     do {
       try await client.close(device.id, sessionId: sessionId, shutdown: shutdown)
+      if stream === shown { endStream() }
       if selection[sessionId] == device.id { selection[sessionId] = nil }
     } catch {
+      // The device is still the session's. A screen that was left meanwhile ended the stream, and
+      // it stays ended.
+      if let shown, stream === shown { shown.start() }
       self.error = error.localizedDescription
     }
   }
