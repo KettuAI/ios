@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 import Testing
 
 @testable import KettuKit
@@ -363,5 +364,111 @@ private struct VanishingFileChannel: HostChannel {
     await #expect(throws: HostRequestError.self) {
       _ = try await HostClient(channel: VanishingFileChannel()).downloadFileToTemp(path: "/tmp/a.txt")
     }
+  }
+}
+
+/// A computer with a video of `size` bytes. `answer` can refuse or hold a call before the bytes go out.
+private final class VideoFileChannel: HostChannel {
+  let size: Int
+  let calls = Mutex<[(method: String, offset: Int, length: Int)]>([])
+  private let answer: @Sendable (_ method: String, _ offset: Int) async throws -> Void
+
+  init(size: Int, answer: @escaping @Sendable (String, Int) async throws -> Void = { _, _ in }) {
+    self.size = size
+    self.answer = answer
+  }
+
+  func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
+    let offset = params["offset"]?.intValue ?? 0
+    let length = params["length"]?.intValue ?? size
+    calls.withLock { $0.append((method, offset, length)) }
+    try await answer(method, offset)
+    let got = min(length, size - offset)
+    var result: JSONObject = [
+      "kind": "granted", "name": "clip.mp4", "size": .int(size), "offset": .int(offset),
+      "length": .int(got), "bytes": .bytes(Data(count: got)),
+    ]
+    if method == "media.read" {
+      result["media"] = ["name": "clip.mp4", "kind": "video", "mimeType": "video/mp4", "size": .int(size)]
+    }
+    return .object(result)
+  }
+
+  func messages() -> AsyncStream<ChannelMessage> { AsyncStream { $0.finish() } }
+}
+
+/// Whether a download left a file with this name in the temporary folder.
+private func leftBehind(_ name: String) throws -> Bool {
+  let temporary = FileManager.default.temporaryDirectory
+  return try FileManager.default.contentsOfDirectory(atPath: temporary.path).contains {
+    $0.hasPrefix("kettu-") && FileManager.default.fileExists(atPath: temporary.appending(path: "\($0)/\(name)").path)
+  }
+}
+
+@Suite struct VideoDownload {
+  private let part = HostClient.videoDownloadPart
+
+  private func download(
+    _ channel: VideoFileChannel, name: String,
+    onProgress: (@Sendable (Int, Int) -> Void)? = nil
+  ) async throws -> URL {
+    try await HostClient(channel: channel).downloadVideoToTemp(
+      path: "clip.mp4", projectPath: "/p", sessionId: nil, name: name, onProgress: onProgress)
+  }
+
+  @Test("Progress moves with each small part", .timeLimit(.minutes(1)))
+  func progressMovesPartByPart() async throws {
+    let channel = VideoFileChannel(size: part * 3 + 10)
+    let seen = Mutex<[Int]>([])
+    let url = try await download(channel, name: "clip.mp4") { received, _ in seen.withLock { $0.append(received) } }
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    #expect(seen.withLock { $0 } == [part, part * 2, part * 3, part * 3 + 10])
+    #expect(channel.calls.withLock { $0.map(\.length) } == [part, part, part, part])
+    #expect(try Data(contentsOf: url).count == part * 3 + 10)
+  }
+
+  @Test("A stopped download asks for no more and leaves no file", .timeLimit(.minutes(1)), arguments: [false, true])
+  func cancelStopsReading(olderHost: Bool) async throws {
+    let name = "stopped-\(UUID().uuidString).mp4"
+    let reading = olderHost ? "media.read" : "file.read"
+    let channel = VideoFileChannel(size: part * 8) { method, offset in
+      if olderHost && method == "file.read" {
+        throw HostRequestError(code: "unknown_method", message: "Unknown method: file.read")
+      }
+      // Stopped while the second part is on its way.
+      if method == reading && offset > 0 { withUnsafeCurrentTask { $0?.cancel() } }
+    }
+    let task = Task { try await download(channel, name: name) }
+    await #expect(throws: CancellationError.self) { _ = try await task.value }
+    #expect(channel.calls.withLock { $0.filter { $0.method == reading }.map(\.offset) } == [0, part])
+    #expect(try !leftBehind(name))
+  }
+
+  @Test("A dropped connection is reported, not read again with media.read", .timeLimit(.minutes(1)), arguments: [0, 1])
+  func droppedConnectionDoesNotFallBack(failingPart: Int) async throws {
+    let name = "dropped-\(UUID().uuidString).mp4"
+    let failingOffset = failingPart * part
+    let channel = VideoFileChannel(size: part * 4) { _, offset in
+      if offset == failingOffset { throw HostRequestError(code: "offline", message: "") }
+    }
+    await #expect { _ = try await download(channel, name: name) } throws: {
+      ($0 as? HostRequestError)?.code == "offline"
+    }
+    #expect(channel.calls.withLock { $0.allSatisfy { $0.method == "file.read" } })
+    #expect(channel.calls.withLock { $0.count } == failingPart + 1)
+    #expect(try !leftBehind(name))
+  }
+
+  @Test("A host too old for file.read is read with media.read", .timeLimit(.minutes(1)))
+  func olderHostFallsBack() async throws {
+    let channel = VideoFileChannel(size: part * 2 + 1) { method, _ in
+      if method == "file.read" { throw HostRequestError(code: "unknown_method", message: "Unknown method: file.read") }
+    }
+    let seen = Mutex<[Int]>([])
+    let url = try await download(channel, name: "old.mp4") { received, _ in seen.withLock { $0.append(received) } }
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    #expect(channel.calls.withLock { $0.map(\.method) } == ["file.read", "media.read", "media.read", "media.read"])
+    #expect(seen.withLock { $0 } == [part, part * 2, part * 2 + 1])
+    #expect(try Data(contentsOf: url).count == part * 2 + 1)
   }
 }
