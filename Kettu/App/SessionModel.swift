@@ -1726,6 +1726,58 @@ final class SessionModel {
 
   func stop() { run { try await self.host.client.cancel(self.id) } }
 
+  /// Whether Session info's Compact now can send `/compact` without touching composer state.
+  var canCompactNow: Bool {
+    guard let session else { return false }
+    return CompactNow.check(
+      isConnected: host.state.isConnected,
+      isCached: cachedAt != nil,
+      isActivelyRunning: session.isActivelyRunning,
+      isWaitingBackground: session.isWaitingBackground,
+      isRewinding: rewinding,
+      isPuttingBack: puttingBack,
+      isEditingQueue: queueEdit.isEditing,
+      hasCompactCommand: session.commands.contains { $0.name == "compact" }
+    ) == nil
+  }
+
+  /// Sends `/compact` directly without modifying the composer draft, attachments, comments, or
+  /// staged agent switch. Returns an error message when blocked or rejected, or nil on success.
+  @discardableResult
+  func compactNow() async -> String? {
+    let blocked = CompactNow.check(
+      isConnected: host.state.isConnected,
+      isCached: cachedAt != nil,
+      isActivelyRunning: session?.isActivelyRunning == true,
+      isWaitingBackground: session?.isWaitingBackground == true,
+      isRewinding: rewinding,
+      isPuttingBack: puttingBack,
+      isEditingQueue: queueEdit.isEditing,
+      hasCompactCommand: session?.commands.contains { $0.name == "compact" } == true
+    )
+    if let blocked {
+      return switch blocked {
+      case .offline:
+        host.words(for: HostRequestError(code: "offline", message: ""))
+          ?? String(localized: "This computer is offline.")
+      case .running:
+        String(localized: "Wait for the current turn to finish before compacting.")
+      case .editingQueue:
+        String(localized: "Finish editing before compacting.")
+      case .unsupported:
+        String(localized: "This agent doesn't support compacting.")
+      }
+    }
+    do {
+      try await CompactNow.send(sessionId: id, client: host.client)
+      return nil
+    } catch is CancellationError {
+      return nil
+    } catch {
+      return host.words(for: error) ?? error.localizedDescription
+    }
+  }
+
   /// Sends the draft into the running turn where the agent can steer; otherwise the host stops the
   /// turn and sends it as the next one. Once queued, a failed steer leaves it in the queue.
   func sendIntoTurn() {

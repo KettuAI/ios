@@ -10322,6 +10322,54 @@
         }
       }
     },
+    "Archive %lld sessions?": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Archive %lld session?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Archive %lld sessions?"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档 %lld 个会话？"
+          }
+        }
+      }
+    },
+    "Archive only selected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只归档所选"
+          }
+        }
+      }
+    },
+    "Archiving stops what these sessions are running, and Undo does not bring it back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档会停掉这些会话里正在运行的内容，撤销也找不回来。"
+          }
+        }
+      }
+    },
     "A window opens on %@, where you finish it": {
       "localizations": {
         "zh-Hans": {
@@ -10762,6 +10810,16 @@
         }
       }
     },
+    "Not deleted, because no longer idle: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有删除，已经不算闲置：%@"
+          }
+        }
+      }
+    },
     "Kept in the keychain of %@. [Create one at Manus](https://manus.im/app#settings/developers)": {
       "localizations": {
         "zh-Hans": {
@@ -11148,6 +11206,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "上次运行结束后补跑一次。"
+          }
+        }
+      }
+    },
+    "Still running:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还在运行："
           }
         }
       }
@@ -25178,6 +25246,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法压缩上下文"
+          }
+        }
+      }
+    },
+    "Finish editing before compacting.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先完成编辑再压缩上下文。"
+          }
+        }
+      }
+    },
+    "This agent doesn't support compacting.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此智能体不支持压缩上下文。"
+          }
+        }
+      }
+    },
+    "Wait for the current turn to finish before compacting.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请等待当前轮次结束后再压缩上下文。"
           }
         }
       }

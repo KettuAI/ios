@@ -9,6 +9,8 @@ final class HostModel: Identifiable {
   /// The host as the lists show it, its name, system and version as it last said.
   private(set) var info: HostInfo
   let client: HostClient
+  /// Saves that replace a whole list or object wait here for the one before them.
+  let saves = SaveQueue()
   /// How far this device's clock is from the host's, for the times that run since one it sent.
   var clock: HostClock { client.clock }
   /// The sessions the host's clock was asked of since it connected.
@@ -203,6 +205,8 @@ final class HostModel: Identifiable {
   @ObservationIgnored private var drafts: DraftStore?
   /// Notes written for tasks' waiting steps, and the steps whose answer is on its way.
   var taskDrafts: [String: String] = [:]
+  /// What was typed in the Commit and Create pull request sheets, until the write it was for goes through.
+  var gitDrafts: [String: GitMessage] = [:]
   var taskSends: Set<String> = []
   /// The lists went stale only because the connection dropped, so a resumed session makes them
   /// live again.

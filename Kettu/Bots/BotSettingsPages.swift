@@ -537,10 +537,12 @@ struct BotOthersPage: View {
     .padding(.leading, -2)
   }
 
-  private func change(_ edit: (inout BotCollab) -> Void) {
-    var next = collab
-    edit(&next)
-    host.saveBot(bot.id, BotChanges(collab: next))
+  private func change(_ edit: @escaping (inout BotCollab) -> Void) {
+    host.editBot(bot.id) {
+      var next = $0.collab ?? .standard
+      edit(&next)
+      return BotChanges(collab: next)
+    }
   }
 
   private func allow(_ id: String, _ on: Bool) {
@@ -642,9 +644,11 @@ struct BotNotificationsPage: View {
       isOn: Binding(
         get: { notify[keyPath: part] },
         set: { on in
-          var next = notify
-          next[keyPath: part] = on
-          host.saveBot(bot.id, BotChanges(notify: next))
+          host.editBot(bot.id) {
+            var next = $0.notify ?? .standard
+            next[keyPath: part] = on
+            return BotChanges(notify: next)
+          }
         })
     ) { BotRowText(Text(title), note: Text(note)) }
   }
@@ -699,9 +703,11 @@ struct BotLimitsPage: View {
   }
 
   private func set(_ part: WritableKeyPath<BotLimits, Int?>, _ value: Int?) {
-    var next = bot.limits
-    next[keyPath: part] = value
-    host.saveBot(bot.id, BotChanges(limits: next))
+    host.editBot(bot.id) {
+      var next = $0.limits
+      next[keyPath: part] = value
+      return BotChanges(limits: next)
+    }
   }
 }
 
