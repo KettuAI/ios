@@ -317,8 +317,19 @@ struct BotNavTitleView: View {
   }
 }
 
-/// The chats button at the bar's end, a blue dot on it while another chat has something new.
-struct BotNavTrailingActions: View {
+/// The chats button at the bar's end, a blue dot on it while another chat has something new. An
+/// external Bot whose account has one conversation has none.
+struct BotNavTrailingActions: ToolbarContent {
+  let context: BotChatHeaderContext
+
+  var body: some ToolbarContent {
+    if context.bot.external?.provider.abilities.conversations != false {
+      ToolbarItem(placement: .topBarTrailing) { BotChatsButton(context: context) }
+    }
+  }
+}
+
+private struct BotChatsButton: View {
   let context: BotChatHeaderContext
 
   var body: some View {

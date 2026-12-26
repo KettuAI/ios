@@ -764,7 +764,9 @@ private struct ArtifactsChrome: ViewModifier {
     } else {
       content
         .deskGround()
-        .kettuNavigationTitle(selecting ? selectionNavTitle : Text("Artifacts"), subtitle: selecting ? nil : counts)
+        .kettuNavigationTitle(
+          selecting ? selectionNavTitle : Text("Artifacts"), subtitle: selecting ? nil : counts, ground: Palette.desk
+        )
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden(selecting)
         .toolbar { selectionToolbarItems }

@@ -52,6 +52,8 @@ enum AppRoute: Hashable {
   case botSettings(BotSettingsRoute)
   /// Push-style full-page New Bot flow (with optional proposal prefill).
   case newBot(NewBotRoute)
+  /// Connecting an account at a service as a Bot.
+  case externalConnect(hostId: String?, ExternalProvider)
   /// The document a task's round handed in, to read and review over the task's page.
   case taskDocument(TaskRef, roundId: String, toReview: Bool = false)
   case search
@@ -402,6 +404,8 @@ struct RouteView: View {
       }
     case .newBot(let route):
       NewBotPage(hostId: route.hostId, prefill: route.prefill)
+    case .externalConnect(let hostId, let provider):
+      ExternalConnectPage(hostId: hostId, provider: provider)
     case .taskDocument(let ref, let roundId, let toReview):
       if let host = app.host(ref.hostId) {
         TaskDocumentScreen(host: host, taskId: ref.taskId, roundId: roundId, toReview: toReview)

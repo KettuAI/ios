@@ -204,7 +204,9 @@ private struct RoutinesBar: ViewModifier {
       content.tabTopBar(ground: Palette.desk)
     } else {
       content
-        .kettuNavigationTitle(Text("Routines"), subtitle: host.map { Text(verbatim: $0.displayName) })
+        .kettuNavigationTitle(
+          Text("Routines"), subtitle: host.map { Text(verbatim: $0.displayName) }, ground: Palette.desk
+        )
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
           if let add {

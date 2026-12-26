@@ -542,6 +542,7 @@ struct BackgroundTaskPage: View {
       .padding(.bottom, 8)
     }
     .ignoresSafeArea(.keyboard, edges: .bottom)
+    .kettuScrollEdgeSoftTop()
     .navigationTitle(Text(verbatim: command))
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
@@ -550,6 +551,7 @@ struct BackgroundTaskPage: View {
           Text(verbatim: command).font(Typography.mono(16, relativeTo: .headline)).fontWeight(.semibold).lineLimit(1)
           Text("Background command").font(.footnote).foregroundStyle(Palette.ink3)
         }
+        .modifier(TitleGround())
       }
     }
     .stopFailedAlert($failure)

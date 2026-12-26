@@ -1012,6 +1012,7 @@ struct CodeBlockView: View {
   let code: String
   let fence: CodeFence
   var incomplete = false
+  @Environment(\.openInPlace) private var openInPlace
   @State private var copied = false
   @State private var expanded = false
   @State private var colored: Colored?
@@ -1130,7 +1131,7 @@ struct CodeBlockView: View {
       if canCollapse {
         let remaining = max(1, lineCount - Self.collapsedPreviewLines)
         Button {
-          withAnimation(.snappy(duration: 0.2)) { expanded.toggle() }
+          openInPlace { expanded.toggle() }
         } label: {
           HStack(spacing: 4) {
             if expanded {
@@ -1498,7 +1499,7 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
   }
 
   private static func parsePrepared(_ markdown: String) -> [MarkdownBlock] {
-    let prepared = EmptyRefLinks.marked(MediaReferences.prepareMarkdown(markdown))
+    let prepared = EmptyRefLinks.marked(CJKMarkdown.prepare(MediaReferences.prepareMarkdown(markdown)))
     let options = AttributedString.MarkdownParsingOptions(
       interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
     guard let parsed = try? AttributedString(markdown: prepared, options: options) else {
@@ -1526,6 +1527,7 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
       blocks.append(MarkdownBlock(id: blocks.count, kind: kind, text: AttributedString()))
     }
 
+    let parsed = CJKMarkdown.strip(parsed)
     for (intent, range) in parsed.runs[\.presentationIntent] {
       let components = intent?.components ?? []
       if let whole = components.first(where: { if case .table = $0.kind { true } else { false } }) {

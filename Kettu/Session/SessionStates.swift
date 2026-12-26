@@ -306,7 +306,7 @@ private struct SetupOutputSheet: View {
       .defaultScrollAnchor(.top, for: .alignment)
       .defaultScrollAnchor(.bottom, for: .initialOffset)
       .defaultScrollAnchor(.bottom, for: .sizeChanges)
-      .navigationTitle("Worktree setup output")
+      .kettuNavigationTitle(Text("Worktree setup output"), ground: Color(.systemBackground))
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .topBarLeading) {

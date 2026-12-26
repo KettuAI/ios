@@ -287,6 +287,36 @@
         }
       }
     },
+    "%@ cannot be connected on %@ yet.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%2$@ 暂时不能连接 %1$@。"
+          }
+        }
+      }
+    },
+    "%@ cannot be reached; trying again by itself": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连不上 %@，正在自动重试"
+          }
+        }
+      }
+    },
+    "%@ did not answer. Try again in a moment, and check the network of %@ if it still fails.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 没有回应，请过一会儿再试；还是不行，再检查 %2$@ 的网络。"
+          }
+        }
+      }
+    },
     "%@ has not answered yet.": {
       "localizations": {
         "zh-Hans": {
@@ -417,6 +447,26 @@
         }
       }
     },
+    "%@ never got this message, so it's back in the box.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 没有收到这条消息，已放回输入框。"
+          }
+        }
+      }
+    },
+    "%@ only answers the work it is given. It never turns to the Bots in Kettu.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 只回复交给它的活，不会主动找 Kettu 里的 Bot。"
+          }
+        }
+      }
+    },
     "%@ only supports %@ — applied as a per-layer override; other layers stay on %@.": {
       "localizations": {
         "zh-Hans": {
@@ -427,12 +477,42 @@
         }
       }
     },
+    "%@ only takes an approval in %@, so it cannot be answered here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 只在 %2$@ 里接受批准，这里不能替你答。"
+          }
+        }
+      }
+    },
     "%@ Sending a message, its settings and everything under Manage wait until %@ is back.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ 发消息、它的设置和管理下的所有内容都要等 %2$@ 回来。"
+          }
+        }
+      }
+    },
+    "%@ takes text and images only. Remove the other files first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 只收文字和图片，请先去掉其他文件。"
+          }
+        }
+      }
+    },
+    "%@ takes text only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 只能收文字"
           }
         }
       }
@@ -4195,6 +4275,16 @@
         }
       }
     },
+    "%@ wants to hand work to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 想把活交给 %2$@"
+          }
+        }
+      }
+    },
     "%@ wants to install an extension on %@": {
       "localizations": {
         "zh-Hans": {
@@ -4411,6 +4501,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%1$@ 在会话“%2$@”里用 create_workflow 写了它。"
+          }
+        }
+      }
+    },
+    "%@ wrote on its own": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 主动发来"
           }
         }
       }
@@ -9400,6 +9500,16 @@
         }
       }
     },
+    "%lld%% downloaded": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已下载 %lld%%"
+          }
+        }
+      }
+    },
     "%lld%% hit": {
       "localizations": {
         "zh-Hans": {
@@ -9662,6 +9772,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "**%1$@** · %2$@ 的运行 · %3$@"
+          }
+        }
+      }
+    },
+    "**Muse does not provide this connection, and it may break Muse’s terms.** It may stop working when Muse changes, and your account may be restricted or disabled. By tapping the button below you accept this.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**这不是 Muse 官方提供的连接，可能违反它的服务条款**。Muse 改版后可能会断开，账号也可能被限制或停用。点下面的按钮就表示你接受。"
+          }
+        }
+      }
+    },
+    "**This is experimental. OpenAI does not provide this connection, and it may break OpenAI’s terms.** It may stop working at any time, and your account may be restricted or disabled. By tapping Connect you accept this.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "**这是实验功能，不是 OpenAI 官方提供的连接，可能违反它的使用条款**。可能随时用不了，账号也可能被限制或停用。点「连接」就表示你接受。"
           }
         }
       }
@@ -10172,12 +10302,370 @@
         }
       }
     },
+    "A change at OpenAI may break it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OpenAI 改版后可能用不了"
+          }
+        }
+      }
+    },
+    "A message was not sent, or the service had an error": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "消息没发出去，或者对方出错"
+          }
+        }
+      }
+    },
     "A terminal opens in a project’s folder, and %@ has no project to use.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "终端要开在项目文件夹里，%@ 上没有可用的项目。"
+          }
+        }
+      }
+    },
+    "Checking whether it arrived": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在确认是否送达"
+          }
+        }
+      }
+    },
+    "Checks when it is back": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复连接后确认"
+          }
+        }
+      }
+    },
+    "Archive %lld sessions?": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Archive %lld session?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Archive %lld sessions?"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档 %lld 个会话？"
+          }
+        }
+      }
+    },
+    "Archive only selected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只归档所选"
+          }
+        }
+      }
+    },
+    "Archiving stops what these sessions are running, and Undo does not bring it back.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档会停掉这些会话里正在运行的内容，撤销也找不回来。"
+          }
+        }
+      }
+    },
+    "A window opens on %@, where you finish it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "窗口在 %@ 上打开，要到电脑前完成"
+          }
+        }
+      }
+    },
+    "A window opens on %@; sign in with another account there": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "窗口在 %@ 上打开，请登录另一个账号"
+          }
+        }
+      }
+    },
+    "Add another %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "再连一个 %@"
+          }
+        }
+      }
+    },
+    "Add images": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加图片"
+          }
+        }
+      }
+    },
+    "Allowed without asking": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不用再问的"
+          }
+        }
+      }
+    },
+    "Answer in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去 %@ 里处理"
+          }
+        }
+      }
+    },
+    "Approve what it asks for": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要批准的事在那边处理"
+          }
+        }
+      }
+    },
+    "Ask every time": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "改回每次问"
+          }
+        }
+      }
+    },
+    "Bots you chose “Always allow” for hand work over without asking you.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你点过「始终允许」的 Bot，交活时不再问你。"
+          }
+        }
+      }
+    },
+    "Its rights and memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权限和记忆在那边改"
+          }
+        }
+      }
+    },
+    "Change its settings": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它的设置在那边改"
+          }
+        }
+      }
+    },
+    "Change key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换 key"
+          }
+        }
+      }
+    },
+    "ChatGPT’s sign-in page only opens on %@. Connect it in Kettu there, and dots shows up here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ChatGPT 的登录页只能在 %@ 上打开。在那台电脑的 Kettu 里连好，这里就会出现 dots。"
+          }
+        }
+      }
+    },
+    "Checking the account": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在确认账号"
+          }
+        }
+      }
+    },
+    "Codex is not installed on %@. Install it, then connect.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上没有装 Codex，装好以后再连接。"
+          }
+        }
+      }
+    },
+    "Codex is not on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上没有 Codex"
+          }
+        }
+      }
+    },
+    "Codex on %@ is not signed in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的 Codex 还没登录"
+          }
+        }
+      }
+    },
+    "Connect an account": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接外部账号"
+          }
+        }
+      }
+    },
+    "Connect on": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连在"
+          }
+        }
+      }
+    },
+    "Connected through": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接方式"
+          }
+        }
+      }
+    },
+    "Connector": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接程序"
+          }
+        }
+      }
+    },
+    "Disconnect %@…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "断开 %@…"
+          }
+        }
+      }
+    },
+    "Experimental": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "实验"
+          }
+        }
+      }
+    },
+    "From a session": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话交的"
+          }
+        }
+      }
+    },
+    "Getting ready": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在准备"
+          }
+        }
+      }
+    },
+    "Go on with your chats there": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接着聊那边的对话"
+          }
+        }
+      }
+    },
+    "Go on with your chats, or start new ones": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接着聊，也能开新对话"
           }
         }
       }
@@ -10202,6 +10690,146 @@
         }
       }
     },
+    "Goes to the %@ account of %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发到「%2$@」的 %1$@ 账号"
+          }
+        }
+      }
+    },
+    "Goes to the dots of %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发到「%@」的 dots"
+          }
+        }
+      }
+    },
+    "Goes to your %@ account": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发到你的 %@ 账号"
+          }
+        }
+      }
+    },
+    "Goes to your dots": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "发到你的 dots"
+          }
+        }
+      }
+    },
+    "Hand it over": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交给它"
+          }
+        }
+      }
+    },
+    "Hand this to @%@?": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "要把这件事交给 @%@ 吗？"
+          }
+        }
+      }
+    },
+    "Handed back": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经交回"
+          }
+        }
+      }
+    },
+    "Handed over by %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 交来的"
+          }
+        }
+      }
+    },
+    "Handed over by “%@”": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」交来的"
+          }
+        }
+      }
+    },
+    "Handed to it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交给它的活"
+          }
+        }
+      }
+    },
+    "It answered you, or wrote on its own": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它回复了你，或者主动找你"
+          }
+        }
+      }
+    },
+    "It asks you to approve something": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有事要你批准"
+          }
+        }
+      }
+    },
+    "It is “%@” on Home.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "它就是首页里的「%@」。"
+          }
+        }
+      }
+    },
+    "Its main chat opens as soon as you are connected. Talking to it here is talking to your account there.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连上就直接进它的主对话。跟它说话，就是跟你在那边的账号说话。"
+          }
+        }
+      }
+    },
     "Keep waiting": {
       "localizations": {
         "zh-Hans": {
@@ -10212,12 +10840,362 @@
         }
       }
     },
+    "Put back in the message box": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "放回输入框"
+          }
+        }
+      }
+    },
+    "Not deleted, because no longer idle: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有删除，已经不算闲置：%@"
+          }
+        }
+      }
+    },
+    "Kept in the keychain of %@. [Create one at Manus](https://manus.im/app#settings/developers)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存进 %@ 的钥匙串。[去 Manus 生成一个](https://manus.im/app#settings/developers)"
+          }
+        }
+      }
+    },
+    "Kettu on %@ is too old. Update it to connect an account there.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上的 Kettu 版本太旧，更新后才能连接外部账号。"
+          }
+        }
+      }
+    },
+    "Kettu removes the sign-in from %@, and its copies of ^[%lld chat](inflect: true).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会从 Kettu 删掉 %1$@ 上的登录信息，和 %2$lld 个对话在 Kettu 里的副本。"
+          }
+        }
+      }
+    },
+    "Kettu removes the sign-in from %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会从 Kettu 删掉 %@ 上的登录信息。"
+          }
+        }
+      }
+    },
+    "Kettu stops sending and receiving; %@ itself goes on": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 不再收发消息，%@ 那边照常"
+          }
+        }
+      }
+    },
+    "later added": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "后来又发来"
+          }
+        }
+      }
+    },
+    "Leaving this page does not stop it. It holds for 10 minutes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "离开这一页也不会断，10 分钟内有效"
+          }
+        }
+      }
+    },
+    "Make it in Kettu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Kettu 里建"
+          }
+        }
+      }
+    },
+    "Managed in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 里管理"
+          }
+        }
+      }
+    },
+    "Manus API key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manus API key"
+          }
+        }
+      }
+    },
+    "Messages from this time arrive once you resume": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这段时间的消息，恢复以后会补上"
+          }
+        }
+      }
+    },
+    "Messages it sends on its own": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "接收主动消息"
+          }
+        }
+      }
+    },
+    "mused %@, open source (MIT)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mused %@，开源（MIT）"
+          }
+        }
+      }
+    },
+    "mused %@, open source (MIT), a 4 MB download at sign-in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mused %@，开源（MIT），登录时下载 4 MB"
+          }
+        }
+      }
+    },
+    "No browser that can be used was found on %@. Install Chrome or Edge there first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 上没有找到能用的浏览器，请先装好 Chrome 或 Edge。"
+          }
+        }
+      }
+    },
+    "None yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有"
+          }
+        }
+      }
+    },
+    "Not connected. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有连上，请再试一次。"
+          }
+        }
+      }
+    },
+    "Not connected: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有连上：%@"
+          }
+        }
+      }
+    },
+    "Not handed to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有交给 %@"
+          }
+        }
+      }
+    },
+    "Not reachable": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连不上"
+          }
+        }
+      }
+    },
+    "Nothing handed to it yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有交给它的活"
+          }
+        }
+      }
+    },
+    "Official API": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "官方接口"
+          }
+        }
+      }
+    },
+    "Once resumed, the messages from this time are filled in": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复以后，这段时间里的消息会补上"
+          }
+        }
+      }
+    },
+    "One chat, text only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有一段对话，只能发文字"
+          }
+        }
+      }
+    },
+    "Only one, and it takes text only": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只有一段，只能发文字"
+          }
+        }
+      }
+    },
+    "Open source (MIT), runs on %@, updated with Kettu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开源（MIT），运行在 %@ 上，随 Kettu 一起更新"
+          }
+        }
+      }
+    },
+    "Opened in Kettu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 Kettu 里打开的"
+          }
+        }
+      }
+    },
+    "Other Bots can hand work over while you are there": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在场时，别的 Bot 能交活过来"
+          }
+        }
+      }
+    },
+    "Other conversations in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 里的其他对话"
+          }
+        }
+      }
+    },
+    "Paste the key": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "粘贴 key"
+          }
+        }
+      }
+    },
+    "Pause and disconnect": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "暂停和断开"
+          }
+        }
+      }
+    },
+    "Permissions and memory": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "权限和记忆"
+          }
+        }
+      }
+    },
     "Reply here and the step goes on.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "在这里回复后，这一步会接着做。"
+          }
+        }
+      }
+    },
+    "Resume to send messages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复以后才能发消息"
           }
         }
       }
@@ -10272,6 +11250,66 @@
         }
       }
     },
+    "Still running:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还在运行："
+          }
+        }
+      }
+    },
+    "Sign in again to send messages": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新登录以后才能发消息"
+          }
+        }
+      }
+    },
+    "Sign in to %@ again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "重新登录 %@"
+          }
+        }
+      }
+    },
+    "Sign in to %@ on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "去 %2$@ 上登录 %1$@"
+          }
+        }
+      }
+    },
+    "Signed in to %@ again": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」已重新登录"
+          }
+        }
+      }
+    },
+    "Still the same %@ account; your chats are still here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还是原来那个 %@ 账号，对话都还在。"
+          }
+        }
+      }
+    },
     "Still waiting for the computer": {
       "localizations": {
         "zh-Hans": {
@@ -10288,6 +11326,66 @@
           "stringUnit": {
             "state": "translated",
             "value": "已停止等待这个文件夹。"
+          }
+        }
+      }
+    },
+    "Subtask failed": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "子任务没做成"
+          }
+        }
+      }
+    },
+    "Subtask finished": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "子任务做完了"
+          }
+        }
+      }
+    },
+    "Subtask running": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "子任务在做"
+          }
+        }
+      }
+    },
+    "Takes it out of Kettu; the chats in %@ stay": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "从 Kettu 拿掉，%@ 里的对话不动"
+          }
+        }
+      }
+    },
+    "Talking to it here is talking to your account there.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟它说话，就是跟你在那边的账号说话。"
+          }
+        }
+      }
+    },
+    "That is a different account. To connect it, add it from New Bot.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录的是另一个账号。要连它，请到「新建 Bot」里再连一个。"
           }
         }
       }
@@ -10318,12 +11416,232 @@
         }
       }
     },
+    "The ChatGPT sign-in of Codex": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Codex 的 ChatGPT 登录"
+          }
+        }
+      }
+    },
+    "The chats in %@ stay as they are, and you can connect again later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 里的对话不会动，以后还能再连。"
+          }
+        }
+      }
+    },
+    "The ground of its picture, to tell your %@ accounts apart.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "头像的底色，用来分清几个 %@ 账号。"
+          }
+        }
+      }
+    },
     "The home folder is not a project, so this terminal started in %@.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "主目录不是项目，这个终端开在了 %@。"
+          }
+        }
+      }
+    },
+    "The sign-in and the copies of its chats are kept on %@ alone.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录信息和对话副本只存在 %@ 上。"
+          }
+        }
+      }
+    },
+    "The sign-in to %@ ran out; your chats are still here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 的登录过期了，对话都还在"
+          }
+        }
+      }
+    },
+    "The sign-in window is open on that computer.\nThis goes on by itself once you signed in.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "登录窗口已经在那台电脑上打开。\n登录好以后，这里会自动继续。"
+          }
+        }
+      }
+    },
+    "The work is sent to your %@ account, and the result goes back only to the Bot that handed it over": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "交活的内容会发到你的 %@ 账号，结果只回到交活的那个 Bot"
+          }
+        }
+      }
+    },
+    "These words go to %@ and stay in your %@ account.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这段话会发到 %1$@ 的云端，记在你的 %2$@ 账号里。"
+          }
+        }
+      }
+    },
+    "They are put away in Kettu alone and stay in %@.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "归档只是在 Kettu 里收起来，%@ 里的对话不动。"
+          }
+        }
+      }
+    },
+    "This account is already connected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个账号已经连过了"
+          }
+        }
+      }
+    },
+    "This ChatGPT account has no dots yet. Open it in ChatGPT first.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 ChatGPT 账号里还没有 dots，请先在 ChatGPT 里打开它。"
+          }
+        }
+      }
+    },
+    "This is all of what it would be given": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下面是会发过去的全部内容"
+          }
+        }
+      }
+    },
+    "This key does not work. Check that you copied all of it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个 key 用不了，请检查有没有复制完整。"
+          }
+        }
+      }
+    },
+    "This session sees only the answer to this job, none of your other conversations with %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个会话只看得到这件活的回复，看不到你和 %@ 的其他对话"
+          }
+        }
+      }
+    },
+    "This starts a new conversation in your %@ account, which the %@ app shows too.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会在你的 %1$@ 账号里新开一段，在 %2$@ App 里也看得到。"
+          }
+        }
+      }
+    },
+    "This takes a moment.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "马上就好。"
+          }
+        }
+      }
+    },
+    "To tell your accounts apart; you can change them later.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用来分清不同账号，以后能改。"
+          }
+        }
+      }
+    },
+    "Try now": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "现在重试"
+          }
+        }
+      }
+    },
+    "Unofficial": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "非官方"
+          }
+        }
+      }
+    },
+    "Untitled": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未命名"
+          }
+        }
+      }
+    },
+    "Use %@’s mark": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "换回 %@ 的标志"
+          }
+        }
+      }
+    },
+    "Uses the ChatGPT sign-in of Codex on %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "沿用 %@ 上 Codex 的 ChatGPT 登录"
           }
         }
       }
@@ -10374,6 +11692,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "智能体没有返回内容。"
+          }
+        }
+      }
+    },
+    "^[%lld account](inflect: true) connected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已经连了 %lld 个"
           }
         }
       }
@@ -23958,6 +25286,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "无法压缩上下文"
+          }
+        }
+      }
+    },
+    "Finish editing before compacting.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先完成编辑再压缩上下文。"
+          }
+        }
+      }
+    },
+    "This agent doesn't support compacting.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此智能体不支持压缩上下文。"
+          }
+        }
+      }
+    },
+    "Wait for the current turn to finish before compacting.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请等待当前轮次结束后再压缩上下文。"
           }
         }
       }
@@ -77746,6 +79104,16 @@
         }
       }
     },
+    "Wants to hand it work: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "想把活交给它：%@"
+          }
+        }
+      }
+    },
     "Wants to run %@": {
       "localizations": {
         "zh-Hans": {
@@ -78082,6 +79450,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "鲸鱼"
+          }
+        }
+      }
+    },
+    "What %@ can reach and remembers is changed in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 能访问什么、记得什么，都在 %2$@ 里改"
           }
         }
       }
@@ -78512,12 +79890,32 @@
         }
       }
     },
+    "When %@ writes to you, it shows up here": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 主动找你时，在这里提醒你"
+          }
+        }
+      }
+    },
     "When a computer has running sessions": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "有任务正在运行时"
+          }
+        }
+      }
+    },
+    "When a message arrives": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来消息时"
           }
         }
       }
@@ -78598,6 +79996,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "开启后，软键盘的回车键将变为发送并直接发送消息。使用外接键盘时，按回车键发送，按 Shift+回车 换行。关闭时，回车键用于换行。"
+          }
+        }
+      }
+    },
+    "When something fails": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "出错时"
           }
         }
       }
@@ -79152,6 +80560,16 @@
         }
       }
     },
+    "With the key you made, kept in the keychain of %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "用你生成的 key，存在 %@ 的钥匙串里"
+          }
+        }
+      }
+    },
     "Withdraw": {
       "localizations": {
         "zh-Hans": {
@@ -79272,6 +80690,16 @@
         }
       }
     },
+    "Work for %@ goes without asking from now on": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以后交给 %@ 不再问"
+          }
+        }
+      }
+    },
     "Work is still running on %@": {
       "localizations": {
         "zh-Hans": {
@@ -79288,6 +80716,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ 上仍有任务在运行，请选择何时重启。"
+          }
+        }
+      }
+    },
+    "Work other Bots and sessions hand to it shows up here.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "别的 Bot 或会话交给它的活会列在这里。"
           }
         }
       }
@@ -79982,6 +81420,16 @@
         }
       }
     },
+    "You can send messages once it is connected": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连上以后才能发消息"
+          }
+        }
+      }
+    },
     "You can send when %@ is back": {
       "localizations": {
         "zh-Hans": {
@@ -80150,6 +81598,16 @@
         }
       }
     },
+    "You let it hand this to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已同意交给 %@"
+          }
+        }
+      }
+    },
     "You review": {
       "localizations": {
         "zh-Hans": {
@@ -80270,6 +81728,26 @@
         }
       }
     },
+    "You were not signed in. Try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有登录成功，请再试一次。"
+          }
+        }
+      }
+    },
+    "You wrote this in the %@ app": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你在 %@ App 里说的"
+          }
+        }
+      }
+    },
     "You: %@": {
       "localizations": {
         "zh-Hans": {
@@ -80316,6 +81794,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的 Bots"
+          }
+        }
+      }
+    },
+    "Your ChatGPT account": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你的 ChatGPT 账号"
           }
         }
       }
