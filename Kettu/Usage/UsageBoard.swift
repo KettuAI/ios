@@ -9,6 +9,8 @@ struct UsageBoard {
     /// Against the same number of days before, 0.42 for 42% more; nil when there is nothing to
     /// compare with.
     var change: Double?
+    /// Why the cost has no `change`: the days before have usage without a price.
+    var unknownBefore: UnknownCost?
     /// The range in at most 60 bars.
     var spark: [SparkBar]
   }
@@ -95,6 +97,8 @@ struct UsageBoard {
   var current: Bool
   var trend: Trend
   var rows: [UsageGroup: [Row]]
+  /// Kettu's turns behind the models' rows, each counted once.
+  let turns: Int
   var activity: Activity
   var hours: Hours?
 
@@ -159,8 +163,9 @@ struct UsageBoard {
       if each == metric { (unit, bars) = (its, found) }
       let value = each.value(parts, scope)
       let was = compared.flatMap { each.value($0, scope) } ?? 0
+      let unknown = each == .cost && value != nil ? compared?.unknownCost : nil
       figures[each] = Figure(
-        value: value, change: was > 0 ? value.map { $0 / was - 1 } : nil,
+        value: value, change: was > 0 && unknown == nil ? value.map { $0 / was - 1 } : nil, unknownBefore: unknown,
         spark: Self.squeezed(
           found.filter { $0.from <= now }.map { SparkBar(from: $0.from, to: $0.to, value: $0.total) }))
     }
@@ -218,6 +223,9 @@ struct UsageBoard {
       Row(id: "\(index)", name: UsageWords.part(index), tokens: tokens, value: Double(tokens), color: index)
     }
     self.rows = rows
+    // The figures' own turns; under a model's filter they are that model's alone, so all of them are
+    // then read from the projects, as a turn is in one project.
+    turns = ask.model == nil ? parts.turns : models.summary.projects.reduce(0) { $0 + $1.parts.turns }
 
     activity = Self.activity(days, page: page, ask: ask, now: now)
     let clock: [Double] =

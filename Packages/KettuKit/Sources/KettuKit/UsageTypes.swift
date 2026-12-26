@@ -33,6 +33,11 @@ public enum UsageSource: Hashable, Sendable, Codable {
   }
 }
 
+/// How much of some usage has no price.
+public enum UnknownCost: Sendable {
+  case all, part
+}
+
 /// Token counts and what a sum carries beside them; `reasoning` is 0 for agents whose output
 /// already includes it.
 public struct TokenParts: Codable, Hashable, Sendable {
@@ -85,6 +90,14 @@ public struct TokenParts: Codable, Hashable, Sendable {
 
   enum CodingKeys: String, CodingKey {
     case input, output, reasoning, cacheRead, cacheWrite, requests, turns, cost, unpricedTokens, cacheSaved
+  }
+
+  /// What of this usage has no known cost, so no cost can be set against it; nil when all of it is
+  /// priced or nothing was used. The desktop's `costBefore`.
+  public var unknownCost: UnknownCost? {
+    guard total > 0 else { return nil }
+    if cost == nil { return .all }
+    return unpricedTokens > 0 ? .part : nil
   }
 
   /// The row's total, counting reasoning only where it is reported apart from output.

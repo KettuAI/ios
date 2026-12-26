@@ -65,6 +65,12 @@ struct UsageBreakdownCard: View {
         }
         .font(Typography.scaled(14, relativeTo: .subheadline)).tracking(-0.21).monospacedDigit()
         .padding(.bottom, -8)
+        if shared(total) {
+          Text("A turn can use several models, so their turns add up to more than the total.")
+            .font(Typography.scaled(12.5, relativeTo: .caption)).foregroundStyle(Palette.ink3)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 14)
+        }
       }
     }
     .onChange(of: group) { all = false }
@@ -84,13 +90,19 @@ struct UsageBreakdownCard: View {
     return group == .type ? Palette.usagePart(color) : Palette.usageAgent(color)
   }
 
+  private func shared(_ total: Double) -> Bool {
+    group == .model && kind == .turns && total > Double(board.turns)
+  }
+
   // MARK: The ring
 
   private func summary(
     _ rows: [UsageBoard.Row], first: [UsageBoard.Row], rest: [UsageBoard.Row], total: Double, chosen: Bool
   ) -> some View {
     let mine = chosen ? rows.filter(\.on) : rows
-    let value = mine.reduce(0) { $0 + $1.value }
+    // A turn counts for each of its models, so theirs can add up to more than there were.
+    let real = shared(total) ? Double(board.turns) : nil
+    let value = chosen ? mine.reduce(0) { $0 + $1.value } : real ?? mine.reduce(0) { $0 + $1.value }
     let tokens = mine.reduce(0) { $0 + $1.tokens }
     let costs = mine.compactMap(\.cost)
     return HStack(spacing: 20) {
@@ -112,7 +124,7 @@ struct UsageBreakdownCard: View {
         Text(verbatim: UsageWords.value(value, kind)).font(Typography.scaled(26, .semibold, relativeTo: .title2))
           .tracking(-0.78).foregroundStyle(Palette.ink)
         Group {
-          if chosen { Text("of \(UsageWords.value(total, kind))") } else { count(rows.count) }
+          if chosen { Text("of \(UsageWords.value(real ?? total, kind))") } else { count(rows.count) }
           if kind == .cost {
             Text("\(Text.figure(UsageFormat.tokenFigure(Double(tokens)))) tokens")
           } else if group == .type {
