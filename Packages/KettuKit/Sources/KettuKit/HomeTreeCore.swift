@@ -692,7 +692,7 @@ public enum HomeProjectGrouping {
     projects: [Project],
     noProject: NoProject?
   ) -> [HomeProjectBucket] {
-    let active = projects.filter { $0.archivedAt == nil }
+    let active = projects.filter(\.isListed)
     var ownerByNormalizedPath: [String: String] = [:]
     for project in active {
       let normalized = SessionLocationInfo.normalizePath(project.path)

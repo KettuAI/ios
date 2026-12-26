@@ -476,6 +476,13 @@ public struct Project: Codable, Hashable, Sendable, Identifiable {
   }
 }
 
+extension Project {
+  /// Home and the project drawer list a project until it is archived.
+  public var isListed: Bool { archivedAt == nil }
+  /// Search also leaves out one whose folder is gone, as the desktop's does.
+  public var isSearchable: Bool { isListed && !missing }
+}
+
 /// The sidebar's No project group, which holds the sessions started without a project, with the
 /// orders the desktop keeps for it and for the Pinned group.
 public struct NoProject: Codable, Hashable, Sendable {
