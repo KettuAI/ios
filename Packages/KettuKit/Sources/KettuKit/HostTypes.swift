@@ -817,6 +817,8 @@ public struct AgentStatus: Codable, Hashable, Sendable, Identifiable {
   public var resetsError: String?
   /// Why the last read of the plan limits failed; the limits stay as they were last read.
   public var limitsError: String?
+  /// What the failed read asks of the user; nil when nothing, and from hosts before it was sent.
+  public var limitsErrorAction: LimitsErrorAction?
   /// The harness's program as its page names it, and whether Kettu looks for the user's own on
   /// PATH first; nil for a harness that runs none of its own, and from hosts before 0.1.16.
   public var program: Program?

@@ -117,7 +117,9 @@ struct PlanCard: Identifiable {
           continue
         }
         let read = reads[key == nil ? readKey(host.id, agent.id) : id]
-        let failure = agent.limitsError.map { Failure($0, hostId: host.id, agentId: agent.id) }
+        let failure = agent.limitsError.map {
+          Failure($0, action: agent.limitsErrorAction, hostId: host.id, agentId: agent.id)
+        }
         let state: State =
           read == .failed || failure != nil && read != .reading
           ? .failed : !limits.isEmpty || !balances.isEmpty ? .ready : read == .reading ? .reading : .notYet
@@ -180,24 +182,13 @@ struct PlanCard: Identifiable {
 
 extension PlanCard.Failure {
   /// What the host's own error comes down to.
-  init(_ error: String, hostId: String, agentId: String) {
-    let text = error.lowercased()
-    func has(_ words: [String]) -> Bool { words.contains(where: text.contains) }
+  init(_ error: String, action: LimitsErrorAction? = nil, hostId: String, agentId: String) {
     self =
-      if has(["verify", "verification"]) {
-        .verify
-      } else if has([
-        "econn", "enotfound", "etimedout", "eai_again", "network", "proxy", "socket", "timed out", "timeout",
-        "fetch failed", "getaddrinfo", "tls", "certificate",
-      ]) {
-        .network
-      } else if has([
-        "401", "403", "unauthorized", "unauthenticated", "sign in", "sign-in", "signed out", "log in", "login",
-        "expired", "invalid_grant", "credential",
-      ]) {
-        .signIn(hostId: hostId, agentId: agentId)
-      } else {
-        .other
+      switch PlanLimitFailureKind(error, action: action) {
+      case .verifyAccount: .verify
+      case .network: .network
+      case .auth: .signIn(hostId: hostId, agentId: agentId)
+      case .unknown: .other
       }
   }
 
