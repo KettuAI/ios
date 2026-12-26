@@ -655,6 +655,11 @@ final class KeyboardInsetObserver {
       return .linear(duration: animation.duration)
     default:
       // UIKit 私有曲线 7 为系统软件键盘原生临界阻尼弹簧，比手写三阶贝塞尔更快跟手、无拖尾。
+      // The iOS 27 keyboard settles faster than the 1000-stiffness spring, which SwiftUI plays as critically
+      // damped: screen recordings put its angular frequency near 24.5/s against 18.3/s.
+      if #available(iOS 27, *) {
+        return .interpolatingSpring(mass: 3, stiffness: 1800, damping: 147, initialVelocity: 0)
+      }
       return .interpolatingSpring(mass: 3, stiffness: 1000, damping: 500, initialVelocity: 0)
     }
   }
