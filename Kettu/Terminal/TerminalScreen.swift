@@ -36,12 +36,48 @@ final class LockableTerminalView: TerminalView {
   }
 
   var isLocked = false
+  /// True after the user puts the keyboard away, so moving the view across rotation or resize does
+  /// not bring it back. Cleared when the user focuses the terminal again or it regains focus.
+  fileprivate var keyboardDismissed = false
+  /// True while moving between holders or resigning programmatically, so `keyboardDismissed` keeps
+  /// its previous choice.
+  fileprivate var keepingKeyboardChoice = false
   private var places: [Place] = []
   /// Its rows together. There is one, which is the terminal's own: a page can be gone before it could
   /// take its height off, and the terminal would keep it.
   fileprivate lazy var rowsHeight = heightAnchor.constraint(equalToConstant: 0)
 
   override var canBecomeFirstResponder: Bool { !isLocked && super.canBecomeFirstResponder }
+
+  override var keyCommands: [UIKeyCommand]? {
+    let base = super.keyCommands ?? []
+    guard !isLocked else { return base }
+    if base.contains(where: { $0.input?.lowercased() == "v" && $0.modifierFlags == .command }) {
+      return base
+    }
+    let paste = UIKeyCommand(
+      input: "v", modifierFlags: .command, action: #selector(UIResponderStandardEditActions.paste(_:)))
+    paste.wantsPriorityOverSystemBehavior = true
+    return base + [paste]
+  }
+
+  override func becomeFirstResponder() -> Bool {
+    let became = super.becomeFirstResponder()
+    if became { keyboardDismissed = false }
+    return became
+  }
+
+  override func resignFirstResponder() -> Bool {
+    let resigned = super.resignFirstResponder()
+    if resigned, !keepingKeyboardChoice { keyboardDismissed = true }
+    return resigned
+  }
+
+  fileprivate func resignKeepingChoice() {
+    keepingKeyboardChoice = true
+    defer { keepingKeyboardChoice = false }
+    if isFirstResponder { _ = resignFirstResponder() }
+  }
 
   fileprivate func come(to holder: TerminalHolder) {
     places.removeAll { $0.holder == nil || $0.holder === holder }
@@ -52,7 +88,9 @@ final class LockableTerminalView: TerminalView {
   fileprivate func leave(_ holder: TerminalHolder) {
     places.removeAll { $0.holder == nil || $0.holder === holder }
     if superview === holder {
-      _ = resignFirstResponder()
+      keepingKeyboardChoice = true
+      defer { keepingKeyboardChoice = false }
+      if isFirstResponder { _ = resignFirstResponder() }
       removeFromSuperview()
     }
     settle()
@@ -111,9 +149,12 @@ final class TerminalHolder: UIView {
     // While another page has it, that page says whether it is locked and takes the keyboard.
     guard let shown, shown.superview === self else { return }
     shown.isLocked = locked
-    if !focus, shown.isFirstResponder { _ = shown.resignFirstResponder() }
+    if !focus { shown.resignKeepingChoice() }
     // A restarted terminal takes typing again; one the user put the keyboard away from stays so.
-    if gained { _ = shown.becomeFirstResponder() }
+    if gained {
+      shown.keyboardDismissed = false
+      _ = shown.becomeFirstResponder()
+    }
   }
 
   override func didMoveToWindow() {
@@ -124,10 +165,12 @@ final class TerminalHolder: UIView {
   /// Puts the terminal on this page.
   fileprivate func take(_ view: LockableTerminalView) {
     view.isLocked = locked
-    if !wantsKeyboard, view.isFirstResponder { _ = view.resignFirstResponder() }
+    if !wantsKeyboard { view.resignKeepingChoice() }
     view.translatesAutoresizingMaskIntoConstraints = false
     view.contentInsetAdjustmentBehavior = .never
+    view.keepingKeyboardChoice = true
     addSubview(view)
+    view.keepingKeyboardChoice = false
     view.rowsHeight.constant = rowsHeight(for: view)
     NSLayoutConstraint.activate([
       view.topAnchor.constraint(equalTo: topAnchor),
@@ -135,11 +178,13 @@ final class TerminalHolder: UIView {
       view.trailingAnchor.constraint(equalTo: trailingAnchor),
       view.rowsHeight,
     ])
-    if wantsKeyboard {
+    if wantsKeyboard, !view.keyboardDismissed {
       // After the view is in the window, or it cannot take the keyboard. By then the page may have been
       // locked, show another terminal, or have given this one to another page.
       DispatchQueue.main.async { [weak self, weak view] in
-        guard let self, let view, wantsKeyboard, shown === view, view.superview === self else { return }
+        guard let self, let view, wantsKeyboard, !view.keyboardDismissed,
+          shown === view, view.superview === self
+        else { return }
         _ = view.becomeFirstResponder()
       }
     }
