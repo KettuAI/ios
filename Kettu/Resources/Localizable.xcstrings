@@ -11348,6 +11348,16 @@
         }
       }
     },
+    "This file no longer has uncommitted changes.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个文件已经没有未提交的改动了。"
+          }
+        }
+      }
+    },
     "The sign-in and the copies of its chats are kept on %@ alone.": {
       "localizations": {
         "zh-Hans": {
