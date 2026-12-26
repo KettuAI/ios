@@ -1885,8 +1885,7 @@ struct SessionScreen: View {
     }
     items.append(
       .row(String(localized: "Copy session ID"), icon: .copy) {
-        UIPasteboard.general.string = summary.id
-        toast = MarketToast(text: String(localized: "Copied the session ID"), ok: true)
+        toast = MarketToast(text: AppModel.writeSessionID(summary.id), ok: true)
       })
     if !isStep, summary.parentId == nil, summary.worktree?.canRemove == true {
       items.append(
