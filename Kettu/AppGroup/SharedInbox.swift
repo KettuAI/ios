@@ -154,11 +154,6 @@ extension AppModel {
     }
   }
 
-  /// Releases a share that New session deferred so the next foreground read can open it again.
-  func deferShare(_ id: UUID) {
-    openedShareIds.remove(id)
-  }
-
   private var isOpeningNewSession: Bool {
     if case .newSession = shared { true } else { false }
   }

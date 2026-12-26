@@ -341,36 +341,53 @@ struct PendingShareTests {
     #expect(store.pendingEntries().isEmpty)
   }
 
-  @Test func newSessionShareDefersAcrossDifferentHolderAndCompletesCleanlyOnImmediateSend() throws {
+  @Test func newSessionShareHeldBackByAnotherComputerCountsItsFilesAndOpensOnce() throws {
     let root = try makeTempDir()
     defer { try? FileManager.default.removeItem(at: root) }
     let store = PendingShareStore(folder: root.appending(path: "Shares"))
-    let file = try writeFile("photo-bytes", named: "shot.png", in: root)
+    let first = try writeFile("photo-bytes", named: "shot.png", in: root)
+    let second = try writeFile("notes", named: "notes.txt", in: root)
     let share = PendingShare(
       destination: .newSession(hostId: "host-b", projectPath: "/repo"),
       text: "Inspect this screenshot",
-      files: [.init(name: "shot.png", kind: .image)]
+      files: [.init(name: "shot.png", kind: .image), .init(name: "notes.txt", kind: .file)]
     )
-    try store.add(share, copying: [file])
+    try store.add(share, copying: [first, second])
 
-    // While host-a still holds unsent attachments, host-b's share must wait instead of mixing into host-a.
-    #expect(!PendingSharePlanner.canTakeNewSessionShare(shareHostId: "host-b", holderHostId: "host-a"))
-    #expect(PendingSharePlanner.canTakeNewSessionShare(shareHostId: "host-a", holderHostId: "host-a"))
-    #expect(PendingSharePlanner.canTakeNewSessionShare(shareHostId: "host-b", holderHostId: nil))
-    #expect(PendingSharePlanner.newSessionEntries(store.pendingEntries(), hostId: "host-a", opening: nil).isEmpty)
+    // Not counted before the page is opened for it.
+    #expect(PendingSharePlanner.newSessionFileCounts(store.pendingEntries(), opening: nil).isEmpty)
+    #expect(PendingSharePlanner.newSessionFileCounts(store.pendingEntries(), opening: share.id) == ["host-b": 2])
 
-    // Once host-a's attachments are removed (or on an offline target host-b), host-b loads its waiting file.
-    let loaded = PendingSharePlanner.newSessionEntries(store.pendingEntries(), hostId: "host-b", opening: share.id)
-    #expect(loaded.map(\.id) == [share.id])
-    #expect(loaded.first?.remainingFileIndices == [0])
+    let counts = ["host-b": 2]
+    let held = PendingSharePlanner.waitingNewSessionFiles(
+      counts, holdingHostId: "host-a", shownHostId: "host-b", openedForHostId: "host-b")
+    #expect(held?.hostId == "host-b")
+    #expect(held?.count == 2)
+    // Switched back to the holding computer, the share's files are still spoken of.
+    #expect(
+      PendingSharePlanner.waitingNewSessionFiles(
+        counts, holdingHostId: "host-a", shownHostId: "host-a", openedForHostId: "host-b")?.hostId == "host-b")
+    #expect(
+      PendingSharePlanner.waitingNewSessionFiles(
+        counts, holdingHostId: "host-b", shownHostId: "host-b", openedForHostId: "host-b") == nil)
 
-    // Text is taken over and the file uploads, then the user taps Send immediately before an async
-    // draft flush completes: synchronous markFileCompleted removes the share so it never reappears.
+    // The page saves the text while host-a's attachments hold it; host-b's files are not placed.
     store.markOpened(share.id, textPlaced: true)
+
+    // A relaunch neither opens it again nor offers its text again, and keeps both files.
+    let later = PendingShareStore(folder: root.appending(path: "Shares")).pendingEntries()
+    #expect(PendingSharePlanner.newSessionToOpen(later) == nil)
+    #expect(PendingSharePlanner.newSessionFileCounts(later, opening: nil) == ["host-b": 2])
+    let kept = try #require(PendingSharePlanner.newSessionEntries(later, hostId: "host-b", opening: nil).first)
+    let plan = PendingSharePlanner.plan(
+      entry: kept, appliedShareIds: [], uploadedShareKeys: [], attachedShareKeys: [], existingAttachmentCount: 0)
+    #expect(!plan.addText)
+    #expect(plan.filesToAttach == [0, 1])
+    #expect(kept.fileURLs.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
+
     store.markFileCompleted(share.id, index: 0)
-    // A late idempotent completion from an in-flight flush stays safe.
-    store.markFileCompleted(share.id, index: 0)
-    #expect(store.pendingEntries().isEmpty)
-    #expect(PendingSharePlanner.newSessionEntries(store.pendingEntries(), hostId: "host-b", opening: nil).isEmpty)
+    #expect(PendingSharePlanner.newSessionFileCounts(store.pendingEntries(), opening: nil) == ["host-b": 1])
+    store.markFileCompleted(share.id, index: 1)
+    #expect(PendingSharePlanner.newSessionFileCounts(store.pendingEntries(), opening: nil).isEmpty)
   }
 }
