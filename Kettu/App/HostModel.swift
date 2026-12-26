@@ -205,6 +205,8 @@ final class HostModel: Identifiable {
   @ObservationIgnored private var drafts: DraftStore?
   /// Notes written for tasks' waiting steps, and the steps whose answer is on its way.
   var taskDrafts: [String: String] = [:]
+  /// What was typed in the Commit and Create pull request sheets, until the write it was for goes through.
+  var gitDrafts: [String: GitMessage] = [:]
   var taskSends: Set<String> = []
   /// The lists went stale only because the connection dropped, so a resumed session makes them
   /// live again.
