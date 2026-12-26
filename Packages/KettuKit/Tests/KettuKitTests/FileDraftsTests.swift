@@ -70,6 +70,13 @@ struct FileDraftsTests {
     #expect(FileDrafts().draft("a", in: "/p", on: "h", store: DraftStore(folder: folder)) == nil)
   }
 
+  @Test func aDraftTheFileHoldsWithItsOwnLineBreaksIsDropped() {
+    let drafts = FileDrafts()
+    drafts.keep(FileDraft(text: "a\nb\n", version: "v1"), saved: "old", path: "a", in: "/p", on: "h", store: nil)
+    #expect(drafts.unsaved("a", in: "/p", on: "h", current: "a\r\nb\r\n", store: nil) == nil)
+    #expect(drafts.draft("a", in: "/p", on: "h", store: nil) == nil)
+  }
+
   @Test func discardingRemovesIt() {
     let drafts = FileDrafts()
     drafts.keep(FileDraft(text: "edit", version: "v1"), saved: "old", path: "a", in: "/p", on: "h", store: nil)
