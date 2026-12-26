@@ -101,16 +101,21 @@ struct WorkflowsPage: View {
   // MARK: The library
 
   @ViewBuilder private func list(_ host: HostModel, _ library: WorkflowLibrary) -> some View {
+    let state = WorkflowListState(
+      isEmpty: library.entries.isEmpty, loaded: library.loaded, failed: library.error != nil, offline: host.isOffline)
     Section {
-      if library.entries.isEmpty {
-        if library.loaded {
-          Text("A workflow is a task in steps, each done by the agent you choose. Add one with +.")
-            .font(Typography.scaled(14.5, relativeTo: .subheadline)).foregroundStyle(Palette.ink3)
-        } else if host.isOffline {
-          Text("\(host.displayName) is offline.").foregroundStyle(Palette.ink3)
-        } else {
-          FormLoadingRow()
-        }
+      switch state {
+      case .empty:
+        Text("A workflow is a task in steps, each done by the agent you choose. Add one with +.")
+          .font(Typography.scaled(14.5, relativeTo: .subheadline)).foregroundStyle(Palette.ink3)
+      case .offline:
+        Text("\(host.displayName) is offline.").foregroundStyle(Palette.ink3)
+      case .loading:
+        FormLoadingRow()
+      case .failed:
+        readFailure(library, note: nil)
+      case .listed(let stale):
+        if stale { readFailure(library, note: Text("This list may be out of date.")) }
       }
       let used = host.tasks.values.reduce(into: [String: Int]()) { $0[$1.workflowId, default: 0] += 1 }
       ForEach(library.entries) { entry in
@@ -129,7 +134,27 @@ struct WorkflowsPage: View {
         }
       }
     } header: {
-      CountedHeader(title: Text("On this computer"), count: library.entries.count)
+      if state == .failed {
+        Text("On this computer")
+      } else {
+        CountedHeader(title: Text("On this computer"), count: library.entries.count)
+      }
+    }
+  }
+
+  @ViewBuilder private func readFailure(_ library: WorkflowLibrary, note: Text?) -> some View {
+    VStack(alignment: .leading, spacing: 3) {
+      Text("Couldn't read the workflows").foregroundStyle(Palette.dangerStrong)
+      Group {
+        if let note { note }
+        Text(verbatim: library.error ?? "")
+      }
+      .font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
+    }
+    Button {
+      Task { await library.load() }
+    } label: {
+      Label("Try again", image: .refresh)
     }
   }
 
