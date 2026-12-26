@@ -91118,6 +91118,16 @@
         }
       }
     },
+    "Remove some attachments from the draft before editing this message (limit %lld).": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑这条消息前，请先移除草稿中的部分附件（上限 %lld 个）。"
+          }
+        }
+      }
+    },
     "Remove some attachments from the draft before editing this queued message (limit %lld).": {
       "localizations": {
         "zh-Hans": {
