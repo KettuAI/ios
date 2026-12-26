@@ -386,7 +386,9 @@ final class AppModel {
   }
 
   private func networkChanged(_ path: NWPath) {
-    if online != (path.status != .unsatisfied) { online = path.status != .unsatisfied }
+    let isOnline = path.status != .unsatisfied
+    if online != isOnline { online = isOnline }
+    AccountAvatars.shared.setOnline(isOnline)
     let cellular = Self.isCellularOnly(path)
     cellularOnly = cellular
     let now =
@@ -398,6 +400,7 @@ final class AppModel {
       return
     }
     guard now != lastNetwork else { return }
+    if isOnline { AccountAvatars.shared.networkRecovered() }
     allHosts.forEach { host in Task { await host.remote?.networkChanged(cellularOnly: cellular) } }
   }
 
@@ -874,6 +877,7 @@ final class AppModel {
     }
     allHosts.forEach { $0.setForeground(foreground) }
     Task { [regions = account.regions] in await regions.setForeground(foreground) }
+    AccountAvatars.shared.setForeground(foreground)
     if foreground {
       allHosts.forEach { $0.requestsMayDiffer() }
       readKnownHosts()

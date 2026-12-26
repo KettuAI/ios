@@ -124,14 +124,7 @@ struct SwarmYouMark: View {
         }
       }
       .overlay {
-        if let url = profile?.avatarURL {
-          AsyncImage(url: url) { image in
-            image.resizable().scaledToFill()
-          } placeholder: {
-            Color.clear
-          }
-          .clipShape(Circle())
-        }
+        AccountAvatarImage(url: profile?.avatarURL, size: size)
       }
       .frame(width: size, height: size)
       .accessibilityHidden(true)

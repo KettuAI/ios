@@ -218,7 +218,9 @@ struct AccountAvatar: View {
   var body: some View {
     initial
       .overlay {
-        if let url {
+        if AccountAvatars.shared.matches(url) {
+          AccountAvatarImage(url: url, size: size)
+        } else if let url {
           AsyncImage(url: url) { image in
             image.resizable().scaledToFill()
           } placeholder: {
