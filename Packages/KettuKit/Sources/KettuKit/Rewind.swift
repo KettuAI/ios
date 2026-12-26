@@ -286,6 +286,14 @@ public enum Rewind {
     return RewoundDraftPayload(text: text, attachments: attachments, surfaces: surfaces)
   }
 
+  /// Every draft tile takes a slot, even before its upload has a record ID. Only new records
+  /// from the earlier message need additional slots, matching the composer's restore order.
+  public static func attachmentsFit(in content: [UserContent], existingRecordIds: [String?]) -> Bool {
+    let restored = Set(extractDraftPayload(from: content).attachments.map(\.id))
+    let added = restored.subtracting(existingRecordIds.compactMap { $0 })
+    return existingRecordIds.count + added.count <= AttachmentLimits.count
+  }
+
   /// Prepends a rewound message above what the composer already held, separated by a blank line,
   /// matching desktop `editFromMessage`.
   public static func prependMessage(_ message: String, to existingDraft: String) -> String {

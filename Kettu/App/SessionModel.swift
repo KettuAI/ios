@@ -1442,10 +1442,23 @@ final class SessionModel {
     guard let facts = Rewind.facts(in: entries, session: thread.session, agent: currentAgent, entryId: entryId)
     else { return }
     if facts.needsConfirmation {
+      guard canRestoreAttachments(from: entryId) else { return }
       pendingEditFacts = facts
     } else {
       editFromMessage(entryId)
     }
+  }
+
+  private func canRestoreAttachments(from entryId: String) -> Bool {
+    guard case .user(let entry) = thread?.byId[entryId] else { return false }
+    guard Rewind.attachmentsFit(in: entry.content, existingRecordIds: attachments.items.map(\.record?.id)) else {
+      let limit = AttachmentLimits.count
+      fail(
+        String(
+          localized: "Remove some attachments from the draft before editing this message (limit \(limit))."))
+      return false
+    }
+    return true
   }
 
   /// Rewinds the session to before `entryId`, saving the current composer draft on the host for
@@ -1457,6 +1470,8 @@ final class SessionModel {
       return
     }
     pendingEditFacts = nil
+    // The draft can change while the confirmation sheet is open.
+    guard canRestoreAttachments(from: entryId) else { return }
     actionFailure = nil
     let draftSnapshot = currentDraftContent()
     rewinding = true
