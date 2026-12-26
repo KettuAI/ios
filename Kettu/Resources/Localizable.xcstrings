@@ -10332,6 +10332,26 @@
         }
       }
     },
+    "Couldn't read the activity: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法读取活动记录：%@"
+          }
+        }
+      }
+    },
+    "Couldn't refresh, so this may be out of date: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新失败，下面的内容可能不是最新的：%@"
+          }
+        }
+      }
+    },
     "Checking whether it arrived": {
       "localizations": {
         "zh-Hans": {
