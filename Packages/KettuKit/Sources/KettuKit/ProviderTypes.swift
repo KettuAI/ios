@@ -178,6 +178,8 @@ public struct ProviderModel: Codable, Hashable, Sendable, Identifiable {
   public var userModified: Bool?
   /// Whether the user set the effort levels, by the marks the computer keeps. It is only read.
   public private(set) var levelsEdited = false
+  /// Whether Codex runs the model with a context length of its own instead. It is only read.
+  public private(set) var codexKeepsWindow = false
 
   public init(
     id: String, name: String? = nil, contextWindow: Int? = nil, maxOutputTokens: Int? = nil,
@@ -203,6 +205,7 @@ public struct ProviderModel: Codable, Hashable, Sendable, Identifiable {
   private enum CodingKeys: String, CodingKey {
     case id, name, contextWindow, maxOutputTokens, reasoning, reasoningLevels, protocols
     case price, enabled, recommended, source, missingUpstream, userModified, onlyTicked, edits
+    case codexKeepsWindow
   }
 
   public init(from decoder: any Decoder) throws {
@@ -228,6 +231,7 @@ public struct ProviderModel: Codable, Hashable, Sendable, Identifiable {
       let onlyTicked = try? c.decode(Bool.self, forKey: .onlyTicked)
       levelsEdited = userModified == true && onlyTicked != true
     }
+    codexKeepsWindow = (try? c.decode(Bool.self, forKey: .codexKeepsWindow)) == true
   }
 
   public func encode(to encoder: any Encoder) throws {
@@ -258,6 +262,11 @@ public struct ProviderModel: Codable, Hashable, Sendable, Identifiable {
   public var displayName: String {
     guard let name, !name.isEmpty else { return id }
     return name
+  }
+
+  /// The context length an agent goes by; nil when it is not known.
+  public func contextWindow(for agentId: String) -> Int? {
+    codexKeepsWindow && AgentProviderRouting.harnessId(of: agentId) == "codex" ? nil : contextWindow
   }
 }
 
