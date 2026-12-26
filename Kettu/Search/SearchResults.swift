@@ -130,7 +130,8 @@ extension SearchResults {
           sessions.append(SessionSearchHit(host: host, summary: summary, said: hit))
         }
       }
-      projects += host.projects.filter { matches($0.name) }.map { ProjectSearchHit(host: host, project: $0) }
+      projects += host.projects.filter { $0.isSearchable && matches($0.name) }
+        .map { ProjectSearchHit(host: host, project: $0) }
     }
     // A name that matches says more than a line in a conversation; the newest first in each.
     bots.sort { ($0.said == nil ? 1 : 0, $0.at) > ($1.said == nil ? 1 : 0, $1.at) }
