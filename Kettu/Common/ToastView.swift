@@ -55,6 +55,7 @@ struct ToastView: View {
     .task {
       AccessibilityNotification.Announcement(toast.message).post()
       try? await Task.sleep(for: .seconds(toast.seconds))
+      guard !Task.isCancelled else { return }
       close()
     }
   }

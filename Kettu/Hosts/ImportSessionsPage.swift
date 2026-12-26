@@ -82,6 +82,7 @@ struct ImportSessionsPage: View {
           .task(id: notice) {
             AccessibilityNotification.Announcement(notice).post()
             try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
             withAnimation { self.notice = nil }
           }
       }

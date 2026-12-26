@@ -47,6 +47,7 @@ struct ComputerLiveView: View {
           .transition(.move(edge: .bottom).combined(with: .opacity))
           .task(id: toast.id) {
             try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
             self.toast = nil
           }
       }
