@@ -69,6 +69,8 @@ final class HostModel: Identifiable {
   var supportsSidebarPins: Bool { noProject?.supportsSidebarPins == true }
   /// 按 Bot ID 索引的外部会话待确认记忆提议缓存。
   private(set) var botMemoryProposals: [String: [BotMemoryProposal]] = [:]
+  /// The sign-ins at external Bots' services that were started here.
+  let externalSignIns = ExternalSignIns()
   /// 跨机目标主机与托管项目快照缓存（来自 `bots.listTargets`）。
   private(set) var botTargets: [BotHostTarget] = []
   /// 宿主机上托管的 SSH 服务器列表缓存（来自 `sshVault.get`）。
@@ -481,7 +483,7 @@ final class HostModel: Identifiable {
 
   /// An agent by the name the host gives it, or "the agent" when the host lists none by its id.
   func agentName(_ agentId: String?) -> String {
-    agents.first { $0.id == agentId }?.name ?? cache.agentName(nil)
+    agents.first { $0.id == agentId }?.name ?? cache.agentName(agentId)
   }
 
   /// The harness an agent runs, as the host names it: Claude Code for `claude-code~work` too.
@@ -1905,6 +1907,45 @@ final class HostModel: Identifiable {
     }
   }
 
+  // MARK: External Bots
+
+  /// Opens a conversation of an external Bot's account as a chat, and gives the chat's id.
+  func openExternalConversation(_ botId: String, _ conversation: String) async throws -> String {
+    let opened = try await client.openExternalConversation(botId: botId, conversation)
+    cache.applyBotMutation(opened.bot)
+    saveLists()
+    return opened.chatId
+  }
+
+  func setExternalReceive(_ botId: String, _ receive: Bool) {
+    changeExternal { try await $0.setExternalReceive(botId, receive) }
+  }
+
+  func setExternalColor(_ botId: String, _ color: ExternalColor?) {
+    changeExternal { try await $0.setExternalColor(botId, color) }
+  }
+
+  func revokeExternalHandoff(_ botId: String, from other: String) {
+    changeExternal { try await $0.revokeExternalHandoff(botId, from: other) }
+  }
+
+  /// Reads an external Bot anew: when it last heard from its service moves on without a word.
+  func refreshExternal(_ botId: String) async {
+    guard state.isConnected, let bot = try? await client.bot(botId) else { return }
+    cache.applyBotMutation(bot)
+  }
+
+  func retryExternal(_ botId: String) {
+    run { try await self.client.retryExternal(botId) }
+  }
+
+  private func changeExternal(_ change: @escaping (HostClient) async throws -> BotView) {
+    run {
+      self.cache.apply(.botChanged(try await change(self.client)))
+      self.saveLists()
+    }
+  }
+
   func sendBotMain(
     botId: String, text: String, content: [UserContent]? = nil,
     sourceSessionId: String? = nil, sourceHostId: String? = nil, start: BotChatStart? = nil
@@ -2351,6 +2392,7 @@ final class HostModel: Identifiable {
           MediaLoading.forgetSession(hostId: id, sessionId: sessionId)
         case .botTargetsChanged:
           Task { await self.refreshBotTargets() }
+        case .externalConnect(let state): externalSignIns.hear(state)
         // It carries all of them.
         case .projectsChanged: gaps[.projects] = nil
         default: break

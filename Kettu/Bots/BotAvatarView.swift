@@ -28,6 +28,14 @@ struct BotAvatarView: View {
 
   private var cornerRadius: CGFloat { size * 0.265 }
 
+  /// The Bot whose service's mark stands in for the picture it has not been given.
+  private var marked: BotView? {
+    guard let botId, let bot = host?.bot(botId), bot.external?.provider.showsMark(for: avatar) == true else {
+      return nil
+    }
+    return bot
+  }
+
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
     ZStack {
@@ -116,7 +124,13 @@ struct BotAvatarView: View {
         )
       }
     case .monogram(let text, let palette):
-      monogramTile(text: text, palette: palette)
+      if let marked, let account = marked.external {
+        ExternalFace(
+          provider: account.provider, color: account.color, size: size,
+          away: marked.paused || marked.externalTrouble != nil)
+      } else {
+        monogramTile(text: text, palette: palette)
+      }
     case .image(_, let crop):
       if let image = displayedAssetImage {
         let scale = max(1.0, min(4.0, crop?.scale ?? 1.0))

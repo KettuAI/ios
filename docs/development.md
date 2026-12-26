@@ -36,6 +36,8 @@ A Debug build launched with `-KettuGallery YES` (`xcrun simctl launch <simulator
 
 `-KettuGallery refs` opens a thread on made-up computers that names sessions and Bot requests, with every status mark; `-KettuRefPage edges`, `sent`, `long`, `live` or `bot` opens the other cases (`Kettu/Session/ReferenceGallery.swift`). On a new simulator add `-localNetworkNoteShown YES`, or the computers wait for the first launch's note.
 
+`-KettuGallery demo -KettuBotsExternal YES` puts Bots that are accounts at Muse, cue and dots beside the made-up ones (`Kettu/Bots/ExternalBotsGallery.swift`). In place of `YES`, `away` has one signed out, one out of reach and one paused, `ask` has them ask for something, and `handoff` has another Bot ask to hand Muse a job. A sign-in started there goes through its steps in a few seconds; `-KettuBotsConnect duplicate` or `failed` ends it that way.
+
 `-KettuGallery home-gaps` opens Home on two connected computers of which one sends sessions that cannot be read until Retry, and the other agents that cannot until Retry and a project that never can (`Kettu/Home/HomeGallery.swift`). `-KettuGallery home-offline` opens it on two computers that cannot be reached and whose lists this device never had; a try takes two seconds.
 
 ## Icons

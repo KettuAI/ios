@@ -1048,6 +1048,8 @@ public enum HostEvent: Sendable {
   case botGroupsChanged(BotGroupsState)
   /// 本机目标电脑元数据（如显示名称）变更。
   case botTargetsChanged
+  /// How a sign-in at an external Bot's service goes (`bot.externalConnect`).
+  case externalConnect(ExternalConnectState)
   /// A target computer reconnected with pending Bot dispatches.
   case botHostOnline(hostId: String, hostName: String, pendingCount: Int, botIds: [String])
   /// Non-blocking Agent Inbox state changed (`agentInbox.changed`).
@@ -1090,6 +1092,7 @@ public enum HostEvent: Sendable {
       let state = (try? raw.decode(as: BotGroupsState.self)) ?? BotGroupsState()
       self = .botGroupsChanged(state)
     case "bot.targetsChanged": self = .botTargetsChanged
+    case "bot.externalConnect": self = .externalConnect(try (json["state"] ?? .null).decode())
     case "bot.hostOnline":
       let botIds: [String] = (try? (json["botIds"] ?? .array([])).decode()) ?? []
       self = .botHostOnline(

@@ -474,10 +474,10 @@ struct SessionScreen: View {
           )
         }
       }
-      ToolbarItem(placement: .topBarTrailing) {
-        if let botHeader {
-          BotNavTrailingActions(context: botHeader)
-        } else {
+      if let botHeader {
+        BotNavTrailingActions(context: botHeader)
+      } else {
+        ToolbarItem(placement: .topBarTrailing) {
           SessionToolsButton(panelSummary: panelSummary, open: toggleTools, openLast: openLastPart)
         }
       }
@@ -1058,6 +1058,7 @@ struct SessionScreen: View {
       whole: model.origin == .botMain,
       own: { ownDock($0, answerer: answerer) }
     )
+    .environment(\.askingProvider, ExternalProvider(agentId: model.agentId))
     .id(request.id)
     .padding(.bottom, 4)
   }
