@@ -1090,7 +1090,13 @@ struct ArtifactViewer: View {
       guard await model.delete() else { return }
       dismiss()
       app.toast = Toast(message: String(localized: "Moved \u{201C}\(summary.title)\u{201D} to Recently deleted")) {
-        Task { try? await host.client.undeleteArtifact(id) }
+        Task {
+          do {
+            try await host.client.undeleteArtifact(id)
+          } catch {
+            host.actionError = host.words(for: error)
+          }
+        }
       }
     }
   }

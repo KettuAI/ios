@@ -198,7 +198,13 @@ struct BotWorkRecordView: View {
         let done = try await host.archiveBotRequests(requests.map(\.id)).map(\.id)
         guard !done.isEmpty else { return }
         app.toast = Toast(message: String(localized: "Put away. It stays in the work record.")) {
-          Task { try? await host.unarchiveBotRequests(done) }
+          Task {
+            do {
+              _ = try await host.unarchiveBotRequests(done)
+            } catch {
+              host.actionError = host.words(for: error)
+            }
+          }
         }
       } catch {
         failure = host.words(for: error)

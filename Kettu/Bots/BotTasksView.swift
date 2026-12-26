@@ -532,7 +532,13 @@ struct BotTasksView: View {
         let archived = try await host.archiveBotRequests(ids).map(\.id)
         guard !archived.isEmpty else { return }
         app.toast = Toast(message: String(localized: "Put away. It stays in the work record.")) {
-          Task { try? await host.unarchiveBotRequests(archived) }
+          Task {
+            do {
+              _ = try await host.unarchiveBotRequests(archived)
+            } catch {
+              host.actionError = host.words(for: error)
+            }
+          }
         }
       } catch {
         actionFailure = host.words(for: error)
@@ -985,7 +991,11 @@ struct BotTaskDetailView: View {
         guard let first = archived.first else { return }
         app.toast = Toast(message: String(localized: "Dismissed 1 task · kept in Work record")) {
           Task {
-            try? await host.unarchiveBotRequests([first.id])
+            do {
+              _ = try await host.unarchiveBotRequests([first.id])
+            } catch {
+              host.actionError = host.words(for: error)
+            }
           }
         }
         dismiss()
