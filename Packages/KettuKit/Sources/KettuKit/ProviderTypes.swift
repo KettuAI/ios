@@ -176,6 +176,8 @@ public struct ProviderModel: Codable, Hashable, Sendable, Identifiable {
   public var source: ProviderModelSource
   public var missingUpstream: Bool?
   public var userModified: Bool?
+  /// Whether the user set the effort levels, by the marks the computer keeps. It is only read.
+  public private(set) var levelsEdited = false
 
   public init(
     id: String, name: String? = nil, contextWindow: Int? = nil, maxOutputTokens: Int? = nil,
@@ -200,7 +202,7 @@ public struct ProviderModel: Codable, Hashable, Sendable, Identifiable {
 
   private enum CodingKeys: String, CodingKey {
     case id, name, contextWindow, maxOutputTokens, reasoning, reasoningLevels, protocols
-    case price, enabled, recommended, source, missingUpstream, userModified
+    case price, enabled, recommended, source, missingUpstream, userModified, onlyTicked, edits
   }
 
   public init(from decoder: any Decoder) throws {
@@ -218,6 +220,14 @@ public struct ProviderModel: Codable, Hashable, Sendable, Identifiable {
     source = try c.decodeIfPresent(ProviderModelSource.self, forKey: .source) ?? .custom
     missingUpstream = try c.decodeIfPresent(Bool.self, forKey: .missingUpstream)
     userModified = try c.decodeIfPresent(Bool.self, forKey: .userModified)
+    if let edits = try? c.decode([String: JSONValue].self, forKey: .edits) {
+      // A field is marked `true`, or "maybe" when an earlier version marked the model as a whole.
+      let mark = edits["reasoning"]
+      levelsEdited = mark?.boolValue == true || mark?.stringValue == "maybe"
+    } else {
+      let onlyTicked = try? c.decode(Bool.self, forKey: .onlyTicked)
+      levelsEdited = userModified == true && onlyTicked != true
+    }
   }
 
   public func encode(to encoder: any Encoder) throws {
