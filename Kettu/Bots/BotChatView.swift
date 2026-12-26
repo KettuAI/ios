@@ -294,11 +294,15 @@ struct BotChatView: View {
           VStack(spacing: 0) {
             BotChatHeader(bot: bot, host: host, line: headline(bot), state: header, open: headerCtx.onOpenAbout)
               .zIndex(1)
-            if bot.isExternal {
-              ExternalStateBar(host: host, bot: bot).underBotHeader()
-            } else if bot.paused, host.state.isConnected {
-              pausedBar(bot).underBotHeader()
+            // Over the header, whose ground fades out past the room it holds.
+            Group {
+              if bot.isExternal {
+                ExternalStateBar(host: host, bot: bot).underBotHeader()
+              } else if bot.paused, host.state.isConnected {
+                pausedBar(bot).underBotHeader()
+              }
             }
+            .zIndex(2)
           }
           .onGeometryChange(for: CGFloat.self) {
             GeometrySafety.nonNegativeFinite($0.size.height)
