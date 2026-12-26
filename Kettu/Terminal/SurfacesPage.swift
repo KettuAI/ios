@@ -1426,10 +1426,10 @@ private struct SurfaceAlertsModifier: ViewModifier {
 
   private var errorPresented: Binding<Bool> {
     Binding(
-      get: { terminals?.error != nil || devices.error != nil },
+      get: { terminals?.notice != nil || devices.error != nil },
       set: {
         if !$0 {
-          terminals?.error = nil
+          terminals?.dismissNotice()
           devices.error = nil
         }
       }
@@ -1467,7 +1467,7 @@ private struct SurfaceAlertsModifier: ViewModifier {
       .alert("Something went wrong", isPresented: errorPresented) {
         Button("OK", role: .cancel) {}
       } message: {
-        Text(terminals?.error ?? devices.error ?? "")
+        Text(terminals?.notice ?? devices.error ?? "")
       }
   }
 }
