@@ -503,13 +503,14 @@ private struct TaskViewSwitch: View {
 private struct TaskComposer: View {
   let model: TaskPageModel
   let view: TaskView
-  @State private var draft = ""
   @State private var focused = false
-  @State private var sending = false
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
 
   private var connected: Bool { model.host.state.isConnected }
-  private var canSend: Bool { connected && !sending && draft.noteValue != nil }
+  /// On the host, since a step that asks or the Flowchart takes this field away.
+  private var draft: Binding<String> { model.host.taskNote(model.taskId) }
+  private var sending: Bool { model.host.taskNoteSends.contains(model.taskId) }
+  private var canSend: Bool { connected && !sending && draft.wrappedValue.noteValue != nil }
 
   var body: some View {
     ComposerTray(dimmed: !connected) {
@@ -517,7 +518,7 @@ private struct TaskComposer: View {
         Group {
           if connected {
             PlainTextEditor(
-              placeholder: "Add to the task for the running step and every step after it", text: $draft,
+              placeholder: "Add to the task for the running step and every step after it", text: draft,
               lines: 2...6, isFocused: $focused, style: .callout,
               returnToSend: returnToSend, canSubmit: canSend, onSubmit: send)
           } else {
@@ -553,12 +554,8 @@ private struct TaskComposer: View {
   }
 
   private func send() {
-    guard let note = draft.noteValue, canSend else { return }
-    sending = true
-    Task {
-      if await model.addNote(note) { draft = "" }
-      sending = false
-    }
+    guard canSend else { return }
+    Task { await model.addNote() }
   }
 }
 

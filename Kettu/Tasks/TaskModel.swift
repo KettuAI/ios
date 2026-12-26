@@ -219,9 +219,14 @@ final class TaskPageModel {
     }
   }
 
-  func addNote(_ text: String) async -> Bool {
-    let id = taskId
-    return await run { try await $0.addTaskNote(id, text: text) }
+  /// Adds the note written for the task. It stays on the host while it is on its way, so a field
+  /// built anew meanwhile shows it and cannot send it twice; it goes once the computer took it.
+  func addNote() async {
+    let (host, id) = (host, taskId)
+    guard let note = host.taskNotes[id]?.noteValue, host.taskNoteSends.insert(id).inserted else { return }
+    defer { host.taskNoteSends.remove(id) }
+    guard await run({ try await $0.addTaskNote(id, text: note) }) else { return }
+    host.taskNotes[id] = TaskNoteDraft.kept(host.taskNotes[id], after: note)
   }
 }
 

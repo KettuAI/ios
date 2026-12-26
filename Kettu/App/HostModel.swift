@@ -204,6 +204,9 @@ final class HostModel: Identifiable {
   /// Notes written for tasks' waiting steps, and the steps whose answer is on its way.
   var taskDrafts: [String: String] = [:]
   var taskSends: Set<String> = []
+  /// Notes being written for tasks as a whole, by task id, and the tasks whose note is on its way.
+  var taskNotes: [String: String] = [:]
+  var taskNoteSends: Set<String> = []
   /// The lists went stale only because the connection dropped, so a resumed session makes them
   /// live again.
   @ObservationIgnored private var listsDropped = false
