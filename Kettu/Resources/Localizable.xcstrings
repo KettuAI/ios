@@ -10762,6 +10762,16 @@
         }
       }
     },
+    "Not deleted, because no longer idle: %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没有删除，已经不算闲置：%@"
+          }
+        }
+      }
+    },
     "Kept in the keychain of %@. [Create one at Manus](https://manus.im/app#settings/developers)": {
       "localizations": {
         "zh-Hans": {
