@@ -119,6 +119,7 @@ final class SessionModel {
   /// Per-row expand/collapse overrides for tool steps and multi-step work groups; kept
   /// `@ObservationIgnored` at the container level so toggling one row invalidates only that row.
   @ObservationIgnored private let disclosures = SessionDisclosureStore()
+  @ObservationIgnored private var restoringDraft = true
   var draft = "" {
     didSet { if draft != oldValue { keepDraft() } }
   }
@@ -203,7 +204,9 @@ final class SessionModel {
   /// The find bar over the thread.
   var finding = false
   /// Comments on passages of replies, sent with the next message.
-  var comments: [PassageComment] = []
+  var comments: [PassageComment] = [] {
+    didSet { if comments != oldValue { keepDraft() } }
+  }
   /// True while `sessions.rewind` is in flight, preventing duplicate Edit from here requests.
   private(set) var rewinding = false
   /// True while `sessions.putBack` is in flight, disabling the Put back button.
@@ -336,15 +339,16 @@ final class SessionModel {
     drawCached()
     if let saved = host.savedDraft(id) {
       attachments.restore(saved)
+      draft = saved.text
+      comments = saved.comments.map { PassageComment(passage: $0.passage, note: $0.note) }
       appliedShares = Set(saved.appliedShares ?? [])
       let options = runsWith
       heldQueue.restore(saved.held.map { HeldMessage(saved: $0, in: id, options: options) })
       pendingSend = saved.pending
       unconfirmed = saved.sending.filter { $0.pending != nil }
       if saved.pending?.unsure == true { actionFailure = .unsure(host.unsureWords) }
-      // Last, since setting it saves the draft, which has to hold all of the above by then.
-      draft = saved.text
     }
+    restoringDraft = false
     attachments.changed = { [weak self] in self?.keepDraft() }
     attachments.persistNow = { [weak self] in await self?.persistDraftNow() }
     checkPendingSend()
@@ -355,11 +359,14 @@ final class SessionModel {
     let (items, surfaces) = attachments.saved
     return SessionDraft(
       text: draft, items: items, surfaces: surfaces, held: held.map(\.saved), pending: pendingSend,
-      appliedShares: appliedShares.isEmpty ? nil : Array(appliedShares), sending: unconfirmed + inFlight)
+      appliedShares: appliedShares.isEmpty ? nil : Array(appliedShares), sending: unconfirmed + inFlight,
+      comments: comments.map { .init(passage: $0.passage, note: $0.note) })
   }
 
   /// Keeps what the box holds and the messages held on disk, so they outlive the app.
   private func keepDraft(immediate: Bool = false) {
+    // Observable setters can fire during init, before the held messages and send state are restored.
+    guard !restoringDraft else { return }
     if !hasDraftContent {
       pendingSend = nil
       appliedShares = []
