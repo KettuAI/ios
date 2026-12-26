@@ -10840,6 +10840,16 @@
         }
       }
     },
+    "No answer came. The copy may have been made, and be on: check the list and turn it off.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没收到回应。副本可能已经建好并处于开启状态：请到列表里查看并关掉。"
+          }
+        }
+      }
+    },
     "Put back in the message box": {
       "localizations": {
         "zh-Hans": {
@@ -86419,6 +86429,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "“%@”是这一步的结果之一"
+          }
+        }
+      }
+    },
+    "“%@” was made but is still on. Turn it off, or it runs on its schedule.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”已建好，但仍是开启状态。请把它关掉，否则会按时间表运行。"
           }
         }
       }
