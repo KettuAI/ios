@@ -200,20 +200,13 @@ struct AskCard<Content: View>: View {
   var service: ExternalProvider?
   @ViewBuilder let content: Content
 
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
   var body: some View {
     let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
     let destroys = risk == .destructive
     VStack(alignment: .leading, spacing: 0) {
-      HStack(alignment: .firstTextBaseline, spacing: 8) {
-        AskIcon(icon: icon, service: service)
-          .foregroundStyle(destroys ? Palette.denyInk : Palette.ink2)
-          .frame(width: 18)
-          .accessibilityHidden(true)
-        title.font(Typography.scaled(16, .medium, relativeTo: .callout)).foregroundStyle(Palette.ink)
-          .fixedSize(horizontal: false, vertical: true)
-          .frame(maxWidth: .infinity, alignment: .leading)
-        RiskTag(risk: risk)
-      }
+      header(destroys: destroys)
       content
     }
     .padding(13)
@@ -222,6 +215,46 @@ struct AskCard<Content: View>: View {
     .overlay { if destroys { shape.strokeBorder(Palette.destroyEdge, lineWidth: 0.75) } }
     .environment(\.askRisk, risk)
     .accessibilityElement(children: .contain)
+  }
+
+  @ViewBuilder private func header(destroys: Bool) -> some View {
+    if dynamicTypeSize.isAccessibilitySize, risk != .safe {
+      // The tag keeps its width, so beside a title that would wrap it leaves a few letters a line.
+      ViewThatFits(in: .horizontal) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          mark(destroys: destroys)
+          words.lineLimit(1)
+          Spacer(minLength: 0)
+          RiskTag(risk: risk)
+        }
+        VStack(alignment: .leading, spacing: 8) {
+          HStack(alignment: .firstTextBaseline, spacing: 8) {
+            mark(destroys: destroys)
+            words.fixedSize(horizontal: false, vertical: true)
+              .frame(maxWidth: .infinity, alignment: .leading)
+          }
+          RiskTag(risk: risk)
+        }
+      }
+    } else {
+      HStack(alignment: .firstTextBaseline, spacing: 8) {
+        mark(destroys: destroys)
+        words.fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        RiskTag(risk: risk)
+      }
+    }
+  }
+
+  private func mark(destroys: Bool) -> some View {
+    AskIcon(icon: icon, service: service)
+      .foregroundStyle(destroys ? Palette.denyInk : Palette.ink2)
+      .frame(width: 18)
+      .accessibilityHidden(true)
+  }
+
+  private var words: some View {
+    title.font(Typography.scaled(16, .medium, relativeTo: .callout)).foregroundStyle(Palette.ink)
   }
 }
 
