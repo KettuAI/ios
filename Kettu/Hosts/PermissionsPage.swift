@@ -464,7 +464,9 @@ struct AllowedBotToolsPage: View {
           Text(verbatim: item.tool),
           note: day.map { Text("\(item.bot.name) · \(item.server) · since \($0)") }
             ?? Text(verbatim: "\(item.bot.name) · \(item.server)"),
-          lead: .view(BotAvatarView(avatar: item.bot.avatar, size: 24))
+          lead: .view(
+            BotAvatarView(
+              avatar: item.bot.avatar, size: 24, host: host, botId: item.bot.id, fallbackName: item.bot.name))
         ) {}
       },
       takeBack: { item in
