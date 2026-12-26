@@ -149,6 +149,8 @@ private struct KeysSheet: View {
   let model: MarketplaceModel
   let server: MarketServer
   @State private var values: [String: String] = [:]
+  @State private var failure: String?
+  @State private var drawer = DrawerPresence()
   @Environment(\.putAway) private var putAway
 
   var body: some View {
@@ -169,10 +171,22 @@ private struct KeysSheet: View {
           .padding(.vertical, 8)
         }
       }
+      DrawerFailure(text: failure)
       SheetButton(title: Text("Save"), busy: model.busy.contains(server.id)) {
-        Task { if await model.changeKeys(server, values: typed) { putAway() } }
+        Task { await save(typed) }
       }
       .disabled(typed.isEmpty)
+    }
+    .onDisappear { drawer.isUp = false }
+  }
+
+  private func save(_ typed: [String: String]) async {
+    failure = nil
+    let before = model.toast?.id
+    if await model.changeKeys(server, values: typed) {
+      putAway()
+    } else if drawer.isUp {
+      failure = model.takeFailure(since: before)
     }
   }
 }
@@ -189,6 +203,8 @@ private struct AgentsSheet: View {
 
   let model: MarketplaceModel
   let kind: Kind
+  @State private var failure: String?
+  @State private var drawer = DrawerPresence()
 
   private var current: MarketAgents {
     switch kind {
@@ -227,7 +243,9 @@ private struct AgentsSheet: View {
           .opacity(takes ? 1 : 0.5)
         }
       }
+      DrawerFailure(text: failure)
     }
+    .onDisappear { drawer.isUp = false }
   }
 
   private func note(_ agent: AgentStatus, takes: Bool, skill: Bool) -> String {
@@ -253,10 +271,41 @@ private struct AgentsSheet: View {
     if on { ids.append(agentId) } else { ids.removeAll { $0 == agentId } }
     let next: MarketAgents = Set(all).isSubset(of: Set(ids)) ? .all : .some(all.filter(ids.contains))
     Task {
+      failure = nil
+      let before = model.toast?.id
       switch kind {
       case .server(let s): await model.changeServer(s.id) { $0.agents = next }
       case .skill(let s): await model.changeSkill(s.id) { $0.agents = next }
       }
+      if drawer.isUp, let text = model.takeFailure(since: before) { failure = text }
+    }
+  }
+}
+
+// MARK: A change that failed
+
+/// Whether a drawer is still up when its change returns: one closed by then leaves the failure to
+/// the page's message.
+private final class DrawerPresence {
+  var isUp = true
+}
+
+extension MarketplaceModel {
+  /// Takes the failure said since `before` for a drawer to show, so the page under it does not say
+  /// it again once the drawer closes.
+  fileprivate func takeFailure(since before: MarketToast.ID?) -> String? {
+    guard let toast, toast.id != before, !toast.ok else { return nil }
+    self.toast = nil
+    return toast.text
+  }
+}
+
+private struct DrawerFailure: View {
+  let text: String?
+
+  var body: some View {
+    if let text {
+      Text(verbatim: text).font(.footnote).foregroundStyle(Palette.dangerStrong).padding(.top, 8)
     }
   }
 }
