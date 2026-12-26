@@ -10,11 +10,18 @@ nonisolated enum TextSizeRole: Hashable, Sendable {
   case code
 }
 
+/// Counts the iOS text size changes. A view that reads it while making a font is run again when it
+/// moves, its state kept: a font measured through UIKit's metrics does not follow iOS on its own.
+@Observable private final class SystemTextSize {
+  var changes = 0
+}
+
 /// The kit's type: the system font everywhere, SF Mono for code, paths and commands, and Source
 /// Serif 4 only for New session's greeting, the first run and an artifact's documents. Chinese
 /// falls back to the system font in every role. Every size follows Dynamic Type.
 enum Typography {
   private nonisolated(unsafe) static var contentSizeObserver: NSObjectProtocol?
+  private static let systemTextSize = SystemTextSize()
 
   /// The bundled faces carry only their Latin subset; other scripts fall back to the system font.
   static func registerFonts() {
@@ -24,9 +31,13 @@ enum Typography {
     }
     if contentSizeObserver == nil {
       contentSizeObserver = NotificationCenter.default.addObserver(
-        forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: nil
+        forName: UIContentSizeCategory.didChangeNotification, object: nil, queue: .main
       ) { _ in
         clearScaledFonts()
+        // A size picked on Appearance stays, whatever iOS's own becomes.
+        MainActor.assumeIsolated {
+          if sizeTraits == nil { systemTextSize.changes += 1 }
+        }
       }
     }
   }
@@ -142,6 +153,7 @@ enum Typography {
     like style: UIFont.TextStyle, maximumPointSize: CGFloat? = nil, for role: TextSizeRole = .interface,
     traitsOverride: UITraitCollection? = nil
   ) -> ScaledFont {
+    _ = systemTextSize.changes
     let resolvedTraits = traitsOverride ?? traits(for: role)
     let sizeCategory: String =
       if let explicit = resolvedTraits?.preferredContentSizeCategory, explicit != .unspecified {
