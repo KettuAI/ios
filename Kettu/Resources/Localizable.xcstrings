@@ -70126,6 +70126,16 @@
         }
       }
     },
+    "The task ended. Your note is still here:": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需求已经结束。你写的内容还在这里："
+          }
+        }
+      }
+    },
     "The task ends as not worth doing.": {
       "localizations": {
         "zh-Hans": {
