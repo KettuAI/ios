@@ -370,7 +370,11 @@ struct FilePreview: View {
         self.editable = editable
         self.fileSize = size
         await rerender(text: text, size: size)
-        if target.editOnOpen, !openedInitialEdit, editable, !isOffline, size <= FileWriteLimits.limit(for: path) {
+        // A file left with unsaved edits opens in the editor again, which shows them.
+        let unsaved = host.unsavedFileDraft(projectPath, path: path, current: text) != nil
+        if target.editOnOpen || unsaved, !openedInitialEdit, editable,
+          !isOffline, size <= FileWriteLimits.limit(for: path)
+        {
           openedInitialEdit = true
           editing = true
         }
