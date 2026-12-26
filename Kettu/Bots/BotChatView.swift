@@ -291,7 +291,7 @@ struct BotChatView: View {
           header.setTyping(true)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-          header.setTyping(false)
+          if !UIApplication.shared.isDraggingPage { header.setTyping(false) }
         }
       } else {
         ContentUnavailableView(

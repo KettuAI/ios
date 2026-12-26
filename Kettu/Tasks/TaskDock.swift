@@ -190,7 +190,7 @@ private struct TaskNeedDock: View {
       typing = true
     }
     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-      typing = false
+      if !UIApplication.shared.isDraggingPage { typing = false }
     }
   }
 
