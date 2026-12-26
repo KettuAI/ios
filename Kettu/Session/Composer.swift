@@ -360,7 +360,7 @@ struct ComposerArea: View {
           .transition(.move(edge: .bottom).combined(with: .opacity))
       } else if !displayedQueue.isEmpty {
         let canTuckUnderTray =
-          model.held.isEmpty
+          model.held.isEmpty && model.unconfirmed.isEmpty
         ComposerQueue(
           model: model,
           queue: displayedQueue,
@@ -374,7 +374,7 @@ struct ComposerArea: View {
         .zIndex(0)
       }
       if let refusal = externalBot?.externalRefusal(model.attachments) { ComposerRefusal(words: refusal) }
-      if !model.held.isEmpty {
+      if !model.held.isEmpty || !model.unconfirmed.isEmpty {
         HeldMessages(model: model).transition(.move(edge: .bottom).combined(with: .opacity))
       }
       // An external Bot has no project, and its computer is under its name.
