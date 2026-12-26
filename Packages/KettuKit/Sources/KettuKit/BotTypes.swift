@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 // Domain models for Kettu Bots: persistent cross-computer coordinators, origami/monogram/image
@@ -315,6 +316,33 @@ public enum BotAvatar: Codable, Hashable, Sendable {
       let primary = pack.primaryFile
       return primary.isEmpty ? nil : primary
     }
+  }
+
+  /// Every image file this avatar is drawn from.
+  public var assetFiles: Set<String> {
+    var files: Set<String> = []
+    if let primaryAssetFile { files.insert(primaryAssetFile) }
+    if case .pack(let pack) = self { files.formUnion(pack.stateFiles?.values.filter { !$0.isEmpty } ?? []) }
+    return files
+  }
+
+  /// Whether the host named `file` after its content (`avatar.<12 hex digits>.png`), so a copy under
+  /// that name is never out of date. An avatar set on an older host keeps a name such as `avatar.png`,
+  /// whatever picture is behind it.
+  public static func isNamedByContent(_ file: String) -> Bool { digest(in: file) != nil }
+
+  /// Whether `data` can be kept as `file`. The host answers with the avatar a Bot has now, whichever
+  /// file was asked for, so a read that crosses a change brings another picture than the name's.
+  public static func isContent(_ data: Data, of file: String) -> Bool {
+    guard let digest = digest(in: file) else { return true }
+    return SHA256.hash(data: data).prefix(6).map { String(format: "%02x", $0) }.joined() == digest
+  }
+
+  private static func digest(in file: String) -> Substring? {
+    let parts = file.split(separator: ".", omittingEmptySubsequences: false)
+    guard parts.count >= 3 else { return nil }
+    let digest = parts[parts.count - 2]
+    return digest.count == 12 && digest.allSatisfy { $0.isASCII && $0.isHexDigit } ? digest : nil
   }
 
   enum CodingKeys: String, CodingKey {
