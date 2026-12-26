@@ -81,6 +81,10 @@ struct PathTimes: Sendable {
       : 0
   }
 
+  /// The cooldowns after a failure; tests shorten them.
+  var dropCooldown = PathTimes.recentDropCooldown
+  var repeatCooldown = PathTimes.repeatedFailureCooldown
+
   /// Milliseconds, oldest first.
   private var times: [String: [Double]] = [:]
   private var failures: [String: [ContinuousClock.Instant]] = [:]
@@ -112,7 +116,7 @@ struct PathTimes: Sendable {
       return count + (age >= .zero && age <= Self.failureWindow ? 1 : 0)
     }
     if inWindow >= 2 {
-      let until = now + Self.repeatedFailureCooldown
+      let until = now + repeatCooldown
       if let existing = repeatedCooldownUntil[key] {
         repeatedCooldownUntil[key] = max(existing, until)
       } else {
@@ -135,6 +139,16 @@ struct PathTimes: Sendable {
     return Self.jitterPenalty(for: kept)
   }
 
+  /// When the first of the relays passed over stops being so, or nil when none is.
+  func nextRelayCooldownEnd(after now: ContinuousClock.Instant = .now) -> ContinuousClock.Instant? {
+    failures.keys.filter { $0.hasPrefix("relay ") }
+      .compactMap { key in
+        let dropped = retainedFailures(key, at: now).last.map { $0 + dropCooldown }
+        return [dropped, repeatedCooldownUntil[key]].compactMap { $0 }.filter { $0 > now }.max()
+      }
+      .min()
+  }
+
   /// Number of failures on `key` within `failureWindow` (10 min).
   func recentFailureCount(_ key: String, at now: ContinuousClock.Instant = .now) -> Int {
     retainedFailures(key, at: now).reduce(0) { count, recorded in
@@ -155,7 +169,7 @@ struct PathTimes: Sendable {
     if isRepeatedFailureCoolingDown(key, at: now) { return true }
     guard let last = retainedFailures(key, at: now).last else { return false }
     let age = now - last
-    return age >= .zero && age < Self.recentDropCooldown
+    return age >= .zero && age < dropCooldown
   }
 
   /// Composite stability score of `path`, or nil when unknown. Lower is better.
