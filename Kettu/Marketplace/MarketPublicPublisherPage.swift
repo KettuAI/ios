@@ -11,9 +11,7 @@ struct MarketPublicPublisherPage: View {
   var verified = false
   var since: String?
 
-  @State private var cloudItems: [CommunityItem] = []
-  @State private var loading = false
-  @State private var loadError: String?
+  @State private var pages = CommunityPages()
   @State private var filter: DiscoverFilter = .all
   @State private var open: MarketOpen?
 
@@ -37,7 +35,7 @@ struct MarketPublicPublisherPage: View {
   private var allEntries: [DiscoverEntry] {
     var seen: Set<String> = []
     var combined: [DiscoverEntry] = []
-    for item in cloudItems where item.kind != "plugin" {
+    for item in pages.items where item.kind != "plugin" {
       let entry = DiscoverEntry.community(item)
       if seen.insert(entry.dedupeKey).inserted { combined.append(entry) }
     }
@@ -52,7 +50,18 @@ struct MarketPublicPublisherPage: View {
   }
 
   private var totalInstalls: Int {
-    cloudItems.reduce(0) { $0 + ($1.installs ?? 0) }
+    pages.items.reduce(0) { $0 + ($1.installs ?? 0) }
+  }
+
+  private var hasCloud: Bool { handle?.isEmpty == false }
+
+  /// Whether what is listed is everything the publisher has.
+  private var complete: Bool { !hasCloud || pages.isComplete }
+
+  private func count(_ shown: Int) -> String {
+    guard hasCloud else { return "\(shown)" }
+    let listed = pages.items.count { $0.kind != "plugin" }
+    return pages.countText(shown: shown, extra: max(allEntries.count - listed, 0))
   }
 
   var body: some View {
@@ -67,17 +76,24 @@ struct MarketPublicPublisherPage: View {
         }
       }
 
-      if loading && allEntries.isEmpty {
+      if let error = pages.error, !pages.loading {
+        Section {
+          Text("Couldn't load listings: \(error)")
+            .font(Typography.scaled(14, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink2)
+          Button("Try again") { Task { await loadCloudListings(refresh: true) } }
+        }
+      }
+
+      if allEntries.isEmpty && hasCloud && (pages.loading || (!pages.read && pages.error == nil)) {
         Section {
           FormLoadingRow().padding(.vertical, 32).formBareRow()
         }
-      } else if let loadError, allEntries.isEmpty {
-        Section {
-          MarketNote(text: Text("Couldn't load listings: \(loadError)"))
-        }
       } else if visibleEntries.isEmpty {
-        Section {
-          MarketNote(text: Text("Nothing public listed here yet."))
+        if complete {
+          Section {
+            MarketNote(text: Text("Nothing public listed here yet."))
+          }
         }
       } else {
         Section {
@@ -85,9 +101,14 @@ struct MarketPublicPublisherPage: View {
             DiscoverEntryLink(model: model, entry: entry, hideKind: filter != .all, open: $open)
           }
         } header: {
-          MarketGroupHeader(title: Text("Listings"), count: visibleEntries.count) { EmptyView() }
+          // A filtered count is only known once every page is in.
+          MarketGroupHeader(
+            title: Text("Listings"), count: complete ? visibleEntries.count : nil
+          ) { EmptyView() }
         }
       }
+
+      moreSection
     }
     .deskForm()
     .contentMargins(.top, -10, for: .scrollContent)
@@ -106,6 +127,7 @@ struct MarketPublicPublisherPage: View {
     .task(id: handle ?? displayName) {
       await loadCloudListings()
     }
+    .refreshable { await loadCloudListings(refresh: true) }
   }
 
   private var headerView: some View {
@@ -134,8 +156,8 @@ struct MarketPublicPublisherPage: View {
 
       if !allEntries.isEmpty {
         HStack(spacing: 18) {
-          statItem(value: "\(allEntries.count)", label: String(localized: "Listings"))
-          if totalInstalls > 0 {
+          statItem(value: count(allEntries.count), label: String(localized: "Listings"))
+          if totalInstalls > 0 && complete {
             statItem(value: UsageFormat.count(totalInstalls), label: String(localized: "Installs"))
           }
         }
@@ -177,8 +199,11 @@ struct MarketPublicPublisherPage: View {
     return ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 8) {
         ForEach(available, id: \.self) { kind in
-          let count = kind == .all ? allEntries.count : allEntries.count { $0.filterKind == kind }
-          FilterChip(title: Text(verbatim: "\(kind.name) \(count)"), on: filter == kind) {
+          let number =
+            kind == .all ? count(allEntries.count) : "\(allEntries.count { $0.filterKind == kind })"
+          FilterChip(
+            title: Text(verbatim: complete || kind == .all ? "\(kind.name) \(number)" : kind.name), on: filter == kind
+          ) {
             filter = kind
           }
         }
@@ -194,16 +219,53 @@ struct MarketPublicPublisherPage: View {
     return URL(string: "https://kettu.sh/marketplace/@\(handle)")
   }
 
-  private func loadCloudListings() async {
-    guard let handle, !handle.isEmpty else { return }
-    loading = true
-    loadError = nil
-    defer { loading = false }
+  /// The next page, read as the end of what was read comes into view.
+  @ViewBuilder private var moreSection: some View {
+    if let next = pages.next {
+      Section {
+        if let error = pages.moreError {
+          Button {
+            Task { await loadMore() }
+          } label: {
+            VStack(alignment: .leading, spacing: 2) {
+              Text("Try again").foregroundStyle(Palette.primaryInk)
+              Text("Couldn't read more: \(error)")
+                .font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3)
+            }
+          }
+        } else {
+          FormLoadingRow().padding(.vertical, 16).formBareRow()
+            .task(id: next) { await loadMore() }
+        }
+      }
+    }
+  }
+
+  private func loadCloudListings(refresh: Bool = false) async {
+    guard let handle, !handle.isEmpty, let token = pages.beginLoad(refresh: true) else { return }
     do {
-      let page = try await model.host.client.marketCommunity(publisher: handle, sort: .popular)
-      cloudItems = page.items
+      let page = try await model.host.client.marketCommunity(publisher: handle, sort: .popular, refresh: refresh)
+      pages.finishLoad(token: token, page: page)
     } catch {
-      loadError = error.localizedDescription
+      if error is CancellationError || Task.isCancelled {
+        pages.cancelLoad(token: token)
+      } else {
+        pages.failLoad(token: token, error: error.localizedDescription)
+      }
+    }
+  }
+
+  private func loadMore() async {
+    guard let handle, !handle.isEmpty, let (token, cursor) = pages.beginMore() else { return }
+    do {
+      let page = try await model.host.client.marketCommunity(publisher: handle, sort: .popular, cursor: cursor)
+      pages.finishMore(token: token, page: page)
+    } catch {
+      if error is CancellationError || Task.isCancelled {
+        pages.cancelMore(token: token)
+      } else {
+        pages.failMore(token: token, error: error.localizedDescription)
+      }
     }
   }
 }

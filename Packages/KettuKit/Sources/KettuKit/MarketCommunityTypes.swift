@@ -267,6 +267,8 @@ public struct CommunityDirectory: Hashable, Sendable, Codable {
   public var next: String?
   public var yours: [CommunityItem]
   public var error: String?
+  /// 匹配当前查询的公开条目总数；旧宿主或旧服务不返回。
+  public var total: Int? = nil
 }
 
 /// 公开或当前账号可见的条目详情。
