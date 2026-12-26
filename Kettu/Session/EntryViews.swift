@@ -34,7 +34,7 @@ struct ConversationItemView: View, Equatable {
         SubagentInstructions(entry: entry, model: model)
       } else if let from = entry.from, let ended = from.ended {
         ReportLine(from: from, ended: ended, host: model.host)
-      } else if entry.from != nil || entry.kettu == true {
+      } else if (entry.from != nil && entry.from?.job == nil) || entry.kettu == true {
         QuotedMessage(entry: entry, model: model)
       } else {
         UserMessage(entry: entry, model: model)
@@ -67,7 +67,15 @@ struct ConversationItemView: View, Equatable {
     case .workflowSuggestion(let tool): WorkflowSuggestionCard(tool: tool, model: model)
     case .workflowCreated(let tool): WorkflowCreatedCard(tool: tool, model: model)
     case .subagent(let entry): ThreadSessionCard(entry: entry, host: model.host)
-    case .notice(let entry): NoticeCard(entry: entry, model: model)
+    case .notice(let entry):
+      if let there = entry.answerThere {
+        ExternalAnswerThere(
+          entry: entry, provider: there.provider, waits: model.entries.last?.id == entry.id)
+      } else {
+        NoticeCard(entry: entry, model: model)
+      }
+    case .proactive(_, let at): ExternalProactive(at: at, model: model)
+    case .subtask(let tool, let subtask): ExternalSubtaskRow(tool: tool, subtask: subtask, model: model)
     case .turnEnd(let entry, let afterUser): TurnEndLine(entry: entry, model: model, trailing: afterUser)
     case .emptyReply(let endId, let promptId, let retryable):
       EmptyReplyNotice(endId: endId, promptId: promptId, retryable: retryable, model: model)
@@ -259,6 +267,7 @@ struct UserMessage: View {
           ChannelSourceHeader(channel: channel, at: entry.at)
             .padding(.leading, bubbleLeadingInset)
         }
+        ExternalSaid(entry: entry, host: model.host)
         if !attachments.isEmpty {
           SentAttachments(attachments: attachments, model: model, contextMenu: optionalMenu)
             .padding(.leading, bubbleLeadingInset)

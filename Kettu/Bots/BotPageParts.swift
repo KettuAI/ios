@@ -84,6 +84,7 @@ extension BotDisplay {
   /// A chat's name: its manual title when renamed, its channel's or session's title otherwise,
   /// else what kind of chat it is.
   @MainActor static func chatTitle(_ chat: BotChat, bot: BotView, on host: HostModel) -> String {
+    if bot.isExternalMain(chat) { return String(localized: "Main chat") }
     let summaryTitle = chat.sessionId.flatMap { host.summary($0)?.title }
     let isDefault = bot.isDefaultChat(chat)
     if let resolved = chat.resolvedTitle(summaryTitle: summaryTitle, isDefault: isDefault) { return resolved }

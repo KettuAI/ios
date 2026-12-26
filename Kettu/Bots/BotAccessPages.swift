@@ -20,7 +20,9 @@ struct BotProjectsPage: View {
   /// What it waits for an answer to, read from the chats it asked in.
   private var asking: [(ask: BotGrantAsk, entry: BotTargetAccessEntry)] {
     (bot.grantAsks ?? []).compactMap { ask in
-      guard case .botTargetAccess(let entry)? = asks.ask(host, ask.sessionId, entryId: ask.entryId) else { return nil }
+      guard ask.handoff == nil,
+        case .botTargetAccess(let entry)? = asks.ask(host, ask.sessionId, entryId: ask.entryId)
+      else { return nil }
       return (ask, entry)
     }
   }

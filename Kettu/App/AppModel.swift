@@ -992,6 +992,21 @@ final class AppModel {
     paths[stack] = Array(path.prefix(about))
   }
 
+  /// Opens a Bot in place of the pages it was made on.
+  func openNew(_ bot: BotRef) {
+    var path = paths[stack] ?? []
+    while let last = path.last {
+      switch last {
+      case .newBot, .externalConnect: path.removeLast()
+      default:
+        paths[stack] = path
+        return open(bot)
+      }
+    }
+    paths[stack] = path
+    open(bot)
+  }
+
   /// Opens a page beside the list in place of the one there. Without a list it goes over the page in
   /// front.
   func openInPlace(_ route: AppRoute) {
