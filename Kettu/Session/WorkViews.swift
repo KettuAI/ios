@@ -25,6 +25,7 @@ struct WorkLine: View {
   let model: SessionModel
   /// The last thing in the thread of a turn that still runs.
   var latest = false
+  @Environment(ScrollTracking.self) private var scroll: ScrollTracking?
 
   /// 工作组标识，用于将展开状态按组持久化到 `SessionModel`，避免增量补丁重绘丢失展开态。
   private var workId: String { id ?? ("work:" + (steps.first?.id ?? "")) }
@@ -115,7 +116,7 @@ struct WorkLine: View {
   private var running: Bool { steps.contains(where: \.isActive) }
 
   private func toggle() {
-    model.toggleWorkExpanded(workId)
+    toggleInPlace(scroll) { model.toggleWorkExpanded(workId) }
   }
 
   /// "Edited 2 files, running 1 command" in gray, the failures in red, then the latest thought's
@@ -406,6 +407,7 @@ private struct TrackNode: View {
 struct StepRow: View {
   let step: WorkStep
   let model: SessionModel
+  @Environment(ScrollTracking.self) private var scroll: ScrollTracking?
   var first = false
   var last = false
   var lone = false
@@ -532,8 +534,18 @@ struct StepRow: View {
   }
 
   private func toggle() {
-    model.toggleToolExpanded(step.id, defaultOpen: defaultOpen)
+    toggleInPlace(scroll) { model.toggleToolExpanded(step.id, defaultOpen: defaultOpen) }
   }
+}
+
+/// Opens or closes a row of the thread under its header. The list would animate the row's new height
+/// while its content is already laid out at the final one, which throws the header over the messages
+/// around it, and a thread held at its end would then scroll the header away.
+@MainActor private func toggleInPlace(_ scroll: ScrollTracking?, _ change: () -> Void) {
+  scroll?.follow(false)
+  var transaction = Transaction()
+  transaction.disablesAnimations = true
+  withTransaction(transaction, change)
 }
 
 /// 运行中长工具调用折叠摘要下的精炼输出预览：最多展示最新 1–2 行纯文本尾行，避免原始日志刷屏。

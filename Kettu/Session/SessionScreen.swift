@@ -5,7 +5,7 @@ import UIKit
 /// Where the thread is scrolled to. `SessionScreen`'s own body reads none of it, only the small views
 /// that show it do, so the first move of a finger never draws the whole screen again.
 @Observable
-private final class ScrollTracking {
+final class ScrollTracking {
   /// Whether the thread keeps its end in view.
   var following = true
   /// The user scrolled well up, which offers the way back to the end.
@@ -797,6 +797,7 @@ struct SessionScreen: View {
       \.requestAnswerer,
       session.origin == .botWork ? BotWorkApprovalContext.resolve(model: model, app: app).answerer : nil
     )
+    .environment(scrollState)
     .environment(
       \.forkFromReply,
       ForkFromReply(sessionId: model.id) { replyId in open(.fork(ForkChoiceTarget(entryId: replyId))) }
