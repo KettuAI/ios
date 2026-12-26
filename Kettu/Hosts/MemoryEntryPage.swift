@@ -396,7 +396,9 @@ private struct MemoryEditor: View {
   let id: String?
   let saved: (MemoryEntry) -> Void
   let cancel: () -> Void
-  private let initial: MemoryDraft?
+  // A live refresh can rebuild the view while the user is still editing the original entry.
+  @State private var initial: MemoryDraft?
+  @State private var conflict: (latest: MemoryDraft, fields: [MemoryDraft.Field])?
   @State private var title: String
   @State private var summary: String
   @State private var content: String
@@ -412,7 +414,7 @@ private struct MemoryEditor: View {
     self.id = id
     self.saved = saved
     self.cancel = cancel
-    initial = entry.map { MemoryDraft(title: $0.title, description: $0.description, body: $0.body) }
+    _initial = State(initialValue: entry.map(MemoryDraft.init))
     _title = State(initialValue: entry?.title ?? "")
     _summary = State(initialValue: entry?.description ?? "")
     _content = State(initialValue: entry?.body ?? "")
@@ -444,6 +446,7 @@ private struct MemoryEditor: View {
         FormFootnoteMark { Text("One thing per entry, with why. Memory never keeps keys or passwords.") }
       }
     }
+    .disabled(busy)
     .deskForm()
     .navigationTitle(id == nil ? Text("Add memory") : Text("Edit memory"))
     .navigationBarTitleDisplayMode(.inline)
@@ -456,7 +459,7 @@ private struct MemoryEditor: View {
         if busy {
           DotMatrix(phase: .chase, size: 14, tint: Palette.ink2)
         } else {
-          Button("Save", action: save)
+          Button("Save") { save() }
             .disabled(!ready)
         }
       }
@@ -473,18 +476,60 @@ private struct MemoryEditor: View {
     .onChange(of: content) { _, new in
       if new.count > MemoryDraft.bodyChars { content = String(new.prefix(MemoryDraft.bodyChars)) }
     }
+    .alert(
+      "This memory changed elsewhere",
+      isPresented: Binding(get: { conflict != nil }, set: { if !$0 { conflict = nil } }),
+      presenting: conflict
+    ) { change in
+      Button("Use my changes", role: .destructive) { save(confirmed: change.latest) }
+      Button("Keep editing", role: .cancel) {}
+    } message: { change in
+      let names = change.fields.map { field in
+        switch field {
+        case .title: String(localized: "Title")
+        case .description: String(localized: "In one line")
+        case .body: String(localized: "Content")
+        }
+      }
+      Text("Saving will replace newer edits to \(names.formatted(.list(type: .and))).")
+    }
     .failureAlert($failure, title: "Couldn't save it")
   }
 
-  private func save() {
+  private func save(confirmed: MemoryDraft? = nil) {
+    guard ready else { return }
     busy = true
     Task {
+      defer { busy = false }
       do {
-        saved(try await HostMemory.of(host).save(scope, id: id, draft: draft))
+        var next = draft
+        if let id {
+          let current: MemoryEntry?
+          do {
+            current = try await host.client.memoryEntry(scope, id: id)
+          } catch let error as HostRequestError where error.isUnsupportedMethod {
+            current = try await host.client.memoryEntries(scope).first { $0.id == id }
+          }
+          guard let initial, let current, current.id == id else {
+            failure = String(localized: "This memory entry is no longer here.")
+            return
+          }
+          guard !current.isReadOnly else {
+            failure = String(localized: "This memory layer or entry is read-only and cannot be modified.")
+            return
+          }
+          let latest = MemoryDraft(current)
+          let merged = draft.merged(from: initial, with: latest)
+          if !merged.conflicts.isEmpty, latest != confirmed {
+            conflict = (latest, merged.conflicts)
+            return
+          }
+          next = merged.draft
+        }
+        saved(try await HostMemory.of(host).save(scope, id: id, draft: next))
       } catch {
         failure = MemoryText.failure(error)
       }
-      busy = false
     }
   }
 }
