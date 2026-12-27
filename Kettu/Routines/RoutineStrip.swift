@@ -142,7 +142,10 @@ struct RoutineCard: View {
               .frame(maxWidth: .infinity, alignment: .leading)
             when(context.date)
               .font(Typography.scaled(13, relativeTo: .footnote)).foregroundStyle(Palette.ink2)
-              .monospacedDigit().lineLimit(1).fixedSize()
+              .monospacedDigit()
+              .lineLimit(type.isAccessibilitySize ? nil : 1)
+              .fixedSize(horizontal: false, vertical: true)
+              .layoutPriority(type.isAccessibilitySize ? 0 : 1)
           }
           .opacity(off ? 0.45 : 1)
         }
