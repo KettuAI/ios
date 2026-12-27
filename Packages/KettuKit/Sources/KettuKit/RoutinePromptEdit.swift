@@ -19,6 +19,11 @@ public struct RoutinePromptEdit: Equatable, Sendable {
     confirmed = prompt
   }
 
+  /// A retry would overwrite a different prompt than the one edited.
+  public func conflicts(with remote: String) -> Bool {
+    remote != base && remote != text
+  }
+
   /// Follows a newer prompt from the computer when the text is untouched and not being edited.
   public mutating func sync(remote: String, focused: Bool) {
     guard !focused, text == base, remote != base else { return }
