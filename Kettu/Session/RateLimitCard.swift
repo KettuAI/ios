@@ -1,56 +1,127 @@
 import KettuKit
 import SwiftUI
 
-/// Unified rate-limit card shown above the composer when the session's active agent/model window
-/// is exhausted (`g3-session/limit.html` and `limit-reset.html`): red ring, window & account reset
-/// time, scheduled auto-continue line with `Don't continue` (`sessions.cancelContinue`), `Use a reset…`
-/// with confirmation alert (`agents.spendReset`), `Switch agent`, and `View usage`.
+/// Card shown above the composer when a session's quota ran out: the agent that will carry on
+/// (with a clock corner badge when waiting, or a pause badge when stopped), desktop `hold` copy,
+/// optional rate-limit reset credit action, `Switch agent` with ready harness marks, and
+/// `Don’t continue` / `Continue at reset` / `Continue now` acting on this session alone.
 struct RateLimitCard: View {
   struct Resolved: Equatable {
     let window: String
     let label: String
     let account: String
     let resetsAt: Double?
+    let continuesAt: Double?
+    let continuesBy: String?
+    let resetPassed: Bool
+    let scheduleKnown: Bool
   }
 
   let model: SessionModel
   let session: SessionView
   let resolved: Resolved
 
-  @Environment(AppModel.self) private var app
-  @State private var continuesAt: Double?
-  @State private var cancellingContinue = false
+  @State private var legacyContinuesAt: Double?
+  @State private var overrideStopped = false
+  @State private var togglingContinue = false
   @State private var confirmingReset = false
   @State private var spendingReset = false
   @State private var spendRequestId = UUID()
   @State private var spendError: String?
 
-  /// Resolves the exhausted plan window holding back this session's current model, checking live
-  /// `PlanLimit` readings first and falling back to `summary.lastTurn.limit`.
+  /// Resolves the exhausted plan window or quota-limit turn holding back this session.
   @MainActor
   static func resolve(_ model: SessionModel, _ session: SessionView) -> Resolved? {
-    guard model.switchingTo == nil, session.origin != .subagent, session.origin != .botWork else { return nil }
+    guard model.switchingTo == nil,
+      session.origin != .subagent,
+      session.origin != .botWork,
+      session.provider == nil,
+      session.pendingProvider == nil
+    else { return nil }
+
     let now = Date.now.timeIntervalSince1970 * 1000
     let agent = model.host.agents.first { $0.id == session.agentId }
-    if let live = LimitReachedNotice.limit(model, session) {
+    let lastTurn = model.summary?.lastTurn
+    let quotaTurn = lastTurn?.isQuotaLimit == true ? lastTurn : nil
+    let continuesAt = quotaTurn?.continuesAt.flatMap { $0.isFinite && $0 > now ? $0 : nil }
+    let continuesBy = quotaTurn?.continuesBy
+    let scheduleKnown = quotaTurn?.continueSchedule != nil
+
+    if let live = LimitReachedNotice.limit(model, session), live.extraUsage != true {
       let account = agent?.account?.label ?? model.host.agentName(session.agentId)
       return Resolved(
         window: live.window,
         label: live.label,
         account: account,
-        resetsAt: live.resetsAt.flatMap { $0 > now ? $0 : nil })
+        resetsAt: live.resetsAt.flatMap { $0 > now ? $0 : nil },
+        continuesAt: continuesAt,
+        continuesBy: continuesBy,
+        resetPassed: false,
+        scheduleKnown: scheduleKnown)
     }
-    if let lastTurn = model.summary?.lastTurn, lastTurn.reason == .limit, let turnLimit = lastTurn.limit {
-      if let resetsAt = turnLimit.resetsAt, resetsAt <= now { return nil }
+
+    guard let quotaTurn else { return nil }
+
+    if let turnLimit = quotaTurn.limit {
       let account =
         agent?.account?.label
         ?? (turnLimit.account.isEmpty ? model.host.agentName(session.agentId) : turnLimit.account)
+      let passed = turnLimit.resetsAt.map { $0.isFinite && $0 <= now } ?? false
+      if passed {
+        // Only stay visible after reset when explicitly stopped (`continuesAt: null`) so the user
+        // can tap "Continue now"; otherwise a past reset means the quota recovered.
+        guard continuesAt != nil || quotaTurn.continueSchedule == .stopped else { return nil }
+        return Resolved(
+          window: turnLimit.window,
+          label: turnLimit.label,
+          account: account,
+          resetsAt: nil,
+          continuesAt: continuesAt,
+          continuesBy: continuesBy,
+          resetPassed: continuesAt == nil,
+          scheduleKnown: scheduleKnown)
+      }
+
+      // Check if live readings for this model are strictly newer and unreached, or covered by extra usage.
+      let liveLimits = agent.map(model.host.planLimits) ?? []
+      let coveredByExtraUsage = liveLimits.contains {
+        $0.window == turnLimit.window && $0.extraUsage == true && ($0.resetsAt == nil || ($0.resetsAt ?? 0) > now)
+      }
+      if coveredByExtraUsage { return nil }
+
+      let modelOpt =
+        model.config.first { $0.category == .model }
+        ?? session.config.first { $0.category == .model }
+        ?? ConfigOption.modelOption(nil, value: model.summary?.model)
+      let modelLiveLimits = liveLimits.holding(modelOpt)
+      if let latestObserved = modelLiveLimits.map(\.observedAt).max(), latestObserved > quotaTurn.endedAt {
+        return nil
+      }
+
       return Resolved(
         window: turnLimit.window,
         label: turnLimit.label,
         account: account,
-        resetsAt: turnLimit.resetsAt)
+        resetsAt: turnLimit.resetsAt.flatMap { $0 > now ? $0 : nil },
+        continuesAt: continuesAt,
+        continuesBy: continuesBy,
+        resetPassed: false,
+        scheduleKnown: scheduleKnown)
     }
+
+    if continuesAt != nil || quotaTurn.continueSchedule == .stopped {
+      let account = agent?.account?.label ?? model.host.agentName(session.agentId)
+      return Resolved(
+        window: "quota",
+        label: "",
+        account: account,
+        resetsAt: nil,
+        continuesAt: continuesAt,
+        continuesBy: continuesBy,
+        resetPassed: false,
+        scheduleKnown: scheduleKnown)
+    }
+
     return nil
   }
 
@@ -66,67 +137,62 @@ struct RateLimitCard: View {
     resets?.each?.first
   }
 
-  private var windowTitle: String {
-    switch resolved.window {
-    case "five_hour", "5h": String(localized: "5-hour")
-    case "seven_day", "7d", "weekly": String(localized: "Weekly")
-    case "monthly": String(localized: "Monthly")
-    default: resolved.label
-    }
+  private var supportsPlanContinue: Bool {
+    model.host.admin.settings?.supportsAtLimit == true || resolved.scheduleKnown
   }
 
-  private var windowLower: String {
-    switch resolved.window {
-    case "five_hour", "5h": String(localized: "5-hour limit")
-    case "seven_day", "7d", "weekly": String(localized: "Weekly limit")
-    case "monthly": String(localized: "Monthly limit")
-    default: String(localized: "\(resolved.label) limit")
+  /// Agents just skipped as exhausted in the latest takeover (or waited on when all exhausted).
+  private var exhaustedExcludedIds: Set<String> {
+    var ids: Set<String> = []
+    if let continuesBy = resolved.continuesBy, continuesBy != session.agentId {
+      ids.insert(continuesBy)
     }
+    if let lastTakeover = model.entries.reversed().compactMap({ entry -> TakeoverEntry? in
+      if case .takeover(let t) = entry { return t }
+      return nil
+    }).first, let details = lastTakeover.atLimit {
+      for item in details.skipped where item.reason == "exhausted" {
+        ids.insert(item.agentId)
+      }
+      if details.reason == "limit" {
+        ids.insert(details.fromAgentId)
+      }
+    }
+    return ids
   }
 
   var body: some View {
     TimelineView(.periodic(from: .now, by: 30)) { context in
       let now = context.date.timeIntervalSince1970 * 1000
-      let activeContinue = continuesAt.flatMap { $0 > now ? $0 : nil }
-      let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+      let rawContinue = overrideStopped ? nil : (resolved.continuesAt ?? legacyContinuesAt)
+      let activeContinue = rawContinue.flatMap { $0 > now ? $0 : nil }
+      let planned = activeContinue != nil
+      let leadAgentId = planned ? (resolved.continuesBy ?? session.agentId) : session.agentId
+      let switchMarks = AtLimitUI.switchableMarks(
+        host: model.host,
+        currentAgentId: session.agentId,
+        excludedAgentIds: exhaustedExcludedIds,
+        now: now)
+      let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
+
       HStack(alignment: .top, spacing: 11) {
-        Circle()
-          .strokeBorder(Palette.limitBad, lineWidth: 3)
-          .frame(width: 22, height: 22)
-          .padding(.top, 2)
-          .accessibilityHidden(true)
+        leadMark(agentId: leadAgentId, waiting: planned)
 
         VStack(alignment: .leading, spacing: 0) {
-          Text("\(windowTitle) limit reached")
-            .font(Typography.scaled(15, .semibold, relativeTo: .callout))
+          Text(verbatim: holdTitle(activeContinue: activeContinue))
+            .font(Typography.scaled(16, .semibold, relativeTo: .callout))
             .foregroundStyle(Palette.ink)
+            .monospacedDigit()
+            .fixedSize(horizontal: false, vertical: true)
 
-          Text(verbatim: subtitle(now: now))
-            .font(Typography.scaled(13, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink3)
-            .padding(.top, 1)
-
-          if let activeContinue {
-            HStack(spacing: 5) {
-              Image(icon: .clock)
-                .font(Typography.icon(13))
-                .foregroundStyle(Palette.ink2)
-              Text("Continues \(UsageFormat.reset(activeContinue)) · \(windowLower)")
-                .font(Typography.scaled(13, .medium, relativeTo: .footnote))
-                .foregroundStyle(Palette.ink2)
-                .lineLimit(1)
-            }
-            .padding(.top, 7)
-          }
-
-          guidanceText
-            .font(Typography.scaled(13.5, relativeTo: .footnote))
+          Text(verbatim: holdBody(activeContinue: activeContinue, now: now))
+            .font(Typography.scaled(14, relativeTo: .footnote))
             .foregroundStyle(Palette.ink2)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 6)
+            .padding(.top, 3)
 
-          actionRows(hasAutoContinue: activeContinue != nil)
-            .padding(.top, 10)
+          actionButtons(planned: planned, switchMarks: switchMarks)
+            .padding(.top, 12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
       }
@@ -137,7 +203,11 @@ struct RateLimitCard: View {
       .padding(.bottom, 8)
     }
     .task(id: "\(model.id):\(model.summary?.lastTurn?.endedAt ?? 0)") {
-      await loadContinueSchedule()
+      overrideStopped = false
+      await loadLegacyContinueIfNeeded()
+    }
+    .onChange(of: resolved.continuesAt) { _, _ in
+      overrideStopped = false
     }
     .alert("Use a rate-limit reset?", isPresented: $confirmingReset) {
       Button("Cancel", role: .cancel) {}
@@ -155,100 +225,155 @@ struct RateLimitCard: View {
     }
   }
 
-  private func subtitle(now: Double) -> String {
-    var parts = [resolved.account]
-    if let resetsAt = resolved.resetsAt, resetsAt > now {
-      parts.append(String(localized: "resets \(UsageFormat.reset(resetsAt))"))
-    }
-    return parts.joined(separator: " · ")
+  private func leadMark(agentId: String, waiting: Bool) -> some View {
+    AgentMark(agentId, size: 28)
+      .frame(width: 28, height: 28)
+      .overlay(alignment: .bottomTrailing) {
+        ZStack {
+          Circle().fill(Palette.raised)
+          if waiting {
+            Image(icon: .clock)
+              .font(Typography.icon(12, .semibold))
+              .foregroundStyle(Palette.ink2)
+          } else {
+            ZStack {
+              Circle().strokeBorder(Palette.ink2, lineWidth: 1.35).frame(width: 12.5, height: 12.5)
+              HStack(spacing: 2) {
+                Capsule().fill(Palette.ink2).frame(width: 1.5, height: 5)
+                Capsule().fill(Palette.ink2).frame(width: 1.5, height: 5)
+              }
+            }
+          }
+        }
+        .frame(width: 17, height: 17)
+        .offset(x: 6, y: 5)
+      }
+      .padding(.top, 1)
+      .padding(.trailing, 3)
+      .accessibilityHidden(true)
   }
 
-  private var guidanceText: Text {
-    if let resets, resets.spendable {
-      if resets.count == 1 {
-        return Text("You hold 1 reset, or another agent can carry on in this session.")
-      }
-      return Text("You hold \(resets.count) resets, or another agent can carry on in this session.")
+  private func holdTitle(activeContinue: Double?) -> String {
+    if let activeContinue {
+      return String(localized: "Continues at \(UsageFormat.reset(activeContinue))")
     }
-    return Text("Another agent can carry on in this session.")
+    return String(localized: "Quota reached, stopped")
+  }
+
+  private func holdBody(activeContinue: Double?, now: Double) -> String {
+    let agentName = model.host.agentName(session.agentId)
+    let spacedAgent = AtLimitUI.spaceAfterLatin(agentName)
+
+    if activeContinue != nil {
+      if let continuesBy = resolved.continuesBy, continuesBy != session.agentId {
+        let nextName = AtLimitUI.spaceAfterLatin(model.host.agentName(continuesBy))
+        return String(
+          localized: "All fallback agents are used up. \(nextName) resets first and will take over then.")
+      }
+      let base: String =
+        if resolved.resetsAt != nil {
+          String(localized: "\(spacedAgent)’s quota resets then.")
+        } else {
+          String(localized: "Will retry \(agentName) automatically then.")
+        }
+      if let resets, resets.spendable, soonestCredit != nil {
+        let note = String(
+          localized: LocalizedStringResource(
+            "atLimit.hold.resetsLeft",
+            defaultValue: "You hold \(resets.count) resets; use one to continue now."))
+        return AtLimitUI.isChinese ? "\(base)\(note)" : "\(base) \(note)"
+      }
+      return base
+    }
+
+    if let resetsAt = resolved.resetsAt, resetsAt > now {
+      return String(
+        localized: "\(spacedAgent)’s quota resets at \(UsageFormat.reset(resetsAt)). Won’t continue automatically.")
+    }
+    if resolved.resetPassed {
+      return String(localized: "\(spacedAgent)’s quota has reset. Won’t continue automatically.")
+    }
+    return String(localized: "\(spacedAgent)’s quota is used up. Won’t continue automatically.")
   }
 
   @ViewBuilder
-  private func actionRows(hasAutoContinue: Bool) -> some View {
+  private func actionButtons(planned: Bool, switchMarks: [String]) -> some View {
     let canReset = resets?.spendable == true && soonestCredit != nil
     let connected = model.host.state.isConnected
-    VStack(alignment: .leading, spacing: 6) {
-      HStack(spacing: 8) {
-        if canReset {
-          Button {
-            spendRequestId = UUID()
-            confirmingReset = true
-          } label: {
-            if spendingReset {
-              ProgressView().controlSize(.mini)
-            } else {
-              Label {
-                Text("Use a reset…")
-              } icon: {
-                Image(icon: .refresh)
-              }
-            }
+
+    BotChipFlow(spacing: 8) {
+      if canReset {
+        Button {
+          spendRequestId = UUID()
+          confirmingReset = true
+        } label: {
+          if spendingReset {
+            ProgressView().controlSize(.mini)
+          } else {
+            Text("Use a reset…")
           }
-          .buttonStyle(KettuButtonStyle(kind: .primary, size: .small))
-          .disabled(spendingReset || !connected)
         }
+        .buttonStyle(KettuButtonStyle(kind: .primary, size: .small))
+        .disabled(spendingReset || !connected)
+      }
+
+      if planned {
+        switchButton(marks: switchMarks, connected: connected)
 
         Button {
-          model.choosingAgent = true
+          cancelAutoContinue()
         } label: {
-          Label {
-            Text("Switch agent")
-          } icon: {
-            Image(icon: .swap)
+          if togglingContinue {
+            ProgressView().controlSize(.mini)
+          } else {
+            Text(LocalizedStringResource("atLimit.hold.dontContinue", defaultValue: "Don’t continue"))
           }
         }
-        .buttonStyle(KettuButtonStyle(kind: canReset ? .secondary : .primary, size: .small))
-        .disabled(!connected)
-
-        if !canReset && !hasAutoContinue {
+        .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
+        .disabled(togglingContinue || !connected)
+      } else {
+        if resolved.resetPassed {
           Button {
-            app.open(.usage(hostId: model.host.id, agent: session.agentId))
+            continueNow()
           } label: {
-            Label {
-              Text("View usage")
-            } icon: {
-              Image(icon: .usage)
+            if togglingContinue {
+              ProgressView().controlSize(.mini)
+            } else {
+              Text("Continue now")
             }
           }
-          .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
-        }
-      }
-
-      if canReset || hasAutoContinue {
-        HStack(spacing: 8) {
-          if hasAutoContinue {
-            Button {
-              cancelAutoContinue()
-            } label: {
-              if cancellingContinue {
-                ProgressView().controlSize(.mini)
-              } else {
-                Text("Don’t continue")
-              }
-            }
-            .buttonStyle(KettuButtonStyle(kind: .ghost, size: .small))
-            .disabled(cancellingContinue || !connected)
-          }
-
+          .buttonStyle(KettuButtonStyle(kind: canReset ? .secondary : .primary, size: .small))
+          .disabled(togglingContinue || !connected)
+        } else if supportsPlanContinue {
           Button {
-            app.open(.usage(hostId: model.host.id, agent: session.agentId))
+            planAutoContinue()
           } label: {
-            Text("View usage")
+            if togglingContinue {
+              ProgressView().controlSize(.mini)
+            } else {
+              Text("Continue at reset")
+            }
           }
-          .buttonStyle(KettuButtonStyle(kind: .ghost, size: .small))
+          .buttonStyle(KettuButtonStyle(kind: canReset ? .secondary : .primary, size: .small))
+          .disabled(togglingContinue || !connected)
         }
+
+        switchButton(marks: switchMarks, connected: connected)
       }
     }
+  }
+
+  private func switchButton(marks: [String], connected: Bool) -> some View {
+    Button {
+      model.choosingAgent = true
+    } label: {
+      HStack(spacing: 6) {
+        SwitchAgentMarks(agentIds: marks)
+        Text("Switch agent")
+      }
+    }
+    .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
+    .disabled(!connected)
   }
 
   private var resetConfirmMessage: String {
@@ -264,24 +389,45 @@ struct RateLimitCard: View {
     )
   }
 
-  private func loadContinueSchedule() async {
-    guard model.host.state.isConnected else { return }
+  private func loadLegacyContinueIfNeeded() async {
+    guard !resolved.scheduleKnown, model.host.state.isConnected else {
+      legacyContinuesAt = nil
+      return
+    }
     if let at = try? await model.host.client.sessionContinuesAt(model.id) {
-      continuesAt = at
+      legacyContinuesAt = at
     }
   }
 
   private func cancelAutoContinue() {
-    cancellingContinue = true
+    togglingContinue = true
     Task {
-      defer { cancellingContinue = false }
+      defer { togglingContinue = false }
       do {
         try await model.host.client.cancelContinue(model.id)
-        continuesAt = nil
+        legacyContinuesAt = nil
+        overrideStopped = true
       } catch {
         model.fail(error)
       }
     }
+  }
+
+  private func planAutoContinue() {
+    togglingContinue = true
+    Task {
+      defer { togglingContinue = false }
+      do {
+        try await model.host.client.planContinue(model.id)
+        overrideStopped = false
+      } catch {
+        model.fail(error)
+      }
+    }
+  }
+
+  private func continueNow() {
+    model.retry()
   }
 
   private func spendSoonestReset() {
