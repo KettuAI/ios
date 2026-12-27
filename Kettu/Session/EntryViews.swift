@@ -1459,20 +1459,18 @@ struct TakeoverLine: View {
   ) -> some View {
     let carried = entry.carried.flatMap { $0.isEmpty ? nil : $0 }
     let now = Date.now.timeIntervalSince1970 * 1000
-    let skippedExhausted = Set(
-      details.skipped.filter { $0.reason == "exhausted" }.map(\.agentId)
-        + (details.reason == "limit" ? [details.fromAgentId] : []))
     let pickMarks = AtLimitUI.switchableMarks(
       host: host,
       currentAgentId: model.session?.agentId ?? entry.agentId,
-      excludedAgentIds: skippedExhausted,
+      skipped: details.skipped,
       now: now)
 
     var rows: [(id: String, label: Text, content: AnyView)] = []
 
+    let localAt = host.clock.local(details.at)
     let timeText: String =
-      Calendar.current.isDateInToday(UsageFormat.date(details.at))
-      ? UsageFormat.clock(details.at) : UsageFormat.monthDayTime(details.at)
+      Calendar.current.isDateInToday(UsageFormat.date(localAt))
+      ? UsageFormat.clock(localAt) : UsageFormat.monthDayTime(localAt)
     rows.append(("time", Text("Time"), AnyView(Text(verbatim: timeText).monospacedDigit())))
 
     if fromModel != nil || toModel != nil {

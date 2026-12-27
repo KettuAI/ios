@@ -76,7 +76,7 @@
           app.open(.manage(id, .agents))
           app.open(.manage(id, .agent("claude-code~work")))
           app.open(.manage(id, .atLimit("claude-code~work")))
-        case "swap-rule", "out-rule":
+        case "swap-rule", "out-rule", "drag-rule":
           app.open(.host(id))
           app.open(.manage(id, .agents))
           app.open(.manage(id, .agent("codex")))
@@ -362,7 +362,7 @@
       ]
 
       let codexSteps: JSONValue =
-        if outRule {
+        if outRule || page == "drag-rule" {
           [
             ["agent": "claude-code~work", "model": "opus-5.6"],
             ["agent": "claude-code", "model": "sonnet-5.6"],

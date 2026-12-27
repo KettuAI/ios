@@ -34,6 +34,14 @@ enum AtLimitUI {
     return asciiAlnum ? "\(text) " : text
   }
 
+  /// Adds a leading space before an ASCII digit in Chinese sentences so "的额度 21:02 刷新" keeps
+  /// its space while "的额度周四 21:00 刷新" and "的额度晚上 9:02 刷新" do not gap before a word.
+  static func spaceBeforeDigit(_ text: String) -> String {
+    guard isChinese, let first = text.unicodeScalars.first else { return text }
+    let asciiDigit = first.value >= 48 && first.value <= 57
+    return asciiDigit ? " \(text)" : text
+  }
+
   /// Resolves the effective rule for `agentId` on `host`, falling back to legacy toggles when absent.
   static func resolvedRule(host: HostModel, agentId: String) -> ResolvedAtLimitRule {
     let settings = host.admin.settings
@@ -157,31 +165,28 @@ enum AtLimitUI {
   }
 
   /// Agents that can take over now for the mark stack on "Switch agent" / "Pick another":
-  /// one mark per harness, at most three in all, never one just skipped as used up, and accounts
-  /// of the session's own harness last.
+  /// one mark per harness, at most three in all, never a skipped exhausted step whose `resetsAt`
+  /// is still in the future or an agent the card is waiting for, and accounts of the session's own
+  /// harness last.
   static func switchableMarks(
     host: HostModel,
     currentAgentId: String,
-    excludedAgentIds: Set<String> = [],
+    skipped: [AtLimitSkippedStep] = [],
+    waitingFor: String? = nil,
     now: Double
   ) -> [String] {
-    let currentHarness = AtLimit.harness(of: currentAgentId)
-    let ready = host.orderedAgents.filter { agent in
-      agent.id != currentAgentId
-        && !excludedAgentIds.contains(agent.id)
-        && canTakeOverNow(host: host, agent: agent, now: now)
-    }
-    let otherHarnesses = ready.filter { AtLimit.harness(of: $0.id) != currentHarness }
-    let ownHarness = ready.filter { AtLimit.harness(of: $0.id) == currentHarness }
-    var seenHarnesses: Set<String> = []
-    var result: [String] = []
-    for agent in otherHarnesses + ownHarness {
-      let harness = AtLimit.harness(of: agent.id)
-      guard seenHarnesses.insert(harness).inserted else { continue }
-      result.append(agent.id)
-      if result.count == 3 { break }
-    }
-    return result
+    let excluded = AtLimit.excludedSwitchAgents(skipped: skipped, waitingFor: waitingFor, now: now)
+    let readyIds = host.orderedAgents
+      .filter {
+        $0.id != currentAgentId
+          && !excluded.contains($0.id)
+          && canTakeOverNow(host: host, agent: $0, now: now)
+      }
+      .map(\.id)
+    return AtLimit.pickSwitchMarks(
+      readyAgentIds: readyIds,
+      currentAgentId: currentAgentId,
+      excludedAgentIds: excluded)
   }
 
   /// Computes the next ready takeover target for Session info, walking `[home, ...rule.to]` in order.
@@ -358,8 +363,9 @@ struct AtLimitPage: View {
 
   @State private var optimistic: AtLimitRule?
   @State private var saving = false
+  @State private var saveCount = 0
   @State private var failure: String?
-  @State private var editingIndex: Int?
+  @State private var editingAgentId: String?
   @State private var draggingId: String?
 
   private var admin: HostAdminModel { host.admin }
@@ -438,19 +444,19 @@ struct AtLimitPage: View {
     .failureAlert($failure)
     .drawer(
       isPresented: Binding(
-        get: { editingIndex != nil && rule.to.indices.contains(editingIndex ?? -1) },
-        set: { if !$0 { editingIndex = nil } })
+        get: { editingAgentId != nil && rule.to.contains(where: { $0.agent == editingAgentId }) },
+        set: { if !$0 { editingAgentId = nil } })
     ) {
-      if let index = editingIndex, rule.to.indices.contains(index) {
+      if let targetId = editingAgentId, let step = rule.to.first(where: { $0.agent == targetId }) {
         AtLimitStepDrawer(
           host: host,
           sourceAgentId: agentId,
-          step: rule.to[index],
+          step: step,
           online: online,
-          onUpdate: { updated in updateStep(at: index, to: updated) },
+          onUpdate: { updated in updateStep(agent: targetId, to: updated) },
           onRemove: {
-            editingIndex = nil
-            removeStep(at: index)
+            editingAgentId = nil
+            removeStep(agent: targetId)
           })
       }
     }
@@ -463,7 +469,7 @@ struct AtLimitPage: View {
           effective.to.indices.contains(raw)
         {
           try? await Task.sleep(for: .milliseconds(350))
-          editingIndex = raw
+          editingAgentId = effective.to[raw].agent
         }
       }
     #endif
@@ -485,11 +491,8 @@ struct AtLimitPage: View {
   private func swapSection(steps: [AtLimitStep], online: Bool) -> some View {
     let remaining = addableCandidates
     Section {
-      TimelineView(.everyMinute) { context in
-        let now = context.date.timeIntervalSince1970 * 1000
-        ForEach(Array(steps.enumerated()), id: \.element.agent) { index, step in
-          stepRow(step: step, index: index, total: steps.count, now: now, online: online)
-        }
+      ForEach(Array(steps.enumerated()), id: \.element.agent) { index, step in
+        stepRow(step: step, index: index, total: steps.count, online: online)
       }
     } header: {
       SetHead(title: Text("Switch to")) {
@@ -519,7 +522,7 @@ struct AtLimitPage: View {
     .disabled(!online)
   }
 
-  private func stepRow(step: AtLimitStep, index: Int, total: Int, now: Double, online: Bool) -> some View {
+  private func stepRow(step: AtLimitStep, index: Int, total: Int, online: Bool) -> some View {
     let name = host.agentName(step.agent)
     let modelText =
       step.model.map { AtLimitUI.modelLabel(host: host, agentId: step.agent, model: $0) }
@@ -528,20 +531,22 @@ struct AtLimitPage: View {
       step.effort.map { AtLimitUI.effortName(host: host, agentId: step.agent, model: step.model, effort: $0) }
       ?? String(localized: "Same effort")
     let note = "\(modelText) · \(effortText)"
-    let status = AtLimitUI.candidateStatus(host: host, agentId: step.agent, model: step.model, now: now)
 
-    return SetAction(action: { editingIndex = index }) {
+    return SetAction(action: { editingAgentId = step.agent }) {
       SetRow(
         Text(verbatim: name),
         note: Text(verbatim: note),
         lead: .view(AgentMark(step.agent, size: 22))
       ) {
-        if let status {
-          Text(verbatim: status.text)
-            .font(Typography.scaled(15, relativeTo: .subheadline))
-            .foregroundStyle(status.warn ? Palette.warning : Palette.ink2)
-            .monospacedDigit()
-            .lineLimit(1)
+        TimelineView(.everyMinute) { context in
+          let now = context.date.timeIntervalSince1970 * 1000
+          if let status = AtLimitUI.candidateStatus(host: host, agentId: step.agent, model: step.model, now: now) {
+            Text(verbatim: status.text)
+              .font(Typography.scaled(15, relativeTo: .subheadline))
+              .foregroundStyle(status.warn ? Palette.warning : Palette.ink2)
+              .monospacedDigit()
+              .lineLimit(1)
+          }
         }
       }
     }
@@ -566,12 +571,12 @@ struct AtLimitPage: View {
     }
     .contextMenu {
       if index > 0 {
-        Button("Move up", image: .arrowUp) { moveStep(from: index, to: index - 1) }
+        Button("Move up", image: .arrowUp) { moveStep(agent: step.agent, offset: -1) }
       }
       if index < total - 1 {
-        Button("Move down", image: .arrowDown) { moveStep(from: index, to: index + 1) }
+        Button("Move down", image: .arrowDown) { moveStep(agent: step.agent, offset: 1) }
       }
-      Button("Remove from order", image: .trash, role: .destructive) { removeStep(at: index) }
+      Button("Remove from order", image: .trash, role: .destructive) { removeStep(agent: step.agent) }
     }
     .accessibilityElement(children: .combine)
   }
@@ -593,6 +598,10 @@ struct AtLimitPage: View {
 
   // MARK: Mutations
 
+  private var currentExtras: JSONObject {
+    optimistic?.extras ?? storedOwn?.extras ?? [:]
+  }
+
   private func chooseMode(_ mode: AtLimitMode) {
     var steps = currentSteps
     if mode == .swap, steps.isEmpty {
@@ -601,7 +610,7 @@ struct AtLimitPage: View {
       }
       steps = AtLimit.defaultSteps(agentId: agentId, candidates: candidates)
     }
-    save(AtLimitRule(mode: mode, to: steps, extras: storedOwn?.extras ?? [:]))
+    save(AtLimitRule(mode: mode, to: steps, extras: currentExtras))
   }
 
   private func addStep(_ candidate: AgentStatus) {
@@ -610,22 +619,28 @@ struct AtLimitPage: View {
     let sameHarness = AtLimit.harness(of: candidate.id) == harness
     let model = sameHarness ? nil : AtLimitUI.defaultOfficialModel(host: host, agentId: candidate.id)
     steps.append(AtLimitStep(agent: candidate.id, model: model))
-    save(AtLimitRule(mode: .swap, to: steps, extras: storedOwn?.extras ?? [:]))
+    save(AtLimitRule(mode: .swap, to: steps, extras: currentExtras))
   }
 
-  private func updateStep(at index: Int, to step: AtLimitStep) {
+  private func updateStep(agent targetId: String, to step: AtLimitStep) {
     var steps = currentSteps
-    guard steps.indices.contains(index) else { return }
+    guard let index = steps.firstIndex(where: { $0.agent == targetId }) else { return }
     steps[index] = step
-    save(AtLimitRule(mode: effective.mode, to: steps, extras: storedOwn?.extras ?? [:]))
+    save(AtLimitRule(mode: effective.mode, to: steps, extras: currentExtras))
   }
 
-  private func removeStep(at index: Int) {
+  private func removeStep(agent targetId: String) {
     var steps = currentSteps
-    guard steps.indices.contains(index) else { return }
+    guard let index = steps.firstIndex(where: { $0.agent == targetId }) else { return }
     steps.remove(at: index)
     let nextMode: AtLimitMode = steps.isEmpty ? .wait : effective.mode
-    save(AtLimitRule(mode: nextMode, to: steps, extras: storedOwn?.extras ?? [:]))
+    save(AtLimitRule(mode: nextMode, to: steps, extras: currentExtras))
+  }
+
+  private func moveStep(agent targetId: String, offset: Int) {
+    let steps = currentSteps
+    guard let from = steps.firstIndex(where: { $0.agent == targetId }) else { return }
+    moveStep(from: from, to: from + offset)
   }
 
   private func moveStep(fromAgent: String, toAgent: String) {
@@ -642,19 +657,26 @@ struct AtLimitPage: View {
     guard from != to, steps.indices.contains(from), steps.indices.contains(to) else { return }
     let item = steps.remove(at: from)
     steps.insert(item, at: to)
-    save(AtLimitRule(mode: .swap, to: steps, extras: storedOwn?.extras ?? [:]))
+    save(AtLimitRule(mode: .swap, to: steps, extras: currentExtras))
   }
 
   private func save(_ rule: AtLimitRule) {
+    saveCount += 1
+    let current = saveCount
     withAnimation(.snappy) { optimistic = rule }
     saving = true
     Task {
-      defer { saving = false }
       do {
         try await admin.update(HostSettingsPatch().atLimit(agentId, rule))
-        optimistic = nil
+        if saveCount == current {
+          optimistic = nil
+          saving = false
+        }
       } catch {
-        withAnimation(.snappy) { optimistic = nil }
+        if saveCount == current {
+          withAnimation(.snappy) { optimistic = nil }
+          saving = false
+        }
         failure = error.localizedDescription
       }
     }
@@ -771,6 +793,7 @@ private struct AtLimitStepDrawer: View {
       .font(FormDensity.regular.font)
       .frame(maxWidth: .infinity, minHeight: 50, alignment: .leading)
       .padding(.horizontal, 14)
+      .padding(.vertical, 6)
   }
 
   private var modelValueText: String {

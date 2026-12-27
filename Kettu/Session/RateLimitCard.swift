@@ -21,6 +21,7 @@ struct RateLimitCard: View {
   let session: SessionView
   let resolved: Resolved
 
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var legacyContinuesAt: Double?
   @State private var overrideStopped = false
   @State private var togglingContinue = false
@@ -43,7 +44,7 @@ struct RateLimitCard: View {
     let agent = model.host.agents.first { $0.id == session.agentId }
     let lastTurn = model.summary?.lastTurn
     let quotaTurn = lastTurn?.isQuotaLimit == true ? lastTurn : nil
-    let continuesAt = quotaTurn?.continuesAt.flatMap { $0.isFinite && $0 > now ? $0 : nil }
+    let continuesAt = quotaTurn?.continuesAt.map(model.host.clock.local).flatMap { $0.isFinite && $0 > now ? $0 : nil }
     let continuesBy = quotaTurn?.continuesBy
     let scheduleKnown = quotaTurn?.continueSchedule != nil
 
@@ -141,24 +142,12 @@ struct RateLimitCard: View {
     model.host.admin.settings?.supportsAtLimit == true || resolved.scheduleKnown
   }
 
-  /// Agents just skipped as exhausted in the latest takeover (or waited on when all exhausted).
-  private var exhaustedExcludedIds: Set<String> {
-    var ids: Set<String> = []
-    if let continuesBy = resolved.continuesBy, continuesBy != session.agentId {
-      ids.insert(continuesBy)
+  /// Skipped steps from the latest takeover entry, if it was an automatic quota-limit takeover.
+  private var latestTakeoverSkipped: [AtLimitSkippedStep] {
+    for entry in model.entries.reversed() {
+      if case .takeover(let takeover) = entry { return takeover.atLimit?.skipped ?? [] }
     }
-    if let lastTakeover = model.entries.reversed().compactMap({ entry -> TakeoverEntry? in
-      if case .takeover(let t) = entry { return t }
-      return nil
-    }).first, let details = lastTakeover.atLimit {
-      for item in details.skipped where item.reason == "exhausted" {
-        ids.insert(item.agentId)
-      }
-      if details.reason == "limit" {
-        ids.insert(details.fromAgentId)
-      }
-    }
-    return ids
+    return []
   }
 
   var body: some View {
@@ -167,34 +156,45 @@ struct RateLimitCard: View {
       let rawContinue = overrideStopped ? nil : (resolved.continuesAt ?? legacyContinuesAt)
       let activeContinue = rawContinue.flatMap { $0 > now ? $0 : nil }
       let planned = activeContinue != nil
+      let canReset = resets?.spendable == true && soonestCredit != nil
       let leadAgentId = planned ? (resolved.continuesBy ?? session.agentId) : session.agentId
       let switchMarks = AtLimitUI.switchableMarks(
         host: model.host,
         currentAgentId: session.agentId,
-        excludedAgentIds: exhaustedExcludedIds,
+        skipped: latestTakeoverSkipped,
+        waitingFor: planned ? resolved.continuesBy : nil,
         now: now)
       let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
 
-      HStack(alignment: .top, spacing: 11) {
-        leadMark(agentId: leadAgentId, waiting: planned)
+      VStack(alignment: .leading, spacing: 0) {
+        HStack(alignment: .top, spacing: 11) {
+          leadMark(agentId: leadAgentId, waiting: planned)
 
-        VStack(alignment: .leading, spacing: 0) {
-          Text(verbatim: holdTitle(activeContinue: activeContinue))
-            .font(Typography.scaled(16, .semibold, relativeTo: .callout))
-            .foregroundStyle(Palette.ink)
-            .monospacedDigit()
-            .fixedSize(horizontal: false, vertical: true)
+          VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: holdTitle(activeContinue: activeContinue))
+              .font(Typography.scaled(16, .semibold, relativeTo: .callout))
+              .foregroundStyle(Palette.ink)
+              .monospacedDigit()
+              .fixedSize(horizontal: false, vertical: true)
 
-          Text(verbatim: holdBody(activeContinue: activeContinue, now: now))
-            .font(Typography.scaled(14, relativeTo: .footnote))
-            .foregroundStyle(Palette.ink2)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 3)
+            Text(verbatim: holdBody(activeContinue: activeContinue, now: now))
+              .font(Typography.scaled(14, relativeTo: .footnote))
+              .foregroundStyle(Palette.ink2)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.top, 3)
 
-          actionButtons(planned: planned, switchMarks: switchMarks)
+            if !canReset {
+              actionButtons(canReset: false, planned: planned, switchMarks: switchMarks)
+                .padding(.top, 12)
+            }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        if canReset {
+          actionButtons(canReset: true, planned: planned, switchMarks: switchMarks)
             .padding(.top, 12)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
       }
       .padding(14)
       .background(Palette.raised, in: shape)
@@ -287,8 +287,9 @@ struct RateLimitCard: View {
     }
 
     if let resetsAt = resolved.resetsAt, resetsAt > now {
+      let reset = AtLimitUI.spaceBeforeDigit(UsageFormat.reset(resetsAt))
       return String(
-        localized: "\(spacedAgent)’s quota resets at \(UsageFormat.reset(resetsAt)). Won’t continue automatically.")
+        localized: "\(spacedAgent)’s quota resets at \(reset). Won’t continue automatically.")
     }
     if resolved.resetPassed {
       return String(localized: "\(spacedAgent)’s quota has reset. Won’t continue automatically.")
@@ -297,9 +298,9 @@ struct RateLimitCard: View {
   }
 
   @ViewBuilder
-  private func actionButtons(planned: Bool, switchMarks: [String]) -> some View {
-    let canReset = resets?.spendable == true && soonestCredit != nil
+  private func actionButtons(canReset: Bool, planned: Bool, switchMarks: [String]) -> some View {
     let connected = model.host.state.isConnected
+    let verticalPad: CGFloat = typeSize.isAccessibilitySize ? 5 : 0
 
     BotChipFlow(spacing: 8) {
       if canReset {
@@ -307,11 +308,14 @@ struct RateLimitCard: View {
           spendRequestId = UUID()
           confirmingReset = true
         } label: {
-          if spendingReset {
-            ProgressView().controlSize(.mini)
-          } else {
-            Text("Use a reset…")
+          Group {
+            if spendingReset {
+              ProgressView().controlSize(.mini)
+            } else {
+              Text("Use a reset…")
+            }
           }
+          .padding(.vertical, verticalPad)
         }
         .buttonStyle(KettuButtonStyle(kind: .primary, size: .small))
         .disabled(spendingReset || !connected)
@@ -323,11 +327,14 @@ struct RateLimitCard: View {
         Button {
           cancelAutoContinue()
         } label: {
-          if togglingContinue {
-            ProgressView().controlSize(.mini)
-          } else {
-            Text(LocalizedStringResource("atLimit.hold.dontContinue", defaultValue: "Don’t continue"))
+          Group {
+            if togglingContinue {
+              ProgressView().controlSize(.mini)
+            } else {
+              Text(LocalizedStringResource("atLimit.hold.dontContinue", defaultValue: "Don’t continue"))
+            }
           }
+          .padding(.vertical, verticalPad)
         }
         .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
         .disabled(togglingContinue || !connected)
@@ -336,11 +343,14 @@ struct RateLimitCard: View {
           Button {
             continueNow()
           } label: {
-            if togglingContinue {
-              ProgressView().controlSize(.mini)
-            } else {
-              Text("Continue now")
+            Group {
+              if togglingContinue {
+                ProgressView().controlSize(.mini)
+              } else {
+                Text("Continue now")
+              }
             }
+            .padding(.vertical, verticalPad)
           }
           .buttonStyle(KettuButtonStyle(kind: canReset ? .secondary : .primary, size: .small))
           .disabled(togglingContinue || !connected)
@@ -348,11 +358,14 @@ struct RateLimitCard: View {
           Button {
             planAutoContinue()
           } label: {
-            if togglingContinue {
-              ProgressView().controlSize(.mini)
-            } else {
-              Text("Continue at reset")
+            Group {
+              if togglingContinue {
+                ProgressView().controlSize(.mini)
+              } else {
+                Text("Continue at reset")
+              }
             }
+            .padding(.vertical, verticalPad)
           }
           .buttonStyle(KettuButtonStyle(kind: canReset ? .secondary : .primary, size: .small))
           .disabled(togglingContinue || !connected)
@@ -371,6 +384,7 @@ struct RateLimitCard: View {
         SwitchAgentMarks(agentIds: marks)
         Text("Switch agent")
       }
+      .padding(.vertical, typeSize.isAccessibilitySize ? 5 : 0)
     }
     .buttonStyle(KettuButtonStyle(kind: .secondary, size: .small))
     .disabled(!connected)
@@ -395,7 +409,7 @@ struct RateLimitCard: View {
       return
     }
     if let at = try? await model.host.client.sessionContinuesAt(model.id) {
-      legacyContinuesAt = at
+      legacyContinuesAt = model.host.clock.local(at)
     }
   }
 

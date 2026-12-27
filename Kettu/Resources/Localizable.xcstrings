@@ -113237,7 +113237,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@的额度 %2$@ 刷新，不会自动继续。"
+            "value": "%1$@的额度%2$@ 刷新，不会自动继续。"
           }
         }
       }

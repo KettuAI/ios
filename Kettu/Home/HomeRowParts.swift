@@ -70,13 +70,12 @@ enum HomeRowEnd: Equatable {
     case .at(let ms):
       let localMs = host.clock.local(ms)
       guard localMs > now else { return nil }
-      let short = UsageFormat.resetShort(localMs)
       let isToday = Calendar.current.isDateInToday(UsageFormat.date(localMs))
       let display: String =
         if isToday {
-          String(localized: "Continues \(short)")
+          String(localized: "Continues \(UsageFormat.clock(localMs))")
         } else {
-          String(localized: "Continues on \(short)")
+          String(localized: "Continues on \(UsageFormat.resetShort(localMs))")
         }
       let fullTime = UsageFormat.reset(localMs)
       let spoken: String =
