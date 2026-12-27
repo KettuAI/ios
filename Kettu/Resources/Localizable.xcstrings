@@ -83570,6 +83570,16 @@
         }
       }
     },
+    "^[%lld sub-session](inflect: true)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld 个子会话"
+          }
+        }
+      }
+    },
     "^[%lld tab](inflect: true) · %@": {
       "localizations": {
         "zh-Hans": {
