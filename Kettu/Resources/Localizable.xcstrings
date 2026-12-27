@@ -113761,6 +113761,310 @@
           }
         }
       }
+    },
+    "Compact context while idle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact context while idle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空闲时自动压缩上下文"
+          }
+        }
+      }
+    },
+    "Supported on Claude Code (1-hour caches by default; 5-minute caches are skipped unless enabled below). Antigravity’s threshold compaction is set on its own agent page and unaffected.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Supported on Claude Code (1-hour caches by default; 5-minute caches are skipped unless enabled below). Antigravity’s threshold compaction is set on its own agent page and unaffected."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "目前支持 Claude Code（默认针对 1 小时缓存，5 分钟短缓存需在下方单独开启）。Antigravity 的阈值自动压缩在其各自智能体页面配置，不受此开关影响。"
+          }
+        }
+      }
+    },
+    "Minimum context usage": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Minimum context usage"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "最低上下文占用"
+          }
+        }
+      }
+    },
+    "Compact before cache expires": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compact before cache expires"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "缓存过期前提前压缩"
+          }
+        }
+      }
+    },
+    "Include 5-minute short caches": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Include 5-minute short caches"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含 5 分钟短缓存"
+          }
+        }
+      }
+    },
+    "Auto (%lld%%)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto (%lld%%)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "自动 (%lld%%)"
+          }
+        }
+      }
+    },
+    "How full the context window gets before Kettu automatically sends /compact after a turn (85% by default); choose Off to disable. This is Kettu’s threshold compaction, separate from agy’s own compaction and the Idle sessions switch.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How full the context window gets before Kettu automatically sends /compact after a turn (85% by default); choose Off to disable. This is Kettu’s threshold compaction, separate from agy’s own compaction and the Idle sessions switch."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下文窗口占用达到该比例时，Kettu 会在一轮结束后自动发送 /compact（默认 85%）；选择“关闭”可停用。这是 Kettu 的阈值压缩，与 agy 自身压缩以及“空闲会话”开关相互独立。"
+          }
+        }
+      }
+    },
+    "This computer needs Kettu 0.1.109 or later to change this.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This computer needs Kettu 0.1.109 or later to change this."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此电脑需要 Kettu 0.1.109 或更高版本才能更改此项。"
+          }
+        }
+      }
+    },
+    "Enter a whole number from 10 to 100.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a whole number from 10 to 100."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 10 到 100 之间的整数。"
+          }
+        }
+      }
+    },
+    "Enter a percent from 10 to 100.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter a percent from 10 to 100."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请输入 10 到 100 之间的百分比。"
+          }
+        }
+      }
+    },
+    "Compacting context automatically while idle…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Compacting context automatically while idle…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在空闲时自动压缩上下文…"
+          }
+        }
+      }
+    },
+    "Couldn't compact the context automatically while idle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't compact the context automatically while idle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空闲时自动压缩上下文失败"
+          }
+        }
+      }
+    },
+    "Automatic compaction while idle cancelled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic compaction while idle cancelled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消空闲时的自动压缩"
+          }
+        }
+      }
+    },
+    "Context compacted automatically while idle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context compacted automatically while idle"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "空闲时已自动压缩上下文"
+          }
+        }
+      }
+    },
+    "Context reached threshold, compacting automatically…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context reached threshold, compacting automatically…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下文已达阈值，正在自动压缩…"
+          }
+        }
+      }
+    },
+    "Couldn't compact the context automatically at threshold": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't compact the context automatically at threshold"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下文已达阈值，自动压缩失败"
+          }
+        }
+      }
+    },
+    "Automatic compaction at threshold cancelled": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic compaction at threshold cancelled"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已取消达阈值自动压缩"
+          }
+        }
+      }
+    },
+    "Context compacted automatically at threshold": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context compacted automatically at threshold"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上下文已达阈值，已自动压缩"
+          }
+        }
+      }
+    },
+    "Context compacted at your request": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Context compacted at your request"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已按你的要求压缩上下文"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

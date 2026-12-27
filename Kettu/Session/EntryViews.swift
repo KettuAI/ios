@@ -1757,6 +1757,39 @@ struct CompactionMarker: View {
   let entry: CompactionEntry
   @State private var showing = false
 
+  private var labelText: LocalizedStringKey {
+    switch entry.trigger {
+    case "idle":
+      switch entry.status {
+      case "in_progress": "Compacting context automatically while idle…"
+      case "failed": "Couldn't compact the context automatically while idle"
+      case "cancelled": "Automatic compaction while idle cancelled"
+      default: "Context compacted automatically while idle"
+      }
+    case "threshold":
+      switch entry.status {
+      case "in_progress": "Context reached threshold, compacting automatically…"
+      case "failed": "Couldn't compact the context automatically at threshold"
+      case "cancelled": "Automatic compaction at threshold cancelled"
+      default: "Context compacted automatically at threshold"
+      }
+    case "user":
+      switch entry.status {
+      case "in_progress": "Compacting context…"
+      case "failed": "Couldn't compact the context"
+      case "cancelled": "Compaction cancelled"
+      default: "Context compacted at your request"
+      }
+    default:
+      switch entry.status {
+      case "in_progress": "Compacting context…"
+      case "failed": "Couldn't compact the context"
+      case "cancelled": "Compaction cancelled"
+      default: "Context compacted"
+      }
+    }
+  }
+
   var body: some View {
     let summary = !entry.summary.isEmpty && entry.status == "completed"
     Button {
@@ -1764,11 +1797,10 @@ struct CompactionMarker: View {
     } label: {
       ThreadDivider {
         DividerIcon(icon: .compact)
-        switch entry.status {
-        case "in_progress": Text("Compacting context…").shimmering()
-        case "failed": Text("Couldn't compact the context")
-        case "cancelled": Text("Compaction cancelled")
-        default: Text("Context compacted")
+        if entry.status == "in_progress" {
+          Text(labelText).shimmering()
+        } else {
+          Text(labelText)
         }
         if summary {
           Image(icon: .chevronDown).font(Typography.icon(12)).foregroundStyle(Palette.threadFaint)

@@ -127,7 +127,9 @@ struct ContextSheet: View {
     guard let view else { return }
     let client = session.host.client
     estimates = try? await client.contextEstimates(session.id)
-    autoCompact = try? await client.autoCompact(view.agentId)
+    if AgentMark.harness(view.agentId) != "antigravity" {
+      autoCompact = try? await client.autoCompact(view.agentId)
+    }
     overview = try? await client.modelRequestsOverview(session.id)
   }
 
@@ -187,14 +189,31 @@ struct ContextSheet: View {
 
   /// "Auto-compacts at 160k", in the harness's own unit.
   private var autoCompactLine: String? {
-    guard let settings = autoCompact else { return nil }
-    let model = view?.config.first { $0.category == .model }.flatMap { $0.stringValue }
-    let value = settings.models?.first { $0.model == model }?.value ?? settings.all
-    guard let value else { return nil }
-    switch settings.unit {
-    case "percent": return String(localized: "Auto-compacts at \(value)% full")
-    case "tokens": return String(localized: "Auto-compacts at \(UsageFormat.tokens(value))")
-    default: return String(localized: "Auto-compacts with \(UsageFormat.tokens(value)) left")
+    if let settings = autoCompact {
+      let model = view?.config.first { $0.category == .model }.flatMap { $0.stringValue }
+      let value = settings.models?.first { $0.model == model }?.value ?? settings.all
+      guard let value else { return nil }
+      switch settings.unit {
+      case "percent": return String(localized: "Auto-compacts at \(value)% full")
+      case "tokens": return String(localized: "Auto-compacts at \(UsageFormat.tokens(value))")
+      default: return String(localized: "Auto-compacts with \(UsageFormat.tokens(value)) left")
+      }
+    }
+    guard let view, AgentMark.harness(view.agentId) == "antigravity",
+      let settings = session.host.admin.settings
+    else { return nil }
+    let threshold = settings.agents["antigravity"]?.autoCompactThreshold
+    guard
+      HostSettings.Harness.AutoCompactThreshold.isSupported(
+        hostVersion: session.host.admin.details?.version ?? session.host.info.version,
+        reported: threshold)
+    else { return nil }
+    switch threshold {
+    case .off: return nil
+    case .percent(let value): return String(localized: "Auto-compacts at \(value)% full")
+    case nil:
+      return String(
+        localized: "Auto-compacts at \(HostSettings.Harness.AutoCompactThreshold.defaultPercent)% full")
     }
   }
 

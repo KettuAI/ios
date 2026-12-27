@@ -951,6 +951,27 @@ public struct CompactionEntry: Codable, Hashable, Sendable {
   public var id: String
   public var status: String
   public var summary: String
+  /// What initiated compaction: `"idle"`, `"threshold"`, `"user"`, or nil when omitted/older host.
+  public var trigger: String?
+
+  private enum CodingKeys: String, CodingKey {
+    case id, status, summary, trigger
+  }
+
+  public init(id: String, status: String, summary: String, trigger: String? = nil) {
+    self.id = id
+    self.status = status
+    self.summary = summary
+    self.trigger = trigger
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    status = try c.decode(String.self, forKey: .status)
+    summary = try c.decode(String.self, forKey: .summary)
+    trigger = (try? c.decodeIfPresent(String.self, forKey: .trigger)) ?? nil
+  }
 }
 
 public struct TurnEndEntry: Codable, Hashable, Sendable {
