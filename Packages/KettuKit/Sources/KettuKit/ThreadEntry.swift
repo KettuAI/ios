@@ -1116,6 +1116,36 @@ public struct TakeoverEntry: Codable, Hashable, Sendable {
   public var carried: String?
   /// It was asked to summarize the earlier conversation before carrying on.
   public var summarize: Bool?
+  /// Structured details for an automatic quota-limit takeover; nil for manual handoffs.
+  public var atLimit: AtLimitTakeoverDetails?
+
+  private enum CodingKeys: String, CodingKey {
+    case id, agentId, turns, omitted, carried, summarize, atLimit
+  }
+
+  public init(
+    id: String, agentId: String, turns: Int, omitted: Int? = nil, carried: String? = nil,
+    summarize: Bool? = nil, atLimit: AtLimitTakeoverDetails? = nil
+  ) {
+    self.id = id
+    self.agentId = agentId
+    self.turns = turns
+    self.omitted = omitted
+    self.carried = carried
+    self.summarize = summarize
+    self.atLimit = atLimit
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    agentId = try c.decode(String.self, forKey: .agentId)
+    turns = try c.decode(Int.self, forKey: .turns)
+    omitted = try c.decodeIfPresent(Int.self, forKey: .omitted)
+    carried = try c.decodeIfPresent(String.self, forKey: .carried)
+    summarize = try c.decodeIfPresent(Bool.self, forKey: .summarize)
+    atLimit = try? c.decodeIfPresent(AtLimitTakeoverDetails.self, forKey: .atLimit)
+  }
 }
 
 /// A message another session sent to this one: a sub-agent's instructions from its parent.

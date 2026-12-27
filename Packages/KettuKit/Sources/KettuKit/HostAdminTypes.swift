@@ -329,6 +329,8 @@ public struct HostSettings: Codable, Hashable, Sendable {
   public var mcp: Mcp
   /// The permission mode each agent's new sessions start in; an agent with none starts as its own.
   public var startModes: [String: String]
+  /// Per-agent quota-exhausted rules; nil from hosts older than per-agent `atLimit` settings.
+  public var atLimit: [String: AtLimitRule]?
   public var updates: Updates
   public var usage: Usage
   public var remote: Remote
@@ -352,6 +354,9 @@ public struct HostSettings: Codable, Hashable, Sendable {
 
   /// Effective host cloud availability, defaulting to `true` when older hosts omit `cloud`.
   public var cloudEnabled: Bool { cloud?.enabled ?? true }
+
+  /// True when the host supports per-agent `atLimit` rules (an empty dictionary counts).
+  public var supportsAtLimit: Bool { atLimit != nil }
 
   /// Effective host computer use settings, defaulting to off when absent from older or headless hosts.
   public var effectiveComputerUse: ComputerUse { computerUse ?? .default }
@@ -634,6 +639,11 @@ public struct HostSettingsPatch: Hashable, Sendable {
   /// A nil mode has the agent's new sessions start in its own.
   public func startMode(_ agentId: String, _ mode: String?) -> Self {
     setting("startModes", [agentId: mode.map(JSONValue.string) ?? .null])
+  }
+
+  /// Sets or clears one agent's `atLimit` rule; sends only that agent's entry, never the whole map.
+  public func atLimit(_ agentId: String, _ rule: AtLimitRule?) -> Self {
+    setting("atLimit", [agentId: rule.flatMap { try? JSONValue(encoding: $0) } ?? .null])
   }
 
   public func proxy(_ proxy: HostSettings.Proxy) -> Self {
