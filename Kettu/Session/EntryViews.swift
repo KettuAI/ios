@@ -631,7 +631,8 @@ struct AgentMessage: View {
         onReply: model.origin == .subagent ? nil : { model.replyQuote = $0 },
         streaming: streaming,
         mediaUnder: { [model] references in AnyView(BlockMedia(references: references, model: model)) },
-        follows: follows, formulasBefore: formulasBefore, mediaBefore: mediaBefore)
+        follows: follows, formulasBefore: formulasBefore, mediaBefore: mediaBefore,
+        sessionModel: model)
       if !attachments.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
           ForEach(Array(attachments.enumerated()), id: \.offset) { index, ref in
