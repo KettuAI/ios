@@ -108,6 +108,8 @@ enum AppRoute: Hashable {
   case noProject(hostId: String)
   /// Every artifact, from the Library.
   case artifacts
+  /// Recently deleted artifacts, optionally narrowed to a host or project scope.
+  case recentlyDeletedArtifacts(hostId: String?, scope: ArtifactsView.Scope?)
   /// Every workflow task, from the Library.
   case workflowTasks
   case routines(hostId: String?)
@@ -172,6 +174,16 @@ enum AppRoute: Hashable {
     case .routines(let hostId): .routines(hostId: hostId)
     case .routine(let hostId, let routineId): .routine(hostId: hostId, routineId: routineId)
     case .routineRun(let ref): .routineRun(hostId: ref.hostId, sessionId: ref.sessionId)
+    default: .other
+    }
+  }
+
+  /// Maps this route to KettuKit's Artifact -> Session navigation planner route.
+  var artifactNavigationRoute: ArtifactNavigationRoute {
+    switch self {
+    case .session(let ref): .session(hostId: ref.hostId, sessionId: ref.sessionId)
+    case .bot(let ref): .bot(hostId: ref.hostId, botId: ref.botId)
+    case .botChat(let route): .botChat(hostId: route.hostId, botId: route.botId, chatId: route.chatId)
     default: .other
     }
   }
@@ -461,6 +473,8 @@ struct RouteView: View {
     case .noProject(let hostId):
       if let host = app.host(hostId) { NoProjectPage(host: host) }
     case .artifacts: ArtifactsView()
+    case .recentlyDeletedArtifacts(let hostId, let scope):
+      RecentlyDeletedView(hostId: hostId, scope: scope)
     case .workflowTasks: WorkflowTasksPage()
     case .routines(let hostId): RoutinesView(hostId: hostId)
     case .newRoutine(let hostId, let example): NewRoutinePage(hostId: hostId, example: example)

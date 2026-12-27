@@ -1102,6 +1102,49 @@ final class AppModel {
     open(.session(ref))
   }
 
+  /// Navigates from an artifact screen to its session through the single root NavigationStack
+  /// path instead of registering nested `.navigationDestination(item:)` modifiers. Pops back when
+  /// the target session (or Bot main chat) already sits directly underneath on the stack or as the
+  /// split-view selection.
+  func openSessionFromArtifact(hostId: String, sessionId: String, hasBackButton: Bool = true) {
+    guard let host = host(hostId) else { return }
+    let summary = host.summary(sessionId)
+    let isBotMain = summary?.isBotMain == true
+    let resolvedBot = isBotMain ? summary?.bot.flatMap { resolveBot(for: $0, fallbackHost: host) } : nil
+    let matchedChat = resolvedBot?.bot.chat(forSessionId: sessionId)
+    let defaultChatId = resolvedBot?.bot.defaultChat?.id
+    let isDefaultChat = matchedChat == nil || matchedChat?.id == defaultChatId
+    let target = ArtifactSessionNavigation.resolveTarget(
+      hostId: hostId,
+      sessionId: sessionId,
+      isBotMain: isBotMain,
+      botHomeHostId: resolvedBot?.host.id ?? summary?.bot?.homeHostId,
+      botId: resolvedBot?.bot.id ?? summary?.bot?.botId,
+      botChatId: matchedChat?.id,
+      isDefaultBotChat: isDefaultChat
+    )
+    let currentPath = (paths[stack] ?? []).map(\.artifactNavigationRoute)
+    let splitSelection = selection.map { ($0.hostId, $0.sessionId) }
+    switch ArtifactSessionNavigation.plan(
+      target: target,
+      currentPath: currentPath,
+      splitSelection: splitSelection,
+      defaultBotChatId: defaultChatId,
+      hasBackButton: hasBackButton
+    ) {
+    case .popBack:
+      goBack()
+    case .push(.session(let targetHostId, let targetSessionId)):
+      open(SessionRef(hostId: targetHostId, sessionId: targetSessionId))
+    case .push(.bot(let homeHostId, let botId)):
+      prefetch(SessionRef(hostId: hostId, sessionId: sessionId))
+      open(.bot(BotRef(hostId: homeHostId, botId: botId)))
+    case .push(.botChat(let homeHostId, let botId, let chatId)):
+      prefetch(SessionRef(hostId: hostId, sessionId: sessionId))
+      open(.botChat(BotChatRoute(hostId: homeHostId, botId: botId, chatId: chatId)))
+    }
+  }
+
   /// Preserves the active screen across live compact <-> regular transitions (such as folding or
   /// unfolding iPhone Duo or resizing an iPad split window) so open sessions and pushed routes
   /// never drop back to root.

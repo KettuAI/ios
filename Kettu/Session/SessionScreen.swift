@@ -695,7 +695,7 @@ struct SessionScreen: View {
     // UIKit `scrollToItem` call runs outside SwiftUI's update cycle with live bounds checks.
     return List {
       Group {
-        if start > 0 || model.older != nil {
+        if start > 0 || model.hasWaitingRows || model.older != nil {
           // A hair high, so the item held in place moves no more than that.
           Color.clear.frame(height: 1)
             .background {
@@ -1033,14 +1033,26 @@ struct SessionScreen: View {
     guard session.origin == .botMain, docks(session), !model.replyingInstead, session.heldOutside != true,
       model.host.state.isConnected || model.host.signal != .offline
     else { return [:] }
-    if model.dockRequest == nil {
+    let open = model.dockRequests
+    if open.isEmpty {
       return waitingDecision.map { [$0.id: .decision($0)] } ?? [:]
     }
-    let docked = Set(model.dockRequests.map(\.id))
     var asks: [String: OpenRequest] = [:]
-    for entry in model.entries {
-      for request in OpenRequest.waiting(in: [entry], cards: suggestions) where docked.contains(request.id) {
-        asks[entry.id] = request
+    asks.reserveCapacity(open.count)
+    var suggestionIds: Set<String> = []
+    for request in open {
+      if let entryId = request.entryId {
+        asks[entryId] = request
+      } else if case .suggestion(let card) = request {
+        suggestionIds.insert(card.id)
+      }
+    }
+    if !suggestionIds.isEmpty {
+      let entries = model.entries
+      let start = (entries.lastIndex { if case .user = $0 { true } else { false } }).map { $0 + 1 } ?? 0
+      let tail = Array(entries[start...])
+      for (tool, card) in suggestions.waiting(in: tail) where suggestionIds.contains(card.id) {
+        asks[tool.id] = .suggestion(card)
       }
     }
     return asks
@@ -1184,7 +1196,7 @@ struct SessionScreen: View {
       expectedMinimumRows: ThreadListScrollPlan.expectedMinimumRows(
         itemCount: items.count,
         drawnStart: start,
-        hasEarlierSentinel: start > 0 || model.older != nil,
+        hasEarlierSentinel: start > 0 || model.hasWaitingRows || model.older != nil,
         hasStepSentBack: hasStepSentBack
       )
     )
@@ -1194,7 +1206,7 @@ struct SessionScreen: View {
     guard model.thread != nil else { return nil }
     let items = model.items
     let start = drawnStart(items.count)
-    let hasEarlier = start > 0 || model.older != nil
+    let hasEarlier = start > 0 || model.hasWaitingRows || model.older != nil
     guard let index = items.firstIndex(where: { $0.id == entryId }),
       let rowIndex = ThreadListScrollPlan.rowIndex(
         itemIndex: index,
@@ -1388,14 +1400,32 @@ struct SessionScreen: View {
 
   /// Puts a message in the list with some of what is above it; false when it has not been read.
   private func putInList(_ entryId: String) -> Bool {
-    model.makeWaitingRows()
-    guard let index = model.items.firstIndex(where: { $0.id == entryId }) else { return false }
-    if index < drawnStart(model.rowCount) { draw(from: index - Self.firstDrawn) }
+    let oldStart = drawnStart(model.rowCount)
+    let added = model.makeWaitingRows()
+    let shiftedStart = oldStart + added
+    guard let index = model.items.firstIndex(where: { $0.id == entryId }) else {
+      if added > 0 {
+        insertingAbove {
+          windowGeneration = model.threadGeneration
+          hiddenAbove = shiftedStart
+        }
+      }
+      return false
+    }
+    if index < shiftedStart {
+      draw(from: index - Self.firstDrawn)
+    } else if added > 0 {
+      insertingAbove {
+        windowGeneration = model.threadGeneration
+        hiddenAbove = shiftedStart
+      }
+    }
     return true
   }
 
   /// Keeps earlier items ready above the screen while the user reads upwards, so the thread never
-  /// ends under a fling: first those read already, then the host's earlier pages.
+  /// ends under a fling: first those already materialized, then bounded waiting turns, then the
+  /// host's earlier pages.
   private func reachUp() {
     guard scrollState.landed, !scrollState.reaching, wantsMoreAbove else { return }
     scrollState.reaching = true
@@ -1403,12 +1433,24 @@ struct SessionScreen: View {
     Task {
       defer { if scrollState.visit == visit { scrollState.reaching = false } }
       while scrollState.visit == visit, wantsMoreAbove {
-        model.makeWaitingRows()
         let start = drawnStart(model.rowCount)
         if start > 0 {
           await restOrNearTop()
           guard scrollState.visit == visit, !listScroller.isOpening else { return }
           draw(from: min(start, drawnStart(model.rowCount)) - Self.moreDrawn)
+        } else if model.hasWaitingRows {
+          await restOrNearTop()
+          guard scrollState.visit == visit, !listScroller.isOpening else { return }
+          let currentStart = drawnStart(model.rowCount)
+          if currentStart > 0 {
+            draw(from: currentStart - Self.moreDrawn)
+          } else if model.hasWaitingRows {
+            insertingAbove {
+              _ = model.makeWaitingRows(atLeastRows: Self.moreDrawn)
+              windowGeneration = model.threadGeneration
+              hiddenAbove = 0
+            }
+          }
         } else if !(await model.loadOlder(entries: Self.entriesAhead, ready: restOrNearTop)) {
           if scrollState.visit == visit { scrollState.failedAt = .now }
           return
@@ -1428,6 +1470,7 @@ struct SessionScreen: View {
       listScroller.isNearTop(Self.screensAhead)
     else { return false }
     return drawnStart(model.rowCount) > 0
+      || model.hasWaitingRows
       || model.older != nil && !model.loadingOlder && model.cachedAt == nil && scrollState.canAsk
   }
 
