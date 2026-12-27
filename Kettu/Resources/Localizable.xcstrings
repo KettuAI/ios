@@ -112837,6 +112837,76 @@
           }
         }
       }
+    },
+    "Check plan limits in Kettu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Kettu 中的套餐用量"
+          }
+        }
+      }
+    },
+    "Check what needs you in Kettu": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 Kettu 中等待处理的请求"
+          }
+        }
+      }
+    },
+    "Kettu is locked. Unlock Kettu and try again.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kettu 已锁定。解锁 Kettu 后再试。"
+          }
+        }
+      }
+    },
+    "Message %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "给 %@ 发消息"
+          }
+        }
+      }
+    },
+    "Start a session in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在 %@ 中开始会话"
+          }
+        }
+      }
+    },
+    "Turn off App Lock": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭应用锁"
+          }
+        }
+      }
+    },
+    "View sessions in %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看 %@ 中的会话"
+          }
+        }
+      }
     }
   },
   "version": "1.0"
