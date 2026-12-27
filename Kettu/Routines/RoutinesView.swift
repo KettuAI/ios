@@ -384,6 +384,7 @@ final class RoutinesStore {
   }
 
   func load(_ host: HostModel) async {
+    lists[host.id]?.error = nil
     do {
       let list = try await host.client.routines()
       lists[host.id] = HostRoutines(routines: list.routines, problem: list.problem, readAt: .now)

@@ -279,6 +279,7 @@ private struct LibraryRoutines: View {
   var body: some View {
     let list = all
     let shown = Array(list.prefix(3))
+    let missing = hosts.filter { $0.state.isConnected && store.lists[$0.id]?.routines == nil }
     let only = hosts.count == 1 && app.hosts.count > 1 ? hosts[0].id : nil
     DeskHeader(Text("Routines"), count: list.isEmpty ? nil : list.count) {
       if !list.isEmpty {
@@ -286,12 +287,19 @@ private struct LibraryRoutines: View {
       }
     }
     DeskCard {
+      ForEach(missing) { host in
+        if let error = store.lists[host.id]?.error {
+          DeskEmpty(text: Text("Couldn’t read the routines on \(host.displayName): \(error)"), action: Text("Retry")) {
+            Task { await store.load(host) }
+          }
+        }
+      }
       if shown.isEmpty {
-        if hosts.contains(where: { $0.state.isConnected && store.lists[$0.id]?.routines == nil }) {
+        if missing.contains(where: { store.lists[$0.id]?.error == nil }) {
           DeskLoadingRow()
         } else if hosts.allSatisfy(\.isOffline) {
           DeskEmpty(text: Text("Shown once a computer is back online."))
-        } else {
+        } else if missing.isEmpty {
           DeskEmpty(
             text: Text("Prompts sent to an agent on a schedule."),
             action: Text(LocalizedStringResource("New routine button", defaultValue: "New")),
