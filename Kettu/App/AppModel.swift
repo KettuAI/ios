@@ -455,6 +455,13 @@ final class AppModel {
         AgentsGallery.stage(self)
         return
       }
+      if AtLimitGallery.isOn {
+        allHosts = AtLimitGallery.hosts()
+        allHosts.forEach { $0.app = self }
+        phase = .main
+        AtLimitGallery.stage(self)
+        return
+      }
       if BotsGallery.isOn {
         allHosts = BotsGallery.hosts()
         allHosts.forEach { $0.app = self }

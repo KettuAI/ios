@@ -63,7 +63,9 @@ struct AgentsPage: View {
       }
       if let settings = admin.settings {
         newSessions(settings)
-        planRunsOut(settings.general)
+        if !settings.supportsAtLimit {
+          planRunsOut(settings.general)
+        }
         StartedSessionsSection(host: host)
         WorkflowSettingsSection(host: host)
       } else {

@@ -241,7 +241,12 @@ struct AgentPage: View {
       ForEach(accounts) { account in
         accountRow(account, inUse: account.id == inUse?.id, several: several)
           .contextMenu { accountMenu(account) }
-        if account.id == agent.id { AgentLimits(host: host, agent: account) }
+        if account.id == agent.id {
+          AgentLimits(host: host, agent: account)
+          if admin.settings?.supportsAtLimit == true {
+            AtLimitSummaryRow(host: host, agent: account)
+          }
+        }
       }
     } header: {
       SetHead(title: several ? Text("Accounts") : Text("Account"), count: several ? accounts.count : nil) {
