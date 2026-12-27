@@ -278,6 +278,7 @@ final class AppModel {
     }
     LegacyDefaults.remove(from: defaults)
     ShownLanguage.show(language.localization)
+    agentInbox.app = self
     ownRelayDiscoveries = (try? ownRelayDiscoveryStore.list()) ?? []
     if defaults.bool(forKey: "welcomeFinished") { phase = .main }
     startKnownHosts()

@@ -83,8 +83,23 @@ final class AgentInboxStore {
   /// Replies sent from the Inbox page keyed by `ScopedInboxSender.id`, kept until a newer message arrives.
   private(set) var sentReplies: [String: [InboxSentReply]] = [:]
 
+  /// Owning app model used to resolve archived sessions and workflow tasks for Inbox visibility.
+  @ObservationIgnored weak var app: AppModel?
+
   /// Hosts currently syncing `agentInbox.list`, avoiding redundant duplicate calls.
   @ObservationIgnored private var loadingHosts: Set<String> = []
+
+  private func isSessionArchived(hostId: String, sessionId: String) -> Bool {
+    app?.host(hostId)?.isArchived(sessionId) ?? false
+  }
+
+  private func isTaskArchived(hostId: String, taskId: String) -> Bool {
+    app?.host(hostId)?.tasks[taskId]?.archivedAt != nil
+  }
+
+  private func taskIdForSession(hostId: String, sessionId: String) -> String? {
+    app?.host(hostId)?.summary(sessionId)?.task?.taskId
+  }
 
   // MARK: - Queries
 
@@ -96,18 +111,32 @@ final class AgentInboxStore {
     state.unreadOpenCount
   }
 
-  /// All Inbox rows, one per sender across all computers, newest first.
+  /// All visible Inbox rows, one per sender across all computers, newest first.
   func senderThreads() -> [InboxSenderThread] {
-    state.senderThreads()
+    state.senderThreads(
+      isSessionArchived: isSessionArchived,
+      isTaskArchived: isTaskArchived,
+      taskIdForSession: taskIdForSession
+    )
   }
 
   func senderThread(hostId: String, sender: AgentInboxSender) -> InboxSenderThread? {
-    state.senderThread(hostId: hostId, sender: sender)
+    state.senderThread(
+      hostId: hostId,
+      sender: sender,
+      isSessionArchived: isSessionArchived,
+      isTaskArchived: isTaskArchived,
+      taskIdForSession: taskIdForSession
+    )
   }
 
   /// Inbox tab dot: orange when an unmuted hand-off waits, blue when unread, else none.
   var tabDot: InboxTabDot {
-    state.tabDot
+    state.tabDot(
+      isSessionArchived: isSessionArchived,
+      isTaskArchived: isTaskArchived,
+      taskIdForSession: taskIdForSession
+    )
   }
 
   /// Replies sent by the user after the thread's latest message was created (combines persisted
@@ -241,9 +270,9 @@ final class AgentInboxStore {
     }
   }
 
-  /// Marks every unread message of a sender as read, or marks its newest message unread.
+  /// Marks every visible unread message of a sender as read, or marks its newest visible message unread.
   func markSenderRead(host: HostModel, sender: AgentInboxSender, unread: Bool = false) {
-    guard let thread = state.senderThread(hostId: host.id, sender: sender) else { return }
+    guard let thread = senderThread(hostId: host.id, sender: sender) else { return }
     if unread {
       markRead(host: host, item: thread.latest, unread: true)
       return
@@ -466,7 +495,8 @@ final class AgentInboxStore {
     optimistic.done = AgentInboxDone(
       answer: .archive,
       at: Date.now.timeIntervalSince1970 * 1000,
-      label: String(localized: "Archived")
+      label: "Archived",
+      outcome: ["Archived"]
     )
     state.applyEvent(hostId: host.id, event: AgentInboxChangedEvent(item: optimistic))
     do {

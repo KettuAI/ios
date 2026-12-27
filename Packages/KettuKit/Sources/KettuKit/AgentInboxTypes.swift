@@ -571,6 +571,17 @@ public struct AgentInboxItem: Codable, Hashable, Sendable, Identifiable {
     return AgentInboxSender(kind: .session, id: sessionId)
   }
 
+  /// True when this message was explicitly archived and should be hidden from the Inbox list and
+  /// tab indicator. Requires `status == .done`, `done.answer == .archive`, and an English host
+  /// `label` or `outcome` equal to `"Archived"`. Terminal closures like `"Handled in session"`,
+  /// `"Superseded"`, `"Resolved"`, `"Retried"`, and `"Cancelled"` remain visible.
+  public var isArchivedInInbox: Bool {
+    guard status == .done, let done, done.answer == .archive else { return false }
+    if done.label?.trimmingCharacters(in: .whitespacesAndNewlines) == "Archived" { return true }
+    if done.outcome?.contains("Archived") == true { return true }
+    return false
+  }
+
   /// True while the item is snoozed via `agentInbox.later` relative to `nowMs`.
   public func isDeferred(nowMs: Double = Date.now.timeIntervalSince1970 * 1000) -> Bool {
     guard let laterAt else { return false }

@@ -211,6 +211,12 @@ struct InboxView: View {
       }
       route = .bot(BotRef(hostId: thread.hostId, botId: thread.sender.id))
     } else {
+      if inSplitList && isSelected(thread),
+        thread.allItems.contains(where: \.unread),
+        let host = app.host(thread.hostId)
+      {
+        app.agentInbox.markSenderRead(host: host, sender: thread.sender, unread: false)
+      }
       route = .inboxDetail(.sender(hostId: thread.hostId, sender: thread.sender))
     }
     if inSplitList {

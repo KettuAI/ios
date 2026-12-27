@@ -14,6 +14,8 @@ struct InboxDetailPage: View {
   @Environment(AppModel.self) private var app
   @Environment(\.dismiss) private var dismiss
   @Environment(\.openURL) private var openURL
+  @Environment(\.scenePhase) private var scenePhase
+  @Environment(\.isSplitRoot) private var isSplitRoot
   @Environment(\.splitCanDockColumns) private var splitCanDockColumns
 
   @State private var current: InboxDetailRoute
@@ -21,6 +23,8 @@ struct InboxDetailPage: View {
   @State private var selectedOptionId: String?
   @State private var busy = false
   @State private var inlineError: String?
+  @State private var isPageVisible = false
+  @State private var readTracker = InboxDetailReadTracker()
 
   init(initialRoute: InboxDetailRoute, embedded: Bool = false) {
     self.initialRoute = initialRoute
@@ -40,6 +44,27 @@ struct InboxDetailPage: View {
     }
   }
 
+  private struct AutoReadTrigger: Equatable {
+    let route: InboxDetailRoute
+    let sender: ScopedInboxSender?
+    let latestId: String?
+    let unreadIds: [String]
+    let isActive: Bool
+    let isVisible: Bool
+  }
+
+  private var autoReadTrigger: AutoReadTrigger {
+    let thread = resolvedThread
+    return AutoReadTrigger(
+      route: current,
+      sender: thread?.scopedSender,
+      latestId: thread?.latest.id,
+      unreadIds: thread?.allItems.filter(\.unread).map(\.id) ?? [],
+      isActive: scenePhase == .active,
+      isVisible: isPageVisible
+    )
+  }
+
   var body: some View {
     Group {
       if let thread = resolvedThread {
@@ -54,11 +79,22 @@ struct InboxDetailPage: View {
     .kettuScrollEdgeSoftTop()
     .navigationBarTitleDisplayMode(.inline)
     .toolbar(.hidden, for: .tabBar)
+    .onAppear {
+      isPageVisible = true
+      syncAutoRead()
+    }
+    .onDisappear {
+      isPageVisible = false
+      syncAutoRead()
+    }
     .onChange(of: initialRoute) { _, next in
       selectRoute(next)
     }
     .onChange(of: current, initial: true) { _, route in
       prepareDraft(for: route)
+    }
+    .onChange(of: autoReadTrigger) { _, _ in
+      syncAutoRead()
     }
     .task(id: current) {
       await loadContext(for: current)
@@ -68,10 +104,14 @@ struct InboxDetailPage: View {
   // MARK: - Lifecycle
 
   private func selectRoute(_ route: InboxDetailRoute) {
+    if current != route {
+      readTracker.reset()
+    }
     current = route
     replyText = ""
     inlineError = nil
     prepareDraft(for: route)
+    syncAutoRead()
   }
 
   private func prepareDraft(for route: InboxDetailRoute) {
@@ -79,26 +119,32 @@ struct InboxDetailPage: View {
     inlineError = nil
     switch route {
     case .sender(let hostId, let sender):
-      if let thread = app.agentInbox.senderThread(hostId: hostId, sender: sender) {
-        selectedOptionId = thread.latest.recommendedOption?.id
-        if let host = app.host(hostId) {
-          app.agentInbox.markSenderRead(host: host, sender: sender, unread: false)
-        }
-      } else {
-        selectedOptionId = nil
-      }
+      selectedOptionId = app.agentInbox.senderThread(hostId: hostId, sender: sender)?.latest.recommendedOption?.id
     case .message(let hostId, let itemId):
-      if let scoped = app.agentInbox.item(hostId: hostId, itemId: itemId) {
-        selectedOptionId = scoped.item.recommendedOption?.id
-        if scoped.item.unread, let host = app.host(hostId) {
-          app.agentInbox.markRead(host: host, item: scoped.item, unread: false)
-        }
+      if let scoped = app.agentInbox.item(hostId: hostId, itemId: itemId),
+        let thread = app.agentInbox.senderThread(hostId: hostId, sender: scoped.item.resolvedSender)
+      {
+        selectedOptionId = thread.latest.recommendedOption?.id
       } else {
         selectedOptionId = nil
       }
     case .doneBlocking:
       selectedOptionId = nil
     }
+  }
+
+  private func syncAutoRead() {
+    let thread = resolvedThread
+    guard
+      readTracker.shouldAutoMarkSenderRead(
+        thread: thread,
+        isPageVisible: isPageVisible,
+        isAppForeground: scenePhase == .active
+      ),
+      let thread,
+      let host = app.host(thread.hostId)
+    else { return }
+    app.agentInbox.markSenderRead(host: host, sender: thread.sender, unread: false)
   }
 
   private func loadContext(for route: InboxDetailRoute) async {
@@ -236,8 +282,9 @@ struct InboxDetailPage: View {
     var items: [PopItem] = [
       .row(String(localized: "Mark as unread"), icon: .mailOpen) {
         guard let host else { return }
+        readTracker.didMarkUnread(sender: thread.scopedSender, latestItemId: thread.latest.id)
         app.agentInbox.markSenderRead(host: host, sender: thread.sender, unread: true)
-        if !embedded { dismiss() }
+        if !embedded && !isSplitRoot { dismiss() }
       }
     ]
     if thread.supportsSenderActions {

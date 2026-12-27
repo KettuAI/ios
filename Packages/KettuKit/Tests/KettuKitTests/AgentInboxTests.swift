@@ -813,4 +813,290 @@ private func sampleInboxItemJSON(
         .routineRun(hostId: "h1", sessionId: "s-run"),
       ])
   }
+
+  @Test func archivedMessagesSessionsAndTasksAreHiddenConsistentlyAcrossThreadsAndTabDot() {
+    let archivedByLabel = AgentInboxItem(
+      id: "arch-label",
+      sessionId: "s-arch-label",
+      sender: AgentInboxSender(kind: .session, id: "s-arch-label"),
+      kind: .report,
+      renderKind: .question,
+      title: "Archived by label",
+      taskTitle: "Archived label session",
+      createdAt: 100,
+      updatedAt: 100,
+      unread: true,
+      status: .done,
+      done: AgentInboxDone(answer: .archive, at: 101, label: "Archived")
+    )
+    let archivedByOutcome = AgentInboxItem(
+      id: "arch-outcome",
+      sessionId: "s-arch-outcome",
+      sender: AgentInboxSender(kind: .session, id: "s-arch-outcome"),
+      kind: .handOff,
+      renderKind: .question,
+      title: "Archived by outcome",
+      taskTitle: "Archived outcome session",
+      createdAt: 110,
+      updatedAt: 110,
+      unread: true,
+      status: .done,
+      done: AgentInboxDone(answer: .archive, at: 111, label: nil, outcome: ["Archived"])
+    )
+    // Terminal non-archive closures must stay visible in Inbox.
+    let terminalLabels = ["Handled in session", "Superseded", "Resolved", "Retried", "Cancelled"]
+    let terminalItems = terminalLabels.enumerated().map { idx, label in
+      AgentInboxItem(
+        id: "term-\(idx)",
+        sessionId: "s-term-\(idx)",
+        sender: AgentInboxSender(kind: .session, id: "s-term-\(idx)"),
+        kind: .report,
+        renderKind: .question,
+        title: "Terminal \(label)",
+        taskTitle: "Terminal \(idx)",
+        createdAt: Double(200 + idx),
+        updatedAt: Double(200 + idx),
+        unread: false,
+        status: .done,
+        done: AgentInboxDone(answer: .archive, at: Double(200 + idx), label: label, outcome: [label])
+      )
+    }
+    // Sender with newer archived item and older visible item should fall back to older visible item.
+    let mixedOlderVisible = AgentInboxItem(
+      id: "mixed-old",
+      sessionId: "s-mixed",
+      sender: AgentInboxSender(kind: .session, id: "s-mixed"),
+      kind: .report,
+      renderKind: .question,
+      title: "Visible older message",
+      taskTitle: "Mixed session",
+      createdAt: 300,
+      updatedAt: 300,
+      unread: false,
+      status: .open
+    )
+    let mixedNewerArchived = AgentInboxItem(
+      id: "mixed-arch",
+      sessionId: "s-mixed",
+      sender: AgentInboxSender(kind: .session, id: "s-mixed"),
+      kind: .report,
+      renderKind: .question,
+      title: "Archived newer message",
+      taskTitle: "Mixed session",
+      createdAt: 350,
+      updatedAt: 350,
+      unread: true,
+      status: .done,
+      done: AgentInboxDone(answer: .archive, at: 351, label: "Archived")
+    )
+    // Open hand-off on an archived session, and unread report on an archived task (direct and via session.task).
+    let archivedSessionItem = AgentInboxItem(
+      id: "sess-arch",
+      sessionId: "s-gone",
+      sender: AgentInboxSender(kind: .session, id: "s-gone"),
+      kind: .handOff,
+      renderKind: .question,
+      title: "Waiting in archived session",
+      taskTitle: "Gone session",
+      createdAt: 400,
+      updatedAt: 400,
+      unread: true,
+      status: .open
+    )
+    let archivedTaskDirectItem = AgentInboxItem(
+      id: "task-arch-direct",
+      sessionId: "s-task-1",
+      taskId: "t-gone",
+      sender: AgentInboxSender(kind: .task, id: "t-gone"),
+      kind: .handOff,
+      renderKind: .question,
+      title: "Waiting in archived task",
+      taskTitle: "Gone task",
+      createdAt: 410,
+      updatedAt: 410,
+      unread: true,
+      status: .open
+    )
+    let archivedTaskViaSessionItem = AgentInboxItem(
+      id: "task-arch-session",
+      sessionId: "s-step-of-archived-task",
+      sender: AgentInboxSender(kind: .session, id: "s-step-of-archived-task"),
+      kind: .report,
+      renderKind: .question,
+      title: "Step of archived task",
+      taskTitle: "Step session",
+      createdAt: 420,
+      updatedAt: 420,
+      unread: true,
+      status: .open
+    )
+
+    var state = AgentInboxReducerState()
+    state.applyList(
+      hostId: "h1",
+      items: [
+        archivedByLabel, archivedByOutcome, mixedOlderVisible, mixedNewerArchived,
+        archivedSessionItem, archivedTaskDirectItem, archivedTaskViaSessionItem,
+      ] + terminalItems,
+      muted: []
+    )
+
+    let isSessionArchived: (String, String) -> Bool = { $0 == "h1" && $1 == "s-gone" }
+    let isTaskArchived: (String, String) -> Bool = { $0 == "h1" && $1 == "t-gone" }
+    let taskIdForSession: (String, String) -> String? = {
+      ($0 == "h1" && $1 == "s-step-of-archived-task") ? "t-gone" : nil
+    }
+
+    let threads = state.senderThreads(
+      isSessionArchived: isSessionArchived,
+      isTaskArchived: isTaskArchived,
+      taskIdForSession: taskIdForSession
+    )
+    let visibleIds = Set(threads.map(\.latest.id))
+    #expect(!visibleIds.contains("arch-label"))
+    #expect(!visibleIds.contains("arch-outcome"))
+    #expect(!visibleIds.contains("mixed-arch"))
+    #expect(!visibleIds.contains("sess-arch"))
+    #expect(!visibleIds.contains("task-arch-direct"))
+    #expect(!visibleIds.contains("task-arch-session"))
+    #expect(visibleIds.contains("mixed-old"))
+    for idx in terminalLabels.indices {
+      #expect(visibleIds.contains("term-\(idx)"))
+    }
+
+    // senderThread() uses the exact same predicate.
+    #expect(
+      state.senderThread(
+        hostId: "h1", sender: AgentInboxSender(kind: .session, id: "s-arch-label"),
+        isSessionArchived: isSessionArchived, isTaskArchived: isTaskArchived, taskIdForSession: taskIdForSession
+      ) == nil)
+    #expect(
+      state.senderThread(
+        hostId: "h1", sender: AgentInboxSender(kind: .session, id: "s-gone"),
+        isSessionArchived: isSessionArchived, isTaskArchived: isTaskArchived, taskIdForSession: taskIdForSession
+      ) == nil)
+    #expect(
+      state.senderThread(
+        hostId: "h1", sender: AgentInboxSender(kind: .task, id: "t-gone"),
+        isSessionArchived: isSessionArchived, isTaskArchived: isTaskArchived, taskIdForSession: taskIdForSession
+      ) == nil)
+    #expect(
+      state.senderThread(
+        hostId: "h1", sender: AgentInboxSender(kind: .session, id: "s-mixed"),
+        isSessionArchived: isSessionArchived, isTaskArchived: isTaskArchived, taskIdForSession: taskIdForSession
+      )?.latest.id == "mixed-old")
+
+    // tabDot uses the exact same predicate: none of the hidden unread/hand-off items light up the dot.
+    #expect(
+      state.tabDot(
+        isSessionArchived: isSessionArchived,
+        isTaskArchived: isTaskArchived,
+        taskIdForSession: taskIdForSession
+      ) == .none)
+
+    // Making a terminal closure unread still turns on the blue dot.
+    var unreadTerminal = terminalItems[0]
+    unreadTerminal.unread = true
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(item: unreadTerminal))
+    #expect(
+      state.tabDot(
+        isSessionArchived: isSessionArchived,
+        isTaskArchived: isTaskArchived,
+        taskIdForSession: taskIdForSession
+      ) == .unread)
+  }
+
+  @Test func detailReadTrackerHandlesForegroundBackgroundNewMessagesAndMarkAsUnread() {
+    let senderA = AgentInboxSender(kind: .session, id: "s-a")
+    let senderB = AgentInboxSender(kind: .session, id: "s-b")
+
+    let olderUnread = AgentInboxItem(
+      id: "m1", sessionId: "s-a", sender: senderA, kind: .report, renderKind: .question,
+      title: "Earlier unread", taskTitle: "Session A", createdAt: 100, updatedAt: 100, unread: true
+    )
+    let newerUnread = AgentInboxItem(
+      id: "m2", sessionId: "s-a", sender: senderA, kind: .report, renderKind: .question,
+      title: "Newest unread", taskTitle: "Session A", createdAt: 200, updatedAt: 200, unread: true
+    )
+
+    var state = AgentInboxReducerState()
+    state.applyList(hostId: "h1", items: [olderUnread, newerUnread], muted: [])
+
+    var tracker = InboxDetailReadTracker()
+    func check(_ thread: InboxSenderThread?, visible: Bool, foreground: Bool) -> Bool {
+      tracker.shouldAutoMarkSenderRead(thread: thread, isPageVisible: visible, isAppForeground: foreground)
+    }
+
+    // 1. Entering via either `.sender` or `.message(h1, m2)` resolves full thread with both unread items.
+    let initialThread = state.senderThread(hostId: "h1", sender: senderA)
+    #expect(initialThread?.allItems.map(\.id) == ["m2", "m1"])
+    // Background / invisible must not mark read.
+    #expect(!check(initialThread, visible: true, foreground: false))
+    #expect(!check(initialThread, visible: false, foreground: true))
+    // Foreground + visible marks the whole sender read.
+    #expect(check(initialThread, visible: true, foreground: true))
+    // If markRead fails and rolls back while staying on page, do not infinite-loop on the same unread ids.
+    #expect(!check(initialThread, visible: true, foreground: true))
+
+    // Simulate all items of senderA now read.
+    var m1Read = olderUnread
+    m1Read.unread = false
+    var m2Read = newerUnread
+    m2Read.unread = false
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(item: m1Read))
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(item: m2Read))
+    #expect(state.tabDot == .none)
+    #expect(!check(state.senderThread(hostId: "h1", sender: senderA), visible: true, foreground: true))
+
+    // 2. New message m3 arrives while app is in background -> must NOT be marked read yet.
+    let m3 = AgentInboxItem(
+      id: "m3", sessionId: "s-a", sender: senderA, kind: .report, renderKind: .question,
+      title: "Arrived in background", taskTitle: "Session A", createdAt: 300, updatedAt: 300, unread: true
+    )
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(item: m3))
+    #expect(!check(state.senderThread(hostId: "h1", sender: senderA), visible: true, foreground: false))
+    // Returning to foreground marks m3 read immediately.
+    #expect(check(state.senderThread(hostId: "h1", sender: senderA), visible: true, foreground: true))
+
+    var m3Read = m3
+    m3Read.unread = false
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(item: m3Read))
+
+    // 3. New message m4 arrives while app is in foreground and page is visible -> marked read immediately.
+    let m4 = AgentInboxItem(
+      id: "m4", sessionId: "s-a", sender: senderA, kind: .report, renderKind: .question,
+      title: "Arrived in foreground", taskTitle: "Session A", createdAt: 400, updatedAt: 400, unread: true
+    )
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(item: m4))
+    #expect(check(state.senderThread(hostId: "h1", sender: senderA), visible: true, foreground: true))
+
+    var m4Read = m4
+    m4Read.unread = false
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(item: m4Read))
+
+    // 4. User taps "Mark as unread" while staying on page (e.g. iPad split view / embedded).
+    tracker.didMarkUnread(sender: ScopedInboxSender(hostId: "h1", sender: senderA), latestItemId: "m4")
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(item: m4))
+    // Must stay unread on immediate redraw and across background -> foreground transitions.
+    #expect(!check(state.senderThread(hostId: "h1", sender: senderA), visible: true, foreground: true))
+    #expect(!check(state.senderThread(hostId: "h1", sender: senderA), visible: true, foreground: false))
+    #expect(!check(state.senderThread(hostId: "h1", sender: senderA), visible: true, foreground: true))
+
+    // When a brand-new message m5 arrives for senderA, suppression clears once foregrounded.
+    let m5 = AgentInboxItem(
+      id: "m5", sessionId: "s-a", sender: senderA, kind: .report, renderKind: .question,
+      title: "Newer after manual unread", taskTitle: "Session A", createdAt: 500, updatedAt: 500, unread: true
+    )
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(item: m5))
+    #expect(!check(state.senderThread(hostId: "h1", sender: senderA), visible: true, foreground: false))
+    #expect(check(state.senderThread(hostId: "h1", sender: senderA), visible: true, foreground: true))
+
+    // Switching to senderB resets suppression and marks senderB read.
+    let b1 = AgentInboxItem(
+      id: "b1", sessionId: "s-b", sender: senderB, kind: .report, renderKind: .question,
+      title: "Other sender", taskTitle: "Session B", createdAt: 600, updatedAt: 600, unread: true
+    )
+    state.applyEvent(hostId: "h1", event: AgentInboxChangedEvent(item: b1))
+    #expect(check(state.senderThread(hostId: "h1", sender: senderB), visible: true, foreground: true))
+  }
 }

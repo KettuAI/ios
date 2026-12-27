@@ -325,6 +325,70 @@ public enum InboxTabDot: Equatable, Hashable, Sendable {
   case waiting
 }
 
+/// Pure read-state tracker for an open Inbox message page:
+/// - Automatically marks the entire sender read when the page is visible and the app is active.
+/// - Does not mark newly arrived messages read while the app is backgrounded or the page is obscured;
+///   marks them once the app returns to the foreground and the page is visible.
+/// - Preserves an explicit "Mark as unread" action when staying on the page (e.g. iPad split view)
+///   until a newer message arrives or the user switches senders.
+/// - Avoids retry loops if a `markRead` RPC fails and rolls back while staying on the same page.
+public struct InboxDetailReadTracker: Equatable, Sendable {
+  public private(set) var activeSender: ScopedInboxSender?
+  public private(set) var suppressedLatestItemId: String?
+  private var attemptedUnreadIds: Set<String> = []
+
+  public init() {}
+
+  /// Resets sender tracking (e.g. when navigating to a new route).
+  public mutating func reset() {
+    activeSender = nil
+    suppressedLatestItemId = nil
+    attemptedUnreadIds.removeAll()
+  }
+
+  /// Records that the user explicitly tapped "Mark as unread" while on this page.
+  public mutating func didMarkUnread(sender: ScopedInboxSender, latestItemId: String) {
+    activeSender = sender
+    suppressedLatestItemId = latestItemId
+    attemptedUnreadIds.removeAll()
+  }
+
+  /// Evaluates whether the detail page should mark the entire sender as read right now.
+  public mutating func shouldAutoMarkSenderRead(
+    thread: InboxSenderThread?,
+    isPageVisible: Bool,
+    isAppForeground: Bool
+  ) -> Bool {
+    guard isPageVisible, isAppForeground else {
+      attemptedUnreadIds.removeAll()
+      return false
+    }
+    guard let thread else { return false }
+    let scoped = thread.scopedSender
+    if activeSender != scoped {
+      activeSender = scoped
+      suppressedLatestItemId = nil
+      attemptedUnreadIds.removeAll()
+    }
+    let unreadIds = Set(thread.allItems.filter(\.unread).map(\.id))
+    guard !unreadIds.isEmpty else {
+      attemptedUnreadIds.removeAll()
+      return false
+    }
+    if let suppressed = suppressedLatestItemId {
+      if thread.latest.id == suppressed {
+        return false
+      }
+      suppressedLatestItemId = nil
+    }
+    if unreadIds.isSubset(of: attemptedUnreadIds) {
+      return false
+    }
+    attemptedUnreadIds.formUnion(unreadIds)
+    return true
+  }
+}
+
 /// One row in the Inbox list: all messages from a single sender on one computer, newest first.
 public struct InboxSenderThread: Equatable, Identifiable, Sendable {
   public var hostId: String
@@ -501,10 +565,50 @@ public struct AgentInboxReducerState: Equatable, Sendable {
     }
   }
 
-  /// Groups all messages across all computers into one row per sender, newest first.
-  /// Both open and answered/read messages stay; older hosts group by `botId`/`routineId`/`taskId`/`sessionId`.
-  public func senderThreads() -> [InboxSenderThread] {
-    let grouped = Dictionary(grouping: items.values) { scoped in
+  /// Returns whether a scoped item should appear in `senderThreads()`, `senderThread()`, and
+  /// `tabDot`. Excludes explicitly archived messages as well as messages whose session or workflow
+  /// task is archived.
+  public func isVisibleInInbox(
+    _ scoped: ScopedAgentInboxItem,
+    isSessionArchived: (_ hostId: String, _ sessionId: String) -> Bool = { _, _ in false },
+    isTaskArchived: (_ hostId: String, _ taskId: String) -> Bool = { _, _ in false },
+    taskIdForSession: (_ hostId: String, _ sessionId: String) -> String? = { _, _ in nil }
+  ) -> Bool {
+    let item = scoped.item
+    if item.isArchivedInInbox { return false }
+    if isSessionArchived(scoped.hostId, item.sessionId) { return false }
+    if item.resolvedSender.kind == .session,
+      item.resolvedSender.id != item.sessionId,
+      isSessionArchived(scoped.hostId, item.resolvedSender.id)
+    {
+      return false
+    }
+    let resolvedTaskId =
+      item.taskId
+      ?? (item.resolvedSender.kind == .task ? item.resolvedSender.id : nil)
+      ?? taskIdForSession(scoped.hostId, item.sessionId)
+    if let resolvedTaskId, !resolvedTaskId.isEmpty, isTaskArchived(scoped.hostId, resolvedTaskId) {
+      return false
+    }
+    return true
+  }
+
+  /// Groups visible messages across all computers into one row per sender, newest first.
+  /// Both open and non-archived done messages stay; older hosts group by `botId`/`routineId`/`taskId`/`sessionId`.
+  public func senderThreads(
+    isSessionArchived: (_ hostId: String, _ sessionId: String) -> Bool = { _, _ in false },
+    isTaskArchived: (_ hostId: String, _ taskId: String) -> Bool = { _, _ in false },
+    taskIdForSession: (_ hostId: String, _ sessionId: String) -> String? = { _, _ in nil }
+  ) -> [InboxSenderThread] {
+    let visible = items.values.filter {
+      isVisibleInInbox(
+        $0,
+        isSessionArchived: isSessionArchived,
+        isTaskArchived: isTaskArchived,
+        taskIdForSession: taskIdForSession
+      )
+    }
+    let grouped = Dictionary(grouping: visible) { scoped in
       ScopedInboxSender(hostId: scoped.hostId, sender: scoped.item.resolvedSender)
     }
     return grouped.compactMap { scopedSender, entries -> InboxSenderThread? in
@@ -529,10 +633,25 @@ public struct AgentInboxReducerState: Equatable, Sendable {
     }
   }
 
-  /// Looks up one sender thread by host and sender.
-  public func senderThread(hostId: String, sender: AgentInboxSender) -> InboxSenderThread? {
+  /// Looks up one visible sender thread by host and sender.
+  public func senderThread(
+    hostId: String,
+    sender: AgentInboxSender,
+    isSessionArchived: (_ hostId: String, _ sessionId: String) -> Bool = { _, _ in false },
+    isTaskArchived: (_ hostId: String, _ taskId: String) -> Bool = { _, _ in false },
+    taskIdForSession: (_ hostId: String, _ sessionId: String) -> String? = { _, _ in nil }
+  ) -> InboxSenderThread? {
     let matching = items.values
-      .filter { $0.hostId == hostId && $0.item.resolvedSender == sender }
+      .filter {
+        $0.hostId == hostId
+          && $0.item.resolvedSender == sender
+          && isVisibleInInbox(
+            $0,
+            isSessionArchived: isSessionArchived,
+            isTaskArchived: isTaskArchived,
+            taskIdForSession: taskIdForSession
+          )
+      }
       .map(\.item)
       .sorted { a, b in
         if a.createdAt != b.createdAt { return a.createdAt > b.createdAt }
@@ -550,10 +669,23 @@ public struct AgentInboxReducerState: Equatable, Sendable {
     )
   }
 
-  /// Inbox tab dot state: orange when an unmuted hand-off waits, else blue when something is unread.
-  public var tabDot: InboxTabDot {
+  /// Inbox tab dot state across visible items: orange when an unmuted hand-off waits, else blue
+  /// when something is unread.
+  public func tabDot(
+    isSessionArchived: (_ hostId: String, _ sessionId: String) -> Bool = { _, _ in false },
+    isTaskArchived: (_ hostId: String, _ taskId: String) -> Bool = { _, _ in false },
+    taskIdForSession: (_ hostId: String, _ sessionId: String) -> String? = { _, _ in nil }
+  ) -> InboxTabDot {
     var anyUnread = false
     for scoped in items.values {
+      guard
+        isVisibleInInbox(
+          scoped,
+          isSessionArchived: isSessionArchived,
+          isTaskArchived: isTaskArchived,
+          taskIdForSession: taskIdForSession
+        )
+      else { continue }
       let sender = scoped.item.resolvedSender
       guard !isMuted(hostId: scoped.hostId, sender: sender) else { continue }
       if scoped.item.kind == .handOff && scoped.item.status == .open {
@@ -564,6 +696,11 @@ public struct AgentInboxReducerState: Equatable, Sendable {
       }
     }
     return anyUnread ? .unread : .none
+  }
+
+  /// Inbox tab dot state when session/task archive context is not supplied.
+  public var tabDot: InboxTabDot {
+    tabDot()
   }
 
   /// Optimistically marks all unread items read across all hosts (or a specific host),
