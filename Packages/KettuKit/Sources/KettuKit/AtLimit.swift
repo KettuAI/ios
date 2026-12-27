@@ -435,6 +435,50 @@ public enum AtLimit {
     }
   }
 
+  /// Agent ids to omit from the "Switch agent" / "Pick another" mark stack based on an active
+  /// wait or recent takeover: a skipped exhausted step only while its `resetsAt` is still in the
+  /// future, plus `waitingFor` while a hold card is waiting for that agent to reset.
+  public static func excludedSwitchAgents(
+    skipped: [AtLimitSkippedStep] = [],
+    waitingFor: String? = nil,
+    now: Double
+  ) -> Set<String> {
+    var ids: Set<String> = []
+    if let waitingFor, !waitingFor.isEmpty {
+      ids.insert(waitingFor)
+    }
+    for item in skipped where item.reason == "exhausted" {
+      if let resetsAt = item.resetsAt, resetsAt.isFinite, resetsAt > now {
+        ids.insert(item.agentId)
+      }
+    }
+    return ids
+  }
+
+  /// Picks up to `limit` agent ids for the "Switch agent" / "Pick another" mark stack from
+  /// ready candidates in display order: one per harness, never the current or excluded agent,
+  /// with accounts of the current agent's own harness last.
+  public static func pickSwitchMarks(
+    readyAgentIds: [String],
+    currentAgentId: String,
+    excludedAgentIds: Set<String> = [],
+    limit: Int = 3
+  ) -> [String] {
+    guard limit > 0 else { return [] }
+    let currentHarness = harness(of: currentAgentId)
+    let eligible = readyAgentIds.filter { $0 != currentAgentId && !excludedAgentIds.contains($0) }
+    let otherHarnesses = eligible.filter { harness(of: $0) != currentHarness }
+    let ownHarness = eligible.filter { harness(of: $0) == currentHarness }
+    var seenHarnesses: Set<String> = []
+    var result: [String] = []
+    for id in otherHarnesses + ownHarness {
+      guard seenHarnesses.insert(harness(of: id)).inserted else { continue }
+      result.append(id)
+      if result.count == limit { break }
+    }
+    return result
+  }
+
   /// Carries `wanted` effort to `target`: exact match first, otherwise the highest available
   /// level at or below `wanted`'s rank.
   public static func carriedEffort(target: ConfigOption, wanted: String) -> String? {

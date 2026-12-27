@@ -376,4 +376,52 @@ private let baseSettingsObject: [String: JSONValue] = [
       ])
     #expect(crossHarnessSteps == [AtLimitStep(agent: "claude-code~work", model: "opus-5.6")])
   }
+
+  @Test func excludesOnlyUnresetSkippedAndWaitingAndPicksMarksByHarness() {
+    let now = 1_700_010_000_000.0
+    let skipped = [
+      // Still exhausted (resetsAt in the future) -> excluded.
+      AtLimitSkippedStep(agentId: "antigravity", reason: "exhausted", resetsAt: now + 60_000),
+      // Already reset (resetsAt in the past, e.g. yesterday) -> not excluded.
+      AtLimitSkippedStep(agentId: "codex", reason: "exhausted", resetsAt: now - 86_400_000),
+      // Exhausted with no resetsAt -> not excluded from history; live readings decide.
+      AtLimitSkippedStep(agentId: "cursor", reason: "exhausted", resetsAt: nil),
+      // Signed out -> not excluded by this helper; live readings decide.
+      AtLimitSkippedStep(agentId: "opencode", reason: "signed_out", resetsAt: now + 60_000),
+    ]
+
+    let waitingExcluded = AtLimit.excludedSwitchAgents(skipped: skipped, waitingFor: "codex~work", now: now)
+    #expect(waitingExcluded == ["antigravity", "codex~work"])
+
+    let stoppedExcluded = AtLimit.excludedSwitchAgents(skipped: skipped, waitingFor: nil, now: now)
+    #expect(stoppedExcluded == ["antigravity"])
+
+    // One mark per harness, own harness last, max 3, respecting exclusions.
+    let marks = AtLimit.pickSwitchMarks(
+      readyAgentIds: [
+        "claude-code~work",
+        "claude-code",
+        "codex",
+        "codex~work",
+        "antigravity",
+        "opencode",
+        "cursor",
+      ],
+      currentAgentId: "claude-code~work",
+      excludedAgentIds: waitingExcluded)
+    #expect(marks == ["codex", "opencode", "cursor"])
+
+    // Own harness appears last when fewer than 3 other harnesses are ready.
+    let withOwnHarness = AtLimit.pickSwitchMarks(
+      readyAgentIds: [
+        "claude-code~work",
+        "claude-code",
+        "claude-code~home",
+        "codex",
+        "antigravity",
+      ],
+      currentAgentId: "claude-code~work",
+      excludedAgentIds: ["antigravity"])
+    #expect(withOwnHarness == ["codex", "claude-code"])
+  }
 }
