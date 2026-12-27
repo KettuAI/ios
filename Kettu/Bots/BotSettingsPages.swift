@@ -232,65 +232,134 @@ struct BotRolePage: View {
   let bot: BotView
 
   var body: some View {
-    BotRoleEditor(name: bot.name, role: bot.roleMarkdown, online: host.state.isConnected) { text in
+    BotRoleEditor(
+      name: bot.name, role: bot.roleMarkdown, hash: bot.roleHash, online: host.state.isConnected,
+      remembered: Binding(get: { host.roleDrafts[bot.id] }, set: { host.roleDrafts[bot.id] = $0 })
+    ) { text, expected in
+      let editing = host.roleDrafts[bot.id]
+      @MainActor func conflict() async -> BotRoleEditor.Saved {
+        await host.refreshBot(bot.id)
+        if editing == nil || editing?.cancelled == true {
+          host.actionError = String(localized: "The role changed while you were editing.")
+        }
+        return .conflict
+      }
       do {
-        _ = try await host.updateBot(bot.id, changes: BotChanges(roleMarkdown: text))
-        return true
+        // Older computers have no conditional write. Check the role again before sending.
+        if expected == nil, try await host.client.bot(bot.id).roleMarkdown != bot.roleMarkdown {
+          return await conflict()
+        }
+        let updated = try await host.updateBot(
+          bot.id, changes: BotChanges(roleMarkdown: text, expectedRoleHash: expected))
+        return .done(updated.roleHash)
+      } catch let error as HostRequestError where error.isRoleConflict {
+        return await conflict()
       } catch {
         host.actionError = host.words(for: error)
-        return false
+        return .failed
       }
     }
+    .id(BotRef(hostId: host.id, botId: bot.id))
   }
 }
 
-/// The page a role is written on, of a Bot that is there or one being made.
+/// A pending save and subsequent keystrokes must survive replacement of the side panel.
+@Observable
+final class RoleEditingSession {
+  var draft: BotRoleDraft
+  var saving = false
+  var refused = false
+  var cancelled = false
+
+  init(role: String, hash: String?) {
+    draft = BotRoleDraft(role: role, hash: hash)
+  }
+}
+
+/// The page a role is written on, of a Bot that is there or one being made. Text nobody has typed in
+/// follows a role changed elsewhere; typed text stays, and saving it over the newer role is asked.
 struct BotRoleEditor: View {
+  /// What became of a save: only `done` leaves the page.
+  enum Saved { case done(String?), failed, conflict }
+  private enum Pane { case edit, preview, newer }
+
   let name: String
   let role: String
+  var hash: String?
   var online = true
-  /// Keeps the words; false leaves the page open.
-  let save: (String) async -> Bool
+  /// Keeps the words, written over the role `expected` names.
+  let save: (_ text: String, _ expected: String?) async -> Saved
 
-  @State private var text: String
-  @State private var preview = false
-  @State private var saving = false
+  @Binding private var remembered: RoleEditingSession?
+  @State private var session: RoleEditingSession
+  @State private var picked = Pane.edit
+  @State private var visible = false
+  private var draft: BotRoleDraft { session.draft }
+
   @FocusState private var typing: Bool
   @Environment(\.dismiss) private var dismiss
 
-  init(name: String, role: String, online: Bool = true, save: @escaping (String) async -> Bool) {
+  init(
+    name: String, role: String, hash: String? = nil, online: Bool = true,
+    remembered: Binding<RoleEditingSession?> = .constant(nil),
+    save: @escaping (_ text: String, _ expected: String?) async -> Saved
+  ) {
     self.name = name
     self.role = role
+    self.hash = hash
     self.online = online
     self.save = save
-    _text = State(initialValue: role)
+    _remembered = remembered
+    _session = State(initialValue: remembered.wrappedValue ?? RoleEditingSession(role: role, hash: hash))
   }
+
+  private var changed: Bool { !session.saving && (session.refused || draft.isBehind(role)) }
+  private var pane: Pane { picked == .newer && !changed ? .edit : picked }
 
   var body: some View {
     VStack(spacing: 12) {
-      Segmented(selection: $preview, options: [false, true]) { $0 ? Text("Preview") : Text("Edit") }
-        .frame(maxWidth: 220)
-        .padding(.top, 2)
+      Segmented(
+        selection: Binding(get: { pane }, set: { picked = $0 }),
+        options: changed ? [.edit, .preview, .newer] : [Pane.edit, .preview]
+      ) {
+        switch $0 {
+        case .edit: Text("Edit")
+        case .preview: Text("Preview")
+        case .newer: Text("Newer")
+        }
+      }
+      .frame(maxWidth: changed ? 300 : 220)
+      .padding(.top, 2)
+      if changed { notice.padding(.horizontal, 16) }
       Group {
-        if preview {
+        if pane != .edit {
           ScrollView {
-            MarkdownText(markdown: text).frame(maxWidth: .infinity, alignment: .leading).padding(16)
+            MarkdownText(markdown: pane == .newer ? role : draft.text)
+              .frame(maxWidth: .infinity, alignment: .leading).padding(16)
           }
         } else {
-          TextEditor(text: $text)
-            .font(Typography.mono(14.5, relativeTo: .callout))
-            .foregroundStyle(Palette.ink)
-            .scrollContentBackground(.hidden)
-            .focused($typing)
-            .padding(.horizontal, 11)
-            .padding(.vertical, 8)
-            .overlay(alignment: .topLeading) {
-              if text.isEmpty {
-                Text("What \(name) looks after, how it works, and how it hands in code.")
-                  .font(Typography.mono(14.5, relativeTo: .callout)).foregroundStyle(Palette.faint)
-                  .padding(16).allowsHitTesting(false)
-              }
+          TextEditor(
+            text: Binding(
+              get: { draft.text },
+              set: { text in
+                guard !session.cancelled else { return }
+                session.draft.text = text
+                if draft.edited || session.saving { remembered = session } else { forget(session) }
+              })
+          )
+          .font(Typography.mono(14.5, relativeTo: .callout))
+          .foregroundStyle(Palette.ink)
+          .scrollContentBackground(.hidden)
+          .focused($typing)
+          .padding(.horizontal, 11)
+          .padding(.vertical, 8)
+          .overlay(alignment: .topLeading) {
+            if draft.text.isEmpty {
+              Text("What \(name) looks after, how it works, and how it hands in code.")
+                .font(Typography.mono(14.5, relativeTo: .callout)).foregroundStyle(Palette.faint)
+                .padding(16).allowsHitTesting(false)
             }
+          }
         }
       }
       .background { Color.clear.raised(.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous)) }
@@ -306,19 +375,81 @@ struct BotRoleEditor: View {
     .navigationBarTitleDisplayMode(.inline)
     .navigationBarBackButtonHidden()
     .toolbar {
-      ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+      ToolbarItem(placement: .cancellationAction) {
+        Button("Cancel") {
+          session.cancelled = true
+          forget(session)
+          dismiss()
+        }
+      }
       ToolbarItem(placement: .confirmationAction) {
-        Button("Save", action: keep).disabled(text == role || saving || !online)
+        Button("Save", action: keep)
+          .disabled(!draft.edited || draft.text == role || changed || session.saving || !online)
       }
     }
-    .onAppear { if text.isEmpty { typing = true } }
+    .onAppear {
+      visible = true
+      follow()
+      if draft.text.isEmpty { typing = true }
+    }
+    .onDisappear { visible = false }
+    .onChange(of: role) { follow() }
+    .onChange(of: hash) { follow() }
+  }
+
+  private var notice: some View {
+    Banner(tone: .warn, icon: .alert) {
+      VStack(alignment: .leading, spacing: 8) {
+        Text("The role changed while you were editing.").fixedSize(horizontal: false, vertical: true)
+        HStack(spacing: 8) {
+          Button("Use newer") {
+            session.draft = BotRoleDraft(role: role, hash: hash)
+            forget(session)
+            session.refused = false
+          }
+          Button("Overwrite") {
+            session.draft.rebase(role: role, hash: hash)
+            session.refused = false
+            keep()
+          }
+          .disabled(session.saving || !online)
+        }
+        .buttonStyle(.secondary(.small))
+      }
+    }
+  }
+
+  private func forget(_ editing: RoleEditingSession) {
+    // A save can finish after Cancel and a new edit of the same Bot.
+    if remembered === editing { remembered = nil }
+  }
+
+  private func follow() {
+    guard !session.saving else { return }
+    session.draft.follow(role: role, hash: hash)
+    if !draft.edited {
+      session.refused = false
+      forget(session)
+    }
   }
 
   private func keep() {
-    saving = true
-    Task {
-      defer { saving = false }
-      if await save(text) { dismiss() }
+    guard !session.saving else { return }
+    let sent = draft
+    session.saving = true
+    remembered = session
+    Task { [session] in
+      defer { session.saving = false }
+      switch await save(sent.text, sent.baseHash) {
+      case .done(let hash):
+        session.draft.rebase(role: sent.text, hash: hash)
+        if !session.draft.edited {
+          forget(session)
+          if visible && !session.cancelled { dismiss() }
+        }
+      case .conflict: session.refused = true
+      case .failed: break
+      }
     }
   }
 }

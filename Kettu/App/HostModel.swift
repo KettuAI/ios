@@ -148,6 +148,7 @@ final class HostModel: Identifiable {
   @ObservationIgnored let screens: SessionScreens
   /// 按页面 token 管理前台 Bot 可见性声明与 `bots.show` 串行上报。
   @ObservationIgnored let botScreens: BotScreens
+  @ObservationIgnored var roleDrafts: [String: RoleEditingSession] = [:]
   /// Ref-counts active device list views and syncs `devices.watchList` / `devices.unwatchList`.
   @ObservationIgnored let deviceListWatcher: MobileDeviceListWatcher
   /// The app it belongs to, for what the other computers know, such as an account's newest limits.
