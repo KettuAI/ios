@@ -280,14 +280,14 @@ struct ReplyAttributes {
           }
           continue
         }
-        let web = url.scheme == "http" || url.scheme == "https"
+        let web = ReplyLinkSafety.isWebScheme(url)
         let (name, line) = web ? (string, "") : FileReference.split(string)
         out.append(NSAttributedString(string: name, attributes: attributes))
         if !line.isEmpty {
           attributes[.foregroundColor] = UIColor(Palette.ink3)
           out.append(NSAttributedString(string: line, attributes: attributes))
         }
-      } else if let imageURL = run.imageURL, imageURL.scheme == "http" || imageURL.scheme == "https" {
+      } else if let imageURL = run.imageURL, ReplyLinkSafety.isWebScheme(imageURL) {
         // Remote images are shown as confirmed web links rather than fetched automatically.
         out.append(linkIcon(imageURL))
         out.append(NSAttributedString(string: "\u{2009}", attributes: base))
@@ -422,7 +422,7 @@ struct ReplyAttributes {
     if let pr, url.absoluteString == pr.url {
       return symbol(PullRequestLook.icon(pr.state), PullRequestLook.color(pr.state), tag: "pr:\(pr.state)")
     }
-    let web = url.scheme == "http" || url.scheme == "https"
+    let web = ReplyLinkSafety.isWebScheme(url)
     if web { lookups?.sites.append(url) }
     if web, let site = SiteIcons.shared.icon(for: url) {
       let hostKey = SiteIcon.site(of: url) ?? url.absoluteString
@@ -494,6 +494,9 @@ private struct ReplyTextBridge: UIViewRepresentable {
 
   func makeUIView(context: Context) -> ReplyTextView {
     let view = ReplyTextView(coordinator: context.coordinator)
+    context.coordinator.onReply = onReply
+    context.coordinator.sideChat = context.environment.sideChatPassage
+    context.coordinator.openURL = context.environment.openURL
     context.coordinator.threadRefs = context.environment.threadRefs
     view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     view.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -570,12 +573,11 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
   func textView(_ textView: UITextView, primaryActionFor textItem: UITextItem, defaultAction: UIAction) -> UIAction? {
     guard case .link(let url) = textItem.content else { return defaultAction }
     guard opens(url) else { return nil }
-    // Through the reply's own action, which opens a pull request in its sheet.
-    guard let openURL else { return defaultAction }
+    // Through the reply's own action, which opens a pull request in its sheet or confirms web links.
     return UIAction { [weak self] _ in
       guard let self, opened.byTextView || CACurrentMediaTime() - opened.at > 0.8 else { return }
       opened = (CACurrentMediaTime(), true)
-      openURL(url)
+      open(url)
     }
   }
 
@@ -584,9 +586,10 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
   {
     guard case .link(let url) = textItem.content else { return .init(menu: defaultMenu) }
     if let card = threadRefs?.card(url) { return referenceMenu(card, url, in: textView.window) }
-    // An artifact link has no menu: the default one would hand its address to the system.
-    guard opens(url), Artifacts.id(link: url.absoluteString) == nil else { return nil }
-    if LocalFileLink.isLocalURL(url) {
+    switch ReplyLinkSafety.menuPolicy(for: url) {
+    case .suppress:
+      return nil
+    case .localFile:
       var actions: [UIMenuElement] = []
       if let openURL {
         actions.append(
@@ -600,9 +603,24 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
             UIPasteboard.general.string = path
           })
       }
-      return actions.isEmpty ? nil : .init(menu: UIMenu(children: actions))
+      return actions.isEmpty ? nil : .init(preview: nil, menu: UIMenu(children: actions))
+    case .confirmedWebLink:
+      return webLinkMenu(url)
+    case .systemMail:
+      return .init(preview: nil, menu: defaultMenu)
     }
-    return .init(menu: defaultMenu)
+  }
+
+  /// Opens a link through the reply's `openURL` handler, falling back to `LinkConfirmation` for
+  /// web URLs so web links can never bypass confirmation even if `openURL` is unset.
+  func open(_ url: URL) {
+    if let openURL {
+      openURL(url)
+    } else if LinkConfirmation.isWebLink(url) {
+      _ = LinkConfirmation.shared.ask(url)
+    } else if !LocalFileLink.isLocalURL(url) {
+      UIApplication.shared.open(url)
+    }
   }
 
   /// A link this reply opens: a web, mail or file link, a session or request the device lists, or
@@ -611,6 +629,20 @@ final class ReplyTextCoordinator: NSObject, UITextViewDelegate, NSTextLayoutMana
     ReplyTextView.opens(url)
       || threadRefs != nil
         && (ThreadRefs.parse(link: url.absoluteString) != nil || Artifacts.id(link: url.absoluteString) != nil)
+  }
+
+  /// Custom menu for web links with no automatic preview, so long-pressing neither leaks an
+  /// unconfirmed network fetch nor bypasses `LinkConfirmation`.
+  private func webLinkMenu(_ url: URL) -> UITextItem.MenuConfiguration {
+    let actions: [UIMenuElement] = [
+      UIAction(title: String(localized: "Open"), image: UIImage(resource: .external)) { [weak self] _ in
+        self?.open(url)
+      },
+      UIAction(title: String(localized: "Copy link"), image: UIImage(resource: .copy)) { _ in
+        UIPasteboard.general.string = url.absoluteString
+      },
+    ]
+    return .init(preview: nil, menu: UIMenu(children: actions))
   }
 
   private func referenceMenu(_ card: ThreadRefCard, _ url: URL, in window: UIWindow?) -> UITextItem.MenuConfiguration {
@@ -965,14 +997,14 @@ final class ReplyTextView: UIView {
   /// The text view laid over for a touch does not see that touch as a tap on its link, so the first
   /// tap is opened from here, unless the text view did see it.
   @objc private func firstTap(_ tap: UITapGestureRecognizer) {
-    guard let url = link(at: tap.location(in: self)), coordinator.opens(url), let openURL = coordinator.openURL else {
+    guard let url = link(at: tap.location(in: self)), coordinator.opens(url) else {
       return
     }
     let now = CACurrentMediaTime()
     DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [coordinator] in
       guard coordinator.opened.at < now - 0.3 else { return }
       coordinator.opened = (CACurrentMediaTime(), false)
-      openURL(url)
+      coordinator.open(url)
     }
   }
 
@@ -1032,11 +1064,7 @@ final class ReplyTextView: UIView {
       actions.append(
         UIAccessibilityCustomAction(name: name.isEmpty ? url.absoluteString : name) { [weak self] _ in
           guard let self else { return false }
-          if let openURL = self.coordinator.openURL {
-            openURL(url)
-          } else if !LocalFileLink.isLocalURL(url) {
-            UIApplication.shared.open(url)
-          }
+          self.coordinator.open(url)
           return true
         })
     }
@@ -1046,7 +1074,7 @@ final class ReplyTextView: UIView {
   /// Links that open from a reply: web links, mailto links, and local file-path references routed
   /// to the media viewer or file preview.
   static func opens(_ url: URL) -> Bool {
-    ["http", "https", "mailto", LocalFileLink.scheme].contains(url.scheme ?? "") || LocalFileLink.isLocalURL(url)
+    ReplyLinkSafety.isReplyOpenable(url)
   }
 
   /// VoiceOver-readable text for `range` (or the whole text), substituting labeled attachments such
