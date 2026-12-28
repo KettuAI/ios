@@ -324,17 +324,23 @@ final class AppModel {
   /// again at once, the relay now within reach.
   private func followAccount() {
     let statuses = account.statuses()
+    let initialAccountId = account.signedInId.value
     Task { [weak self] in
       var signedIn: Bool?
-      var accountId = self?.account.signedInId.value
+      var accountId = initialAccountId
       for await status in statuses {
         guard let self else { return }
         let now = status.account != nil
+        let id = status.account?.profile.id
+        // Update signedInId before notifying channels so accountChanged() never observes a stale id.
+        account.signedInId.set(id)
         if now && localMode { localMode = false }
+        if status != .signingIn && id != accountId {
+          await account.regions.clearRelayToken()
+        }
         await account.regions.setActive(now && account.relayOn)
         if signedIn == false && now { allHosts.forEach { host in Task { await host.remote?.retry() } } }
         // Hosts of another account than this one end their connections; the others are tried again.
-        let id = status.account?.profile.id
         if status != .signingIn && id != accountId {
           accountId = id
           allHosts.forEach { host in Task { await host.remote?.accountChanged() } }
