@@ -307,6 +307,7 @@ final class AppModel {
         BlockRenderer.shared.trimMemory()
         ProjectIconImageCache.trimMemory()
         MediaLoading.trimMemory()
+        SwarmSessionModel.trimMemory()
       }
     }
   }
@@ -1599,6 +1600,8 @@ final class AppModel {
     host.deleteCache()
     PendingShareStore.appGroup?.remove(host: host.id)
     agentInbox.removeHost(host.id)
+    SwarmSessionModel.removeHost(host.id)
+    SwarmUiState.shared.removeHost(host.id)
     allHosts.removeAll { $0.id == host.id }
     let removedId = host.id
     let remainingOwnRelays = allHosts.flatMap(\.ownRelayEndpoints)

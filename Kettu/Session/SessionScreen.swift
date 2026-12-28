@@ -319,14 +319,20 @@ struct SessionScreen: View {
     return agentId == "pi" || agentId.hasPrefix("pi-") || agentId.hasPrefix("pi_")
   }
 
-  private var swarm: SwarmSessionModel { SwarmSessionModel.of(model) }
+  private var cachedSwarm: SwarmSessionModel? {
+    SwarmSessionModel.cached(host: model.host, sessionId: model.id)
+  }
 
   private var shouldFollowSwarm: Bool {
     model.hasSwarm
       || summary?.swarm != nil
       || model.session?.origin == .subagent
       || summary?.origin == .subagent
-      || swarm.hasSwarm
+      || cachedSwarm?.hasSwarm == true
+  }
+
+  private var swarm: SwarmSessionModel? {
+    shouldFollowSwarm ? SwarmSessionModel.of(model) : cachedSwarm
   }
 
   private var isSwarmPanelOpen: Bool {
@@ -338,7 +344,7 @@ struct SessionScreen: View {
   }
 
   private var showsSwarmHeaderPill: Bool {
-    !model.finding && botHeader == nil && isCompactHeaderWidth && swarm.hasSwarm
+    !model.finding && botHeader == nil && isCompactHeaderWidth && swarm?.hasSwarm == true
   }
 
   private func openSwarmPanel() {
@@ -398,7 +404,7 @@ struct SessionScreen: View {
   }
 
   private var swarmHeaderPillView: AnyView? {
-    guard showsSwarmHeaderPill else { return nil }
+    guard showsSwarmHeaderPill, let swarm else { return nil }
     return AnyView(
       SwarmHeaderChip(
         counts: swarm.activityCounts,
@@ -467,7 +473,7 @@ struct SessionScreen: View {
           }
         }
       }
-      if botHeader == nil, !isCompactHeaderWidth, swarm.hasSwarm {
+      if botHeader == nil, !isCompactHeaderWidth, let swarm, swarm.hasSwarm {
         ToolbarItem(placement: .topBarTrailing) {
           SwarmHeaderChip(
             counts: swarm.activityCounts,
@@ -674,7 +680,7 @@ struct SessionScreen: View {
     let showsFloatingTaskCrumb = !model.finding && !showsConnectionCapsule && hasTaskCrumb
     let showsFloatingPlan = !model.finding && floatingPlan != nil
     let swarmApprovals: [SwarmPendingApproval] =
-      if session.origin != .subagent, swarm.hasSwarm, !isSwarmPanelOpen {
+      if session.origin != .subagent, let swarm, swarm.hasSwarm, !isSwarmPanelOpen {
         swarm.pendingApprovals.filter { $0.sessionId != model.id }
       } else {
         []
@@ -758,7 +764,7 @@ struct SessionScreen: View {
               .padding(.top, -2)
             }
           }
-          if !swarmApprovals.isEmpty {
+          if !swarmApprovals.isEmpty, let swarm {
             SwarmThreadApprovalRows(approvals: swarmApprovals) { approval in
               SwarmUiState.shared.requestApprovalOpen(
                 swarmKey: swarm.swarmKey,
@@ -2724,7 +2730,7 @@ private struct SessionTasksModifier: ViewModifier {
   let projectPath: String?
   let suggestions: SuggestionCards
   let panelSummary: PanelSummary
-  let swarm: SwarmSessionModel
+  let swarm: SwarmSessionModel?
   let shouldFollowSwarm: Bool
   let planIsNil: Bool
   let reduceMotion: Bool
@@ -2778,11 +2784,11 @@ private struct SessionTasksModifier: ViewModifier {
         await panelSummary.follow(model.host, folder: folder, projectPath: projectPath, sessionId: model.id)
       }
       .task(id: shouldFollowSwarm ? "\(model.host.id)/\(model.id)" : nil) {
-        guard shouldFollowSwarm else { return }
+        guard shouldFollowSwarm, let swarm else { return }
         await swarm.follow()
       }
-      .task(id: shouldFollowSwarm ? swarm.waitingRequestsKey : nil) {
-        guard shouldFollowSwarm else { return }
+      .task(id: shouldFollowSwarm ? swarm?.waitingRequestsKey : nil) {
+        guard shouldFollowSwarm, let swarm else { return }
         await swarm.refreshPendingApprovals()
       }
       .task(id: model.session == nil) {
