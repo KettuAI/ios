@@ -484,7 +484,10 @@ final class SessionModel {
     }
     if origin != session?.origin { origin = session?.origin }
     let agentChanged = agentId != session?.agentId
-    if agentChanged { agentId = session?.agentId }
+    if agentChanged {
+      agentId = session?.agentId
+      choosingAgent = false
+    }
     if projectPath != session?.projectPath { projectPath = session?.projectPath }
     let turned = status != session?.status
     if turned { status = session?.status }
@@ -783,6 +786,7 @@ final class SessionModel {
   }
 
   func disappear(_ screen: UUID) {
+    choosingAgent = false
     host.screens.disappear(screen)
     host.screenChanged(id)
   }
@@ -1442,6 +1446,7 @@ final class SessionModel {
   ) -> Taken {
     // Emptying the box drops it.
     let before = pendingSend
+    attachments.keepMentions(in: draft)
     let taking = attachments.take(disposition: attachmentDisposition)
     let message = PendingSend.message(
       text: draft, attachments: taking.records, surfaces: taking.saved.surfaces.map(\.token), comments: comments)
@@ -1678,12 +1683,25 @@ final class SessionModel {
       return
     }
 
-    let holds = !host.state.isConnected || !held.isEmpty
     let staged = stagedSwitch
+    let holds = ComposerStagedSwitchRouting.shouldHoldSend(
+      isConnected: host.state.isConnected,
+      hasHeldMessages: !held.isEmpty,
+      hasStagedSwitch: staged != nil,
+      isActivelyRunning: session.isActivelyRunning,
+      isWaitingBackground: session.isWaitingBackground
+    )
     // One written behind a message that switches goes to the same agent.
     let target = staged ?? (holds ? held.last?.switchTo : nil)
-    // A switch made now goes with its message; behind a running turn the pick stays the box's.
-    let switches = !holds && staged != nil && !session.isActivelyRunning && !session.isWaitingBackground
+    // A switch made now goes with its message; behind a running or background-waiting turn
+    // the message is held for the picked agent instead of entering the old agent's queue.
+    let switches = ComposerStagedSwitchRouting.shouldSwitchImmediately(
+      isConnected: host.state.isConnected,
+      hasHeldMessages: !held.isEmpty,
+      hasStagedSwitch: staged != nil,
+      isActivelyRunning: session.isActivelyRunning,
+      isWaitingBackground: session.isWaitingBackground
+    )
     let taken = take(options: target.map(Self.runsWith), keeps: !holds, switchTo: switches ? staged : nil)
     let refs = taken.attachments.content
     let commented = taken.comments
@@ -1902,6 +1920,10 @@ final class SessionModel {
   /// Sends the draft into the running turn where the agent can steer; otherwise the host stops the
   /// turn and sends it as the next one. Once queued, a failed steer leaves it in the queue.
   func sendIntoTurn() {
+    if stagedSwitch != nil {
+      send()
+      return
+    }
     guard let drafted = takeDraft() else { return }
     let afterEntryId = thread?.order.last { !PendingOptimisticSend.isOptimistic(id: $0) }
     let optimisticId = drafted.taken.again ? nil : appendOptimistic(content: drafted.content, steered: true)
@@ -2142,6 +2164,7 @@ final class SessionModel {
   /// Picks the agent that takes over with the next message, with the values chosen for it; the
   /// session's own agent undoes the switch.
   func switchTo(_ agentId: String, options: [String: ConfigValue], provider: SessionProviderArg? = nil) {
+    choosingAgent = false
     guard agentId != session?.agentId || provider != nil else {
       cancelSwitch()
       for (id, value) in options { setOption(id, value) }
@@ -2169,6 +2192,7 @@ final class SessionModel {
   func chooseAgent(
     _ pickedAgentId: String, options: [String: ConfigValue], selection: ModelMenuProviderSelection?
   ) {
+    choosingAgent = false
     let explicit: ExplicitProviderChoice? = selection.map { picked in
       if let provider = picked.provider {
         return .provider(
@@ -2237,7 +2261,10 @@ final class SessionModel {
   /// Applies a picked custom provider or official model in this session, following desktop policy.
   func selectProvider(_ selection: ModelMenuProviderSelection, extraOptions: [String: ConfigValue] = [:]) {
     guard let currentAgentId = session?.agentId ?? agentId else { return }
-    let running = session?.isActivelyRunning == true
+    let running = ComposerStagedSwitchRouting.isTurnBusy(
+      isActivelyRunning: session?.isActivelyRunning == true,
+      isWaitingBackground: session?.isWaitingBackground == true
+    )
     let nextView: SessionProviderView? = selection.provider.map { provider in
       SessionProviderView(providerId: provider.id, model: selection.modelId, protocol: selection.protocol)
     }

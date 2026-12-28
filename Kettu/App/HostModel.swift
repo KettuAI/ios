@@ -496,9 +496,7 @@ final class HostModel: Identifiable {
 
   /// The harness an agent runs, as the host names it: Claude Code for `claude-code~work` too.
   func harnessName(_ agentId: String?) -> String {
-    guard let agentId else { return agentName(nil) }
-    let harness = AgentMark.harness(agentId)
-    return agents.contains { $0.id == harness } ? agentName(harness) : agentName(agentId)
+    AgentHarnessNaming.resolve(agentId: agentId, agents: agents, fallbackAgentName: agentName)
   }
 
   /// "Lin's Mac mini" for a teammate's host.

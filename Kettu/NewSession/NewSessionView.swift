@@ -98,6 +98,7 @@ struct NewSessionView: View {
   /// The page was filled in from the last session, once.
   @State private var ready = false
   @State private var settled = false
+  @State private var viewDisappeared = false
 
   private enum Keeping { case notYet, on, sent }
 
@@ -122,7 +123,7 @@ struct NewSessionView: View {
     guard let drafts, !drafts.isEmpty, drafts.host !== place else { return nil }
     return drafts.host
   }
-  private var isEmpty: Bool { prompt.isEmpty && (drafts?.isEmpty ?? true) }
+  private var isEmpty: Bool { !starting && prompt.isEmpty && (drafts?.isEmpty ?? true) }
   /// The computer, agent and folder the session would start with.
   private var startKey: String { "\(host?.id ?? "")\n\(agent ?? "")\n\(project ?? "")" }
   /// The host's prepared session, once it answered for what the page shows.
@@ -260,7 +261,10 @@ struct NewSessionView: View {
         if let host { NavigationStack { WorktreeSettingsPage(host: host, project: item) }.kettuSheet() }
       }
       .onAppear(perform: opened)
-      .onDisappear(perform: releaseDeferredShare)
+      .onDisappear {
+        viewDisappeared = true
+        releaseDeferredShare()
+      }
       .onChange(of: hosts.map(\.id)) { settle() }
       .onChange(of: paired.map(\.id)) { dropRemoved() }
   }
@@ -456,6 +460,7 @@ struct NewSessionView: View {
   // MARK: Where it starts
 
   private func opened() {
+    viewDisappeared = false
     guard !ready else { return }
     ready = true
     // A share joins the draft left here before, so neither is lost.
@@ -1047,8 +1052,11 @@ struct NewSessionView: View {
   }
 
   private func pickMention(_ row: MentionRow, at query: MentionQuery, in folder: String) {
-    let (text, at) = query.replaced(in: prompt, with: row.name)
-    attachments?.attachMention(projectPath: folder, path: row.path, folder: row.folder, token: "@" + row.name)
+    let peers = row.folder ? files.folders : (files.paths ?? [])
+    let inserted =
+      attachments?.attachMention(projectPath: folder, path: row.path, folder: row.folder, peerPaths: peers)
+      ?? DraftMentionPlanner.insertName(path: row.path, folder: row.folder, peerPaths: peers, existing: [])
+    let (text, at) = query.replaced(in: prompt, with: inserted)
     prompt = text
     moveCaret = at
   }
@@ -1302,7 +1310,9 @@ struct NewSessionView: View {
   private func restoreDraft() {
     guard let saved = app.draftStore.newSessionDraft() else { return }
     prompt = saved.draft.text
-    guard !saved.draft.items.isEmpty, let owner = saved.hostId.flatMap(app.host) else { return }
+    guard !saved.draft.items.isEmpty || !saved.draft.surfaces.isEmpty,
+      let owner = saved.hostId.flatMap(app.host)
+    else { return }
     let restored = DraftAttachments(host: owner, kept: true)
     restored.restore(saved.draft)
     drafts = restored
@@ -1329,9 +1339,10 @@ struct NewSessionView: View {
       keeping = .on
     case .on: break
     }
-    let items = drafts?.saved.items ?? []
+    let (items, surfaces) = drafts?.saved ?? ([], [])
     app.draftStore.saveNewSession(
-      SessionDraft(text: prompt, items: items), on: items.isEmpty ? nil : drafts?.host?.id)
+      SessionDraft(text: prompt, items: items, surfaces: surfaces),
+      on: (items.isEmpty && surfaces.isEmpty) ? nil : drafts?.host?.id)
   }
 
   private func followHost() {
@@ -1342,6 +1353,55 @@ struct NewSessionView: View {
     applyDeferredShareIfReady()
   }
 
+  private func clearComposerForSend() {
+    prompt = ""
+    caret = 0
+    moveCaret = nil
+    highlighted = 0
+    slashPopover = SlashPopoverState()
+    completedSlash = nil
+  }
+
+  private func finishDraftAfterSend() {
+    if NewSessionDraftSnapshot.shouldClearPersistedDraft(
+      currentPrompt: prompt, hasCurrentAttachments: !(drafts?.isEmpty ?? true))
+    {
+      keeping = .sent
+      app.draftStore.saveNewSession(SessionDraft(text: ""), on: nil)
+    } else {
+      keeping = .on
+      keepDraft()
+    }
+  }
+
+  private func restoreDraftAfterFailedSend(
+    sentPrompt: String, taken: DraftAttachments.Taken, attachments: DraftAttachments?, hostId: String
+  ) {
+    attachments?.namesOut = []
+    attachments?.putBack(taken)
+    if viewDisappeared {
+      let existing = app.draftStore.newSessionDraft()
+      var kept = existing?.draft ?? SessionDraft(text: "")
+      let (savedItems, savedSurfaces) = taken.saved
+      kept.putBack(text: sentPrompt, items: savedItems, pending: nil)
+      if !savedSurfaces.isEmpty {
+        kept.surfaces =
+          savedSurfaces + kept.surfaces.filter { surface in !savedSurfaces.contains { $0.token == surface.token } }
+      }
+      let ownerId = (kept.items.isEmpty && kept.surfaces.isEmpty) ? nil : (existing?.hostId ?? hostId)
+      app.draftStore.saveNewSession(kept, on: ownerId)
+      return
+    }
+    let restored = NewSessionDraftSnapshot.restoredPrompt(sentPrompt: sentPrompt, currentPrompt: prompt)
+    prompt = restored.text
+    if restored.caretDeltaUTF16 > 0 {
+      let nextCaret = caret + restored.caretDeltaUTF16
+      caret = nextCaret
+      moveCaret = nextCaret
+    }
+    keepDraft()
+  }
+
   private func start() {
     if let workflow {
       startTask(workflow.entry)
@@ -1349,10 +1409,19 @@ struct NewSessionView: View {
     }
     guard canStart, let host, let agent else { return }
     let projectPath = project
-    starting = true
-    let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
     let attachments = attachments
-    let content: [UserContent] = (text.isEmpty ? [] : [.text(text)]) + (attachments?.content ?? [])
+    attachments?.keepMentions(in: prompt)
+    let previousPrompt = prompt
+    let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+    let taken = attachments?.take() ?? .empty
+    let content: [UserContent] = (text.isEmpty ? [] : [.text(text)]) + taken.content
+    guard !content.isEmpty else {
+      attachments?.putBack(taken)
+      return
+    }
+    starting = true
+    attachments?.namesOut = taken.attachmentRecords.map(\.name)
+    clearComposerForSend()
     let config = options
     let waiting = optionSyncTail
     let picked = SessionStart.Picks(
@@ -1382,12 +1451,13 @@ struct NewSessionView: View {
             preparedId: preparedSession?.id, worktree: worktree, role: role?.ref, provider: providerArg, picks: picked),
           on: host.id, client: host.client)
         if worktree != nil { WorktreeChoice.shared.slug = nil }
-        keeping = .sent
-        app.draftStore.saveNewSession(SessionDraft(text: ""), on: nil)
-        attachments?.sent()
+        attachments?.namesOut = []
+        attachments?.finishShares(taken.uploadedShares)
+        finishDraftAfterSend()
         host.session(summary.id).started(summary, config: config, prompt: content)
         app.openStarted(SessionRef(hostId: host.id, sessionId: summary.id))
       } catch {
+        restoreDraftAfterFailedSend(sentPrompt: previousPrompt, taken: taken, attachments: attachments, hostId: host.id)
         failure = error.localizedDescription
       }
     }
@@ -1468,9 +1538,12 @@ struct NewSessionView: View {
   }
 
   private func startTask(_ entry: WorkflowEntry) {
-    guard entry.usable, let host, let agent, let project else { return }
-    starting = true
+    guard canStart, entry.usable, let host, let agent, let project else { return }
+    let previousPrompt = prompt
     let text = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !text.isEmpty else { return }
+    starting = true
+    clearComposerForSend()
     let start = TaskStart(
       projectPath: project, workflowId: entry.id, text: text, pace: pace, agentId: agent,
       options: options.filter { $0.category != .mode }.startValues(picks: values),
@@ -1481,11 +1554,12 @@ struct NewSessionView: View {
       await waiting?.value
       do {
         let view = try await host.client.startTask(start)
-        prompt = ""
         pace = .balanced
         taskPins = [:]
+        finishDraftAfterSend()
         app.openStarted(TaskRef(hostId: host.id, taskId: view.id))
       } catch {
+        restoreDraftAfterFailedSend(sentPrompt: previousPrompt, taken: .empty, attachments: nil, hostId: host.id)
         failure = error.localizedDescription
       }
     }
