@@ -260,7 +260,8 @@ struct OverviewDetailPage: View {
     .kettuNavigationTitle(
       Text(verbatim: title),
       subtitle: subtitle.isEmpty ? nil : Text(verbatim: subtitle),
-      ground: Palette.app
+      ground: Palette.app,
+      subtitleTruncation: .tail
     )
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
@@ -1014,7 +1015,7 @@ struct OverviewDetailPage: View {
         } else if isDisconnected, let summary {
           // Disconnected resume card.
           VStack(alignment: .leading, spacing: 8) {
-            Text("Disconnected while running")
+            Text("Overview status: Interrupted")
               .font(Typography.scaled(17, .semibold, relativeTo: .headline))
               .foregroundStyle(Palette.ink)
             Text("Everything done so far is saved. Resume to pick up where it left off.")
@@ -1115,7 +1116,8 @@ struct OverviewDetailPage: View {
     .kettuNavigationTitle(
       Text(verbatim: title),
       subtitle: subtitle.isEmpty ? nil : Text(verbatim: subtitle),
-      ground: Palette.app
+      ground: Palette.app,
+      subtitleTruncation: .tail
     )
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
@@ -1139,7 +1141,7 @@ struct OverviewDetailPage: View {
           String(localized: "Waiting for you")
         }
       } else if summary.interrupted != nil {
-        String(localized: "Disconnected")
+        String(localized: "Overview status: Interrupted", defaultValue: "Interrupted")
       } else if summary.working {
         String(localized: "Running")
       } else {
@@ -1359,7 +1361,8 @@ struct OverviewDetailPage: View {
     .kettuNavigationTitle(
       Text(verbatim: title),
       subtitle: Text(verbatim: "\(String(localized: "Routine")), \(host.displayName)"),
-      ground: Palette.app
+      ground: Palette.app,
+      subtitleTruncation: .tail
     )
   }
 

@@ -289,7 +289,8 @@ struct InboxDetailPage: View {
     .kettuNavigationTitle(
       Text(verbatim: info.name),
       subtitle: info.subtitle.isEmpty ? nil : Text(verbatim: info.subtitle),
-      ground: Palette.app
+      ground: Palette.app,
+      subtitleTruncation: .tail
     )
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {

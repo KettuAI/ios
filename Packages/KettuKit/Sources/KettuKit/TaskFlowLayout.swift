@@ -75,8 +75,12 @@ public struct TaskFlowLayout: Equatable, Sendable {
     /// Picks generous column widths when the container has room (such as iPad or 1–2 column
     /// workflows), shrinking down to `.compact` only on narrow phones with 3+ parallel columns so
     /// step names avoid unnecessary truncation.
-    public static func adaptive(forAvailableWidth availableWidth: CGFloat, workflow: Workflow) -> Metrics {
-      let standard = TaskFlowLayout.of(workflow, metrics: .standard) { _ in 40 }
+    public static func adaptive(
+      forAvailableWidth availableWidth: CGFloat,
+      workflow: Workflow,
+      edgeLabel: ((_ from: String, _ outcomes: [String], _ back: Bool) -> String)? = nil
+    ) -> Metrics {
+      let standard = TaskFlowLayout.of(workflow, metrics: .standard, edgeLabel: edgeLabel) { _ in 40 }
       if standard.width <= availableWidth {
         return .standard
       }
@@ -87,7 +91,7 @@ public struct TaskFlowLayout: Equatable, Sendable {
         step.outcomes.contains { workflow.isBack(from: step.id, $0) }
       }
       // Estimate horizontal space reserved for side back-edge lanes & labels.
-      let sideRoom: CGFloat = hasBackEdges ? (availableWidth >= 460 ? 140 : 124) : 28
+      let sideRoom: CGFloat = hasBackEdges ? (availableWidth >= 460 ? 150 : 140) : 28
       let colGap: CGFloat = availableWidth >= 460 ? 12 : 8
       let rawCol = floor((availableWidth - sideRoom - CGFloat(max(0, maxCols - 1)) * colGap) / CGFloat(maxCols))
       let narrow = min(Metrics.standard.narrow, max(Metrics.compact.narrow, rawCol))
@@ -100,7 +104,7 @@ public struct TaskFlowLayout: Equatable, Sendable {
         busGap: availableWidth >= 460 ? 36 : 32,
         laneStart: availableWidth >= 460 ? 14 : 12,
         laneGap: availableWidth >= 460 ? 12 : 10,
-        labelRoom: availableWidth >= 460 ? 58 : 52,
+        labelRoom: availableWidth >= 460 ? 64 : 56,
         backInset: availableWidth >= 460 ? 18 : 14,
         slot: availableWidth >= 460 ? 12 : 10,
         pad: availableWidth >= 460 ? 10 : 8,
@@ -178,9 +182,12 @@ public struct TaskFlowLayout: Equatable, Sendable {
     public let to: String
     public let back: Bool
     public let points: [CGPoint]
-    /// Where its label sits: under the step or by where it arrives; for an arrow back, the middle
-    /// of its lane, the words starting just past it.
+    /// Where its label sits: under the step or by where it arrives; for an arrow back, the anchor
+    /// point on the outermost lane it clears.
     public let label: CGPoint
+    /// Bounding box reserved for this edge's label in layout coordinates, guaranteed clear of
+    /// step boxes, dashed lanes, and canvas edges.
+    public let labelFrame: CGRect
     /// An arrow back's lane is at the right of the rows, so its words follow it to the right.
     public let rightLane: Bool
     /// Several arrows end at this step, which a dot marks where they meet.
@@ -194,6 +201,7 @@ public struct TaskFlowLayout: Equatable, Sendable {
       back: Bool,
       points: [CGPoint],
       label: CGPoint,
+      labelFrame: CGRect = .zero,
       rightLane: Bool,
       join: Bool
     ) {
@@ -204,6 +212,7 @@ public struct TaskFlowLayout: Equatable, Sendable {
       self.back = back
       self.points = points
       self.label = label
+      self.labelFrame = labelFrame
       self.rightLane = rightLane
       self.join = join
     }
@@ -217,6 +226,25 @@ public struct TaskFlowLayout: Equatable, Sendable {
   public var outs: [Out]
 
   public static func endKey(_ end: TaskEnd) -> String { "end:\(end.rawValue)" }
+
+  /// Conservative width estimate for edge labels so text (including send-back counts like `1/3`)
+  /// stays clear of dashed lanes, step boxes, and canvas edges across both Latin and CJK scripts.
+  public static func estimatedLabelWidth(_ text: String, fontSize: CGFloat = 10.5, isPill: Bool = false) -> CGFloat {
+    let textW = text.unicodeScalars.reduce(CGFloat(0)) { sum, scalar in
+      if (0x2E80...0xFFEF).contains(scalar.value) {
+        return sum + fontSize * 1.05
+      }
+      let ch = Character(scalar)
+      if ch.isUppercase {
+        return sum + fontSize * 0.72
+      }
+      if " .,ilItfrj/".contains(ch) {
+        return sum + fontSize * 0.42
+      }
+      return sum + fontSize * 0.64
+    }
+    return ceil(textW + (isPill ? 16 : 6))
+  }
 
   /// The row of each step: one below the lowest step an arrow forward comes from.
   private static func rows(_ workflow: Workflow) -> [String: Int] {
@@ -236,6 +264,7 @@ public struct TaskFlowLayout: Equatable, Sendable {
   public static func of(
     _ workflow: Workflow,
     metrics: Metrics = .standard,
+    edgeLabel: ((_ from: String, _ outcomes: [String], _ back: Bool) -> String)? = nil,
     height: (String) -> CGFloat
   ) -> TaskFlowLayout {
     let wide = metrics.wide
@@ -392,35 +421,108 @@ public struct TaskFlowLayout: Equatable, Sendable {
     for back in backs.sorted(by: { span($0) < span($1) }) {
       if isLeftSide(back.to) { left.append(back) } else { right.append(back) }
     }
-    func room(_ count: Int) -> CGFloat {
-      count > 0 ? laneStart + CGFloat(count - 1) * laneGap + labelRoom : 0
+    let labelGap: CGFloat = 6
+    let backLabelFont: CGFloat = 10.5
+    let pillLabelFont: CGFloat = 10.5
+    func resolvedLabel(_ from: String, _ outcomes: [String], _ back: Bool) -> String {
+      if let edgeLabel { return edgeLabel(from, outcomes, back) }
+      let base = outcomes.joined(separator: " / ")
+      if back, !base.isEmpty {
+        let step = workflow.steps.first { $0.id == from }
+        let limit = step?.outcomes.first { outcomes.contains($0.name) }?.limit ?? workflow.sendBackLimit
+        return limit > 0 ? "\(base) \(limit)/\(limit)" : base
+      }
+      return base
+    }
+    func backLabelW(_ back: Back) -> CGFloat {
+      let text = resolvedLabel(back.from, back.outcome.isEmpty ? [] : [back.outcome], true)
+      return max(labelRoom, estimatedLabelWidth(text, fontSize: backLabelFont, isPill: false))
     }
 
-    // Check if any forward skip-row edge actually needs the left side-lane (blocked corridor).
-    var hasBlockedSkip = false
+    var rowTops: [CGFloat] = [top]
+    for row in 0..<rowCount { rowTops.append(rowTops[row] + rowHeights[row] + gap(row)) }
+    func rowY(_ row: Int) -> CGFloat { rowTops[row] }
+
+    // Precompute vertical lane spans for back-edges so any inner lane's label clears outer lanes
+    // that pass vertically across its y coordinate, and reserve exact side room for every label.
+    func backSideRoom(_ list: [Back]) -> CGFloat {
+      guard !list.isEmpty else { return 0 }
+      var exits: [String: Int] = [:]
+      var entries: [String: Int] = [:]
+      var spans: [(idx: Int, low: CGFloat, high: CGFloat, midY: CGFloat, labelW: CGFloat)] = []
+      for (idx, back) in list.enumerated() {
+        let fr = rows[back.from] ?? 0
+        let tr = rows[back.to] ?? 0
+        let exit = CGFloat(exits[back.from, default: 0])
+        let entry = CGFloat(entries[back.to, default: 0])
+        exits[back.from, default: 0] += 1
+        entries[back.to, default: 0] += 1
+        let low = rowY(fr) + rowHeights[fr] - backInset - exit * slot
+        let high = rowY(tr) + backInset + entry * slot
+        spans.append((idx, max(low, high), min(low, high), (low + high) / 2, backLabelW(back)))
+      }
+      var maxRoom: CGFloat = 0
+      for item in spans {
+        var outerIdx = item.idx
+        for other in spans where item.midY >= other.high - 10 && item.midY <= other.low + 10 {
+          outerIdx = max(outerIdx, other.idx)
+        }
+        let dist = laneStart + CGFloat(outerIdx) * laneGap + labelGap + item.labelW
+        maxRoom = max(maxRoom, dist)
+      }
+      return maxRoom
+    }
+
+    // Check if any forward skip-row edge actually needs the left side-lane (blocked corridor),
+    // and reserve exact room so its centered pill clears both the left canvas edge and step boxes.
+    var blockedSkipLabelWidths: [CGFloat] = []
     for step in workflow.steps {
       guard let fromSlot = relSlots[step.id] else { continue }
       let fromRow = rows[step.id] ?? 0
-      let exitX = fromSlot.x + fromSlot.width / 2
+      struct PreWay {
+        let key: String
+        var names: [String]
+        let targets: [String]
+      }
+      var preWays: [PreWay] = []
       for outcome in step.outcomes where !workflow.isBack(from: step.id, outcome) && outcome.end == nil {
-        for to in outcome.to {
+        let key = outcome.to.joined(separator: "|")
+        if let idx = preWays.firstIndex(where: { $0.key == key }) {
+          preWays[idx].names.append(outcome.name)
+        } else {
+          preWays.append(PreWay(key: key, names: [outcome.name], targets: outcome.to))
+        }
+      }
+      for (j, way) in preWays.enumerated() {
+        let exitX = fromSlot.x + fromSlot.width * CGFloat(j + 1) / CGFloat(preWays.count + 1)
+        for to in way.targets {
           guard let targetRow = rows[to], targetRow > fromRow + 1 else { continue }
+          var blocked = false
           for r in (fromRow + 1)..<targetRow {
             for midId in byRow[r] {
               if let mid = relSlots[midId], exitX >= mid.x - 6 && exitX <= mid.x + mid.width + 6 {
-                hasBlockedSkip = true
+                blocked = true
               }
             }
+          }
+          if blocked {
+            let text = resolvedLabel(step.id, way.names, false)
+            blockedSkipLabelWidths.append(estimatedLabelWidth(text, fontSize: pillLabelFont, isPill: true))
           }
         }
       }
     }
 
-    let skipRoom: CGFloat = hasBlockedSkip ? (laneStart + 18) : 0
-    let originX = max(leftPad, pad + max(room(left.count), skipRoom))
-    var rowTops: [CGFloat] = [top]
-    for row in 0..<rowCount { rowTops.append(rowTops[row] + rowHeights[row] + gap(row)) }
-    func rowY(_ row: Int) -> CGFloat { rowTops[row] }
+    let skipLaneClearance: CGFloat = 8
+    var skipRoom: CGFloat = 0
+    for (idx, w) in blockedSkipLabelWidths.enumerated() {
+      let laneOffset = max(laneStart, w / 2 + skipLaneClearance) + CGFloat(idx) * max(laneGap, 12)
+      skipRoom = max(skipRoom, laneOffset + w / 2)
+    }
+
+    let leftRoom = max(backSideRoom(left), skipRoom)
+    let rightRoom = backSideRoom(right)
+    let originX = max(leftPad, pad + leftRoom)
 
     let nodes = byRow.enumerated().flatMap { row, ids in
       ids.map { id -> Node in
@@ -491,6 +593,8 @@ public struct TaskFlowLayout: Equatable, Sendable {
           let targetRow = endBox != nil ? rowCount : target?.row ?? 0
           let points: [CGPoint]
           var labelPoint = ways.count > 1 ? CGPoint(x: tx, y: ty - 12) : CGPoint(x: exitX, y: bottom + 12)
+          let fwdLabelText = resolvedLabel(step.id, way.names, false)
+          let fwdLabelW = estimatedLabelWidth(fwdLabelText, fontSize: pillLabelFont, isPill: true)
           if targetRow > from.row + 1 {
             let before = ty - gap(targetRow - 1) / 2
             let blocked = ((from.row + 1)..<targetRow).contains { r in
@@ -512,8 +616,12 @@ public struct TaskFlowLayout: Equatable, Sendable {
                 ]
               }
             } else {
-              // Intermediate step sits directly below exitX: detour around the left skip lane.
-              let lane = originX - 12 - CGFloat(blockedSkipCount) * 8
+              // Intermediate step sits directly below exitX: detour around the left skip lane with
+              // enough room for the pill label to clear both the canvas left edge and all boxes.
+              let laneOffset =
+                max(laneStart, fwdLabelW / 2 + skipLaneClearance)
+                + CGFloat(blockedSkipCount) * max(laneGap, 12)
+              let lane = originX - laneOffset
               blockedSkipCount += 1
               points = [
                 CGPoint(x: exitX, y: bottom), CGPoint(x: exitX, y: bus), CGPoint(x: lane, y: bus),
@@ -528,12 +636,14 @@ public struct TaskFlowLayout: Equatable, Sendable {
               CGPoint(x: exitX, y: bottom), CGPoint(x: exitX, y: bus), CGPoint(x: tx, y: bus), CGPoint(x: tx, y: ty),
             ]
           }
+          let fwdFrame = CGRect(x: labelPoint.x - fwdLabelW / 2, y: labelPoint.y - 8.5, width: fwdLabelW, height: 17)
           incoming[to, default: 0] += 1
           edges.append(
             Edge(
               id: "\(step.id)/\(way.key)/\(to)", from: step.id, outcomes: way.names, to: to, back: false,
               points: points,
               label: labelPoint,
+              labelFrame: fwdFrame,
               rightLane: false, join: false))
         }
       }
@@ -541,10 +651,20 @@ public struct TaskFlowLayout: Equatable, Sendable {
     for index in edges.indices { edges[index].join = (incoming[edges[index].to] ?? 0) > 1 }
 
     // Arrows back: out of the step's side, along its lane, into the target's side, each leaving and
-    // entering at a height of its own; the words stand beside the lane between the two.
+    // entering at a height of its own; the words stand cleanly outside the outermost blocking lane.
     for (onRight, lane) in [(false, left), (true, right)] {
       var exits: [String: Int] = [:]
       var entries: [String: Int] = [:]
+      struct PlacedBack {
+        let back: Back
+        let x: CGFloat
+        let points: [CGPoint]
+        let highY: CGFloat
+        let lowY: CGFloat
+        let midY: CGFloat
+        let labelW: CGFloat
+      }
+      var placed: [PlacedBack] = []
       for (index, back) in lane.enumerated() {
         guard let from = box[back.from], let to = box[back.to] else { continue }
         let x = laneX(onRight, index)
@@ -580,18 +700,33 @@ public struct TaskFlowLayout: Equatable, Sendable {
           ]
         let low = out.last?.y ?? outY
         let high = into.first?.y ?? inY
+        placed.append(
+          PlacedBack(
+            back: back, x: x, points: out + into, highY: min(low, high), lowY: max(low, high),
+            midY: (low + high) / 2, labelW: backLabelW(back)))
+      }
+      for item in placed {
+        var anchorX = item.x
+        for other in placed where item.midY >= other.highY - 10 && item.midY <= other.lowY + 10 {
+          anchorX = onRight ? max(anchorX, other.x) : min(anchorX, other.x)
+        }
+        let frameX = onRight ? anchorX + labelGap : anchorX - labelGap - item.labelW
+        let labelFrame = CGRect(x: frameX, y: item.midY - 8, width: item.labelW, height: 16)
         edges.append(
           Edge(
-            id: "\(back.from)/\(back.outcome)/\(back.to)/back", from: back.from,
-            outcomes: back.outcome.isEmpty ? [] : [back.outcome], to: back.to, back: true, points: out + into,
-            label: CGPoint(x: x, y: (low + high) / 2), rightLane: onRight, join: false))
+            id: "\(item.back.from)/\(item.back.outcome)/\(item.back.to)/back", from: item.back.from,
+            outcomes: item.back.outcome.isEmpty ? [] : [item.back.outcome], to: item.back.to, back: true,
+            points: item.points,
+            label: CGPoint(x: anchorX, y: item.midY),
+            labelFrame: labelFrame,
+            rightLane: onRight, join: false))
       }
     }
 
     let height = ends.isEmpty ? rowY(rowCount) - gap(rowCount - 1) : endTop + endSize + 20
     let outRoom = outs.isEmpty ? 0 : stub + endSize + 90
     return TaskFlowLayout(
-      width: rightEdge + max(room(right.count), outRoom) + pad, height: height + pad, nodes: nodes, ends: endBoxes,
+      width: rightEdge + max(rightRoom, outRoom) + pad, height: height + pad, nodes: nodes, ends: endBoxes,
       edges: edges, outs: outs)
   }
 }

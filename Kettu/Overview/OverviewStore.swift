@@ -872,7 +872,7 @@ final class OverviewStore {
       return String(localized: "Waiting for you")
     }
     if summary.interrupted != nil {
-      return String(localized: "Disconnected while running")
+      return String(localized: "Overview status: Interrupted", defaultValue: "Interrupted")
     }
     if bucket == .stopped {
       if let err = summary.lastTurn?.error, !err.isEmpty { return err }

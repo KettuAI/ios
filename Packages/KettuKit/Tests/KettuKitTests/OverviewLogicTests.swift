@@ -631,4 +631,147 @@ struct OverviewLogicTests {
     #expect(ch.lastMethod == "sessions.resumeInterrupted")
     #expect(ch.lastParams?["sessionId"]?.stringValue == "s-cut-1")
   }
+
+  @Test("TaskFlowLayout keeps back-edge count labels and skip pills clear of lines, boxes, and canvas edges")
+  func verticalFlowLabelsClearLinesBoxesAndCanvasEdges() throws {
+    // 1) 3-way parallel workflow with send-back count labels on both left and right sides.
+    let forkJSON = """
+      {
+        "format": 1,
+        "name": "Multi-surface",
+        "description": "Three-way parallel workflow.",
+        "locales": {},
+        "sendBackLimit": 3,
+        "steps": [
+          { "id": "rule", "name": "Rules", "prompt": "Define.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["api", "web", "app"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "api", "name": "Backend", "prompt": "API.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["load"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "web", "name": "Web", "prompt": "Web.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["join"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "app", "name": "Mobile", "prompt": "Mobile.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["join"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "load", "name": "Load test", "prompt": "Load.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Fast", "to": ["join"] }, { "name": "Too slow", "to": ["api"], "limit": 3 }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "join", "name": "Integration", "prompt": "Join.", "by": "you", "handIn": "outcome", "outcomes": [{ "name": "Pass", "to": ["check"] }, { "name": "Mismatch", "to": ["rule"], "limit": 3 }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "check", "name": "Review", "prompt": "Review.", "by": "you", "handIn": "outcome", "outcomes": [{ "name": "Approve", "to": [], "end": "done" }, { "name": "Changes", "to": ["join"], "limit": 3 }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } }
+        ]
+      }
+      """
+    let forkWorkflow = try JSONDecoder().decode(Workflow.self, from: Data(forkJSON.utf8))
+    let forkLabel: (String, [String], Bool) -> String = { _, outcomes, back in
+      let name = outcomes.joined(separator: " / ")
+      if back && (name == "Too slow" || name == "Changes") { return "\(name) 1/3" }
+      return name
+    }
+    let forkMetrics = TaskFlowLayout.Metrics.adaptive(
+      forAvailableWidth: 353, workflow: forkWorkflow, edgeLabel: forkLabel)
+    let forkLayout = TaskFlowLayout.of(forkWorkflow, metrics: forkMetrics, edgeLabel: forkLabel) { _ in 38 }
+
+    let tooSlow = try #require(forkLayout.edges.first { $0.back && $0.outcomes == ["Too slow"] })
+    let changes = try #require(forkLayout.edges.first { $0.back && $0.outcomes == ["Changes"] })
+    // Left back-edge label sits strictly inside canvas and >= 6pt left of its dashed lane.
+    #expect(tooSlow.labelFrame.minX >= forkMetrics.pad - 0.5)
+    #expect(tooSlow.labelFrame.maxX <= tooSlow.label.x - 5.5)
+    // Right back-edge label sits >= 6pt right of its dashed lane and strictly inside right canvas edge.
+    #expect(changes.labelFrame.minX >= changes.label.x + 5.5)
+    #expect(changes.labelFrame.maxX <= forkLayout.width - forkMetrics.pad + 0.5)
+    for edge in forkLayout.edges where edge.back {
+      for node in forkLayout.nodes {
+        let nodeRect = CGRect(x: node.x, y: node.y, width: node.width, height: node.height)
+        #expect(!edge.labelFrame.intersects(nodeRect), "Back label \(edge.id) collided with node \(node.id)")
+      }
+    }
+
+    // 2) Linear workflow with left skip-edge ("Small change") and right send-back ("Changes 1/3").
+    let skipJSON = """
+      {
+        "format": 1,
+        "name": "Feature",
+        "description": "Skip and send-back.",
+        "locales": {},
+        "sendBackLimit": 3,
+        "steps": [
+          { "id": "look", "name": "Research", "prompt": "Look.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Design", "to": ["draw"] }, { "name": "Small change", "to": ["make"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "draw", "name": "Design", "prompt": "Draw.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["plan"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "plan", "name": "Plan", "prompt": "Plan.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["make"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "make", "name": "Build", "prompt": "Build.", "by": "you", "handIn": "outcome", "outcomes": [{ "name": "Done", "to": ["check"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "check", "name": "Review", "prompt": "Review.", "by": "you", "handIn": "outcome", "outcomes": [{ "name": "Approve", "to": [], "end": "done" }, { "name": "Changes", "to": ["make"], "limit": 3 }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } }
+        ]
+      }
+      """
+    let skipWorkflow = try JSONDecoder().decode(Workflow.self, from: Data(skipJSON.utf8))
+    let skipMetrics = TaskFlowLayout.Metrics.adaptive(
+      forAvailableWidth: 353, workflow: skipWorkflow, edgeLabel: forkLabel)
+    let skipLayout = TaskFlowLayout.of(skipWorkflow, metrics: skipMetrics, edgeLabel: forkLabel) { _ in 38 }
+    let smallChange = try #require(skipLayout.edges.first { !$0.back && $0.outcomes == ["Small change"] })
+    let skipChanges = try #require(skipLayout.edges.first { $0.back && $0.outcomes == ["Changes"] })
+    // "Small change" pill clears left canvas edge AND every step box on its right.
+    #expect(smallChange.labelFrame.minX >= skipMetrics.pad - 0.5)
+    for node in skipLayout.nodes {
+      #expect(smallChange.labelFrame.maxX <= node.x - 6)
+    }
+    #expect(skipChanges.labelFrame.minX >= skipChanges.label.x + 5.5)
+    #expect(skipChanges.labelFrame.maxX <= skipLayout.width - skipMetrics.pad + 0.5)
+  }
+
+  @Test("OverviewFlowSummaryLayout sizes compact, expanded, and legacy boxes to fit localized labels")
+  func horizontalBoxesGrowForLocalizedRoundLabels() throws {
+    let baseSteps = """
+      [
+        { "id": "api", "name": "Backend", "state": "done", "rounds": 2, "agentId": "codex" },
+        { "id": "load", "name": "Load test", "state": "done", "rounds": 2, "agentId": "codex" },
+        { "id": "web", "name": "Web", "state": "needs_you", "rounds": 1, "agentId": "claude-code" }
+      ]
+      """
+    let edgesJSON = """
+      [
+        { "from": "api", "outcome": "Done", "to": ["load"], "back": false, "taken": 2 },
+        { "from": "load", "outcome": "Too slow", "to": ["api"], "back": true, "taken": 1, "limit": 3 }
+      ]
+      """
+    let withEdges = try JSONDecoder().decode(
+      TaskSummary.self,
+      from: Data(
+        """
+        {
+          "id": "t-w", "projectPath": "/p", "title": "Coupon", "workflowId": "wf", "workflowName": "Multi",
+          "status": "running", "needsYou": true, "error": false, "running": false,
+          "agents": ["codex"], "unread": false, "createdAt": 1, "updatedAt": 2,
+          "steps": \(baseSteps), "edges": \(edgesJSON)
+        }
+        """.utf8))
+    let legacyNoEdges = try JSONDecoder().decode(
+      TaskSummary.self,
+      from: Data(
+        """
+        {
+          "id": "t-old", "projectPath": "/p", "title": "Coupon", "workflowId": "wf", "workflowName": "Multi",
+          "status": "running", "needsYou": true, "error": false, "running": false,
+          "agents": ["codex"], "unread": false, "createdAt": 1, "updatedAt": 2,
+          "steps": \(baseSteps)
+        }
+        """.utf8))
+
+    let zhRound: (Int) -> String = { "第 \($0) 轮" }
+    let compact = OverviewFlowSummaryLayout.of(
+      withEdges, mode: .compact, roundLabel: zhRound, waitingLabel: "等你审阅")
+    let expanded = OverviewFlowSummaryLayout.of(
+      withEdges, mode: .expanded, roundLabel: zhRound, waitingLabel: "等你审阅", secondaryLabel: { _ in "6 分钟" })
+    let legacyCompact = OverviewFlowSummaryLayout.of(
+      legacyNoEdges, mode: .compact, roundLabel: zhRound, waitingLabel: "等你审阅")
+
+    let loadCompact = try #require(compact.nodes.first { $0.id == "load" })
+    let loadExpanded = try #require(expanded.nodes.first { $0.id == "load" })
+    let apiLegacy = try #require(legacyCompact.nodes.first { $0.id == "api" })
+
+    // Compact "Load test 第 2 轮" and legacy "Backend 第 2 轮" must exceed their localized text width + chrome.
+    let minLoadCompact =
+      16 + 15 + OverviewFlowSummaryLayout.estimatedTextWidth("Load test", fontSize: 12)
+      + 5 + OverviewFlowSummaryLayout.estimatedTextWidth("第 2 轮", fontSize: 10.5)
+    let minApiLegacy =
+      16 + 15 + OverviewFlowSummaryLayout.estimatedTextWidth("Backend", fontSize: 12)
+      + 5 + OverviewFlowSummaryLayout.estimatedTextWidth("第 2 轮", fontSize: 10.5)
+    #expect(loadCompact.width >= minLoadCompact)
+    #expect(apiLegacy.width >= minApiLegacy)
+    // Expanded Workflows filter card must grow beyond the old 112pt fixed width to fit "Load test 第 2 轮".
+    #expect(loadExpanded.width > 125)
+    #expect(!legacyCompact.hasTopology)
+    #expect(legacyCompact.edges.isEmpty)
+  }
 }

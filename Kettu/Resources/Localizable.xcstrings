@@ -115031,6 +115031,22 @@
           }
         }
       }
+    },
+    "Overview status: Interrupted": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Interrupted"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上次中断了"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

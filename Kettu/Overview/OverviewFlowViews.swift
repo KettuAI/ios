@@ -1,5 +1,6 @@
 import KettuKit
 import SwiftUI
+import UIKit
 
 // MARK: - Horizontal Mini & Expanded Workflow Flowchart (Overview List Rows)
 
@@ -24,7 +25,13 @@ struct OverviewMiniFlowchart: View {
   }
 
   var body: some View {
-    let layout = OverviewFlowSummaryLayout.of(task, mode: mode)
+    let layout = OverviewFlowSummaryLayout.of(
+      task,
+      mode: mode,
+      roundLabel: { String(localized: "R\($0)") },
+      waitingLabel: String(localized: "Needs review"),
+      secondaryLabel: { expandedSecondaryText($0) }
+    )
     let targetKey = "\(task.id)|\(mode == .expanded ? "e" : "c")|\(focusStepId ?? "")|\(Int(viewportWidth))"
     ScrollView(.horizontal, showsIndicators: false) {
       ZStack(alignment: .topLeading) {
@@ -167,11 +174,14 @@ struct OverviewMiniFlowchart: View {
               .font(.system(size: 10.5, weight: .medium))
               .foregroundStyle(Palette.att.opacity(0.88))
               .lineLimit(1)
+              .fixedSize(horizontal: true, vertical: false)
           } else if step.rounds > 1 {
             Text("R\(step.rounds)")
               .font(.system(size: 10.5, weight: .medium))
               .foregroundStyle(Palette.ink2)
               .monospacedDigit()
+              .lineLimit(1)
+              .fixedSize(horizontal: true, vertical: false)
           }
         }
       }
@@ -199,6 +209,8 @@ struct OverviewMiniFlowchart: View {
               .font(.system(size: 10.5))
               .foregroundStyle(Palette.ink3)
               .monospacedDigit()
+              .lineLimit(1)
+              .fixedSize(horizontal: true, vertical: false)
           }
         }
         if !isTodo || step.mode == "review" {
@@ -261,9 +273,13 @@ struct OverviewVerticalFlowchart: View {
 
   var body: some View {
     let availW = max(280, measuredWidth - 16)
-    let metrics = TaskFlowLayout.Metrics.adaptive(forAvailableWidth: availW, workflow: view.workflow)
-    let layout = TaskFlowLayout.of(view.workflow, metrics: metrics) { _ in 38 }
-    let scale = max(0.72, min(1.0, availW / max(1, layout.width)))
+    let metrics = TaskFlowLayout.Metrics.adaptive(
+      forAvailableWidth: availW,
+      workflow: view.workflow,
+      edgeLabel: edgeLabelText
+    )
+    let layout = TaskFlowLayout.of(view.workflow, metrics: metrics, edgeLabel: edgeLabelText) { _ in 38 }
+    let scale = max(0.68, min(1.0, availW / max(1, layout.width)))
     let scaledW = layout.width * scale
     let scaledH = layout.height * scale
     let hideNarrowAgents = layout.nodes.contains { $0.width < 130 }
@@ -322,12 +338,26 @@ struct OverviewVerticalFlowchart: View {
     takenArrows(edge).contains { $0.taken > 0 }
   }
 
-  private func backUses(_ edge: TaskFlowLayout.Edge) -> (taken: Int, limit: Int) {
-    let arrow = takenArrows(edge).first
-    let step = view.workflow.steps.first { $0.id == edge.from }
+  private func backUses(from: String, outcomes: [String]) -> (taken: Int, limit: Int) {
+    let names = outcomes.isEmpty ? [""] : outcomes
+    let arrow = view.arrows.first { $0.from == from && names.contains($0.outcome) }
+    let step = view.workflow.steps.first { $0.id == from }
     let limit =
-      arrow?.limit ?? step?.outcomes.first { edge.outcomes.contains($0.name) }?.limit ?? view.workflow.sendBackLimit
+      arrow?.limit ?? step?.outcomes.first { outcomes.contains($0.name) }?.limit ?? view.workflow.sendBackLimit
     return (arrow?.taken ?? 0, limit)
+  }
+
+  private func backUses(_ edge: TaskFlowLayout.Edge) -> (taken: Int, limit: Int) {
+    backUses(from: edge.from, outcomes: edge.outcomes)
+  }
+
+  private func edgeLabelText(from: String, outcomes: [String], back: Bool) -> String {
+    let name = outcomes.formatted(.list(type: .or).locale(ShownLanguage.locale))
+    if back {
+      let uses = backUses(from: from, outcomes: outcomes)
+      return uses.taken > 0 ? "\(name) \(uses.taken)/\(uses.limit)" : name
+    }
+    return name
   }
 
   private func verticalArrows(_ layout: TaskFlowLayout) -> some View {
@@ -373,19 +403,19 @@ struct OverviewVerticalFlowchart: View {
   @ViewBuilder
   private func verticalLabel(_ edge: TaskFlowLayout.Edge, several: Bool) -> some View {
     if edge.back || several {
-      let name = edge.outcomes.formatted(.list(type: .or).locale(ShownLanguage.locale))
+      let labelText = edgeLabelText(from: edge.from, outcomes: edge.outcomes, back: edge.back)
       if edge.back {
         let uses = backUses(edge)
-        let labelText = uses.taken > 0 ? "\(name) \(uses.taken)/\(uses.limit)" : name
         Text(verbatim: labelText)
           .font(.system(size: 10, weight: uses.taken > 0 ? .medium : .regular))
           .foregroundStyle(uses.taken >= uses.limit ? Palette.warning : (uses.taken > 0 ? Palette.ink2 : Palette.ink3))
           .monospacedDigit()
           .lineLimit(1)
           .fixedSize()
-          .position(x: edge.label.x + (edge.rightLane ? 26 : -26), y: edge.label.y)
+          .frame(width: edge.labelFrame.width, alignment: edge.rightLane ? .leading : .trailing)
+          .position(x: edge.labelFrame.midX, y: edge.labelFrame.midY)
       } else {
-        Text(verbatim: name)
+        Text(verbatim: labelText)
           .font(.system(size: 10.5, weight: .medium))
           .foregroundStyle(isTaken(edge) ? Palette.ink2 : Palette.ink3)
           .lineLimit(1)
@@ -394,7 +424,7 @@ struct OverviewVerticalFlowchart: View {
           .background(Palette.card, in: Capsule())
           .overlay(Capsule().strokeBorder(Palette.line, lineWidth: 0.5))
           .fixedSize()
-          .position(edge.label)
+          .position(x: edge.labelFrame.midX, y: edge.labelFrame.midY)
       }
     }
   }
@@ -440,11 +470,18 @@ struct OverviewVerticalFlowchart: View {
       let isIdle = facts.state == .notReached && facts.round == nil
       let stepName = TaskWords.step(view, node.id)
       let hasLeading = isDone || isRunning || facts.state == .error
-      let hasRound = (facts.round?.n ?? 0) > 1
+      let roundNum = (facts.round?.n ?? 0) > 1 ? facts.round?.n : nil
+      let nameWeight: UIFont.Weight = (isWaiting || isRunning) ? .semibold : .medium
+      let showRound =
+        roundNum.map {
+          stepNameFitsWithRound(
+            stepName, weight: nameWeight, hasLeading: hasLeading, roundText: "R\($0)", boxWidth: node.width)
+        } ?? false
       let showTrailingMark =
         !(hideNarrowAgents && node.width < 130)
         && stepNameFitsWithTrailingMark(
-          stepName, hasLeading: hasLeading, hasRound: hasRound, boxWidth: node.width)
+          stepName, weight: nameWeight, hasLeading: hasLeading, roundText: showRound ? roundNum.map { "R\($0)" } : nil,
+          boxWidth: node.width)
 
       let bg: Color = isWaiting ? Palette.attDot.opacity(scheme == .dark ? 0.24 : 0.13) : Palette.card
       let border: Color =
@@ -481,7 +518,7 @@ struct OverviewVerticalFlowchart: View {
             .foregroundStyle(isWaiting ? Palette.att : (isIdle ? Palette.ink3 : Palette.ink))
             .lineLimit(1)
 
-          if let r = facts.round?.n, r > 1 {
+          if showRound, let r = roundNum {
             Text(verbatim: "R\(r)")
               .font(.system(size: 10.5, weight: .medium))
               .foregroundStyle(Palette.ink3)
@@ -523,19 +560,42 @@ struct OverviewVerticalFlowchart: View {
     }
   }
 
+  /// Keeps the full step name readable first: if showing the compact round tag (`R2`) would
+  /// force the step name to truncate in a tight 3-column box, drop `R2` here (the step card below
+  /// always displays the round number).
+  private func stepNameFitsWithRound(
+    _ name: String,
+    weight: UIFont.Weight,
+    hasLeading: Bool,
+    roundText: String,
+    boxWidth: CGFloat
+  ) -> Bool {
+    let nameW = measuredTextWidth(name, size: 12.5, weight: weight)
+    let roundW = measuredTextWidth(roundText, size: 10.5, weight: .medium)
+    let leadingW: CGFloat = hasLeading ? 15 : 0
+    let paddingW: CGFloat = 14
+    return paddingW + leadingW + nameW + 4 + roundW + 4 <= boxWidth
+  }
+
   /// Drops the trailing agent/user icon first when a box is too tight so the step name stays readable
   /// without unnecessary truncation; the selected step detail panel below always names the agent.
-  private func stepNameFitsWithTrailingMark(_ name: String, hasLeading: Bool, hasRound: Bool, boxWidth: CGFloat) -> Bool
-  {
-    let textW = name.unicodeScalars.reduce(CGFloat(0)) { sum, scalar in
-      let wide = (0x2E80...0xFFEF).contains(scalar.value)
-      return sum + (wide ? 13.0 : 7.6)
-    }
+  private func stepNameFitsWithTrailingMark(
+    _ name: String,
+    weight: UIFont.Weight,
+    hasLeading: Bool,
+    roundText: String?,
+    boxWidth: CGFloat
+  ) -> Bool {
+    let nameW = measuredTextWidth(name, size: 12.5, weight: weight)
     let leadingW: CGFloat = hasLeading ? 15 : 0
-    let roundW: CGFloat = hasRound ? 20 : 0
+    let roundW: CGFloat = roundText.map { 4 + measuredTextWidth($0, size: 10.5, weight: .medium) } ?? 0
     let trailingW: CGFloat = 19
     let paddingW: CGFloat = 16
-    return paddingW + leadingW + textW + roundW + trailingW <= boxWidth
+    return paddingW + leadingW + nameW + roundW + trailingW + 2 <= boxWidth
+  }
+
+  private func measuredTextWidth(_ text: String, size: CGFloat, weight: UIFont.Weight) -> CGFloat {
+    ceil((text as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size, weight: weight)]).width)
   }
 }
 

@@ -80,10 +80,15 @@ public struct OverviewFlowSummaryLayout: Equatable, Sendable {
 
   /// Computes horizontal layout for `task`. Pass `maxCompactWidth` when shrinking done/todo nodes
   /// into compact dots is desired in `.compact` mode (pass `nil` to keep full labels & scroll).
+  /// Supply localized `roundLabel`, `waitingLabel`, and `secondaryLabel` so step boxes always fit
+  /// their actual rendered text without truncating in horizontally scrollable strips.
   public static func of(
     _ task: TaskSummary,
     mode: Mode,
-    maxCompactWidth: CGFloat? = nil
+    maxCompactWidth: CGFloat? = nil,
+    roundLabel: (Int) -> String = { "R\($0)" },
+    waitingLabel: String = "Needs review",
+    secondaryLabel: ((TaskStepSummary) -> String)? = nil
   ) -> OverviewFlowSummaryLayout {
     let steps = Array(task.steps.prefix(maxSteps))
     guard !steps.isEmpty else {
@@ -95,11 +100,22 @@ public struct OverviewFlowSummaryLayout: Equatable, Sendable {
     let laneGap: CGFloat = mode == .compact ? 6 : 8
     let pad: CGFloat = 2
 
+    func widthFor(_ step: TaskStepSummary, compactDot: Bool) -> CGFloat {
+      nodeWidth(
+        step,
+        mode: mode,
+        compactDot: compactDot,
+        roundLabel: roundLabel,
+        waitingLabel: waitingLabel,
+        secondaryLabel: secondaryLabel
+      )
+    }
+
     // Older hosts omit `edges`: list steps sequentially with zero connectors (never guess lines).
     guard let rawEdges = task.edges else {
       var x: CGFloat = pad
       let nodes: [Node] = steps.enumerated().map { idx, step in
-        let w = nodeWidth(step, mode: mode, compactDot: false)
+        let w = widthFor(step, compactDot: false)
         let n = Node(
           id: step.id, step: step, x: x, y: pad, width: w, height: nodeH, column: idx, lane: 0, compactDot: false)
         x += w + (mode == .compact ? 6 : 8)
@@ -175,7 +191,7 @@ public struct OverviewFlowSummaryLayout: Equatable, Sendable {
 
     func buildLayout() -> OverviewFlowSummaryLayout {
       let colWidths: [CGFloat] = byCol.map { colSteps in
-        colSteps.map { nodeWidth($0, mode: mode, compactDot: compactDots.contains($0.id)) }.max() ?? nodeH
+        colSteps.map { widthFor($0, compactDot: compactDots.contains($0.id)) }.max() ?? nodeH
       }
       let maxLanes = max(1, byCol.map(\.count).max() ?? 1)
       let lanesTotalH = CGFloat(maxLanes) * nodeH + CGFloat(max(0, maxLanes - 1)) * laneGap
@@ -272,7 +288,7 @@ public struct OverviewFlowSummaryLayout: Equatable, Sendable {
         let colW = colWidths[c]
         for (lane, step) in colSteps.enumerated() {
           let isDot = compactDots.contains(step.id)
-          let w = isDot ? nodeH : (colSteps.count > 1 ? colW : nodeWidth(step, mode: mode, compactDot: false))
+          let w = isDot ? nodeH : (colSteps.count > 1 ? colW : widthFor(step, compactDot: false))
           let x = colX[c] + (colW - w) / 2
           let y = baseTop + (relY[step.id] ?? centerOffset)
           let node = Node(
@@ -430,32 +446,57 @@ public struct OverviewFlowSummaryLayout: Equatable, Sendable {
     return layout
   }
 
-  private static func nodeWidth(_ step: TaskStepSummary, mode: Mode, compactDot: Bool) -> CGFloat {
+  private static func nodeWidth(
+    _ step: TaskStepSummary,
+    mode: Mode,
+    compactDot: Bool,
+    roundLabel: (Int) -> String,
+    waitingLabel: String,
+    secondaryLabel: ((TaskStepSummary) -> String)?
+  ) -> CGFloat {
     if compactDot { return 24 }
-    if mode == .expanded { return 112 }
-    let textW = estimatedTextWidth(step.shownName, fontSize: 12)
     let iconW: CGFloat =
       switch step.state {
       case .done: 15
-      case .running: 18
+      case .running: 16
       case .error: 15
       default: 0
       }
+    if mode == .expanded {
+      let nameW = estimatedTextWidth(step.shownName, fontSize: 12.5)
+      let roundW: CGFloat = step.rounds > 1 ? 5 + estimatedTextWidth(roundLabel(step.rounds), fontSize: 10.5) : 0
+      let line1W = iconW + nameW + roundW
+      let hasSecondLine = step.state != .notReached || step.mode == "review"
+      let secondText = secondaryLabel?(step) ?? (step.state == .needsYou ? waitingLabel : "")
+      let markW: CGFloat = (step.agentId != nil && step.state != .notReached) ? 15 : 0
+      let line2W: CGFloat = hasSecondLine ? (markW + estimatedTextWidth(secondText, fontSize: 11)) : 0
+      return max(112, ceil(18 + max(line1W, line2W) + 8))
+    }
+    let textW = estimatedTextWidth(step.shownName, fontSize: 12)
     let extraW: CGFloat =
       if step.state == .needsYou {
-        5 + estimatedTextWidth("Needs review", fontSize: 11)
+        5 + estimatedTextWidth(waitingLabel, fontSize: 10.5)
       } else if step.rounds > 1 {
-        5 + estimatedTextWidth("R\(step.rounds)", fontSize: 11)
+        5 + estimatedTextWidth(roundLabel(step.rounds), fontSize: 10.5)
       } else {
         0
       }
-    return max(44, ceil(16 + iconW + textW + extraW))
+    return max(48, ceil(16 + iconW + textW + extraW + 8))
   }
 
-  private static func estimatedTextWidth(_ text: String, fontSize: CGFloat) -> CGFloat {
+  public static func estimatedTextWidth(_ text: String, fontSize: CGFloat) -> CGFloat {
     text.unicodeScalars.reduce(0) { sum, scalar in
-      let wide = (0x2E80...0xFFEF).contains(scalar.value)
-      return sum + (wide ? fontSize : fontSize * 0.58)
+      if (0x2E80...0xFFEF).contains(scalar.value) {
+        return sum + fontSize * 1.05
+      }
+      let ch = Character(scalar)
+      if ch.isUppercase {
+        return sum + fontSize * 0.72
+      }
+      if " .,ilItfrj/".contains(ch) {
+        return sum + fontSize * 0.42
+      }
+      return sum + fontSize * 0.64
     }
   }
 }
