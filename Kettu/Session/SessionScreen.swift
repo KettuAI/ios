@@ -805,6 +805,7 @@ struct SessionScreen: View {
         userBubbleLeadingInset: userBubbleLeadingInset,
         userBubbleAvailableWidth: userBubbleAvailableWidth,
         topMargin: topMargin,
+        botHeader: botHeader?.head,
         hideTopScrollEdgeEffect: showsVerticalRail,
         listScroller: listScroller
       )
@@ -3164,6 +3165,7 @@ private struct SessionListStyleModifier: ViewModifier {
   let userBubbleLeadingInset: CGFloat
   let userBubbleAvailableWidth: CGFloat
   let topMargin: CGFloat
+  let botHeader: BotHeaderState?
   let hideTopScrollEdgeEffect: Bool
   let listScroller: ThreadListScroller
 
@@ -3189,8 +3191,34 @@ private struct SessionListStyleModifier: ViewModifier {
       .environment(\.sessionUserBubbleLeadingInset, userBubbleLeadingInset)
       .environment(\.sessionUserBubbleAvailableWidth, userBubbleAvailableWidth)
       .buttonStyle(.borderless)
-      // Room for the capsule that floats over the top of the thread; the task's crumb takes its own.
-      .contentMargins(.top, topMargin, for: .scrollContent)
+      // Pull the List up into the Bot header's top safeAreaInset and restore the same height as
+      // scroll content margin so touches under a drawn-in header hit the List directly without
+      // shifting where messages or jumps land.
+      .modifier(
+        BotHeaderListInsetModifier(
+          botHeader: botHeader,
+          topMargin: topMargin,
+          hideTopScrollEdgeEffect: hideTopScrollEdgeEffect,
+          listScroller: listScroller
+        )
+      )
+  }
+}
+
+/// Applies the top scroll margin and, in a Bot chat, extends the `List` frame up into the
+/// `.safeAreaInset(edge: .top)` reserved for `BotChatHeader` so every visible message under a
+/// drawn-in header receives taps, holds, and drags. Reads only `insetHeight` so `tight` toggles
+/// never redraw `SessionScreen`.
+private struct BotHeaderListInsetModifier: ViewModifier {
+  let botHeader: BotHeaderState?
+  let topMargin: CGFloat
+  let hideTopScrollEdgeEffect: Bool
+  let listScroller: ThreadListScroller
+
+  func body(content: Content) -> some View {
+    let botInset = botHeader?.insetHeight ?? 0
+    content
+      .contentMargins(.top, topMargin + botInset, for: .scrollContent)
       .kettuScrollEdgeSoftTop()
       .kettuScrollEdgeTopHidden(hideTopScrollEdgeEffect)
       .defaultScrollAnchor(.bottom)
@@ -3202,6 +3230,7 @@ private struct SessionListStyleModifier: ViewModifier {
           .allowsHitTesting(false)
           .accessibilityHidden(true)
       }
+      .padding(.top, -botInset)
   }
 }
 
