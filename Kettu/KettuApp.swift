@@ -220,6 +220,8 @@ struct RootView: View {
         // Refresh the Live Activity as soon as the app begins leaving the foreground so the
         // Dynamic Island already reflects the focused session before the swipe-up transition ends.
         NotificationsModel.shared.syncLiveActivitiesNow(force: true)
+        // Flush pending Overview workflow approvals immediately rather than waiting for .background.
+        app.overviewStore.flushOnLeavingForeground()
       }
       app.scenePhaseChanged(from: old, to: new)
       app.lock.sceneChanged(from: old, to: new)

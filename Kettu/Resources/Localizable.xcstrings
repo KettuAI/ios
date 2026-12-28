@@ -114133,6 +114133,24 @@
             "state": "translated",
             "value": "%lld 件等你定"
           }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld item needs you"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld items need you"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -114142,6 +114160,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "另外 %lld 个项目没有动静"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld other project is quiet"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld other projects are quiet"
+                }
+              }
+            }
           }
         }
       }
@@ -114253,6 +114289,24 @@
             "state": "translated",
             "value": "已归档 %lld 件"
           }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Archived %lld item"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Archived %lld items"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -114352,6 +114406,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "做完了，改了 %lld 个文件"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Done, changed %lld file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Done, changed %lld files"
+                }
+              }
+            }
           }
         }
       }
@@ -114613,6 +114685,24 @@
             "state": "translated",
             "value": "停止这 %lld 件？"
           }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Stop this %lld item?"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Stop these %lld items?"
+                }
+              }
+            }
+          }
         }
       }
     },
@@ -114652,6 +114742,24 @@
           "stringUnit": {
             "state": "translated",
             "value": "已停止 %lld 件"
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Stopped %lld item"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Stopped %lld items"
+                }
+              }
+            }
           }
         }
       }
@@ -114762,6 +114870,34 @@
           "stringUnit": {
             "state": "translated",
             "value": "工作流 %@，已完成 %lld/%lld 步"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Workflow %1$@, %2$lld of %#@arg3@ done"
+          },
+          "substitutions": {
+            "arg3": {
+              "argNum": 3,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg step"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg steps"
+                    }
+                  }
+                }
+              }
+            }
           }
         }
       }

@@ -286,8 +286,11 @@ struct MainView: View {
         app.overviewStore.clearSendFailureAlert()
       }
     } message: {
-      let lines = app.overviewStore.sendFailureAlert.map {
-        "\($0.title) (\($0.actionLabel)): \($0.reason)"
+      let lines = app.overviewStore.sendFailureAlert.map { failure in
+        let reason = failure.reason.trimmingCharacters(in: .whitespacesAndNewlines)
+        return reason.isEmpty
+          ? "\(failure.title) (\(failure.actionLabel))"
+          : "\(failure.title) (\(failure.actionLabel)): \(reason)"
       }.joined(separator: "\n")
       Text(
         "These items were returned to Needs you:\n\(lines)"

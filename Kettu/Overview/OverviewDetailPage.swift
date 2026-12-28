@@ -16,11 +16,15 @@ struct OverviewDetailPage: View {
   @State private var replyText = ""
   @State private var busy = false
   @State private var inlineError: String?
+  @State private var loadError: String?
   @State private var confirmingStopWorkflow = false
   @State private var awaitingSendBackReason = false
   @State private var pendingSendBackRoundId: String?
   @State private var documentExcerpts: [String: String] = [:]
   @State private var loadingDocuments: Set<String> = []
+  @State private var userScrolledWorkflow = false
+  @State private var workflowVisibleBottom: CGFloat = 0
+  @State private var waitingPanelBottom: CGFloat = 0
   @FocusState private var replyFocused: Bool
 
   var body: some View {
@@ -50,7 +54,7 @@ struct OverviewDetailPage: View {
     .kettuScrollEdgeSoftTop()
     .navigationBarTitleDisplayMode(.inline)
     .toolbar(.hidden, for: .tabBar)
-    .task(id: route) {
+    .task(id: detailLoadTrigger) {
       await loadDetailOnDemand()
     }
     .onChange(of: selectedStepId) { _, _ in
@@ -59,19 +63,30 @@ struct OverviewDetailPage: View {
     }
   }
 
+  private var detailLoadTrigger: String {
+    let connected = app.host(route.hostId)?.state.isConnected == true
+    return "\(route)|\(connected)"
+  }
+
   // MARK: - On-Demand Detail Fetch
 
   private func loadDetailOnDemand() async {
+    loadError = nil
     switch route {
     case .workflow(let hostId, let taskId):
       guard let host = app.host(hostId), host.state.isConnected else { return }
-      if let view = try? await host.client.task(taskId) {
+      do {
+        let view = try await host.client.task(taskId)
         loadedTaskView = view
         if selectedStepId == nil {
           selectedStepId = defaultStepId(in: view)
         }
         if view.summary.unread {
           _ = try? await host.client.updateTask(taskId, unread: false)
+        }
+      } catch {
+        if !Task.isCancelled {
+          loadError = host.words(for: error)
         }
       }
     case .session(let hostId, let sessionId):
@@ -103,60 +118,138 @@ struct OverviewDetailPage: View {
     let title = summary?.title ?? String(localized: "Workflow")
     let subtitle = workflowSubtitle(host: host, summary: summary)
     let activeStepId = selectedStepId ?? loadedTaskView.flatMap(defaultStepId)
+    let activeStepWaits =
+      loadedTaskView?.needs.contains(where: { $0.stepId == activeStepId }) == true
+    let activeDocKey: String = {
+      guard let view = loadedTaskView, let stepId = activeStepId,
+        let need = view.needs.first(where: { $0.stepId == stepId }),
+        case .review(_, let roundId) = need,
+        let doc = view.rounds.first(where: { $0.id == roundId })?.document
+      else { return "" }
+      let k = "\(host.id)/\(doc.artifactId)@\(doc.version)"
+      return "\(k)|\(documentExcerpts[k] != nil)"
+    }()
 
-    return ScrollView {
-      VStack(alignment: .leading, spacing: 14) {
-        if let view = loadedTaskView {
-          if !view.text.isEmpty {
-            Text(verbatim: view.text)
-              .font(Typography.scaled(16, relativeTo: .body))
-              .foregroundStyle(Palette.ink2)
-              .fixedSize(horizontal: false, vertical: true)
-          }
+    return ScrollViewReader { scrollProxy in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 14) {
+          if let view = loadedTaskView {
+            if !view.text.isEmpty {
+              Text(verbatim: view.text)
+                .font(Typography.scaled(16, relativeTo: .body))
+                .foregroundStyle(Palette.ink2)
+                .fixedSize(horizontal: false, vertical: true)
+            }
 
-          OverviewVerticalFlowchart(
-            view: view,
-            host: host,
-            selectedStepId: Binding(
-              get: { activeStepId },
-              set: { selectedStepId = $0 }
+            OverviewVerticalFlowchart(
+              view: view,
+              host: host,
+              selectedStepId: Binding(
+                get: { activeStepId },
+                set: { selectedStepId = $0 }
+              )
             )
-          )
 
-          if let stepId = activeStepId {
-            workflowStepPanel(host: host, view: view, stepId: stepId)
+            if let stepId = activeStepId {
+              VStack(spacing: 0) {
+                workflowStepPanel(host: host, view: view, stepId: stepId)
+                Color.clear
+                  .frame(height: 12)
+                  .id("overview-active-step-panel-bottom")
+              }
+              .onGeometryChange(for: CGFloat.self) { proxy in
+                proxy.frame(in: .scrollView).maxY
+              } action: { _, maxY in
+                waitingPanelBottom = maxY
+              }
+            }
+
+            workflowPropertiesCard(host: host, summary: view.summary)
+
+            if let deliverables = view.deliverables, !deliverables.isEmpty {
+              workflowDeliverablesSection(host: host, taskId: taskId, deliverables: deliverables)
+            }
+          } else if let summary {
+            if !summary.steps.isEmpty {
+              OverviewMiniFlowchart(task: summary, host: host, mode: .expanded)
+            }
+            if !host.state.isConnected {
+              Banner(tone: .warn, icon: .wifiOff) {
+                Text("Reconnecting to \(host.displayName)")
+              }
+            } else if let loadError, !loadError.isEmpty {
+              Banner(tone: .bad, icon: .alert) {
+                HStack(spacing: 10) {
+                  Text(verbatim: loadError).fixedSize(horizontal: false, vertical: true)
+                  Spacer(minLength: 4)
+                  Button("Retry") {
+                    Task { await loadDetailOnDemand() }
+                  }
+                  .buttonStyle(.secondary)
+                }
+              }
+            } else {
+              ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 20)
+            }
+            workflowPropertiesCard(host: host, summary: summary)
+          } else {
+            if !host.state.isConnected {
+              Banner(tone: .warn, icon: .wifiOff) {
+                Text("Reconnecting to \(host.displayName)")
+              }
+            } else if let loadError, !loadError.isEmpty {
+              Banner(tone: .bad, icon: .alert) {
+                HStack(spacing: 10) {
+                  Text(verbatim: loadError).fixedSize(horizontal: false, vertical: true)
+                  Spacer(minLength: 4)
+                  Button("Retry") {
+                    Task { await loadDetailOnDemand() }
+                  }
+                  .buttonStyle(.secondary)
+                }
+              }
+            } else {
+              ProgressView()
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 36)
+            }
           }
 
-          workflowPropertiesCard(host: host, summary: view.summary)
-
-          if let deliverables = view.deliverables, !deliverables.isEmpty {
-            workflowDeliverablesSection(host: host, taskId: taskId, deliverables: deliverables)
+          if let inlineError, !inlineError.isEmpty {
+            Banner(tone: .bad, icon: .alert) {
+              Text(verbatim: inlineError).fixedSize(horizontal: false, vertical: true)
+            }
           }
-        } else if let summary {
-          if !summary.steps.isEmpty {
-            OverviewMiniFlowchart(task: summary, host: host, mode: .expanded)
-          }
-          ProgressView()
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 20)
-          workflowPropertiesCard(host: host, summary: summary)
-        } else {
-          ProgressView()
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 36)
         }
-
-        if let inlineError, !inlineError.isEmpty {
-          Banner(tone: .bad, icon: .alert) {
-            Text(verbatim: inlineError).fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 20)
+        .padding(.top, 14)
+        .padding(.bottom, 32)
+        .frame(maxWidth: 640, alignment: .leading)
+        .frame(maxWidth: .infinity)
+      }
+      .onScrollGeometryChange(for: CGFloat.self) { geo in
+        geo.containerSize.height - geo.contentInsets.bottom
+      } action: { _, bottom in
+        workflowVisibleBottom = bottom
+      }
+      .onScrollPhaseChange { _, newPhase in
+        if newPhase == .interacting {
+          userScrolledWorkflow = true
+        }
+      }
+      .task(id: "\(activeStepId ?? "")|\(activeStepWaits)|\(activeDocKey)") {
+        guard activeStepWaits, !userScrolledWorkflow else { return }
+        // Let the flowchart and optional document excerpt finish laying out before measuring overlap.
+        try? await Task.sleep(for: .milliseconds(160))
+        guard !Task.isCancelled, !userScrolledWorkflow else { return }
+        if workflowVisibleBottom <= 0 || waitingPanelBottom > workflowVisibleBottom - 2 {
+          withAnimation(.snappy(duration: 0.28)) {
+            scrollProxy.scrollTo("overview-active-step-panel-bottom", anchor: .bottom)
           }
         }
       }
-      .padding(.horizontal, 20)
-      .padding(.top, 14)
-      .padding(.bottom, 32)
-      .frame(maxWidth: 640, alignment: .leading)
-      .frame(maxWidth: .infinity)
     }
     .scrollDismissesKeyboard(.interactively)
     .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -1187,10 +1280,20 @@ struct OverviewDetailPage: View {
     busy = true
     inlineError = nil
     let text = String(localized: "Continue", comment: "The message Resume sends")
+    let isInterrupted = host.summary(sessionId)?.interrupted != nil
     Task { @MainActor in
       defer { busy = false }
       do {
-        _ = try await host.client.queue(sessionId, content: [.text(text)], requestId: UUID().uuidString)
+        if isInterrupted {
+          do {
+            _ = try await host.client.resumeInterrupted(sessionId)
+          } catch let error as HostRequestError where error.code == "unknown_method" || error.code == "method_not_found"
+          {
+            _ = try await host.client.queue(sessionId, content: [.text(text)], requestId: UUID().uuidString)
+          }
+        } else {
+          _ = try await host.client.queue(sessionId, content: [.text(text)], requestId: UUID().uuidString)
+        }
         app.toast = Toast(message: String(localized: "Resumed"), action: String(localized: "OK")) {}
       } catch {
         inlineError = host.words(for: error)

@@ -611,4 +611,24 @@ struct OverviewLogicTests {
     #expect(excerpt?.contains("Entry point") == true)
     #expect(excerpt?.contains("Refunds split") == false)
   }
+
+  @Test("HostClient.resumeInterrupted calls sessions.resumeInterrupted and decodes resumed")
+  func resumeInterruptedCallsHostMethod() async throws {
+    final class StubChannel: HostChannel, @unchecked Sendable {
+      var lastMethod: String?
+      var lastParams: JSONValue?
+      func request(_ method: String, _ params: JSONValue) async throws -> JSONValue {
+        lastMethod = method
+        lastParams = params
+        return ["resumed": true]
+      }
+      func messages() -> AsyncStream<ChannelMessage> { AsyncStream { $0.finish() } }
+    }
+    let ch = StubChannel()
+    let client = HostClient(channel: ch)
+    let resumed = try await client.resumeInterrupted("s-cut-1")
+    #expect(resumed == true)
+    #expect(ch.lastMethod == "sessions.resumeInterrupted")
+    #expect(ch.lastParams?["sessionId"]?.stringValue == "s-cut-1")
+  }
 }

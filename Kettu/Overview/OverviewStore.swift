@@ -9,6 +9,12 @@ enum OverviewDetailRoute: Hashable {
   case workflow(hostId: String, taskId: String)
   case session(hostId: String, sessionId: String)
   case routine(hostId: String, routineId: String)
+
+  var hostId: String {
+    switch self {
+    case .workflow(let hostId, _), .session(let hostId, _), .routine(let hostId, _): hostId
+    }
+  }
 }
 
 /// One deduplicated item in Overview's waiting queue (shared by the Away card count, Inbox switch
@@ -287,6 +293,13 @@ final class OverviewStore {
       sendFailureAlert.removeAll { $0.id == failure.id }
       sendFailureAlert.append(failure)
     }
+  }
+
+  /// Flushes pending deferred workflow answers immediately when the app starts leaving the
+  /// foreground (e.g. `.active -> .inactive` on Lock or Home) so approvals do not wait for the
+  /// background transition animation to complete. Idempotent with `handleForegroundChange(false)`.
+  func flushOnLeavingForeground() {
+    flushOnBackgroundIfNeeded()
   }
 
   private func flushOnBackgroundIfNeeded() {
@@ -950,7 +963,7 @@ final class OverviewStore {
       holdDuration: .seconds(DeferredWorkflowAnswerCoordinator.holdSeconds),
       send: {
         guard host.state.isConnected else {
-          throw HostRequestError(code: "offline", message: "")
+          throw HostRequestError(code: "offline", message: String(localized: "Computer is offline"))
         }
         let updated = try await host.client.reviewRound(
           taskId: taskId, roundId: roundId, approve: approve, note: note)
@@ -1000,7 +1013,7 @@ final class OverviewStore {
       holdDuration: .seconds(DeferredWorkflowAnswerCoordinator.holdSeconds),
       send: {
         guard host.state.isConnected else {
-          throw HostRequestError(code: "offline", message: "")
+          throw HostRequestError(code: "offline", message: String(localized: "Computer is offline"))
         }
         let updated = try await host.client.answerStep(
           taskId: taskId, roundId: roundId, outcome: outcome, note: note)
@@ -1061,9 +1074,19 @@ final class OverviewStore {
       return
     }
     let text = String(localized: "Continue", comment: "The message Resume sends")
+    let isInterrupted = summary.interrupted != nil
     Task {
       do {
-        _ = try await host.client.queue(summary.id, content: [.text(text)], requestId: UUID().uuidString)
+        if isInterrupted {
+          do {
+            _ = try await host.client.resumeInterrupted(summary.id)
+          } catch let error as HostRequestError where error.code == "unknown_method" || error.code == "method_not_found"
+          {
+            _ = try await host.client.queue(summary.id, content: [.text(text)], requestId: UUID().uuidString)
+          }
+        } else {
+          _ = try await host.client.queue(summary.id, content: [.text(text)], requestId: UUID().uuidString)
+        }
         app.toast = Toast(
           message: String(localized: "Resumed \u{201C}\(summary.shownTitle)\u{201D}"),
           action: String(localized: "OK")

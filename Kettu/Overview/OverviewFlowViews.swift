@@ -482,10 +482,12 @@ struct OverviewVerticalFlowchart: View {
             .lineLimit(1)
 
           if let r = facts.round?.n, r > 1 {
-            Text("R\(r)")
+            Text(verbatim: "R\(r)")
               .font(.system(size: 10.5, weight: .medium))
               .foregroundStyle(Palette.ink3)
               .monospacedDigit()
+              .lineLimit(1)
+              .fixedSize()
           }
 
           if showTrailingMark {
