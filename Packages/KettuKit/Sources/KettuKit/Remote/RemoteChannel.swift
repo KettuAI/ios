@@ -1564,8 +1564,11 @@ public actor RemoteChannel: HostChannel {
       guard !plan.endpoints.isEmpty else {
         throw Missed(relay: hasOfficial && token == nil ? .signedOut : .unreachable)
       }
+      let relaySummary = plan.endpoints.map {
+        DiagnosticRedaction.redactRelayOrigin($0.origin, sendsToken: $0.sendsToken)
+      }
       Logger.remote.debug(
-        "Relays to try (\(plan.mode.rawValue, privacy: .public)): \(plan.endpoints.map(\.origin), privacy: .public)")
+        "Relays to try (\(plan.mode.rawValue, privacy: .public)): \(relaySummary, privacy: .public)")
 
       // Race all pairing relay candidates concurrently alongside direct LAN addresses;
       // use tiered staggered failover in priority mode and standard stagger in auto mode.
@@ -1670,7 +1673,8 @@ public actor RemoteChannel: HostChannel {
           let isOfficial = await regions?.isOfficialOrigin(origin) ?? false
           isOwn = !isOfficial && owns.contains(where: { $0.url == origin }) && Relay.isOwn(origin, main: main)
         }
-        Logger.remote.info("Joined the host through \(origin, privacy: .public)")
+        let redactedOrigin = DiagnosticRedaction.redactRelayOrigin(origin, sendsToken: !isOwn)
+        Logger.remote.info("Joined the host through \(redactedOrigin, privacy: .public)")
         // Read through a handoff, so the connection can pass to the standby and back.
         let transport = HandoffTransport(RelayTransport(socket) { drained(origin, isOwn) })
         if isOwn {
@@ -2340,7 +2344,7 @@ public actor RemoteChannel: HostChannel {
       endMoving()
       return false
     }
-    Logger.remote.info("Moving the device session to \(target.reach.pathKey, privacy: .public)")
+    Logger.remote.info("Moving the device session to \(target.reach.redactedPathKey, privacy: .public)")
     moved = Move(session: nextSession, welcome: welcome, resume: resume)
     keepAside = keep
     // serve() sees the move once its read is let go of, or the connection ends under it.
@@ -2598,7 +2602,7 @@ public actor RemoteChannel: HostChannel {
       return transport.close()
     }
     times.sample(opened.reach.pathKey, opened.rtt)
-    Logger.remote.info("Keeping \(opened.reach.pathKey, privacy: .public) as the standby")
+    Logger.remote.info("Keeping \(opened.reach.redactedPathKey, privacy: .public) as the standby")
     standby = makeAside(transport, channel, opened.reach)
   }
 
