@@ -615,8 +615,7 @@ struct ComposerArea: View {
           hasTurns: switchingOtherAgent ? false : model.hasTurns, set: setOption,
           pickProvider: { model.selectProvider($0) },
           choose: { agent, values, selection in
-            model.switchTo(agent, options: values)
-            if let selection { model.selectProvider(selection) }
+            model.chooseAgent(agent, options: values, selection: selection)
           },
           takeoverNote: Text("Takes over from your next message"), startsOnOthers: model.choosingAgent
         )

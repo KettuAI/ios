@@ -369,7 +369,7 @@ struct AgentPanel: View {
       if let choice = entry.officialChoice, let option = sources.modelOption {
         values[option.id] = .string(choice.value)
       }
-      choose?(id, values, entry.provider == nil ? nil : selection)
+      choose?(id, values, pickProvider != nil && AgentProviderRouting.supportsModelProviders(id) ? selection : nil)
     }
     putAway()
   }

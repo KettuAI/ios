@@ -46,8 +46,12 @@ struct NewSessionView: View {
   @State private var draftProvider: SessionProviderArg? = nil
   /// What the host's prepared session was opened for; its options show while that is still shown.
   @State private var preparedFor: String?
-  /// The picks on their way to the prepared session, which the first message waits for.
-  @State private var setting: [Task<Void, Never>] = []
+  /// Serialized tail of option/provider updates sent to the prepared session, which the first
+  /// message waits for.
+  @State private var optionSyncTail: Task<Void, Never>?
+  /// Option IDs whose latest `setConfigOption` on the prepared session failed transiently and
+  /// should be retried before adopting `preparedSession` on send.
+  @State private var unsyncedOptions: Set<String> = []
   @State private var starting = false
   @State private var failure: String?
   @State private var focused = false
@@ -508,6 +512,7 @@ struct NewSessionView: View {
     }
     values = [:]
     picks = [:]
+    unsyncedOptions = []
     draftProvider = nil
     role = nil
     roleModel = nil
@@ -562,6 +567,7 @@ struct NewSessionView: View {
     agentId = id
     values = chosen
     picks = chosen
+    unsyncedOptions = []
     draftProvider = nil
     role = nil
     roleModel = nil
@@ -922,36 +928,55 @@ struct NewSessionView: View {
     if selection.provider == nil, host.isOfficialDisabled(for: agent) {
       return
     }
-    let nextArg: SessionProviderArg =
+    let explicit: ExplicitProviderChoice =
       if let provider = selection.provider {
         .provider(
           SessionProviderView(
             providerId: provider.id, model: selection.modelId, protocol: selection.protocol))
       } else {
-        .official
+        .official(modelId: selection.modelId)
       }
+    guard
+      let nextArg = AgentProviderRouting.resolveProviderArg(
+        explicit: explicit,
+        officialDisabled: host.isOfficialDisabled(for: agent),
+        defaultProvider: host.defaultProviderView(for: agent)
+      )
+    else { return }
     draftProvider = nextArg
+    let modelOptId =
+      (agent == self.agent ? options : host.startOptions(of: agent, picks: values, provider: nil))
+      .first(where: { $0.category == .model })?.id
+      ?? host.agentOptions.first(where: { $0.agentId == agent })?.config
+      .first(where: { $0.category == .model })?.id
+    if let preparedId = preparedSession?.id {
+      let nextView = nextArg.view
+      let previous = optionSyncTail
+      optionSyncTail = Task {
+        await previous?.value
+        guard !Task.isCancelled, preparedSession?.id == preparedId else { return }
+        _ = try? await host.client.setSessionProvider(preparedId, provider: nextView, sameProtocol: false)
+      }
+    }
     if let provider = selection.provider {
+      if let modelOptId {
+        values[modelOptId] = nil
+        unsyncedOptions.remove(modelOptId)
+      }
       let agentCfg = host.agentProviderConfig(for: agent)
       if agentCfg.bindings.contains(where: { $0.providerId == provider.id }) {
         host.rememberAgentModelSelection(
           agentId: agent, choice: .provider(provider.id, model: selection.modelId))
       }
     } else {
-      if let modelOpt = options.first(where: { $0.category == .model }) {
-        pick(modelOpt.id, .string(selection.modelId))
+      if let modelOptId, !selection.modelId.isEmpty {
+        pick(modelOptId, .string(selection.modelId))
       }
       let agentCfg = host.agentProviderConfig(for: agent)
       if !host.isOfficialDisabled(for: agent),
         agentCfg.defaultSelection?.kind == .provider || !agentCfg.bindings.isEmpty
       {
         host.rememberAgentModelSelection(agentId: agent, choice: .official(model: selection.modelId))
-      }
-    }
-    if let preparedId = preparedSession?.id {
-      let nextView = nextArg.view
-      Task {
-        _ = try? await host.client.setSessionProvider(preparedId, provider: nextView, sameProtocol: false)
       }
     }
   }
@@ -1052,7 +1077,8 @@ struct NewSessionView: View {
     guard let host, let agent else { return }
     let key = startKey
     let project = project
-    setting = []
+    optionSyncTail = nil
+    unsyncedOptions = []
     host.claimPrepared(key)
     defer { host.releasePrepared(key) }
     let updates = host.updates()
@@ -1076,8 +1102,13 @@ struct NewSessionView: View {
     }
     host.hold(prepared: summary, for: key)
     preparedFor = key
-    for (id, value) in values {
-      if sent[id] == value { values[id] = nil } else { set(id, value, on: summary.id, host: host) }
+    // Keep user picks in `values` so confirmation delays or stale prepared-session snapshots never
+    // overwrite them back to older defaults; only sync picks that changed or are not yet reflected.
+    let toSync = values.filter { id, value in
+      sent[id] != value || !holds(id, value, summary.id)
+    }
+    for (id, value) in orderedOptionPicks(toSync, in: summary.prepared?.config ?? options) {
+      set(id, value, on: summary.id, host: host)
     }
   }
 
@@ -1093,6 +1124,7 @@ struct NewSessionView: View {
         agentId = found.id
         values = [:]
         picks = [:]
+        unsyncedOptions = []
         draftProvider = nil
       }
     }
@@ -1128,31 +1160,93 @@ struct NewSessionView: View {
     if byUser { picks[id] = value }
     let isModel = options.first(where: { $0.id == id })?.category == .model
     values[id] = value
+    unsyncedOptions.remove(id)
+    var carriedLevels: [(String, ConfigValue)] = []
     if isModel,
       case .string(let modelValue) = value,
-      let known = host?.agentOptions.first(where: { $0.agentId == agent }),
-      known.hasNoLevels(for: modelValue)
+      let known = host?.agentOptions.first(where: { $0.agentId == agent })
     {
-      for levelId in known.thoughtLevelIds { values[levelId] = nil }
+      if known.hasNoLevels(for: modelValue) {
+        for levelId in known.thoughtLevelIds {
+          values[levelId] = nil
+          unsyncedOptions.remove(levelId)
+        }
+      } else if let modelLevel = known.levels?[modelValue] {
+        let levelChoices = modelLevel.choices?.map(\.value) ?? []
+        for levelId in known.thoughtLevelIds {
+          guard let existing = values[levelId], !modelLevel.takes(existing) else { continue }
+          if case .string(let current) = existing,
+            let carried = AgentProviderRouting.carriedEffort(levels: levelChoices, current: current)
+          {
+            let nextVal = ConfigValue.string(carried)
+            values[levelId] = nextVal
+            unsyncedOptions.remove(levelId)
+            carriedLevels.append((levelId, nextVal))
+          } else {
+            values[levelId] = nil
+            unsyncedOptions.remove(levelId)
+          }
+        }
+      }
     }
-    if let host, let session = preparedSession { set(id, value, on: session.id, host: host) }
+    if let host, let session = preparedSession {
+      set(id, value, on: session.id, host: host)
+      for (levelId, levelVal) in carriedLevels {
+        set(levelId, levelVal, on: session.id, host: host)
+      }
+    }
   }
 
+  /// Sends an option pick to the prepared session serialized behind earlier updates so model,
+  /// speed, and effort changes never race. Keeps the user's pick in `values` across confirmation
+  /// delays, stale summary snapshots, and transient errors; only clears on definitive rejection.
   private func set(_ id: String, _ value: ConfigValue, on sessionId: String, host: HostModel) {
+    let previous = optionSyncTail
     let sending = Task {
+      await previous?.value
+      guard !Task.isCancelled, preparedSession?.id == sessionId, values[id] == value else { return }
       do {
         try await host.client.setConfigOption(sessionId, optionId: id, value: value)
-        return true
-      } catch { return false }
-    }
-    setting.append(Task { _ = await sending.value })
-    Task {
-      // The prepared session with the value most often comes before the answer, but can wait behind
-      // it on the relay; until it is here the pick stays, or the old value would show in between.
-      if await sending.value {
-        for _ in 0..<30 where !holds(id, value, sessionId) { try? await Task.sleep(for: .milliseconds(100)) }
+        if values[id] == value {
+          unsyncedOptions.remove(id)
+        }
+      } catch {
+        guard values[id] == value, preparedSession?.id == sessionId else { return }
+        if let hostError = error as? HostRequestError,
+          hostError.code == "forbidden"
+            || (hostError.code == "invalid_params"
+              && options.first(where: { $0.id == id })?.takes(value) != true),
+          !holds(id, value, sessionId)
+        {
+          values[id] = nil
+          unsyncedOptions.remove(id)
+        } else {
+          unsyncedOptions.insert(id)
+        }
       }
-      if values[id] == value, preparedSession?.id == sessionId { values[id] = nil }
+    }
+    optionSyncTail = sending
+  }
+
+  /// Orders option picks by dependency category: model first, then model config, effort, other,
+  /// and mode last.
+  private func orderedOptionPicks(
+    _ picks: [String: ConfigValue], in config: [ConfigOption]
+  ) -> [(String, ConfigValue)] {
+    let categories = Dictionary(config.map { ($0.id, $0.category) }, uniquingKeysWith: { first, _ in first })
+    func rank(_ category: ConfigOption.Category?) -> Int {
+      switch category {
+      case .model: 0
+      case .modelConfig: 1
+      case .thoughtLevel: 2
+      case .other, nil: 3
+      case .mode: 4
+      }
+    }
+    return picks.sorted { lhs, rhs in
+      let l = rank(categories[lhs.key])
+      let r = rank(categories[rhs.key])
+      return l == r ? lhs.key < rhs.key : l < r
     }
   }
 
@@ -1260,7 +1354,7 @@ struct NewSessionView: View {
     let attachments = attachments
     let content: [UserContent] = (text.isEmpty ? [] : [.text(text)]) + (attachments?.content ?? [])
     let config = options
-    let waiting = setting
+    let waiting = optionSyncTail
     let picked = SessionStart.Picks(
       options: picks, provider: draftProvider,
       base: projectPath.flatMap { WorktreeChoice.shared.base(host: host.id, project: $0) })
@@ -1270,7 +1364,16 @@ struct NewSessionView: View {
     }
     Task {
       defer { starting = false }
-      for task in waiting { await task.value }
+      await waiting?.value
+      if let preparedId = preparedSession?.id, !unsyncedOptions.isEmpty {
+        let retryPicks = values.filter { unsyncedOptions.contains($0.key) }
+        for (id, value) in orderedOptionPicks(retryPicks, in: preparedSession?.prepared?.config ?? options)
+        where !holds(id, value, preparedId) {
+          if (try? await host.client.setConfigOption(preparedId, optionId: id, value: value)) != nil {
+            unsyncedOptions.remove(id)
+          }
+        }
+      }
       do {
         let providerArg = effectiveProviderArg(for: agent, on: host)
         let summary = try await SendOnce.shared.startSession(
@@ -1329,6 +1432,7 @@ struct NewSessionView: View {
     agentId = capable.id
     values = [:]
     picks = [:]
+    unsyncedOptions = []
     draftProvider = nil
   }
 
@@ -1338,6 +1442,7 @@ struct NewSessionView: View {
       if pick.agentId != agent {
         agentId = pick.agentId
         draftProvider = nil
+        unsyncedOptions = []
         values = StepPicks.values(pick, on: host)
         picks = values
       } else {
@@ -1370,10 +1475,10 @@ struct NewSessionView: View {
       projectPath: project, workflowId: entry.id, text: text, pace: pace, agentId: agent,
       options: options.filter { $0.category != .mode }.startValues(picks: values),
       pins: taskPins.isEmpty ? nil : taskPins, worktree: gitBase.map { TaskStart.Worktree(base: $0, branch: nil) })
-    let waiting = setting
+    let waiting = optionSyncTail
     Task {
       defer { starting = false }
-      for task in waiting { await task.value }
+      await waiting?.value
       do {
         let view = try await host.client.startTask(start)
         prompt = ""
