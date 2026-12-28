@@ -20,7 +20,7 @@ struct InboxDetailPage: View {
 
   @State private var current: InboxDetailRoute
   @State private var replyText = ""
-  @State private var selectedOptionId: String?
+  @State private var optionSelection = AgentInboxOptionSelection()
   @State private var busy = false
   @State private var inlineError: String?
   @State private var isPageVisible = false
@@ -93,6 +93,9 @@ struct InboxDetailPage: View {
     .onChange(of: current, initial: true) { _, route in
       prepareDraft(for: route)
     }
+    .onChange(of: resolvedThread?.latest.id, initial: true) { _, latestId in
+      optionSelection.sync(toItemId: latestId)
+    }
     .onChange(of: autoReadTrigger) { _, _ in
       syncAutoRead()
     }
@@ -117,20 +120,7 @@ struct InboxDetailPage: View {
   private func prepareDraft(for route: InboxDetailRoute) {
     replyText = ""
     inlineError = nil
-    switch route {
-    case .sender(let hostId, let sender):
-      selectedOptionId = app.agentInbox.senderThread(hostId: hostId, sender: sender)?.latest.recommendedOption?.id
-    case .message(let hostId, let itemId):
-      if let scoped = app.agentInbox.item(hostId: hostId, itemId: itemId),
-        let thread = app.agentInbox.senderThread(hostId: hostId, sender: scoped.item.resolvedSender)
-      {
-        selectedOptionId = thread.latest.recommendedOption?.id
-      } else {
-        selectedOptionId = nil
-      }
-    case .doneBlocking:
-      selectedOptionId = nil
-    }
+    optionSelection.reset()
   }
 
   private func syncAutoRead() {
@@ -163,6 +153,7 @@ struct InboxDetailPage: View {
     let info = InboxSenderInfo.resolve(thread: thread, in: app)
     let item = thread.latest
     let host = info.host
+    let activeOption = optionSelection.activeOption(for: item)
     let replies = app.agentInbox.replies(for: thread)
     let errMsg =
       inlineError ?? app.agentInbox.error(for: "\(thread.hostId)/\(item.id)") ?? app.agentInbox.error(for: thread.id)
@@ -236,12 +227,17 @@ struct InboxDetailPage: View {
         isHandOffOpen: item.kind == .handOff && item.status == .open,
         showDoneCheck: item.kind == .handOff && item.status == .done && replies.isEmpty,
         showApprovalRow: item.renderKind == .approval && item.status == .open && replies.isEmpty,
+        hasSelectedOption: activeOption != nil,
         connected: host?.state.isConnected == true,
         busy: busy,
         text: $replyText,
         onSend: { text in
           guard let host else { return }
-          sendReply(host: host, thread: thread, text: text)
+          sendReply(host: host, thread: thread, text: text, fromDraft: true)
+        },
+        onSuggestion: { chip in
+          guard let host else { return }
+          sendReply(host: host, thread: thread, text: chip, fromDraft: false)
         },
         onDone: {
           guard let host else { return }
@@ -614,7 +610,9 @@ struct InboxDetailPage: View {
       return nil
     }()
     let activeId =
-      isDone ? (doneOptionId ?? item.recommendedOption?.id) : (selectedOptionId ?? item.recommendedOption?.id)
+      isDone
+      ? (doneOptionId ?? item.recommendedOption?.id)
+      : optionSelection.activeOption(for: item)?.id
     let useGrid =
       (item.renderKind == .pick || item.kind == .defaultChosen || item.hasVisualPreviews)
       && options.count <= 3
@@ -627,7 +625,9 @@ struct InboxDetailPage: View {
           let isOn = option.id == activeId
           Button {
             guard !isDone else { return }
-            withAnimation(.snappy(duration: 0.16)) { selectedOptionId = option.id }
+            withAnimation(.snappy(duration: 0.16)) {
+              optionSelection.select(optionId: option.id, forItemId: item.id)
+            }
           } label: {
             VStack(alignment: .leading, spacing: 0) {
               ZStack(alignment: .topTrailing) {
@@ -682,7 +682,9 @@ struct InboxDetailPage: View {
           let isOn = option.id == activeId
           Button {
             guard !isDone else { return }
-            withAnimation(.snappy(duration: 0.16)) { selectedOptionId = option.id }
+            withAnimation(.snappy(duration: 0.16)) {
+              optionSelection.select(optionId: option.id, forItemId: item.id)
+            }
           } label: {
             HStack(alignment: .top, spacing: 10) {
               Text(verbatim: "\(idx + 1)")
@@ -782,9 +784,14 @@ struct InboxDetailPage: View {
       ForEach(items) { old in
         let oldTime = host?.clock.local(old.createdAt) ?? old.createdAt
         let oldReply: String? = {
-          if case .reply(_, let text)? = old.done?.answer {
+          if case .reply(let opt, let text)? = old.done?.answer {
             let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return trimmed.isEmpty ? nil : trimmed
+            if !trimmed.isEmpty { return trimmed }
+            if let opt, !opt.isEmpty {
+              let title = old.options?.first(where: { $0.id == opt })?.title
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+              return (title?.isEmpty == false ? title! : nil) ?? opt
+            }
           }
           return nil
         }()
@@ -824,18 +831,29 @@ struct InboxDetailPage: View {
 
   // MARK: - Actions
 
-  private func sendReply(host: HostModel, thread: InboxSenderThread, text: String) {
+  private func sendReply(host: HostModel, thread: InboxSenderThread, text: String, fromDraft: Bool) {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty, !busy else { return }
+    let activeOption = optionSelection.activeOption(for: thread.latest)
+    guard (!trimmed.isEmpty || (fromDraft && activeOption != nil)), !busy else { return }
     busy = true
     inlineError = nil
-    replyText = ""
-    let optionId = selectedOptionId
+    let sentRoute = current
+    let sentThreadId = thread.id
+    let restoreDraftOnFailure = fromDraft && !trimmed.isEmpty
+    let sentDraft = restoreDraftOnFailure ? replyText : ""
+    if fromDraft {
+      replyText = ""
+    }
+    let optionId = activeOption?.id
     Task { @MainActor in
       defer { busy = false }
       let ok = await app.agentInbox.sendReply(host: host, thread: thread, text: trimmed, optionId: optionId)
-      if !ok {
-        replyText = trimmed
+      if !ok, restoreDraftOnFailure {
+        replyText = InboxReplyDraft.reconcileAfterFailedSend(
+          currentText: replyText,
+          sentText: sentDraft,
+          sameTarget: current == sentRoute && resolvedThread?.id == sentThreadId
+        )
       }
     }
   }
@@ -844,13 +862,20 @@ struct InboxDetailPage: View {
     guard !busy else { return }
     busy = true
     inlineError = nil
+    let activeOption = optionSelection.activeOption(for: item)
+    let submission = AgentInboxHandOffSubmission.resolve(item: item, selectedOption: activeOption)
+    let label: String? =
+      switch submission.label {
+      case .done: String(localized: "Done")
+      case nil: nil
+      }
     Task { @MainActor in
       defer { busy = false }
       _ = await app.agentInbox.answer(
         host: host,
         item: item,
-        answer: .approve,
-        label: String(localized: "Done")
+        answer: submission.answer,
+        label: label
       )
     }
   }
@@ -859,7 +884,14 @@ struct InboxDetailPage: View {
     guard !busy else { return }
     busy = true
     inlineError = nil
-    let submission = AgentInboxApprovalSubmission.resolve(action: action, note: replyText)
+    let sentRoute = current
+    let sentThreadId = resolvedThread?.id
+    let snapshot = replyText
+    let submission = AgentInboxApprovalSubmission.resolve(action: action, note: snapshot)
+    let consumesNote = submission.consumesNote
+    if consumesNote {
+      replyText = ""
+    }
     let label: String? =
       switch submission.label {
       case .approved: String(localized: "Approved")
@@ -869,7 +901,13 @@ struct InboxDetailPage: View {
     Task { @MainActor in
       defer { busy = false }
       let ok = await app.agentInbox.answer(host: host, item: item, answer: submission.answer, label: label)
-      if ok { replyText = "" }
+      if !ok, consumesNote {
+        replyText = InboxReplyDraft.reconcileAfterFailedSend(
+          currentText: replyText,
+          sentText: snapshot,
+          sameTarget: current == sentRoute && resolvedThread?.id == sentThreadId
+        )
+      }
     }
   }
 
@@ -960,10 +998,12 @@ private struct InboxReplyFooter: View {
   let isHandOffOpen: Bool
   let showDoneCheck: Bool
   let showApprovalRow: Bool
+  let hasSelectedOption: Bool
   let connected: Bool
   let busy: Bool
   @Binding var text: String
   let onSend: (String) -> Void
+  let onSuggestion: (String) -> Void
   let onDone: () -> Void
   let onApprove: () -> Void
   let onDecline: () -> Void
@@ -975,7 +1015,7 @@ private struct InboxReplyFooter: View {
   }
 
   private var canSend: Bool {
-    !trimmed.isEmpty && connected && !busy
+    (!trimmed.isEmpty || hasSelectedOption) && connected && !busy
   }
 
   var body: some View {
@@ -985,7 +1025,7 @@ private struct InboxReplyFooter: View {
           HStack(spacing: 8) {
             ForEach(suggestions.prefix(6), id: \.self) { chip in
               Button {
-                onSend(chip)
+                onSuggestion(chip)
               } label: {
                 Text(verbatim: chip)
                   .font(Typography.scaled(16, .medium, relativeTo: .callout))

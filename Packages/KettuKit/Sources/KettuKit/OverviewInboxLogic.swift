@@ -787,6 +787,15 @@ public struct AgentInboxApprovalSubmission: Equatable, Hashable, Sendable {
     self.label = label
   }
 
+  /// True when the resolved payload actually sends the user's draft note (`.reply` with non-empty text).
+  /// Decline and empty-note approvals do not consume the draft, so the UI must preserve any typed text.
+  public var consumesNote: Bool {
+    if case .reply(_, let text) = answer {
+      return !(text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true)
+    }
+    return false
+  }
+
   /// Resolves the protocol-accurate `agentInbox.answer` payload for an `.approval` message action.
   ///
   /// - `decline`: always resolves to `.decline` with `.declined` label regardless of draft note text,
@@ -807,6 +816,105 @@ public struct AgentInboxApprovalSubmission: Equatable, Hashable, Sendable {
       }
       return AgentInboxApprovalSubmission(answer: .reply(option: nil, text: trimmed), label: nil)
     }
+  }
+}
+
+/// Tracks the user's explicit option pick scoped to a single `AgentInboxItem.id` so a choice made
+/// on an older message can never leak to a newly arriving message from the same sender.
+public struct AgentInboxOptionSelection: Equatable, Hashable, Sendable {
+  public var itemId: String?
+  public var optionId: String?
+
+  public init(itemId: String? = nil, optionId: String? = nil) {
+    self.itemId = itemId
+    self.optionId = optionId
+  }
+
+  /// Records an explicit option selection for `itemId`.
+  public mutating func select(optionId: String, forItemId itemId: String) {
+    self.itemId = itemId
+    self.optionId = optionId
+  }
+
+  /// Clears any selection that belonged to a different message when the latest message changes.
+  public mutating func sync(toItemId itemId: String?) {
+    if self.itemId != itemId {
+      self.itemId = itemId
+      self.optionId = nil
+    }
+  }
+
+  /// Clears all selection state (for example when switching sender routes).
+  public mutating func reset() {
+    itemId = nil
+    optionId = nil
+  }
+
+  /// Resolves the active option for `item` when it is open and presents selectable options.
+  /// Returns `nil` for completed items or items without options, and ignores selections captured
+  /// for other message IDs or IDs absent from `item.options`.
+  public func activeOption(for item: AgentInboxItem) -> AgentInboxOption? {
+    guard item.status == .open, let options = item.options, !options.isEmpty else {
+      return nil
+    }
+    if itemId == item.id, let optionId,
+      let picked = options.first(where: { $0.id == optionId })
+    {
+      return picked
+    }
+    return item.recommendedOption
+  }
+}
+
+/// Canonical answer label for a resolved `.handOff` Done action (localized by the UI layer).
+public enum AgentInboxHandOffLabel: String, Equatable, Hashable, Sendable {
+  case done = "Done"
+}
+
+/// Resolved `agentInbox.answer` payload and optional default label when tapping Done on a `.handOff`.
+public struct AgentInboxHandOffSubmission: Equatable, Hashable, Sendable {
+  public var answer: AgentInboxAnswer
+  public var label: AgentInboxHandOffLabel?
+
+  public init(answer: AgentInboxAnswer, label: AgentInboxHandOffLabel?) {
+    self.answer = answer
+    self.label = label
+  }
+
+  /// Preserves the chosen option when the open `.handOff` presents selectable options; otherwise
+  /// resolves to `.approve` with `.done`.
+  public static func resolve(
+    item: AgentInboxItem,
+    selectedOption: AgentInboxOption?
+  ) -> AgentInboxHandOffSubmission {
+    if item.status == .open,
+      let selectedOption,
+      item.options?.contains(where: { $0.id == selectedOption.id }) == true
+    {
+      return AgentInboxHandOffSubmission(
+        answer: .reply(option: selectedOption.id, text: nil),
+        label: nil
+      )
+    }
+    return AgentInboxHandOffSubmission(answer: .approve, label: .done)
+  }
+}
+
+/// Pure reconciliation helpers for Inbox detail reply drafts so in-flight failures never overwrite
+/// text typed afterwards or on a different thread.
+public enum InboxReplyDraft {
+  /// Restores `sentText` after a failed composer send only if the user is still on the same target
+  /// and has not started typing a replacement draft while the send was in flight.
+  public static func reconcileAfterFailedSend(
+    currentText: String,
+    sentText: String,
+    sameTarget: Bool
+  ) -> String {
+    guard sameTarget else { return currentText }
+    if currentText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      return sentText
+    }
+    return currentText
   }
 }
 

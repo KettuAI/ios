@@ -140,12 +140,18 @@ final class AgentInboxStore {
   }
 
   /// Replies sent by the user after the thread's latest message was created (combines persisted
-  /// `done.answer` reply text with any in-session follow-up replies).
+  /// `done.answer` reply text or chosen option title with any in-session follow-up replies).
   func replies(for thread: InboxSenderThread) -> [String] {
     var out: [String] = []
-    if case .reply(_, let text)? = thread.latest.done?.answer {
+    if case .reply(let optionId, let text)? = thread.latest.done?.answer {
       let trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-      if !trimmed.isEmpty { out.append(trimmed) }
+      if !trimmed.isEmpty {
+        out.append(trimmed)
+      } else if let optionId, !optionId.isEmpty {
+        let title = thread.latest.options?.first(where: { $0.id == optionId })?.title
+          .trimmingCharacters(in: .whitespacesAndNewlines)
+        out.append((title?.isEmpty == false ? title! : nil) ?? optionId)
+      }
     }
     let local = (sentReplies[thread.id] ?? [])
       .filter { $0.at >= thread.latest.createdAt }
@@ -402,7 +408,8 @@ final class AgentInboxStore {
   // MARK: - Reply & Message Actions
 
   /// Sends a reply from the Inbox message page into the session. Uses `agentInbox.answer` for open
-  /// items and falls back to `sessions.queue` when the newest item was already answered/done.
+  /// items (allowing an option-only submission with empty text when `optionId` matches one of the
+  /// open item's options) and falls back to `sessions.queue` when the newest item was already done.
   @discardableResult
   func sendReply(
     host: HostModel,
@@ -411,25 +418,44 @@ final class AgentInboxStore {
     optionId: String? = nil
   ) async -> Bool {
     let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty else { return false }
+    let selectedOption: AgentInboxOption? = {
+      guard thread.latest.status == .open,
+        let optionId, !optionId.isEmpty,
+        let options = thread.latest.options
+      else { return nil }
+      return options.first { $0.id == optionId }
+    }()
+    guard !trimmed.isEmpty || selectedOption != nil else { return false }
     let key = "\(host.id)/\(thread.latest.id)"
     errors[key] = nil
-    let entry = InboxSentReply(id: UUID(), text: trimmed, at: Date.now.timeIntervalSince1970 * 1000)
-    sentReplies[thread.id, default: []].append(entry)
+    let optionLabel = selectedOption?.title.trimmingCharacters(in: .whitespacesAndNewlines)
+    let displayText =
+      trimmed.isEmpty
+      ? ((optionLabel?.isEmpty == false ? optionLabel! : nil) ?? selectedOption?.id ?? "")
+      : trimmed
+    let entry: InboxSentReply? =
+      displayText.isEmpty
+      ? nil
+      : InboxSentReply(id: UUID(), text: displayText, at: Date.now.timeIntervalSince1970 * 1000)
+    if let entry {
+      sentReplies[thread.id, default: []].append(entry)
+    }
     if thread.latest.status == .open {
       let ok = await answer(
         host: host,
         item: thread.latest,
-        answer: .reply(option: optionId, text: trimmed),
+        answer: .reply(option: selectedOption?.id, text: trimmed.isEmpty ? nil : trimmed),
         label: nil
       )
-      if !ok {
+      if !ok, let entry {
         sentReplies[thread.id]?.removeAll { $0.id == entry.id }
       }
       return ok
     }
     guard host.state.isConnected else {
-      sentReplies[thread.id]?.removeAll { $0.id == entry.id }
+      if let entry {
+        sentReplies[thread.id]?.removeAll { $0.id == entry.id }
+      }
       errors[key] = host.words(for: HostRequestError(code: "offline", message: ""))
       return false
     }
@@ -441,7 +467,9 @@ final class AgentInboxStore {
       )
       return true
     } catch {
-      sentReplies[thread.id]?.removeAll { $0.id == entry.id }
+      if let entry {
+        sentReplies[thread.id]?.removeAll { $0.id == entry.id }
+      }
       errors[key] = host.words(for: error)
       return false
     }
