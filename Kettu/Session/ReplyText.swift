@@ -693,9 +693,14 @@ final class ReplyTextView: UIView {
   private var startsLeft: Bool?
   /// The text changed since it was laid out at `laidWidth`.
   private var stale = false
+  /// Sub-pixel tolerance for width comparisons so floating-point jitter during narrow-screen
+  /// self-sizing passes does not repeatedly invalidate TextKit 2 layout or redraw paragraph layers.
+  private static let widthTolerance: CGFloat = 0.25
   /// The width and text the paragraph layers were placed for.
   private var placedWidth: CGFloat = -1
   private var placedText: NSAttributedString?
+  /// Guards against repeated intrinsic-size invalidation loops for identical clipped bounds.
+  private var lastInvalidatedClip: (width: CGFloat, height: CGFloat, required: CGFloat)?
   /// Draws every paragraph again at the next placing, as colors resolve anew for a new appearance.
   private var redrawsAll = false
   private var overlay: UITextView?
@@ -721,9 +726,19 @@ final class ReplyTextView: UIView {
     startsLeft = nil
     stale = true
     placedText = nil
+    lastInvalidatedClip = nil
     setNeedsLayout()
     if invalidateSize {
-      invalidateIntrinsicContentSize()
+      if bounds.width.isFinite, bounds.width > 0, bounds.height.isFinite, bounds.height > 0 {
+        // Avoid triggering a cell self-sizing pass when an async replacement (such as a site icon
+        // swapping in for the placeholder globe) leaves the measured paragraph height unchanged.
+        let requiredHeight = size(for: bounds.width).height
+        if abs(requiredHeight - bounds.height) > 0.5 {
+          invalidateIntrinsicContentSize()
+        }
+      } else {
+        invalidateIntrinsicContentSize()
+      }
     }
     accessibilityLabel = Self.spokenText(in: newValue)
     accessibilityCustomActions = linkActions()
@@ -792,12 +807,19 @@ final class ReplyTextView: UIView {
     return size(for: nil)
   }
 
+  /// Quantizes finite positive widths to `widthTolerance` steps so sub-pixel layout jitter hits
+  /// the cached measurement instead of running full TextKit 2 layout again.
+  private static func widthCacheKey(_ width: CGFloat) -> CGFloat {
+    let clamped = max(1, width)
+    return (clamped / widthTolerance).rounded() * widthTolerance
+  }
+
   /// The text's size at `width`, or its natural size for nil, kept until the text changes: each
   /// layout asks the same few widths again, and laying out the text is what costs.
   func size(for width: CGFloat?) -> CGSize {
     let finiteWidth: CGFloat? =
       if let width, width.isFinite { max(1, width) } else { nil }
-    let key = finiteWidth ?? -1
+    let key = finiteWidth.map(Self.widthCacheKey) ?? -1
     if let known = sizes[key] { return known }
     if let finiteWidth, let natural = sizes[-1], natural.width <= finiteWidth {
       sizes[key] = natural
@@ -848,7 +870,8 @@ final class ReplyTextView: UIView {
   /// The first and the last line's baselines from the top at `width`, as a text view reports them.
   func baselines(at width: CGFloat) -> (first: CGFloat, last: CGFloat) {
     let width = max(GeometrySafety.nonNegativeFinite(width, fallback: 1), 1)
-    if let known = lines[width] { return known }
+    let key = Self.widthCacheKey(width)
+    if let known = lines[key] { return known }
     lay(width)
     var first: CGFloat?
     var last: CGFloat = 0
@@ -865,7 +888,7 @@ final class ReplyTextView: UIView {
       return true
     }
     let found = (first: first ?? 0, last: last)
-    lines[width] = found
+    lines[key] = found
     return found
   }
 
@@ -886,10 +909,11 @@ final class ReplyTextView: UIView {
   }
 
   private func lay(_ width: CGFloat) {
-    guard width.isFinite, width > 0, width != laidWidth || stale, let container = layout.textContainer else { return }
+    let widthChanged = laidWidth < 0 || abs(width - laidWidth) > Self.widthTolerance
+    guard width.isFinite, width > 0, widthChanged || stale, let container = layout.textContainer else { return }
     // A short text, most of a table's, is as it was laid out for its natural size.
     if !stale, laidWidth == Self.unbounded, let natural = sizes[-1], natural.width <= width, isLeftAligned { return }
-    if width != laidWidth {
+    if widthChanged {
       container.size = CGSize(width: width, height: 0)
       layout.invalidateLayout(for: layout.documentRange)
     }
@@ -902,13 +926,27 @@ final class ReplyTextView: UIView {
     super.layoutSubviews()
     overlay?.frame = bounds
     let width = bounds.width
-    guard width.isFinite, width > 0, width != placedWidth || placedText !== text else { return }
-    placedWidth = width
-    placedText = text
-    place()
+    guard width.isFinite, width > 0 else { return }
+    let widthChanged = placedWidth < 0 || abs(width - placedWidth) > Self.widthTolerance
+    let textChanged = placedText !== text
+    if widthChanged || textChanged {
+      placedWidth = width
+      placedText = text
+      place()
+    }
     let requiredHeight = size(for: width).height
     if bounds.height.isFinite, bounds.height + 1 < requiredHeight {
-      invalidateIntrinsicContentSize()
+      let quantizedWidth = Self.widthCacheKey(width)
+      let quantizedHeight = bounds.height.rounded()
+      if lastInvalidatedClip?.width != quantizedWidth
+        || lastInvalidatedClip?.height != quantizedHeight
+        || lastInvalidatedClip?.required != requiredHeight
+      {
+        lastInvalidatedClip = (quantizedWidth, quantizedHeight, requiredHeight)
+        invalidateIntrinsicContentSize()
+      }
+    } else {
+      lastInvalidatedClip = nil
     }
   }
 
@@ -952,7 +990,7 @@ final class ReplyTextView: UIView {
       paragraph.shown = shown
       paragraph.offset = offset
       paragraph.contentsScale = scale
-      paragraph.frame = placed
+      if paragraph.frame != placed { paragraph.frame = placed }
       if !kept { paragraph.setNeedsDisplay() }
       return true
     }
@@ -1116,7 +1154,9 @@ nonisolated private final class ParagraphLayer: PlainLayer {
   override init() {
     super.init()
     isOpaque = false
-    needsDisplayOnBoundsChange = true
+    // `ReplyTextView.place()` explicitly tracks size, scale, offset, and content changes and
+    // triggers `setNeedsDisplay()` only when a paragraph actually needs rasterizing again.
+    needsDisplayOnBoundsChange = false
   }
 
   override init(layer: Any) { super.init(layer: layer) }
