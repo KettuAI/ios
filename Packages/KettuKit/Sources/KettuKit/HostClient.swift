@@ -219,10 +219,13 @@ public struct HostClient: Sendable {
   }
 
   /// `requestId` is this message's own id: the host runs one sent again with it once. Hosts before
-  /// they know it drop it.
-  public func prompt(_ sessionId: String, content: [UserContent], requestId: String? = nil) async throws {
+  /// they know it drop it. Pass `unarchive: true` when replying directly to an archived session.
+  public func prompt(
+    _ sessionId: String, content: [UserContent], requestId: String? = nil, unarchive: Bool = false
+  ) async throws {
     var params: JSONObject = ["sessionId": .string(sessionId), "content": try JSONValue(encoding: content)]
     if let requestId { params["requestId"] = .string(requestId) }
+    if unarchive { params["unarchive"] = .bool(true) }
     try await send("sessions.prompt", .object(params))
   }
 
@@ -246,11 +249,16 @@ public struct HostClient: Sendable {
   /// a message built from comments on passages, for its queue row; hosts before 0.1.15 drop it.
   /// `requestId` is as in `prompt`; a repeat gets the first one's answer.
   public func queue(
-    _ sessionId: String, content: [UserContent], comments: QueuedComments? = nil, requestId: String? = nil
+    _ sessionId: String,
+    content: [UserContent],
+    comments: QueuedComments? = nil,
+    requestId: String? = nil,
+    unarchive: Bool = false
   ) async throws -> String? {
     var params: JSONObject = ["sessionId": .string(sessionId), "content": try JSONValue(encoding: content)]
     if let comments { params["comments"] = try JSONValue(encoding: comments) }
     if let requestId { params["requestId"] = .string(requestId) }
+    if unarchive { params["unarchive"] = .bool(true) }
     let result = try await channel.request("sessions.queue", .object(params))
     return result["itemId"]?.stringValue
   }

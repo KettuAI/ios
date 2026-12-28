@@ -1216,6 +1216,12 @@ final class HostModel: Identifiable {
     }
   }
 
+  /// Updates local task cache immediately after a task mutation RPC (`tasks.cancel` / `tasks.update`).
+  func applyTaskSummary(_ summary: TaskSummary) {
+    cache.apply(.taskChanged(summary))
+    HomeBoard.refreshNow()
+  }
+
   /// Archives a workflow task optimistically (clearing any pin) and rolls back on failure.
   func archiveTask(_ id: String, failed: @escaping () -> Void = {}) {
     let at = Date.now.timeIntervalSince1970 * 1000

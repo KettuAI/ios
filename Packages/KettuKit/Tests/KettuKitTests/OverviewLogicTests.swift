@@ -1,0 +1,614 @@
+import Foundation
+import Testing
+
+@testable import KettuKit
+
+@Suite("Overview protocol & layout logic")
+struct OverviewLogicTests {
+
+  @Test("TaskSummary decodes optional edges, displayName, and roundStartedAt and degrades on older hosts")
+  func taskSummaryDecodingCompatibility() throws {
+    let modernJSON = """
+      {
+        "id": "task-1",
+        "projectPath": "/workspace/payments",
+        "title": "Coupon stacking",
+        "workflowId": "wf-multi",
+        "workflowName": "Multi-surface",
+        "workflowShortName": "Multi",
+        "status": "running",
+        "end": null,
+        "at": 3,
+        "needsYou": true,
+        "needKinds": ["review"],
+        "error": false,
+        "running": true,
+        "agents": ["claude-code", "codex"],
+        "unread": false,
+        "createdAt": 1000,
+        "updatedAt": 2000,
+        "sendBackLimit": 4,
+        "steps": [
+          { "id": "rule", "name": "Define rules", "displayName": "定规则", "mode": "review", "state": "done", "rounds": 1, "agentId": "claude-code", "sessionId": "s1", "startedAt": 1000, "endedAt": 1500 },
+          { "id": "web", "name": "Web", "displayName": "网页", "mode": "review", "state": "needs_you", "rounds": 2, "agentId": "claude-code", "sessionId": "s2", "startedAt": 1500, "roundStartedAt": 1800, "endedAt": null }
+        ],
+        "edges": [
+          { "from": "rule", "outcome": "Done", "label": "做完", "to": ["web"], "back": false, "taken": 1 },
+          { "from": "web", "outcome": "Changes needed", "label": "要改", "to": ["rule"], "back": true, "taken": 1, "limit": 4 }
+        ]
+      }
+      """
+    let modern = try JSONDecoder().decode(TaskSummary.self, from: Data(modernJSON.utf8))
+    #expect(modern.shownWorkflowName == "Multi")
+    #expect(modern.sendBackLimit == 4)
+    #expect(modern.steps[0].shownName == "定规则")
+    #expect(modern.steps[1].effectiveRoundStartedAt == 1800)
+    #expect(modern.edges?.count == 2)
+    #expect(modern.edges?[1].isBack == true)
+    #expect(modern.edges?[1].takenCount == 1)
+    #expect(modern.edges?[1].shownLabel == "要改")
+
+    let legacyJSON = """
+      {
+        "id": "task-old",
+        "projectPath": "/workspace/payments",
+        "title": "Legacy task",
+        "workflowId": "wf-old",
+        "workflowName": "Feature",
+        "status": "running",
+        "end": null,
+        "at": 1,
+        "needsYou": false,
+        "error": false,
+        "running": true,
+        "agents": ["codex"],
+        "unread": false,
+        "createdAt": 1000,
+        "updatedAt": 2000,
+        "steps": [
+          { "id": "s1", "name": "Plan", "state": "done", "rounds": 1, "agentId": "codex", "sessionId": "s1", "startedAt": 1000, "endedAt": 1200 },
+          { "id": "s2", "name": "Build", "state": "running", "rounds": 1, "agentId": "codex", "sessionId": "s2", "startedAt": 1200, "endedAt": null }
+        ]
+      }
+      """
+    let legacy = try JSONDecoder().decode(TaskSummary.self, from: Data(legacyJSON.utf8))
+    #expect(legacy.edges == nil)
+    #expect(legacy.sendBackLimit == nil)
+    #expect(legacy.steps[0].shownName == "Plan")
+    #expect(legacy.steps[1].effectiveRoundStartedAt == 1200)
+  }
+
+  @Test("OverviewFlowSummaryLayout never guesses edges when edges is nil")
+  func legacyFlowLayoutProducesNoEdges() throws {
+    let json = """
+      {
+        "id": "t-legacy",
+        "projectPath": "/p",
+        "title": "Legacy",
+        "workflowId": "wf",
+        "workflowName": "Feature",
+        "status": "running",
+        "needsYou": false,
+        "error": false,
+        "running": true,
+        "agents": [],
+        "unread": false,
+        "createdAt": 1,
+        "updatedAt": 2,
+        "steps": [
+          { "id": "a", "name": "Step A", "state": "done", "rounds": 1 },
+          { "id": "b", "name": "Step B", "state": "running", "rounds": 1 },
+          { "id": "c", "name": "Step C", "state": "not_reached", "rounds": 0 }
+        ]
+      }
+      """
+    let task = try JSONDecoder().decode(TaskSummary.self, from: Data(json.utf8))
+    let compact = OverviewFlowSummaryLayout.of(task, mode: .compact)
+    #expect(compact.hasTopology == false)
+    #expect(compact.nodes.count == 3)
+    #expect(compact.edges.isEmpty)
+  }
+
+  @Test("OverviewFlowSummaryLayout lays out 3-way parallel fork and send-back arcs")
+  func parallelForkAndSendBackLayout() throws {
+    let json = """
+      {
+        "id": "t-fork",
+        "projectPath": "/p",
+        "title": "Coupon",
+        "workflowId": "wf",
+        "workflowName": "Multi",
+        "status": "running",
+        "needsYou": true,
+        "error": false,
+        "running": true,
+        "agents": ["claude-code", "codex"],
+        "unread": false,
+        "createdAt": 1,
+        "updatedAt": 2,
+        "sendBackLimit": 3,
+        "steps": [
+          { "id": "rule", "name": "Rule", "state": "done", "rounds": 1, "agentId": "claude-code" },
+          { "id": "api", "name": "API", "state": "done", "rounds": 1, "agentId": "codex" },
+          { "id": "web", "name": "Web", "state": "needs_you", "rounds": 1, "agentId": "claude-code" },
+          { "id": "app", "name": "App", "state": "running", "rounds": 1, "agentId": "claude-code" },
+          { "id": "join", "name": "Join", "state": "not_reached", "rounds": 0 }
+        ],
+        "edges": [
+          { "from": "rule", "outcome": "Done", "to": ["api", "web", "app"], "back": false, "taken": 1 },
+          { "from": "api", "outcome": "Done", "to": ["join"], "back": false, "taken": 0 },
+          { "from": "web", "outcome": "Done", "to": ["join"], "back": false, "taken": 0 },
+          { "from": "app", "outcome": "Done", "to": ["join"], "back": false, "taken": 0 },
+          { "from": "join", "outcome": "Mismatch", "label": "对不上", "to": ["rule"], "back": true, "taken": 0, "limit": 3 },
+          { "from": "web", "outcome": "Redo", "label": "要改", "to": ["rule"], "back": true, "taken": 1, "limit": 3 }
+        ]
+      }
+      """
+    let task = try JSONDecoder().decode(TaskSummary.self, from: Data(json.utf8))
+    let compact = OverviewFlowSummaryLayout.of(task, mode: .compact)
+    #expect(compact.hasTopology == true)
+    #expect(compact.nodes.count == 5)
+    // Parallel steps share column 1 on distinct lanes.
+    let parallelNodes = compact.nodes.filter { ["api", "web", "app"].contains($0.id) }
+    #expect(Set(parallelNodes.map(\.column)) == [1])
+    #expect(Set(parallelNodes.map(\.lane)).count == 3)
+    // Compact mode draws only taken send-back arcs (1 taken, 1 untaken omitted).
+    #expect(compact.edges.filter(\.back).count == 1)
+
+    // Expanded mode draws all send-back arcs with formatted labels.
+    let expanded = OverviewFlowSummaryLayout.of(task, mode: .expanded)
+    let backLabels = Set(expanded.edges.filter(\.back).compactMap(\.label))
+    #expect(backLabels.contains("对不上"))
+    #expect(backLabels.contains("要改 1/3"))
+  }
+
+  @Test("OverviewFlowSummaryLayout aligns branch continuation to parent lane and routes top back-arc above")
+  func branchContinuationKeepsParentLane() throws {
+    let json = """
+      {
+        "id": "t-branch",
+        "projectPath": "/p",
+        "title": "Coupon",
+        "workflowId": "wf",
+        "workflowName": "Multi",
+        "status": "running",
+        "needsYou": true,
+        "error": false,
+        "running": true,
+        "agents": ["claude-code", "codex"],
+        "unread": false,
+        "createdAt": 1,
+        "updatedAt": 2,
+        "steps": [
+          { "id": "rule", "name": "Rule", "state": "done", "rounds": 1 },
+          { "id": "api", "name": "API", "state": "done", "rounds": 1 },
+          { "id": "web", "name": "Web", "state": "needs_you", "rounds": 1 },
+          { "id": "app", "name": "App", "state": "running", "rounds": 1 },
+          { "id": "load", "name": "Load", "state": "running", "rounds": 1 },
+          { "id": "join", "name": "Join", "state": "not_reached", "rounds": 0 }
+        ],
+        "edges": [
+          { "from": "rule", "outcome": "Done", "to": ["api", "web", "app"], "back": false, "taken": 1 },
+          { "from": "api", "outcome": "Done", "to": ["load"], "back": false, "taken": 1 },
+          { "from": "load", "outcome": "Fast", "to": ["join"], "back": false, "taken": 0 },
+          { "from": "web", "outcome": "Done", "to": ["join"], "back": false, "taken": 0 },
+          { "from": "app", "outcome": "Done", "to": ["join"], "back": false, "taken": 0 },
+          { "from": "load", "outcome": "Too slow", "to": ["api"], "back": true, "taken": 0, "limit": 3 }
+        ]
+      }
+      """
+    let task = try JSONDecoder().decode(TaskSummary.self, from: Data(json.utf8))
+    let expanded = OverviewFlowSummaryLayout.of(task, mode: .expanded)
+    let byId = Dictionary(uniqueKeysWithValues: expanded.nodes.map { ($0.id, $0) })
+    let api = try #require(byId["api"])
+    let load = try #require(byId["load"])
+    let web = try #require(byId["web"])
+    #expect(abs(load.y - api.y) < 0.5)
+    #expect(load.y < web.y)
+    let backEdge = try #require(expanded.edges.first { $0.back && $0.from == "load" && $0.to == "api" })
+    #expect(backEdge.points[1].y < api.y)
+  }
+
+  @Test("Auto-archive summary stays visible in Inbox when backing session is archived")
+  func autoArchiveSummaryVisibility() throws {
+    let summaryItem = AgentInboxItem(
+      id: "m-auto",
+      sessionId: "s-archived",
+      kind: .report,
+      renderKind: .question,
+      title: "Login flash fixed",
+      taskTitle: "Fix login flash",
+      createdAt: 1000,
+      updatedAt: 1000,
+      unread: true,
+      autoArchiveSummary: true,
+      notDone: "Hero image still jitters",
+      sessionArchived: true
+    )
+    let normalItem = AgentInboxItem(
+      id: "m-normal",
+      sessionId: "s-archived",
+      kind: .report,
+      renderKind: .question,
+      title: "Old update",
+      taskTitle: "Fix login flash",
+      createdAt: 900,
+      updatedAt: 900,
+      unread: false
+    )
+    var reducer = AgentInboxReducerState()
+    reducer.applyList(hostId: "h1", items: [summaryItem, normalItem], muted: [])
+
+    let threads = reducer.senderThreads(isSessionArchived: { _, sid in sid == "s-archived" })
+    #expect(threads.count == 1)
+    #expect(threads[0].latest.id == "m-auto")
+    #expect(threads[0].latest.notDone == "Hero image still jitters")
+  }
+
+  @Test("SessionSummary decodes optional autoArchived metadata")
+  func sessionAutoArchivedDecoding() throws {
+    let json = """
+      {
+        "id": "s1",
+        "agentId": "claude-code",
+        "projectPath": "/repo",
+        "scratch": false,
+        "status": "ready",
+        "attention": "none",
+        "permissionCount": 0,
+        "createdAt": 100,
+        "updatedAt": 200,
+        "origin": "user",
+        "missing": false,
+        "archivedAt": 250,
+        "autoArchived": { "at": 250, "inboxItemId": "in-1" }
+      }
+      """
+    let summary = try JSONDecoder().decode(SessionSummary.self, from: Data(json.utf8))
+    #expect(summary.autoArchived?.at == 250)
+    #expect(summary.autoArchived?.inboxItemId == "in-1")
+  }
+
+  @Test("OverviewAwayTracker activates after 15-minute threshold and suppresses dismissed batch")
+  func awayTrackerLifecycle() {
+    var tracker = OverviewAwayTracker()
+    tracker.didLeaveForeground(at: 1_000)
+    // Short leave (10 min < 15 min threshold): does not activate.
+    tracker.didBecomeActive(at: 601_000)
+    #expect(tracker.activeBatchKey(waitingIds: ["w1"], summaryIds: ["m1"]) == nil)
+
+    // Leave for 20 minutes: activates.
+    tracker.didLeaveForeground(at: 100_000)
+    tracker.didBecomeActive(at: 1_300_000)
+    let key = tracker.activeBatchKey(waitingIds: ["w1"], summaryIds: ["m1"])
+    #expect(key != nil)
+    #expect(tracker.awayDurationMs == 1_200_000)
+
+    // Dismissing hides the same batch even if re-triggered with identical items.
+    tracker.dismiss(batchKey: key!)
+    #expect(tracker.activeBatchKey(waitingIds: ["w1"], summaryIds: ["m1"]) == nil)
+
+    tracker.didLeaveForeground(at: 2_000_000)
+    tracker.didBecomeActive(at: 3_200_000)
+    #expect(tracker.activeBatchKey(waitingIds: ["w1"], summaryIds: ["m1"]) == nil)
+    // New item in batch surfaces again.
+    #expect(tracker.activeBatchKey(waitingIds: ["w1", "w2"], summaryIds: ["m1"]) != nil)
+  }
+
+  @Test("TaskFlowLayout keeps 2-step parallel branch in its parent column and routes joins clear of all boxes")
+  func verticalFlowchartKeepsParallelBranchColumnAndAvoidsBoxes() throws {
+    let workflowJSON = """
+      {
+        "format": 1,
+        "name": "Multi-surface",
+        "description": "Three-way parallel workflow where one branch has two steps.",
+        "locales": {},
+        "sendBackLimit": 3,
+        "steps": [
+          { "id": "rule", "name": "Rules", "prompt": "Define rules.", "by": "agent", "handIn": "document", "outcomes": [{ "name": "Done", "to": ["api", "web", "app"] }], "youReview": true, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "api", "name": "Backend", "prompt": "Build API.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["load"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "web", "name": "Web", "prompt": "Build Web.", "by": "agent", "handIn": "document", "outcomes": [{ "name": "Done", "to": ["join"] }], "youReview": true, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "app", "name": "Mobile", "prompt": "Build Mobile.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["join"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "load", "name": "Load test", "prompt": "Run load test.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Fast", "to": ["join"] }, { "name": "Too slow", "to": ["api"], "limit": 3 }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "join", "name": "Integration", "prompt": "Integrate.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Pass", "to": [], "end": "done" }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } }
+        ]
+      }
+      """
+    let workflow = try JSONDecoder().decode(Workflow.self, from: Data(workflowJSON.utf8))
+
+    for metrics in [TaskFlowLayout.Metrics.standard, TaskFlowLayout.Metrics.compact] {
+      let layout = TaskFlowLayout.of(workflow, metrics: metrics) { _ in 44 }
+      let byId = Dictionary(uniqueKeysWithValues: layout.nodes.map { ($0.id, $0) })
+      let api = try #require(byId["api"])
+      let load = try #require(byId["load"])
+      let web = try #require(byId["web"])
+      let app = try #require(byId["app"])
+      let join = try #require(byId["join"])
+
+      // Load test stays strictly in Backend's column and width, NOT centered under Web.
+      #expect(abs(load.x - api.x) < 0.5)
+      #expect(abs(load.width - api.width) < 0.5)
+      #expect(load.x + load.width < web.x)
+      #expect(load.row == api.row + 1)
+      #expect(join.row == load.row + 1)
+
+      // Every join edge (load -> join, web -> join, app -> join) must not cut through any other box.
+      let joinEdges = layout.edges.filter { !$0.back && $0.to == "join" }
+      #expect(joinEdges.count == 3)
+      for edge in joinEdges {
+        for i in 0..<(edge.points.count - 1) {
+          let a = edge.points[i]
+          let b = edge.points[i + 1]
+          let segMinX = min(a.x, b.x)
+          let segMaxX = max(a.x, b.x)
+          let segMinY = min(a.y, b.y)
+          let segMaxY = max(a.y, b.y)
+          for node in layout.nodes where node.id != edge.from && node.id != edge.to {
+            // Strict interior intersection check (inset 1pt so touching borders doesn't false-trigger).
+            let overlapsX = segMaxX > node.x + 1 && segMinX < node.x + node.width - 1
+            let overlapsY = segMaxY > node.y + 1 && segMinY < node.y + node.height - 1
+            #expect(!(overlapsX && overlapsY), "Edge \(edge.id) crossed box \(node.id)")
+          }
+        }
+      }
+      // Web and Mobile join directly down their clear corridors rather than detouring left of Backend.
+      let webJoin = try #require(joinEdges.first { $0.from == "web" })
+      let appJoin = try #require(joinEdges.first { $0.from == "app" })
+      #expect(webJoin.points.allSatisfy { $0.x >= web.x })
+      #expect(appJoin.points.allSatisfy { $0.x >= join.x && $0.x <= app.x + app.width })
+    }
+  }
+
+  @Test("OverviewFlowSummaryLayout routes skip-column forward edge above intermediate steps with label")
+  func horizontalSkipBridgeRoutesAboveWithLabel() throws {
+    let json = """
+      {
+        "id": "t-skip",
+        "projectPath": "/p",
+        "title": "Onboarding",
+        "workflowId": "wf",
+        "workflowName": "Feature",
+        "status": "running",
+        "needsYou": false,
+        "error": false,
+        "running": true,
+        "agents": ["claude-code"],
+        "unread": false,
+        "createdAt": 1,
+        "updatedAt": 2,
+        "steps": [
+          { "id": "look", "name": "Research", "state": "done", "rounds": 1 },
+          { "id": "draw", "name": "Design", "state": "done", "rounds": 1 },
+          { "id": "plan", "name": "Plan", "state": "done", "rounds": 1 },
+          { "id": "make", "name": "Build", "state": "running", "rounds": 2 }
+        ],
+        "edges": [
+          { "from": "look", "outcome": "Design", "to": ["draw"], "back": false, "taken": 1 },
+          { "from": "look", "outcome": "Small change", "label": "小改动", "to": ["make"], "back": false, "taken": 0 },
+          { "from": "draw", "outcome": "Done", "to": ["plan"], "back": false, "taken": 1 },
+          { "from": "plan", "outcome": "Done", "to": ["make"], "back": false, "taken": 1 }
+        ]
+      }
+      """
+    let task = try JSONDecoder().decode(TaskSummary.self, from: Data(json.utf8))
+    let expanded = OverviewFlowSummaryLayout.of(task, mode: .expanded)
+    let draw = try #require(expanded.nodes.first { $0.id == "draw" })
+    let skipEdge = try #require(expanded.edges.first { !$0.back && $0.from == "look" && $0.to == "make" })
+    #expect(skipEdge.label == "小改动")
+    #expect(skipEdge.points[2].y < draw.y)
+  }
+
+  @Test("DeferredWorkflowAnswerCoordinator flushes immediately on background and sends exactly once")
+  @MainActor
+  func deferredAnswerFlushesOnceOnBackground() async {
+    let coordinator = DeferredWorkflowAnswerCoordinator()
+    var sendCount = 0
+    var completed = false
+
+    coordinator.schedule(
+      key: "h1/t1/r1",
+      hostId: "h1",
+      taskId: "t1",
+      roundId: "r1",
+      title: "Coupon stacking rules",
+      actionLabel: "Approve",
+      waitingMessage: "Sending approval in 5s",
+      holdDuration: .seconds(5),
+      send: {
+        sendCount += 1
+        try? await Task.sleep(for: .milliseconds(25))
+      },
+      onSuccess: {
+        completed = true
+      }
+    )
+
+    // Still waiting during undo window; nothing sent yet.
+    #expect(coordinator.pending["h1/t1/r1"]?.phase == .waiting)
+    #expect(sendCount == 0)
+
+    // Leaving foreground flushes immediately and sends exactly once.
+    coordinator.isForeground = false
+    await coordinator.flushAll()
+    #expect(sendCount == 1)
+    #expect(completed)
+    #expect(coordinator.pending.isEmpty)
+
+    // Repeated flushes or undo after send never trigger a duplicate request.
+    await coordinator.flushAll()
+    #expect(coordinator.undo(key: "h1/t1/r1") == false)
+    #expect(sendCount == 1)
+  }
+
+  @Test("DeferredWorkflowAnswerCoordinator cancels cleanly on Undo and never sends")
+  @MainActor
+  func deferredAnswerUndoPreventsSend() async {
+    let coordinator = DeferredWorkflowAnswerCoordinator()
+    var sendCount = 0
+    var undoCount = 0
+
+    coordinator.schedule(
+      key: "h1/t1/r1",
+      hostId: "h1",
+      taskId: "t1",
+      roundId: "r1",
+      title: "Coupon stacking rules",
+      actionLabel: "Approve",
+      waitingMessage: "Sending approval in 5s",
+      holdDuration: .milliseconds(60),
+      send: {
+        sendCount += 1
+      },
+      onUndo: {
+        undoCount += 1
+      }
+    )
+
+    let didUndo = coordinator.undo(key: "h1/t1/r1")
+    #expect(didUndo)
+    #expect(undoCount == 1)
+    #expect(coordinator.pending.isEmpty)
+
+    // Wait past the original hold window and flush as if backgrounded.
+    try? await Task.sleep(for: .milliseconds(90))
+    await coordinator.flushAll()
+    #expect(sendCount == 0)
+  }
+
+  @Test("DeferredWorkflowAnswerCoordinator records background failure and restores waiting state")
+  @MainActor
+  func deferredAnswerBackgroundFailureSurfacesOnForeground() async {
+    struct Boom: LocalizedError {
+      var errorDescription: String? { "Connection lost" }
+    }
+
+    let coordinator = DeferredWorkflowAnswerCoordinator()
+    var undoCalled = false
+
+    coordinator.schedule(
+      key: "h1/t1/r1",
+      hostId: "h1",
+      taskId: "t1",
+      roundId: "r1",
+      title: "Coupon stacking rules",
+      actionLabel: "Approve",
+      waitingMessage: "Sending approval in 5s",
+      holdDuration: .seconds(5),
+      send: {
+        throw Boom()
+      },
+      onUndo: {
+        undoCalled = true
+      }
+    )
+
+    coordinator.isForeground = false
+    await coordinator.flushAll()
+
+    #expect(undoCalled)
+    #expect(coordinator.pending.isEmpty)
+    let failures = coordinator.consumeDeferredFailures()
+    #expect(failures.count == 1)
+    #expect(failures.first?.title == "Coupon stacking rules")
+    #expect(failures.first?.reason == "Connection lost")
+    #expect(coordinator.consumeDeferredFailures().isEmpty)
+  }
+
+  @Test("OverviewWaitingDeduplicator collapses duplicates across sessions, tasks, and routines")
+  func waitingCountsDeduplicateAcrossSources() {
+    let blocking: [OverviewWaitingKey] = [
+      // Same session with two pending asks -> 1
+      .session(hostId: "mac", sessionId: "s-1"),
+      .session(hostId: "mac", sessionId: "s-1"),
+      // Workflow task waiting on review -> 1
+      .task(hostId: "mac", taskId: "t-1"),
+      // Routine run waiting on command -> 1
+      .routine(hostId: "mac", routineId: "r-sweep"),
+    ]
+    let handOffs: [OverviewWaitingKey] = [
+      // Same workflow task also sent a hand-off Inbox item -> deduplicated!
+      OverviewWaitingKey.fromInboxSender(
+        hostId: "mac",
+        sender: AgentInboxSender(kind: .session, id: "s-step"),
+        taskId: "t-1",
+        routineId: nil,
+        sessionId: "s-step"
+      ),
+      // Same routine also sent a hand-off Inbox item -> deduplicated!
+      OverviewWaitingKey.fromInboxSender(
+        hostId: "mac",
+        sender: AgentInboxSender(kind: .routine, id: "r-sweep"),
+        taskId: nil,
+        routineId: "r-sweep",
+        sessionId: "s-sweep"
+      ),
+      // Distinct routine hand-off not in blocking requests -> counted once!
+      OverviewWaitingKey.fromInboxSender(
+        hostId: "box",
+        sender: AgentInboxSender(kind: .routine, id: "r-deps"),
+        taskId: nil,
+        routineId: "r-deps",
+        sessionId: "g-box-deps"
+      ),
+    ]
+
+    let unique = OverviewWaitingDeduplicator.uniqueKeys(blocking: blocking, handOffs: handOffs)
+    #expect(unique.count == 4)
+    #expect(
+      unique == [
+        .session(hostId: "mac", sessionId: "s-1"),
+        .task(hostId: "mac", taskId: "t-1"),
+        .routine(hostId: "mac", routineId: "r-sweep"),
+        .routine(hostId: "box", routineId: "r-deps"),
+      ])
+  }
+
+  @Test("TaskFlowLayout adaptive metrics widen columns when room allows on iPad")
+  func adaptiveMetricsUseWiderColumnsOnTablet() throws {
+    let workflowJSON = """
+      {
+        "format": 1,
+        "name": "Multi-surface",
+        "description": "Three-way parallel workflow.",
+        "locales": {},
+        "sendBackLimit": 3,
+        "steps": [
+          { "id": "rule", "name": "Rules", "prompt": "Define.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["api", "web", "app"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "api", "name": "Backend", "prompt": "API.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["load"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "web", "name": "Web", "prompt": "Web.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["join"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "app", "name": "Mobile", "prompt": "Mobile.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Done", "to": ["join"] }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "load", "name": "Load test", "prompt": "Load.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Fast", "to": ["join"] }, { "name": "Too slow", "to": ["api"], "limit": 3 }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } },
+          { "id": "join", "name": "Integration", "prompt": "Join.", "by": "agent", "handIn": "note", "outcomes": [{ "name": "Pass", "to": [], "end": "done" }], "youReview": false, "reviewOf": [], "tools": { "mcp": [], "skills": [] } }
+        ]
+      }
+      """
+    let workflow = try JSONDecoder().decode(Workflow.self, from: Data(workflowJSON.utf8))
+    let iPadMetrics = TaskFlowLayout.Metrics.adaptive(forAvailableWidth: 584, workflow: workflow)
+    let phoneMetrics = TaskFlowLayout.Metrics.adaptive(forAvailableWidth: 337, workflow: workflow)
+    #expect(iPadMetrics.narrow >= 135)
+    #expect(iPadMetrics.narrow > phoneMetrics.narrow)
+    #expect(phoneMetrics.narrow == TaskFlowLayout.Metrics.compact.narrow)
+  }
+
+  @Test("OverviewDocumentExcerpt strips duplicate heading and extracts opening paragraph")
+  func documentExcerptExtractsOpeningParagraph() {
+    let md = """
+      # Web checkout mockup
+
+      Select up to **two coupons** directly on the checkout page without navigating away to a separate wallet view.
+
+      - Entry point: inline row right above the order total
+      - Incompatible coupons dim automatically with a short reason
+
+      ## Edge cases
+
+      Refunds split proportionally across items.
+      """
+    let excerpt = OverviewDocumentExcerpt.extract(markdown: md, title: "Web checkout mockup")
+    #expect(excerpt != nil)
+    #expect(excerpt?.contains("# Web checkout") == false)
+    #expect(excerpt?.contains("Select up to two coupons directly") == true)
+    #expect(excerpt?.contains("Entry point") == true)
+    #expect(excerpt?.contains("Refunds split") == false)
+  }
+}

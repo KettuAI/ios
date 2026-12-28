@@ -567,7 +567,8 @@ public struct AgentInboxReducerState: Equatable, Sendable {
 
   /// Returns whether a scoped item should appear in `senderThreads()`, `senderThread()`, and
   /// `tabDot`. Excludes explicitly archived messages as well as messages whose session or workflow
-  /// task is archived.
+  /// task is archived — except auto-archive summaries (`autoArchiveSummary == true`), which stay
+  /// visible in Inbox so the user can read the summary and reply to restore the session.
   public func isVisibleInInbox(
     _ scoped: ScopedAgentInboxItem,
     isSessionArchived: (_ hostId: String, _ sessionId: String) -> Bool = { _, _ in false },
@@ -576,12 +577,14 @@ public struct AgentInboxReducerState: Equatable, Sendable {
   ) -> Bool {
     let item = scoped.item
     if item.isArchivedInInbox { return false }
-    if isSessionArchived(scoped.hostId, item.sessionId) { return false }
-    if item.resolvedSender.kind == .session,
-      item.resolvedSender.id != item.sessionId,
-      isSessionArchived(scoped.hostId, item.resolvedSender.id)
-    {
-      return false
+    if item.autoArchiveSummary != true {
+      if isSessionArchived(scoped.hostId, item.sessionId) { return false }
+      if item.resolvedSender.kind == .session,
+        item.resolvedSender.id != item.sessionId,
+        isSessionArchived(scoped.hostId, item.resolvedSender.id)
+      {
+        return false
+      }
     }
     let resolvedTaskId =
       item.taskId

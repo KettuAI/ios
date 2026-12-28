@@ -158,14 +158,32 @@ struct InboxDetailPage: View {
     let errMsg =
       inlineError ?? app.agentInbox.error(for: "\(thread.hostId)/\(item.id)") ?? app.agentInbox.error(for: thread.id)
     let timestamp = host?.clock.local(item.createdAt) ?? item.createdAt
+    let isSessionArchived: Bool =
+      if !replies.isEmpty {
+        false
+      } else if let summary = info.summary {
+        summary.archivedAt != nil
+      } else {
+        item.sessionArchived == true || item.autoArchiveSummary == true
+      }
 
     return ScrollView {
       VStack(alignment: .leading, spacing: 0) {
-        TimelineView(.periodic(from: .now, by: 30)) { context in
-          Text(verbatim: InboxTimeFormat.messageTime(timestamp, now: context.date))
-            .font(Typography.scaled(14, relativeTo: .subheadline))
+        HStack(spacing: 10) {
+          TimelineView(.periodic(from: .now, by: 30)) { context in
+            Text(verbatim: InboxTimeFormat.messageTime(timestamp, now: context.date))
+              .font(Typography.scaled(14, relativeTo: .subheadline))
+              .foregroundStyle(Palette.ink3)
+              .monospacedDigit()
+          }
+          if isSessionArchived {
+            HStack(spacing: 4) {
+              Image(icon: .archive).font(Typography.icon(13.5))
+              Text("Session archived")
+                .font(Typography.scaled(13.5, relativeTo: .footnote))
+            }
             .foregroundStyle(Palette.ink3)
-            .monospacedDigit()
+          }
         }
 
         Text(verbatim: item.title)
@@ -194,6 +212,19 @@ struct InboxDetailPage: View {
 
         attachmentsCard(thread: thread, info: info)
           .padding(.top, 18)
+
+        if let notDone = item.notDone?.trimmingCharacters(in: .whitespacesAndNewlines), !notDone.isEmpty {
+          (Text("Not done")
+            .font(Typography.scaled(15.5, .semibold, relativeTo: .callout))
+            .foregroundStyle(Palette.ink)
+            + Text(verbatim: "  ")
+            + Text(verbatim: notDone)
+            .font(Typography.scaled(15.5, relativeTo: .callout))
+            .foregroundStyle(Palette.ink2))
+            .lineSpacing(3)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 16)
+        }
 
         if !replies.isEmpty {
           sentRepliesSection(replies: replies, thread: thread, info: info)
@@ -228,6 +259,7 @@ struct InboxDetailPage: View {
         showDoneCheck: item.kind == .handOff && item.status == .done && replies.isEmpty,
         showApprovalRow: item.renderKind == .approval && item.status == .open && replies.isEmpty,
         hasSelectedOption: activeOption != nil,
+        restoresArchived: isSessionArchived,
         connected: host?.state.isConnected == true,
         busy: busy,
         text: $replyText,
@@ -999,6 +1031,7 @@ private struct InboxReplyFooter: View {
   let showDoneCheck: Bool
   let showApprovalRow: Bool
   let hasSelectedOption: Bool
+  let restoresArchived: Bool
   let connected: Bool
   let busy: Bool
   @Binding var text: String
@@ -1079,7 +1112,7 @@ private struct InboxReplyFooter: View {
 
       HStack(spacing: 8) {
         HStack(spacing: 8) {
-          TextField("Reply", text: $text)
+          TextField(restoresArchived ? "Reply to restore and continue…" : "Reply", text: $text)
             .font(Typography.scaled(17, relativeTo: .body))
             .tracking(-0.25)
             .foregroundStyle(Palette.ink)

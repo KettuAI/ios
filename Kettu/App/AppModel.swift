@@ -96,6 +96,7 @@ final class AppModel {
     @ObservationIgnored let lock = AppLock()
     @ObservationIgnored let account = AccountModel()
     @ObservationIgnored let overview = OverviewReads()
+    @ObservationIgnored let overviewStore = OverviewStore()
     @ObservationIgnored let agentInbox = AgentInboxStore()
     @ObservationIgnored let requests = RequestStore()
     @ObservationIgnored let star = StarPrompt()
@@ -403,6 +404,8 @@ final class AppModel {
   let account: AccountModel
   /// What the Overview read of its sessions and tasks, kept while it is closed.
   let overview: OverviewReads
+  /// Overview tab state, kind filter, edit mode, away tracker, and row/batch actions.
+  let overviewStore: OverviewStore
   /// Non-blocking Agent Inbox messages across all paired computers (`agentInbox.*`).
   let agentInbox: AgentInboxStore
   /// The requests waiting on every computer, which the request bar shows on each tab root.
@@ -591,6 +594,7 @@ final class AppModel {
     lock = shared.lock
     account = shared.account
     overview = shared.overview
+    overviewStore = shared.overviewStore
     agentInbox = shared.agentInbox
     requests = shared.requests
     star = shared.star
@@ -652,6 +656,7 @@ final class AppModel {
     lock = shared.lock
     account = shared.account
     overview = shared.overview
+    overviewStore = shared.overviewStore
     agentInbox = shared.agentInbox
     requests = shared.requests
     star = shared.star
@@ -1359,6 +1364,7 @@ final class AppModel {
   func setForeground(_ foreground: Bool) {
     guard self.foreground != foreground else { return }
     self.foreground = foreground
+    overviewStore.handleForegroundChange(foreground, in: self)
     // While iOS still runs the app after it leaves, the hosts hear the background pace and their
     // pings are answered, so a quick switch keeps the connections.
     if foreground { endBackgroundTask() } else { holdBackgroundTask() }
@@ -2120,8 +2126,9 @@ final class AppModel {
   /// this device stop. With no host left and no account, the app starts over at the welcome page,
   /// as on first launch.
   func remove(_ host: HostModel) {
-    // The host stops notifying this device first, while it can still be told.
+    // Flush any pending deferred workflow answers and tell the host to stop notifying while still connected.
     Task {
+      await overviewStore.flushPendingAnswers(hostId: host.id)
       await NotificationsModel.shared.forget(host)
       host.stop()
     }

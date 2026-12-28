@@ -44,7 +44,7 @@ extension View {
       PageTitle(title: title, ground: ground, hasSubtitle: subtitle != nil) {
         if let subtitle {
           subtitle
-            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .font(Typography.navSubtitle)
             .foregroundStyle(Palette.ink3)
             .lineLimit(1)
             .truncationMode(.middle)
@@ -72,6 +72,17 @@ extension View {
   func kettuScrollEdgeSoftTop() -> some View {
     if #available(iOS 26.0, *) {
       scrollEdgeEffectStyle(.soft, for: .top)
+    } else {
+      self
+    }
+  }
+
+  /// Applies the system soft scroll-edge blur at the bottom on iOS 26+ so scrolled list text fades
+  /// cleanly behind floating bottom accessories and the Liquid Glass tab bar.
+  @ViewBuilder
+  func kettuScrollEdgeSoftBottom() -> some View {
+    if #available(iOS 26.0, *) {
+      scrollEdgeEffectStyle(.soft, for: .bottom)
     } else {
       self
     }

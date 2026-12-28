@@ -8,8 +8,13 @@ struct ArchivedBar: View {
 
   var body: some View {
     let connected = model.host.state.isConnected
+    let autoArchived = model.summary?.autoArchived != nil
     NoComposerBar(icon: .archive) {
-      Text("Archived \u{00B7} read-only")
+      if autoArchived {
+        Text("Summary sent to Inbox \u{00B7} Session archived")
+      } else {
+        Text("Archived \u{00B7} read-only")
+      }
     } action: {
       HStack(spacing: 6) {
         if let onDelete {

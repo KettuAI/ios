@@ -519,6 +519,7 @@ private struct TaskReviewBar: View {
   var unread = false
   let done: () -> Void
   @State private var noting = false
+  @State private var needsSendBackReason = false
   @FocusState private var focused: Bool
 
   private var agent: String { round.by.map { model.host.agentName($0.agentId) } ?? String(localized: "the agent") }
@@ -550,13 +551,23 @@ private struct TaskReviewBar: View {
         }
         if noting || !note.isEmpty {
           TaskNoteField(
-            placeholder: String(localized: "A note for \(agent) (optional)"), text: model.host.stepDraft(key)
+            placeholder: needsSendBackReason
+              ? String(localized: "Say why you’re sending it back…")
+              : String(localized: "A note for \(agent) (optional)"),
+            text: model.host.stepDraft(key)
           )
           .focused($focused)
         }
         HStack(spacing: 8) {
           Button {
-            Task { if await model.review(round.id, approve: false, note: note.noteValue) { done() } }
+            if note.noteValue == nil && comments == 0 {
+              needsSendBackReason = true
+              noting = true
+              focused = true
+            } else {
+              needsSendBackReason = false
+              Task { if await model.review(round.id, approve: false, note: note.noteValue) { done() } }
+            }
           } label: {
             Label {
               Text("Send back")

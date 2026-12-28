@@ -410,6 +410,7 @@ final class AgentInboxStore {
   /// Sends a reply from the Inbox message page into the session. Uses `agentInbox.answer` for open
   /// items (allowing an option-only submission with empty text when `optionId` matches one of the
   /// open item's options) and falls back to `sessions.queue` when the newest item was already done.
+  /// Automatically restores archived sessions (including auto-archived summaries) before sending.
   @discardableResult
   func sendReply(
     host: HostModel,
@@ -440,6 +441,29 @@ final class AgentInboxStore {
     if let entry {
       sentReplies[thread.id, default: []].append(entry)
     }
+    let sessionId = thread.latest.sessionId
+    let isArchived = isSessionArchived(hostId: host.id, sessionId: sessionId) || thread.latest.sessionArchived == true
+
+    guard host.state.isConnected else {
+      if let entry {
+        sentReplies[thread.id]?.removeAll { $0.id == entry.id }
+      }
+      errors[key] = host.words(for: HostRequestError(code: "offline", message: ""))
+      return false
+    }
+
+    if isArchived {
+      // Unarchive first so older hosts accept the reply cleanly; newer hosts treat it idempotently.
+      do {
+        try await host.client.unarchive(sessionId)
+      } catch {
+        if let entry {
+          sentReplies[thread.id]?.removeAll { $0.id == entry.id }
+        }
+        errors[key] = host.words(for: error)
+        return false
+      }
+    }
     if thread.latest.status == .open {
       let ok = await answer(
         host: host,
@@ -452,18 +476,12 @@ final class AgentInboxStore {
       }
       return ok
     }
-    guard host.state.isConnected else {
-      if let entry {
-        sentReplies[thread.id]?.removeAll { $0.id == entry.id }
-      }
-      errors[key] = host.words(for: HostRequestError(code: "offline", message: ""))
-      return false
-    }
     do {
       _ = try await host.client.queue(
-        thread.latest.sessionId,
+        sessionId,
         content: [.text(trimmed)],
-        requestId: UUID().uuidString
+        requestId: UUID().uuidString,
+        unarchive: isArchived
       )
       return true
     } catch {
