@@ -285,7 +285,7 @@ public final class ClientDataLane: Sendable {
   /// 1. Direct LAN / VPN (`ctx.addresses`)
   /// 2. WebRTC P2P NAT traversal (`kettu-data`)
   /// 3. Permitted relays in effective chain order (self-hosted `own-relay` and paid Pro
-  ///    `official-relay` ONLY; Community Sponsored Pool and main relay are strictly excluded).
+  ///    `official-relay` ONLY; Sponsor Relay Pool and main relay are strictly excluded).
   ///
   /// Under `.noOfficial`, ALL cloud relays (official Pro, community, and main) are excluded;
   /// only Direct LAN/VPN, self-hosted relays, and WebRTC P2P are permitted.
@@ -592,7 +592,7 @@ public final class ClientDataLane: Sendable {
     HostRequestError(
       code: "restricted",
       message:
-        "Remote Desktop is not available over the Community Sponsored Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Official Relay, or a self-hosted relay.",
+        "Remote Desktop is not available over the Sponsor Relay Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Quality Relay Pool, or a self-hosted relay.",
       key: "remoteDesktop.officialRelayRestricted",
       officialRelayRestricted: true,
       p2pReason: p2pReason,

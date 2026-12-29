@@ -170,7 +170,8 @@ extension HostModel {
       stops.append(
         RelayStop(
           id: community ? "community" : "official",
-          name: label.map { String(localized: "\($0) relay") } ?? String(localized: "Official relay"),
+          name: label.map { String(localized: "\($0) relay") }
+            ?? (community ? String(localized: "Sponsor Relay Pool") : String(localized: "Quality Relay Pool")),
           kind: community ? String(localized: "Community") : String(localized: "Official"),
           time: regions.roundTrip(origin), own: false, used: true))
     case .ownRelay(let origin, let label, _):
@@ -190,11 +191,11 @@ extension HostModel {
         switch slot.kind {
         case .official:
           RelayStop(
-            id: "official", name: String(localized: "Official relay"), kind: String(localized: "Official"),
+            id: "official", name: String(localized: "Quality Relay Pool"), kind: String(localized: "Official"),
             time: slot.rtt.map { String(localized: "\(String($0)) ms") }, own: false, used: false)
         case .community:
           RelayStop(
-            id: "community", name: String(localized: "Community pool"), kind: String(localized: "Community"),
+            id: "community", name: String(localized: "Sponsor Relay Pool"), kind: String(localized: "Community"),
             time: slot.rtt.map { String(localized: "\(String($0)) ms") }, own: false, used: false)
         case .own:
           RelayStop(

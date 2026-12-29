@@ -431,7 +431,8 @@ struct ConnectionView: View {
         return (detail, Text("Own relay"), active.isFailover ? .warn : .blue)
       case .officialRelay(let origin, let region, let regionNames):
         let label = regions.regionLabel(origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
-        let base = label.map { String(localized: "Official relay · \($0)") } ?? String(localized: "Official relay")
+        let base =
+          label.map { String(localized: "Quality Relay Pool · \($0)") } ?? String(localized: "Quality Relay Pool")
         let detail = active.isFailover ? String(localized: "Backup · \(base)") : base
         if let rtt = regions.roundTrip(origin) {
           let tone: Tone = active.isFailover ? .warn : ((regions.roundTripMs(origin) ?? Int.max) < 80 ? .ok : .fox)
@@ -440,7 +441,8 @@ struct ConnectionView: View {
         return (detail, Text("Official"), active.isFailover ? .warn : .fox)
       case .communityRelay(let origin, let region, let regionNames):
         let label = regions.regionLabel(origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
-        let base = label.map { String(localized: "Community pool · \($0)") } ?? String(localized: "Community pool")
+        let base =
+          label.map { String(localized: "Sponsor Relay Pool · \($0)") } ?? String(localized: "Sponsor Relay Pool")
         let detail = active.isFailover ? String(localized: "Backup · \(base)") : base
         if let rtt = regions.roundTrip(origin) {
           let tone: Tone = active.isFailover ? .warn : ((regions.roundTripMs(origin) ?? Int.max) < 80 ? .ok : .neutral)
@@ -542,7 +544,7 @@ private struct OfficialRelayRegionDrawer: View {
           Section {
             ForEach(grouped.official, id: \.self) { region($0, locked: !paid) }
           } header: {
-            Text("Official relay")
+            Text("Quality Relay Pool")
           } footer: {
             FormFootnoteMark {
               if paid {
@@ -557,7 +559,7 @@ private struct OfficialRelayRegionDrawer: View {
           Section {
             ForEach(grouped.community, id: \.self) { region($0, locked: false) }
           } header: {
-            Text("Community pool")
+            Text("Sponsor Relay Pool")
           }
         }
       }
