@@ -897,18 +897,23 @@ struct SessionScreen: View {
   private func threadBottomInset(_ session: SessionView) -> some View {
     KeyboardSafeBottomBar(observer: keyboard) {
       let held = heldAnswers(session)
+      let archivedProject = model.host.archivedProject(for: summary)
+      let isArchivedSession = model.host.isArchived(model.id)
       Group {
         // A sub-agent takes no messages; its requests are answered on their cards.
         if session.origin == .subagent {
           SubagentBar(model: model, session: session)
-        } else if model.host.isArchived(model.id) {
-          ArchivedBar(model: model) { deleting = true }
+        } else if let archivedProject {
+          ArchivedProjectBar(host: model.host, project: archivedProject)
         } else if let summary, summary.worktree?.state == "gone" {
           WorktreeGoneBar(model: model, summary: summary) { archive(summary) }
         } else if session.status == .authRequired {
           SignInNeededCard(model: model, agentId: session.agentId)
         } else if !model.host.state.isConnected && model.host.signal == .offline {
           VStack(alignment: .leading, spacing: 8) {
+            if isArchivedSession {
+              ArchivedBar(model: model) { deleting = true }
+            }
             if AttachmentTray.shows(model.attachments) {
               AttachmentTray(attachments: model.attachments)
                 .padding(.horizontal, 16)
@@ -922,32 +927,44 @@ struct SessionScreen: View {
         } else if session.heldOutside == true {
           HeldOutsideBar()
         } else if session.origin == .botWork {
-          let approval = BotWorkApprovalContext.resolve(model: model, app: app)
-          if case .direct = approval.route, let request = botWorkDockRequest {
-            dock(request, answerer: approval.answerer, allowReplyInstead: false)
-              .environment(\.requestAnswerer, approval.answerer)
-              .transition(.move(edge: .bottom).combined(with: .opacity))
+          if isArchivedSession {
+            ArchivedBar(model: model) { deleting = true }
           } else {
-            BotWorkReadOnlyBar(model: model, session: session)
+            let approval = BotWorkApprovalContext.resolve(model: model, app: app)
+            if case .direct = approval.route, let request = botWorkDockRequest {
+              dock(request, answerer: approval.answerer, allowReplyInstead: false)
+                .environment(\.requestAnswerer, approval.answerer)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+            } else {
+              BotWorkReadOnlyBar(model: model, session: session)
+            }
           }
-        } else if let request = model.dockRequest, !model.replyingInstead {
+        } else if !isArchivedSession, let request = model.dockRequest, !model.replyingInstead {
           dock(request)
             .transition(.move(edge: .bottom).combined(with: .opacity))
-        } else if let decision = waitingDecision, !model.replyingInstead {
+        } else if !isArchivedSession, let decision = waitingDecision, !model.replyingInstead {
           DecisionDock(entry: decision, model: model) {
             withAnimation(.easeOut(duration: 0.22)) { model.replyingInstead = true }
           }
           .id(decision.id)
           .padding(.bottom, 4)
           .transition(.move(edge: .bottom).combined(with: .opacity))
-        } else if let botApprovalDock, !model.replyingInstead {
+        } else if !isArchivedSession, let botApprovalDock, !model.replyingInstead {
           botApprovalDock
             .transition(.move(edge: .bottom).combined(with: .opacity))
         } else {
-          StepWaitDock(session: model, step: step) {
-            ComposerArea(
-              model: model, session: session, botContext: botHeader, keyboard: keyboard,
-              isActiveScreen: isActiveScreen, compactHeight: viewportHeight > 0 && viewportHeight < 720)
+          // Keeping ComposerArea mounted across live auto-archive and manual archive preserves
+          // half-typed drafts and avoids focus/scroll jumps while allowing reply-to-restore.
+          VStack(spacing: 8) {
+            if isArchivedSession {
+              ArchivedBar(model: model) { deleting = true }
+            }
+            StepWaitDock(session: model, step: step) {
+              ComposerArea(
+                model: model, session: session, botContext: botHeader, keyboard: keyboard,
+                isActiveScreen: isActiveScreen, compactHeight: viewportHeight > 0 && viewportHeight < 720,
+                archivedRestore: isArchivedSession)
+            }
           }
         }
       }

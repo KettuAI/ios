@@ -1789,6 +1789,25 @@ final class AppModel {
     }
   }
 
+  /// Opens an Inbox auto-archive summary from an external notification, refreshing `agentInbox`
+  /// when the summary has not yet synced locally.
+  func openExternalInboxItem(hostId: String, itemId: String, sessionId: String?) {
+    if isRootBacking, let active = core.preferredNavigationWindow {
+      active.openExternalInboxItem(hostId: hostId, itemId: itemId, sessionId: sessionId)
+      return
+    }
+    guard let host = host(hostId) else { return }
+    pendingExternalBackfill = nil
+    section = .inbox
+    overviewStore.side = .inbox
+    selection = nil
+    let route = AppRoute.inboxDetail(.message(hostId: hostId, itemId: itemId, sessionId: sessionId))
+    paths[stack] = [route]
+    if agentInbox.item(hostId: hostId, itemId: itemId) == nil {
+      Task { await agentInbox.refresh(hosts: [host]) }
+    }
+  }
+
   /// 外部入口（通知、灵动岛、小组件、分享）打开会话：按归属合成容器返回栈并保留热启动上下文。
   func openExternalSession(hostId: String, sessionId: String, regular: Bool, hintRoutine: Bool = false) {
     if isRootBacking, let active = core.preferredNavigationWindow {

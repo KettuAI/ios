@@ -115047,6 +115047,102 @@
           }
         }
       }
+    },
+    "Inbox summary: Not done": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not done"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "没做的"
+          }
+        }
+      }
+    },
+    "Summary sent to Inbox, session archived": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "总结已发到收件箱，会话已归档"
+          }
+        }
+      }
+    },
+    "This session is archived.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个会话已归档。"
+          }
+        }
+      }
+    },
+    "Say something to restore and keep going…": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "说一句就恢复，接着干…"
+          }
+        }
+      }
+    },
+    "This session's project (%@) is archived and no longer takes messages.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此会话所属的项目（%@）已归档，不能再发消息。"
+          }
+        }
+      }
+    },
+    "This session's project is archived.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此会话所属的项目已归档。"
+          }
+        }
+      }
+    },
+    "Restore project": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "恢复项目"
+          }
+        }
+      }
+    },
+    "Session restored, working on it": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话已恢复，正在处理"
+          }
+        }
+      }
+    },
+    "Session restored, %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "会话已恢复，%@"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

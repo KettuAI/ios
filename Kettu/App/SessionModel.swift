@@ -210,6 +210,8 @@ final class SessionModel {
   private(set) var rewinding = false
   /// True while `sessions.putBack` is in flight, disabling the Put back button.
   private(set) var puttingBack = false
+  /// Prevents duplicate concurrent sends while restoring an archived session on reply.
+  @ObservationIgnored private var restoringArchivedSend = false
   /// Pending Edit from here confirmation facts presented as a sheet on `SessionScreen`.
   var pendingEditFacts: EditFromFacts?
   /// Coordinates offline-held messages so each message stays persisted until confirmed by the host.
@@ -1659,6 +1661,21 @@ final class SessionModel {
   func send(runningMode: RunningSendMode? = nil) {
     let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
     guard canSend, let session else { return }
+    let isArchivedSession = host.isArchived(id)
+    if isArchivedSession {
+      guard !restoringArchivedSend else { return }
+      guard host.archivedProject(for: summary) == nil else {
+        fail(String(localized: "This session's project is archived."))
+        return
+      }
+      if !host.state.isConnected {
+        fail(
+          host.words(for: HostRequestError(code: "offline", message: ""))
+            ?? String(localized: "Computer is offline")
+        )
+        return
+      }
+    }
     actionFailure = nil
     // `/btw` asks beside the session, unless the agent has a command of that name.
     if ComposerSendRoute.isSideQuestion(
@@ -1684,13 +1701,15 @@ final class SessionModel {
     }
 
     let staged = stagedSwitch
-    let holds = ComposerStagedSwitchRouting.shouldHoldSend(
-      isConnected: host.state.isConnected,
-      hasHeldMessages: !held.isEmpty,
-      hasStagedSwitch: staged != nil,
-      isActivelyRunning: session.isActivelyRunning,
-      isWaitingBackground: session.isWaitingBackground
-    )
+    let holds =
+      !isArchivedSession
+      && ComposerStagedSwitchRouting.shouldHoldSend(
+        isConnected: host.state.isConnected,
+        hasHeldMessages: !held.isEmpty,
+        hasStagedSwitch: staged != nil,
+        isActivelyRunning: session.isActivelyRunning,
+        isWaitingBackground: session.isWaitingBackground
+      )
     // One written behind a message that switches goes to the same agent.
     let target = staged ?? (holds ? held.last?.switchTo : nil)
     // A switch made now goes with its message; behind a running or background-waiting turn
@@ -1718,13 +1737,19 @@ final class SessionModel {
     }
     let message = Self.commentedMessage(commented, host.namingSessions(in: text))
     let content: [UserContent] = (message.isEmpty ? [] : [.text(message)]) + refs
+    let client = host.client
+    let sessionId = id
+    if isArchivedSession { restoringArchivedSend = true }
     if switches, let target = staged {
       cancelSwitch()
       let requestId = taken.send.requestId
       send(taken) {
-        try await self.host.client.switchAgent(
-          self.id, agentId: target.agentId, content: content, options: target.options,
-          summarize: target.summarize, provider: target.provider, requestId: requestId)
+        defer { if isArchivedSession { self.restoringArchivedSend = false } }
+        try await client.restoringArchived(sessionId, unarchive: isArchivedSession) { unarchive in
+          try await client.switchAgent(
+            sessionId, agentId: target.agentId, content: content, options: target.options,
+            summarize: target.summarize, provider: target.provider, requestId: requestId, unarchive: unarchive)
+        }
       }
       return
     }
@@ -1742,12 +1767,15 @@ final class SessionModel {
     let again = taken.again
     switch route {
     case .queueAndSteer:
-      queueAndSteer(taken, text: text, content: content, comments: marker)
+      queueAndSteer(taken, text: text, content: content, comments: marker, unarchive: isArchivedSession)
     case .queue(optimistic: false):
       if again {
         send(taken) {
-          let queuedId = try await self.host.client.queue(
-            self.id, content: content, comments: marker, requestId: requestId)
+          defer { if isArchivedSession { self.restoringArchivedSend = false } }
+          let queuedId = try await client.restoringArchived(sessionId, unarchive: isArchivedSession) { unarchive in
+            try await client.queue(
+              sessionId, content: content, comments: marker, requestId: requestId, unarchive: unarchive)
+          }
           self.recordQueued(queuedId, text: text, taken: taken)
         }
         return
@@ -1757,8 +1785,11 @@ final class SessionModel {
         taken,
         onFailure: { [weak self] in self?.optimisticQueue.rollback(localId: pendingQueue.localId) }
       ) {
-        let queuedId = try await self.host.client.queue(
-          self.id, content: content, comments: marker, requestId: requestId)
+        defer { if isArchivedSession { self.restoringArchivedSend = false } }
+        let queuedId = try await client.restoringArchived(sessionId, unarchive: isArchivedSession) { unarchive in
+          try await client.queue(
+            sessionId, content: content, comments: marker, requestId: requestId, unarchive: unarchive)
+        }
         self.recordQueued(queuedId, text: text, taken: taken)
         self.optimisticQueue.confirm(
           localId: pendingQueue.localId,
@@ -1771,9 +1802,12 @@ final class SessionModel {
       let optimisticId = again ? nil : appendOptimistic(content: content)
       let hold = suggestionState.beginSend(current: session.suggestion)
       Task {
+        defer { if isArchivedSession { self.restoringArchivedSend = false } }
         do {
-          let queuedId = try await self.host.client.queue(
-            self.id, content: content, comments: marker, requestId: requestId)
+          let queuedId = try await client.restoringArchived(sessionId, unarchive: isArchivedSession) { unarchive in
+            try await client.queue(
+              sessionId, content: content, comments: marker, requestId: requestId, unarchive: unarchive)
+          }
           self.sendAnswered(taken.send)
           self.recordQueued(queuedId, text: text, taken: taken)
           self.suggestionState.endSend(hold, failed: false)
@@ -1802,8 +1836,11 @@ final class SessionModel {
       let optimisticId = again ? nil : appendOptimistic(content: content)
       let hold = suggestionState.beginSend(current: session.suggestion)
       Task {
+        defer { if isArchivedSession { self.restoringArchivedSend = false } }
         do {
-          try await self.host.client.prompt(self.id, content: content, requestId: requestId)
+          try await client.restoringArchived(sessionId, unarchive: isArchivedSession) { unarchive in
+            try await client.prompt(sessionId, content: content, requestId: requestId, unarchive: unarchive)
+          }
           self.sendAnswered(taken.send)
           self.suggestionState.endSend(hold, failed: false)
         } catch {
@@ -1824,15 +1861,22 @@ final class SessionModel {
   /// restored; once queued, a failed steer rolls back the optimistic bubble and leaves the
   /// message safely in the queue.
   private func queueAndSteer(
-    _ taken: Taken, text: String, content: [UserContent], comments: QueuedComments? = nil
+    _ taken: Taken, text: String, content: [UserContent], comments: QueuedComments? = nil,
+    unarchive: Bool = false
   ) {
     let afterEntryId = thread?.order.last { !PendingOptimisticSend.isOptimistic(id: $0) }
     let again = taken.again
     let optimisticId = again ? nil : appendOptimistic(content: content, steered: true)
+    let client = host.client
+    let sessionId = id
+    let requestId = taken.send.requestId
     Task {
+      defer { if unarchive { self.restoringArchivedSend = false } }
       do {
-        let queuedId = try await self.host.client.queue(
-          self.id, content: content, comments: comments, requestId: taken.send.requestId)
+        let queuedId = try await client.restoringArchived(sessionId, unarchive: unarchive) { unarchive in
+          try await client.queue(
+            sessionId, content: content, comments: comments, requestId: requestId, unarchive: unarchive)
+        }
         self.sendAnswered(taken.send)
         guard let itemId = queuedId else { return }
         self.recordQueued(itemId, text: text, taken: taken)

@@ -206,11 +206,13 @@ public struct AgentInboxFact: Codable, Hashable, Sendable {
   public var label: String
   public var value: String
   public var mono: Bool?
+  public var url: String?
 
-  public init(label: String, value: String, mono: Bool? = nil) {
+  public init(label: String, value: String, mono: Bool? = nil, url: String? = nil) {
     self.label = label
     self.value = value
     self.mono = mono
+    self.url = url
   }
 }
 
@@ -419,11 +421,14 @@ public struct AgentInboxPullRequest: Codable, Hashable, Sendable {
   public var url: String
   public var repo: String
   public var number: Int
+  /// Optional PR state snapshot at archive time (`"open"`, `"draft"`, `"merged"`, or `"closed"`).
+  public var state: String?
 
-  public init(url: String, repo: String, number: Int) {
+  public init(url: String, repo: String, number: Int, state: String? = nil) {
     self.url = url
     self.repo = repo
     self.number = number
+    self.state = state
   }
 }
 
@@ -505,6 +510,8 @@ public struct AgentInboxItem: Codable, Hashable, Sendable, Identifiable {
   public var notDone: String?
   /// Lightweight snapshot of whether the backing session is currently archived on the host.
   public var sessionArchived: Bool?
+  /// Sticky flag set once the session actually archived for this summary (survives later unarchive).
+  public var wasArchived: Bool?
 
   public init(
     id: String,
@@ -538,7 +545,8 @@ public struct AgentInboxItem: Codable, Hashable, Sendable, Identifiable {
     turnId: String? = nil,
     autoArchiveSummary: Bool? = nil,
     notDone: String? = nil,
-    sessionArchived: Bool? = nil
+    sessionArchived: Bool? = nil,
+    wasArchived: Bool? = nil
   ) {
     self.id = id
     self.sessionId = sessionId
@@ -572,6 +580,7 @@ public struct AgentInboxItem: Codable, Hashable, Sendable, Identifiable {
     self.autoArchiveSummary = autoArchiveSummary
     self.notDone = notDone
     self.sessionArchived = sessionArchived
+    self.wasArchived = wasArchived
   }
 
   /// Resolves the sender for grouping: uses `sender` when supplied by the host, otherwise falls

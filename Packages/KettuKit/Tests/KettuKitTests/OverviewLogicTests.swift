@@ -774,4 +774,124 @@ struct OverviewLogicTests {
     #expect(!legacyCompact.hasTopology)
     #expect(legacyCompact.edges.isEmpty)
   }
+
+  @Test(
+    "InboxAttachmentResolver deduplicates PRs, prefers live session PR state, and handles facts[].url + empty value")
+  func inboxAttachmentResolverPRDedupAndFactLinks() throws {
+    let item = try JSONDecoder().decode(
+      AgentInboxItem.self,
+      from: Data(
+        """
+        {
+          "id": "ib-sum-1",
+          "sessionId": "s-arch-1",
+          "kind": "report",
+          "renderKind": "report",
+          "title": "Login flicker fixed and merged",
+          "context": "Theme is read upfront now.",
+          "notDone": "Hero image still jitters slightly.",
+          "taskTitle": "Fix login flicker",
+          "createdAt": 1000,
+          "updatedAt": 1000,
+          "unread": true,
+          "status": "open",
+          "autoArchiveSummary": true,
+          "sessionArchived": true,
+          "wasArchived": true,
+          "finished": {
+            "steps": 18,
+            "durationMs": 540000,
+            "pullRequests": [
+              { "url": "https://github.com/acme/shop-web/pull/218", "repo": "acme/shop-web", "number": 218, "state": "open" },
+              { "url": "https://github.com/acme/shop-web/pull/219", "repo": "acme/shop-web", "number": 219, "state": "merged" }
+            ]
+          },
+          "link": { "label": "PR #218", "url": "https://github.com/acme/shop-web/pull/218" },
+          "facts": [
+            { "label": "Pull request #218", "value": "acme/shop-web" },
+            { "label": "PR #219", "value": "", "url": "https://github.com/acme/shop-web/pull/219" },
+            { "label": "Preview", "value": "", "url": "https://preview.example.com/login" },
+            { "label": "Changed 3 files", "value": "+24 -9" },
+            { "label": "Build artifact ready", "value": "" }
+          ]
+        }
+        """.utf8))
+
+    // Live session summary updates PR #218 to merged; PR #219 keeps finished.pullRequests[].state == "merged".
+    let summary = try JSONDecoder().decode(
+      SessionSummary.self,
+      from: Data(
+        """
+        {
+          "id": "s-arch-1", "agentId": "codex", "projectPath": "/p/shop", "scratch": false,
+          "status": "closed", "attention": "none", "permissionCount": 0,
+          "createdAt": 1, "updatedAt": 2, "origin": "user", "missing": false,
+          "archivedAt": 1500,
+          "autoArchived": { "at": 1500, "inboxItemId": "ib-sum-1" },
+          "prs": [
+            { "url": "https://github.com/acme/shop-web/pull/218", "owner": "acme", "repo": "shop-web", "number": 218, "state": "merged", "failing": false }
+          ]
+        }
+        """.utf8))
+
+    let resolved = InboxAttachmentResolver.resolve(item: item, summary: summary, hasSessionTarget: true)
+
+    let prs = resolved.compactMap { entry -> ResolvedInboxPullRequest? in
+      if case .pullRequest(let pr) = entry { return pr }
+      return nil
+    }
+    #expect(prs.count == 2)
+    #expect(prs[0].number == 218)
+    #expect(prs[0].isMerged)  // live session.prs overrides finished.pullRequests[].state
+    #expect(prs[1].number == 219)
+    #expect(prs[1].isMerged)  // finished.pullRequests[].state preserved when absent in session.prs
+
+    let links = resolved.compactMap { entry -> (title: String, subtitle: String?, url: String)? in
+      if case .link(_, let title, let subtitle, let url) = entry { return (title, subtitle, url) }
+      return nil
+    }
+    // item.link and PR #219 fact were deduplicated into PR rows; only Preview remains as a link row.
+    #expect(links.count == 1)
+    #expect(links[0].title == "Preview")
+    #expect(links[0].subtitle == "preview.example.com")
+    #expect(links[0].url == "https://preview.example.com/login")
+
+    let facts = resolved.compactMap { entry -> (label: String, value: String, opensSession: Bool)? in
+      if case .fact(_, let label, let value, _, let opens) = entry { return (label, value, opens) }
+      return nil
+    }
+    // Duplicate "Pull request #218" fact was dropped; empty-value fact stays without blank right half.
+    #expect(facts.count == 2)
+    #expect(facts[0].label == "Changed 3 files")
+    #expect(facts[0].value == "+24 -9")
+    #expect(facts[0].opensSession)
+    #expect(facts[1].label == "Build artifact ready")
+    #expect(facts[1].value == "")
+
+    // Live summary.archivedAt wins over item.sessionArchived snapshot.
+    #expect(InboxArchiveState.isSessionArchived(summary: summary, item: item))
+    var unarchivedSummary = summary
+    unarchivedSummary.archivedAt = nil
+    #expect(!InboxArchiveState.isSessionArchived(summary: unarchivedSummary, item: item))
+    #expect(InboxArchiveState.isSessionArchived(summary: nil, item: item))
+  }
+
+  @Test("LegacyUnarchiveFallback falls back for archived sessions on older hosts but never archived projects")
+  func legacyUnarchiveFallbackBoundaries() {
+    #expect(
+      LegacyUnarchiveFallback.shouldFallback(
+        for: HostRequestError(code: "restricted", message: "This session is archived.")))
+    #expect(
+      LegacyUnarchiveFallback.shouldFallback(
+        for: HostRequestError(code: "invalid_params", message: "Unknown param: unarchive")))
+    #expect(
+      !LegacyUnarchiveFallback.shouldFallback(
+        for: HostRequestError(code: "restricted", message: "This session's project is archived.")))
+    #expect(
+      !LegacyUnarchiveFallback.shouldFallback(
+        for: HostRequestError(code: "restricted", message: "此会话所属的项目已归档。")))
+    #expect(
+      !LegacyUnarchiveFallback.shouldFallback(
+        for: HostRequestError(code: "offline", message: "Computer is offline")))
+  }
 }

@@ -18,6 +18,8 @@ struct ComposerArea: View {
   var isActiveScreen: Bool = true
   /// Uses a tighter editor line cap on compact-height viewports (e.g. iPhone Duo folded cover or landscape inner display).
   var compactHeight: Bool = false
+  /// True while the session itself is archived and sending a message restores it atomically.
+  var archivedRestore: Bool = false
   @State private var focused = false
   @State private var highlighted = 0
   @State private var slashPopover = SlashPopoverState()
@@ -1185,7 +1187,7 @@ struct ComposerArea: View {
   /// Next-message suggestion shown in the empty box when the session is idle and nothing else
   /// owns the composer's placeholder.
   private var activeSuggestion: String? {
-    guard let raw = model.activeSuggestion else { return nil }
+    guard !archivedRestore, let raw = model.activeSuggestion else { return nil }
     let visible = PromptSuggestion.canDisplay(
       PromptSuggestion.VisibilityInput(
         isConnected: connected,
@@ -1227,6 +1229,7 @@ struct ComposerArea: View {
   private var placeholder: LocalizedStringResource {
     if offline { return "You can send when \(model.host.displayName) is back" }
     if let externalLock { return externalLock }
+    if archivedRestore { return "Say something to restore and keep going…" }
     if reconnecting { return "Reply…" }
     if session.status == .starting { return "Starting \(agentName)…" }
     if waiting != nil { return "Tell \(agentName) what to do instead" }

@@ -1044,3 +1044,292 @@ public enum InboxOrdering {
     }
   }
 }
+
+// MARK: - Auto-Archive Summary Attachments, PR Deduplication & Legacy Unarchive Fallback
+
+/// Resolves whether an Inbox message's backing session is currently archived, preferring live
+/// `SessionSummary.archivedAt` over the snapshot recorded on the Inbox item.
+public enum InboxArchiveState {
+  public static func isSessionArchived(summary: SessionSummary?, item: AgentInboxItem) -> Bool {
+    if let summary {
+      return summary.archivedAt != nil
+    }
+    return item.sessionArchived == true
+  }
+}
+
+/// Resolved pull request row for an Inbox detail attachments card (deduplicated across
+/// `finished.pullRequests`, `link`, `facts`, and live `SessionSummary.prs`).
+public struct ResolvedInboxPullRequest: Equatable, Hashable, Sendable {
+  public var key: String
+  public var url: String
+  public var repo: String
+  public var number: Int
+  /// Effective lowercase state (`"open"`, `"draft"`, `"merged"`, `"closed"`, or `nil`),
+  /// preferring live `SessionSummary.prs` / `pr` over `finished.pullRequests[].state`.
+  public var state: String?
+
+  public var isMerged: Bool { state == "merged" }
+
+  public init(key: String, url: String, repo: String, number: Int, state: String?) {
+    self.key = key
+    self.url = url
+    self.repo = repo
+    self.number = number
+    self.state = state
+  }
+}
+
+/// Resolved non-PR link or fact row for an Inbox detail attachments card.
+public enum ResolvedInboxAttachmentItem: Equatable, Hashable, Sendable {
+  case pullRequest(ResolvedInboxPullRequest)
+  case link(id: String, title: String, subtitle: String?, url: String)
+  case artifact(AgentInboxArtifact)
+  case fact(index: Int, label: String, value: String, mono: Bool, opensSession: Bool)
+}
+
+/// Pure resolver for Inbox attachments: deduplicates GitHub PRs across `finished.pullRequests`,
+/// `link`, and `facts`; prefers live `SessionSummary.prs` state; turns safe `facts[].url` entries
+/// into clickable links; and preserves empty `facts[].value` without trailing blanks.
+public enum InboxAttachmentResolver {
+  public struct ParsedGitHubPR: Equatable, Hashable, Sendable {
+    public var key: String
+    public var repo: String
+    public var number: Int
+    public var canonicalURL: String
+  }
+
+  /// Validates that `raw` is a safe `http` or `https` URL with a non-empty host.
+  public static func safeExternalURL(_ raw: String?) -> URL? {
+    guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty,
+      let url = URL(string: trimmed),
+      let scheme = url.scheme?.lowercased(),
+      scheme == "http" || scheme == "https",
+      let host = url.host(), !host.isEmpty
+    else { return nil }
+    return url
+  }
+
+  /// Extracts host display label for an external URL.
+  public static func linkHost(of raw: String) -> String {
+    guard let url = safeExternalURL(raw), let host = url.host() else { return raw }
+    return host.hasPrefix("www.") ? String(host.dropFirst(4)) : host
+  }
+
+  /// Parses a canonical GitHub pull request URL (`https://github.com/<owner>/<repo>/pull/<number>`).
+  public static func parseGitHubPR(url raw: String) -> ParsedGitHubPR? {
+    let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard
+      let match = trimmed.firstMatch(
+        of:
+          /^https?:\/\/[Gg][Ii][Tt][Hh][Uu][Bb]\.[Cc][Oo][Mm]\/([^\/\s]+\/[^\/\s]+)\/[Pp][Uu][Ll][Ll]\/(\d+)(?:[\/?#].*)?$/
+      )
+    else { return nil }
+    let repo = String(match.1)
+    guard let number = Int(match.2), number > 0 else { return nil }
+    let lowerRepo = repo.lowercased()
+    return ParsedGitHubPR(
+      key: "\(lowerRepo)#\(number)",
+      repo: repo,
+      number: number,
+      canonicalURL: "https://github.com/\(lowerRepo)/pull/\(number)"
+    )
+  }
+
+  /// Matches a pull request against live `SessionSummary.prs` (and legacy `SessionSummary.pr`),
+  /// returning the live state when known.
+  public static func livePullRequestState(
+    url: String,
+    repo: String,
+    number: Int,
+    summary: SessionSummary?
+  ) -> String? {
+    guard let summary else { return nil }
+    let parsed = parseGitHubPR(url: url)
+    let targetURL = parsed?.canonicalURL ?? url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    let targetRepo = (parsed?.repo ?? repo).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+    if let prs = summary.prs {
+      for live in prs {
+        let liveParsed = parseGitHubPR(url: live.url)
+        let liveURL = liveParsed?.canonicalURL ?? live.url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if liveURL == targetURL {
+          return normalizedState(live.state)
+        }
+        let liveRepo = "\(live.owner)/\(live.repo)".lowercased()
+        if !targetRepo.isEmpty && liveRepo == targetRepo && live.number == number {
+          return normalizedState(live.state)
+        }
+      }
+    }
+    if let single = summary.pr {
+      let singleParsed = parseGitHubPR(url: single.url)
+      let singleURL =
+        singleParsed?.canonicalURL ?? single.url.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+      if singleURL == targetURL
+        || (single.number == number && (targetRepo.isEmpty || singleParsed?.repo.lowercased() == targetRepo))
+      {
+        return normalizedState(single.state)
+      }
+    }
+    return nil
+  }
+
+  /// Returns true when a plain (non-URL) fact duplicates a pull request already listed in the card.
+  public static func factDuplicatesKnownPR(
+    label: String,
+    value: String,
+    knownPRs: [ResolvedInboxPullRequest]
+  ) -> Bool {
+    guard !knownPRs.isEmpty else { return false }
+    for text in [label, value] {
+      if let match = text.firstMatch(
+        of: /https?:\/\/[Gg][Ii][Tt][Hh][Uu][Bb]\.[Cc][Oo][Mm]\/([^\/\s]+\/[^\/\s]+)\/[Pp][Uu][Ll][Ll]\/(\d+)/
+      ),
+        let num = Int(match.2)
+      {
+        let key = "\(String(match.1).lowercased())#\(num)"
+        if knownPRs.contains(where: { $0.key == key }) { return true }
+      }
+    }
+    let trimmedLabel = label.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard
+      let numMatch = trimmedLabel.firstMatch(
+        of: /^(?:(?:合并请求|[Pp][Uu][Ll][Ll]\s*[Rr][Ee][Qq][Uu][Ee][Ss][Tt]|[Pp][Rr])\s*)?#(\d+)$/
+      ),
+      let number = Int(numMatch.1)
+    else { return false }
+    let sameNum = knownPRs.filter { $0.number == number }
+    guard !sameNum.isEmpty else { return false }
+    if let repoMatch = value.firstMatch(of: /\b([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)(?:#(\d+))?\b/) {
+      let mentionedRepo = String(repoMatch.1).lowercased()
+      return sameNum.contains { $0.repo.lowercased() == mentionedRepo }
+    }
+    return sameNum.count == 1
+  }
+
+  /// Builds the ordered, deduplicated attachment items preceding the final "Full session" row.
+  public static func resolve(
+    item: AgentInboxItem,
+    summary: SessionSummary?,
+    hasSessionTarget: Bool
+  ) -> [ResolvedInboxAttachmentItem] {
+    var out: [ResolvedInboxAttachmentItem] = []
+    var knownPRs: [ResolvedInboxPullRequest] = []
+    var seenPRKeys: Set<String> = []
+
+    func pushPR(url: String, repo: String, number: Int, fallbackState: String?) {
+      let parsed = parseGitHubPR(url: url)
+      let resolvedRepo = (parsed?.repo ?? repo).trimmingCharacters(in: .whitespacesAndNewlines)
+      let key = parsed?.key ?? "\(resolvedRepo.lowercased())#\(number)"
+      guard seenPRKeys.insert(key).inserted else { return }
+      let liveState = livePullRequestState(url: url, repo: resolvedRepo, number: number, summary: summary)
+      let effectiveState = liveState ?? normalizedState(fallbackState)
+      let resolved = ResolvedInboxPullRequest(
+        key: key,
+        url: url,
+        repo: resolvedRepo,
+        number: number,
+        state: effectiveState
+      )
+      knownPRs.append(resolved)
+      out.append(.pullRequest(resolved))
+    }
+
+    // 1. Pull requests from `finished.pullRequests`, or fallback to live session PRs when none listed.
+    if let finishedPRs = item.finished?.pullRequests, !finishedPRs.isEmpty {
+      for pr in finishedPRs {
+        pushPR(url: pr.url, repo: pr.repo, number: pr.number, fallbackState: pr.state)
+      }
+    } else if let sessionPRs = summary?.prs, !sessionPRs.isEmpty {
+      for pr in sessionPRs {
+        pushPR(url: pr.url, repo: "\(pr.owner)/\(pr.repo)", number: pr.number, fallbackState: pr.state)
+      }
+    } else if let single = summary?.pr {
+      let parsed = parseGitHubPR(url: single.url)
+      pushPR(url: single.url, repo: parsed?.repo ?? "", number: single.number, fallbackState: single.state)
+    }
+
+    // 2. External link (deduplicated against PRs if it points to a GitHub PR).
+    if let link = item.link {
+      if let parsedPR = parseGitHubPR(url: link.url) {
+        pushPR(url: link.url, repo: parsedPR.repo, number: parsedPR.number, fallbackState: nil)
+      } else {
+        let host = linkHost(of: link.url)
+        let subtitle: String? = {
+          if let sub = link.subtitle?.trimmingCharacters(in: .whitespacesAndNewlines), !sub.isEmpty {
+            return sub
+          }
+          return host != link.label ? host : nil
+        }()
+        out.append(.link(id: "link:\(link.url)", title: link.label, subtitle: subtitle, url: link.url))
+      }
+    }
+
+    // 3. Artifacts.
+    for artifact in item.artifacts ?? [] {
+      out.append(.artifact(artifact))
+    }
+
+    // 4. Facts (with optional `url` and empty `value` support, deduplicated against known PRs).
+    let isAutoSummary = item.autoArchiveSummary == true
+    for (idx, fact) in (item.facts ?? []).enumerated() {
+      if let safeURL = safeExternalURL(fact.url) {
+        let rawURL = safeURL.absoluteString
+        if let parsedPR = parseGitHubPR(url: rawURL) {
+          pushPR(url: rawURL, repo: parsedPR.repo, number: parsedPR.number, fallbackState: nil)
+          continue
+        }
+        let host = linkHost(of: rawURL)
+        let trimmedVal = fact.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let subtitle: String? =
+          !trimmedVal.isEmpty ? trimmedVal : (host != fact.label ? host : nil)
+        out.append(.link(id: "fact:\(idx):\(rawURL)", title: fact.label, subtitle: subtitle, url: rawURL))
+        continue
+      }
+      if factDuplicatesKnownPR(label: fact.label, value: fact.value, knownPRs: knownPRs) {
+        continue
+      }
+      out.append(
+        .fact(
+          index: idx,
+          label: fact.label,
+          value: fact.value.trimmingCharacters(in: .whitespacesAndNewlines),
+          mono: fact.mono == true,
+          opensSession: isAutoSummary && hasSessionTarget
+        )
+      )
+    }
+
+    return out
+  }
+
+  private static func normalizedState(_ raw: String?) -> String? {
+    guard let s = raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(), !s.isEmpty else { return nil }
+    return s
+  }
+}
+
+/// Identifies host errors returned by older daemons that do not support atomic `unarchive: true`
+/// on `sessions.prompt` / `sessions.queue` / `sessions.switchAgent` or `agentInbox.answer`.
+public enum LegacyUnarchiveFallback {
+  public static func shouldFallback(for error: any Error) -> Bool {
+    guard let hostError = error as? HostRequestError else { return false }
+    if hostError.isUnsupportedMethod { return true }
+    let code = hostError.code.lowercased()
+    let message = hostError.message.lowercased()
+    if code == "invalid_params" && message.contains("unarchive") {
+      return true
+    }
+    if code == "restricted" {
+      // Never auto-unarchive a session whose project itself is archived.
+      if message.contains("project") || hostError.message.contains("项目") {
+        return false
+      }
+      if message.contains("archived") || hostError.message.contains("已归档") {
+        return true
+      }
+    }
+    return false
+  }
+}

@@ -68,6 +68,14 @@ struct InboxSentReply: Equatable, Hashable, Identifiable, Sendable {
   let id: UUID
   let text: String
   let at: Double
+  let restored: Bool
+
+  init(id: UUID, text: String, at: Double, restored: Bool = false) {
+    self.id = id
+    self.text = text
+    self.at = at
+    self.restored = restored
+  }
 }
 
 /// Multi-host reactive store for non-blocking `agentInbox` messages, sender grouping, mute/remove
@@ -130,6 +138,34 @@ final class AgentInboxStore {
     )
   }
 
+  /// Resolves an Inbox sender thread by session id (preferring an auto-archive summary when present),
+  /// used as a fallback when opening a notification before `inboxItemId` has arrived.
+  func senderThread(hostId: String, sessionId: String) -> InboxSenderThread? {
+    if let direct = senderThread(hostId: hostId, sender: AgentInboxSender(kind: .session, id: sessionId)) {
+      return direct
+    }
+    let matching = state.items.values
+      .filter { $0.hostId == hostId && $0.item.sessionId == sessionId }
+      .sorted { a, b in
+        let aAuto = a.item.autoArchiveSummary == true
+        let bAuto = b.item.autoArchiveSummary == true
+        if aAuto != bAuto { return aAuto }
+        return a.item.createdAt > b.item.createdAt
+      }
+    guard let first = matching.first else { return nil }
+    return senderThread(hostId: hostId, sender: first.item.resolvedSender)
+  }
+
+  /// True when the user's recent reply on this thread restored an archived session.
+  func restoredSession(for thread: InboxSenderThread) -> Bool {
+    (sentReplies[thread.id] ?? []).contains { $0.at >= thread.latest.createdAt && $0.restored }
+  }
+
+  /// When the newest reply on this thread left this device, in ms of its clock; nil without one.
+  func lastReplySentAt(for thread: InboxSenderThread) -> Double? {
+    (sentReplies[thread.id] ?? []).map(\.at).filter { $0 >= thread.latest.createdAt }.max()
+  }
+
   /// Inbox tab dot: orange when an unmuted hand-off waits, blue when unread, else none.
   var tabDot: InboxTabDot {
     state.tabDot(
@@ -186,6 +222,11 @@ final class AgentInboxStore {
 
   func error(for scopedId: String) -> String? {
     errors[scopedId]
+  }
+
+  /// Drops a message's error once it no longer holds, as when its computer is back.
+  func forgetError(for scopedId: String) {
+    errors[scopedId] = nil
   }
 
   // MARK: - Sync & Live Events
@@ -434,61 +475,103 @@ final class AgentInboxStore {
       trimmed.isEmpty
       ? ((optionLabel?.isEmpty == false ? optionLabel! : nil) ?? selectedOption?.id ?? "")
       : trimmed
+    let sessionId = thread.latest.sessionId
+    let summary = host.summary(sessionId)
+    let isArchived =
+      InboxArchiveState.isSessionArchived(summary: summary, item: thread.latest)
+      || isSessionArchived(hostId: host.id, sessionId: sessionId)
     let entry: InboxSentReply? =
       displayText.isEmpty
       ? nil
-      : InboxSentReply(id: UUID(), text: displayText, at: Date.now.timeIntervalSince1970 * 1000)
+      : InboxSentReply(id: UUID(), text: displayText, at: Date.now.timeIntervalSince1970 * 1000, restored: isArchived)
     if let entry {
       sentReplies[thread.id, default: []].append(entry)
     }
-    let sessionId = thread.latest.sessionId
-    let isArchived = isSessionArchived(hostId: host.id, sessionId: sessionId) || thread.latest.sessionArchived == true
 
     guard host.state.isConnected else {
       if let entry {
         sentReplies[thread.id]?.removeAll { $0.id == entry.id }
       }
-      errors[key] = host.words(for: HostRequestError(code: "offline", message: ""))
+      errors[key] =
+        host.words(for: HostRequestError(code: "offline", message: ""))
+        ?? String(localized: "Computer is offline")
       return false
     }
 
-    if isArchived {
-      // Unarchive first so older hosts accept the reply cleanly; newer hosts treat it idempotently.
-      do {
-        try await host.client.unarchive(sessionId)
-      } catch {
-        if let entry {
-          sentReplies[thread.id]?.removeAll { $0.id == entry.id }
-        }
-        errors[key] = host.words(for: error)
-        return false
-      }
-    }
     if thread.latest.status == .open {
-      let ok = await answer(
+      let ok = await answerWithArchiveFallback(
         host: host,
         item: thread.latest,
         answer: .reply(option: selectedOption?.id, text: trimmed.isEmpty ? nil : trimmed),
-        label: nil
+        label: nil,
+        unarchiveOnLegacyError: isArchived
       )
       if !ok, let entry {
         sentReplies[thread.id]?.removeAll { $0.id == entry.id }
       }
       return ok
     }
+    let requestId = UUID().uuidString
     do {
-      _ = try await host.client.queue(
-        sessionId,
-        content: [.text(trimmed)],
-        requestId: UUID().uuidString,
-        unarchive: isArchived
-      )
+      let client = host.client
+      _ = try await client.restoringArchived(sessionId, unarchive: isArchived) { unarchive in
+        try await client.queue(
+          sessionId, content: [.text(trimmed)], requestId: requestId, unarchive: unarchive)
+      }
       return true
     } catch {
       if let entry {
         sentReplies[thread.id]?.removeAll { $0.id == entry.id }
       }
-      errors[key] = host.words(for: error)
+      errors[key] = host.words(for: error) ?? error.localizedDescription
+      return false
+    }
+  }
+
+  /// Submits an answer to an open Inbox item. On hosts supporting atomic unarchive-on-answer,
+  /// sends `agentInbox.answer` directly; falls back to `sessions.unarchive` + retry only when an
+  /// older host rejects answering an archived session.
+  @discardableResult
+  private func answerWithArchiveFallback(
+    host: HostModel,
+    item: AgentInboxItem,
+    answer: AgentInboxAnswer,
+    label: String?,
+    unarchiveOnLegacyError: Bool
+  ) async -> Bool {
+    let key = "\(host.id)/\(item.id)"
+    errors[key] = nil
+    let previous = item
+    var optimistic = item
+    optimistic.status = .done
+    optimistic.unread = false
+    optimistic.laterAt = nil
+    if unarchiveOnLegacyError {
+      optimistic.sessionArchived = false
+    }
+    optimistic.done = AgentInboxDone(
+      answer: answer,
+      at: Date.now.timeIntervalSince1970 * 1000,
+      label: label
+    )
+    state.applyEvent(hostId: host.id, event: AgentInboxChangedEvent(item: optimistic))
+    do {
+      // `agentInbox.answer` restores the session itself, so the flag only allows the older host's way.
+      let client = host.client
+      let itemId = item.id
+      let updated = try await client.restoringArchived(
+        item.sessionId, unarchive: unarchiveOnLegacyError
+      ) { _ in
+        try await client.agentInboxAnswer(id: itemId, answer: answer, label: label)
+      }
+      state.applyEvent(hostId: host.id, event: AgentInboxChangedEvent(item: updated))
+      await NotificationsModel.shared.clearMessageNotifications(hostId: host.id, sessionId: item.sessionId)
+      return true
+    } catch let err as HostRequestError where err.answeredAlready || err.code == "not_found" {
+      return true
+    } catch {
+      state.applyEvent(hostId: host.id, event: AgentInboxChangedEvent(item: previous))
+      errors[key] = host.words(for: error) ?? error.localizedDescription
       return false
     }
   }
@@ -608,9 +691,11 @@ final class AgentInboxStore {
       doneBlocking = records
     }
 
-    func seedSentReplyForGallery(hostId: String, sender: AgentInboxSender, text: String, at: Double) {
+    func seedSentReplyForGallery(
+      hostId: String, sender: AgentInboxSender, text: String, at: Double, restored: Bool = false
+    ) {
       let key = ScopedInboxSender(hostId: hostId, sender: sender).id
-      sentReplies[key] = [InboxSentReply(id: UUID(), text: text, at: at)]
+      sentReplies[key] = [InboxSentReply(id: UUID(), text: text, at: at, restored: restored)]
     }
   #endif
 }

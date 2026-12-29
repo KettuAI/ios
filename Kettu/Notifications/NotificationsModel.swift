@@ -585,10 +585,15 @@ final class NotificationsModel {
         }
         guard host.isLive, let sessionId = notice.sessionId, notice.typed == nil else { continue }
         let summary = host.summaries[sessionId]
-        let applies =
+        let applies: Bool =
           switch notice.kind {
           case .permission: (summary?.permissionCount ?? 0) > 0
-          case .turnEnded: summary?.attention == .unread
+          case .turnEnded:
+            if let inboxItemId = notice.inboxItemId {
+              app?.agentInbox.item(hostId: host.id, itemId: inboxItemId)?.item.unread ?? true
+            } else {
+              summary?.attention == .unread
+            }
           case .error: summary?.attention == .error
           case .routineEnded, .routinePaused, .planLimit, .deviceRequest, .deviceJoined: true
           }

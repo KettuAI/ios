@@ -400,10 +400,12 @@ public struct HostClient: Sendable {
 
   /// Hands the session to another agent between turns, with `content` as its first turn; the
   /// conversation so far carries over. `options` are the values chosen for that agent, such as its
-  /// model, and `summarize` has it sum up the earlier conversation first.
+  /// model, and `summarize` has it sum up the earlier conversation first. Pass `unarchive: true`
+  /// when switching while replying directly to an archived session.
   public func switchAgent(
     _ sessionId: String, agentId: String, content: [UserContent], options: [String: ConfigValue] = [:],
-    summarize: Bool = false, provider: SessionProviderArg? = nil, requestId: String? = nil
+    summarize: Bool = false, provider: SessionProviderArg? = nil, requestId: String? = nil,
+    unarchive: Bool = false
   ) async throws {
     var params: JSONObject = [
       "sessionId": .string(sessionId), "agentId": .string(agentId), "content": try JSONValue(encoding: content),
@@ -412,7 +414,23 @@ public struct HostClient: Sendable {
     if summarize { params["summarize"] = .bool(true) }
     if let provider { params["provider"] = provider.json }
     if let requestId { params["requestId"] = .string(requestId) }
+    if unarchive { params["unarchive"] = .bool(true) }
     try await send("sessions.switchAgent", .object(params))
+  }
+
+  /// Runs `send` with `unarchive: true` when the session is archived, so a newer host restores and
+  /// delivers in one step. On a host too old for that, unarchives first and sends again without it.
+  public func restoringArchived<T: Sendable>(
+    _ sessionId: String, unarchive: Bool, send: @Sendable (_ unarchive: Bool) async throws -> T
+  ) async throws -> T {
+    guard unarchive else { return try await send(false) }
+    do {
+      return try await send(true)
+    } catch {
+      guard LegacyUnarchiveFallback.shouldFallback(for: error) else { throw error }
+      try await self.unarchive(sessionId)
+      return try await send(false)
+    }
   }
 
   /// Answers an agent's request to use a mobile device. One answered already, here or elsewhere,

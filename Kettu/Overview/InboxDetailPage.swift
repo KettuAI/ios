@@ -23,8 +23,10 @@ struct InboxDetailPage: View {
   @State private var optionSelection = AgentInboxOptionSelection()
   @State private var busy = false
   @State private var inlineError: String?
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @State private var isPageVisible = false
   @State private var readTracker = InboxDetailReadTracker()
+  @State private var loadingMissing = false
 
   init(initialRoute: InboxDetailRoute, embedded: Bool = false) {
     self.initialRoute = initialRoute
@@ -36,9 +38,16 @@ struct InboxDetailPage: View {
     switch current {
     case .sender(let hostId, let sender):
       return app.agentInbox.senderThread(hostId: hostId, sender: sender)
-    case .message(let hostId, let itemId):
-      guard let scoped = app.agentInbox.item(hostId: hostId, itemId: itemId) else { return nil }
-      return app.agentInbox.senderThread(hostId: hostId, sender: scoped.item.resolvedSender)
+    case .message(let hostId, let itemId, let sessionId):
+      if let scoped = app.agentInbox.item(hostId: hostId, itemId: itemId),
+        let thread = app.agentInbox.senderThread(hostId: hostId, sender: scoped.item.resolvedSender)
+      {
+        return thread
+      }
+      if let sessionId, !sessionId.isEmpty {
+        return app.agentInbox.senderThread(hostId: hostId, sessionId: sessionId)
+      }
+      return nil
     case .doneBlocking:
       return nil
     }
@@ -71,6 +80,9 @@ struct InboxDetailPage: View {
         senderPage(thread: thread)
       } else if case .doneBlocking(let id) = current {
         doneBlockingPage(recordId: id)
+      } else if loadingMissing {
+        ProgressView()
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
       } else {
         missingState
       }
@@ -99,9 +111,21 @@ struct InboxDetailPage: View {
     .onChange(of: autoReadTrigger) { _, _ in
       syncAutoRead()
     }
-    .task(id: current) {
+    .task(id: missingLoadKey) {
       await loadContext(for: current)
     }
+  }
+
+  private var missingLoadKey: String {
+    let hostConnected: Bool = {
+      switch current {
+      case .sender(let hostId, _), .message(let hostId, _, _):
+        return app.host(hostId)?.state.isConnected == true
+      case .doneBlocking:
+        return false
+      }
+    }()
+    return "\(current)|\(resolvedThread?.latest.id ?? "missing")|\(hostConnected)"
   }
 
   // MARK: - Lifecycle
@@ -138,6 +162,20 @@ struct InboxDetailPage: View {
   }
 
   private func loadContext(for route: InboxDetailRoute) async {
+    if resolvedThread == nil, case .message(let hostId, _, _) = route, let host = app.host(hostId) {
+      loadingMissing = true
+      defer { loadingMissing = false }
+      if !host.state.isConnected {
+        // Cold launch from a push notification may open before the host finishes reconnecting.
+        let deadline = ContinuousClock.now + .seconds(6)
+        while !Task.isCancelled && !host.state.isConnected && resolvedThread == nil && ContinuousClock.now < deadline {
+          try? await Task.sleep(for: .milliseconds(250))
+        }
+      }
+      if resolvedThread == nil, host.state.isConnected {
+        await app.agentInbox.refresh(hosts: [host])
+      }
+    }
     guard let thread = resolvedThread, let host = app.host(thread.hostId) else { return }
     let item = thread.latest
     let updatedAt = host.summary(item.sessionId)?.updatedAt ?? item.updatedAt
@@ -158,152 +196,190 @@ struct InboxDetailPage: View {
     let errMsg =
       inlineError ?? app.agentInbox.error(for: "\(thread.hostId)/\(item.id)") ?? app.agentInbox.error(for: thread.id)
     let timestamp = host?.clock.local(item.createdAt) ?? item.createdAt
-    let isSessionArchived: Bool =
-      if !replies.isEmpty {
-        false
-      } else if let summary = info.summary {
-        summary.archivedAt != nil
-      } else {
-        item.sessionArchived == true || item.autoArchiveSummary == true
-      }
+    let isSessionArchived =
+      replies.isEmpty && InboxArchiveState.isSessionArchived(summary: info.summary, item: item)
 
-    return ScrollView {
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 10) {
-          TimelineView(.periodic(from: .now, by: 30)) { context in
-            Text(verbatim: InboxTimeFormat.messageTime(timestamp, now: context.date))
-              .font(Typography.scaled(14, relativeTo: .subheadline))
-              .foregroundStyle(Palette.ink3)
-              .monospacedDigit()
-          }
-          if isSessionArchived {
-            HStack(spacing: 4) {
-              Image(icon: .archive).font(Typography.icon(13.5))
-              Text("Session archived")
-                .font(Typography.scaled(13.5, relativeTo: .footnote))
+    return ScrollViewReader { proxy in
+      ScrollView {
+        VStack(alignment: .leading, spacing: 0) {
+          if let bot = info.bot, let host {
+            HStack(spacing: 8) {
+              BotAvatarView(
+                avatar: bot.avatar,
+                size: 24,
+                host: host,
+                botId: bot.id,
+                fallbackName: bot.name,
+                ground: Palette.app,
+                showStatusDot: false,
+                quiet: false
+              )
+              .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+              .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                  .strokeBorder(Palette.line, lineWidth: 0.5)
+              )
+              Text(verbatim: bot.name)
+                .font(Typography.scaled(14, .semibold, relativeTo: .subheadline))
+                .foregroundStyle(Palette.ink)
             }
-            .foregroundStyle(Palette.ink3)
+            .padding(.bottom, 8)
+          }
+
+          HStack(spacing: 10) {
+            TimelineView(.periodic(from: .now, by: 30)) { context in
+              Text(verbatim: InboxTimeFormat.messageTime(timestamp, now: context.date))
+                .font(Typography.scaled(14, relativeTo: .subheadline))
+                .foregroundStyle(Palette.ink3)
+                .monospacedDigit()
+            }
+            if isSessionArchived {
+              HStack(spacing: 4) {
+                Image(icon: .archive).font(Typography.icon(13.5))
+                Text("Session archived")
+                  .font(Typography.scaled(13.5, relativeTo: .footnote))
+              }
+              .foregroundStyle(Palette.ink3)
+            }
+          }
+
+          Text(verbatim: item.title)
+            .font(Typography.scaled(27, .semibold, relativeTo: .title))
+            .tracking(-0.6)
+            .foregroundStyle(Palette.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 5)
+
+          if let context = item.context, !context.isEmpty {
+            Text(verbatim: context)
+              .font(Typography.scaled(17, relativeTo: .body))
+              .tracking(-0.2)
+              .foregroundStyle(Palette.ink)
+              .lineSpacing(4)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.top, 9)
+          }
+
+          if let options = item.options, !options.isEmpty {
+            messageOptionsView(item: item, options: options, host: host)
+              .padding(.top, 18)
+          } else {
+            firstVisualPreview(item: item, host: host)
+          }
+
+          attachmentsCard(thread: thread, info: info)
+            .padding(.top, 18)
+
+          if let notDone = item.notDone?.trimmingCharacters(in: .whitespacesAndNewlines), !notDone.isEmpty {
+            (Text(verbatim: String(localized: "Inbox summary: Not done", defaultValue: "Not done"))
+              .font(Typography.scaled(15.5, .semibold, relativeTo: .callout))
+              .foregroundStyle(Palette.ink)
+              + Text(verbatim: "  ")
+              + Text(verbatim: notDone)
+              .font(Typography.scaled(15.5, relativeTo: .callout))
+              .foregroundStyle(Palette.ink2))
+              .lineSpacing(3)
+              .fixedSize(horizontal: false, vertical: true)
+              .padding(.top, 16)
+          }
+
+          if !replies.isEmpty {
+            sentRepliesSection(replies: replies, thread: thread, info: info)
+              .padding(.top, 18)
+              .id(SenderPageAnchor.replies)
+          }
+
+          if let errMsg, !errMsg.isEmpty {
+            Banner(tone: .bad, icon: .alert) {
+              Text(verbatim: errMsg).fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 14)
+            .id(SenderPageAnchor.error)
+          }
+
+          if !thread.earlier.isEmpty {
+            earlierSection(items: thread.earlier, host: host)
+              .padding(.top, 30)
           }
         }
-
-        Text(verbatim: item.title)
-          .font(Typography.scaled(27, .semibold, relativeTo: .title))
-          .tracking(-0.6)
-          .foregroundStyle(Palette.ink)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, 5)
-
-        if let context = item.context, !context.isEmpty {
-          Text(verbatim: context)
-            .font(Typography.scaled(17, relativeTo: .body))
-            .tracking(-0.2)
-            .foregroundStyle(Palette.ink)
-            .lineSpacing(4)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 9)
-        }
-
-        if let options = item.options, !options.isEmpty {
-          messageOptionsView(item: item, options: options, host: host)
-            .padding(.top, 18)
-        } else {
-          firstVisualPreview(item: item, host: host)
-        }
-
-        attachmentsCard(thread: thread, info: info)
-          .padding(.top, 18)
-
-        if let notDone = item.notDone?.trimmingCharacters(in: .whitespacesAndNewlines), !notDone.isEmpty {
-          (Text("Not done")
-            .font(Typography.scaled(15.5, .semibold, relativeTo: .callout))
-            .foregroundStyle(Palette.ink)
-            + Text(verbatim: "  ")
-            + Text(verbatim: notDone)
-            .font(Typography.scaled(15.5, relativeTo: .callout))
-            .foregroundStyle(Palette.ink2))
-            .lineSpacing(3)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.top, 16)
-        }
-
-        if !replies.isEmpty {
-          sentRepliesSection(replies: replies, thread: thread, info: info)
-            .padding(.top, 18)
-        }
-
-        if let errMsg, !errMsg.isEmpty {
-          Banner(tone: .bad, icon: .alert) {
-            Text(verbatim: errMsg).fixedSize(horizontal: false, vertical: true)
-          }
-          .padding(.top, 14)
-        }
-
-        if !thread.earlier.isEmpty {
-          earlierSection(items: thread.earlier, host: host)
-            .padding(.top, 30)
+        .padding(.horizontal, 20)
+        .padding(.top, 16)
+        .padding(.bottom, 28)
+        .frame(maxWidth: 640, alignment: .leading)
+        .frame(maxWidth: .infinity)
+      }
+      .scrollDismissesKeyboard(.interactively)
+      // The keyboard covers the page's end, where a sent reply or its refusal shows.
+      .onChange(of: replies.count) { old, new in
+        if new > old {
+          withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(SenderPageAnchor.replies, anchor: .bottom) }
         }
       }
-      .padding(.horizontal, 20)
-      .padding(.top, 16)
-      .padding(.bottom, 28)
-      .frame(maxWidth: 640, alignment: .leading)
-      .frame(maxWidth: .infinity)
-    }
-    .scrollDismissesKeyboard(.interactively)
-    .safeAreaInset(edge: .bottom, spacing: 0) {
-      InboxReplyFooter(
-        senderName: info.name,
-        suggestions: replies.isEmpty ? (item.suggestions ?? []) : [],
-        isHandOff: item.kind == .handOff,
-        isHandOffOpen: item.kind == .handOff && item.status == .open,
-        showDoneCheck: item.kind == .handOff && item.status == .done && replies.isEmpty,
-        showApprovalRow: item.renderKind == .approval && item.status == .open && replies.isEmpty,
-        hasSelectedOption: activeOption != nil,
-        restoresArchived: isSessionArchived,
-        connected: host?.state.isConnected == true,
-        busy: busy,
-        text: $replyText,
-        onSend: { text in
-          guard let host else { return }
-          sendReply(host: host, thread: thread, text: text, fromDraft: true)
-        },
-        onSuggestion: { chip in
-          guard let host else { return }
-          sendReply(host: host, thread: thread, text: chip, fromDraft: false)
-        },
-        onDone: {
-          guard let host else { return }
-          markHandOffDone(host: host, item: item)
-        },
-        onApprove: {
-          guard let host else { return }
-          submitApproval(host: host, item: item, action: .primary)
-        },
-        onDecline: {
-          guard let host else { return }
-          submitApproval(host: host, item: item, action: .decline)
+      .onChange(of: errMsg) { _, new in
+        if new != nil {
+          withAnimation(reduceMotion ? nil : .default) { proxy.scrollTo(SenderPageAnchor.error, anchor: .bottom) }
         }
+      }
+      .onChange(of: host?.state.isConnected) { _, connected in
+        if connected == true { app.agentInbox.forgetError(for: "\(thread.hostId)/\(item.id)") }
+      }
+      .safeAreaInset(edge: .bottom, spacing: 0) {
+        InboxReplyFooter(
+          senderName: info.name,
+          suggestions: replies.isEmpty ? (item.suggestions ?? []) : [],
+          isHandOff: item.kind == .handOff,
+          isHandOffOpen: item.kind == .handOff && item.status == .open,
+          showDoneCheck: item.kind == .handOff && item.status == .done && replies.isEmpty,
+          showApprovalRow: item.renderKind == .approval && item.status == .open && replies.isEmpty,
+          hasSelectedOption: activeOption != nil,
+          restoresArchived: isSessionArchived,
+          connected: host?.state.isConnected == true,
+          busy: busy,
+          text: $replyText,
+          onSend: { text in
+            guard let host else { return }
+            sendReply(host: host, thread: thread, text: text, fromDraft: true)
+          },
+          onSuggestion: { chip in
+            guard let host else { return }
+            sendReply(host: host, thread: thread, text: chip, fromDraft: false)
+          },
+          onDone: {
+            guard let host else { return }
+            markHandOffDone(host: host, item: item)
+          },
+          onApprove: {
+            guard let host else { return }
+            submitApproval(host: host, item: item, action: .primary)
+          },
+          onDecline: {
+            guard let host else { return }
+            submitApproval(host: host, item: item, action: .decline)
+          }
+        )
+        .id(thread.id)
+      }
+      .kettuNavigationTitle(
+        Text(verbatim: info.name),
+        subtitle: info.subtitle.isEmpty ? nil : Text(verbatim: info.subtitle),
+        ground: Palette.app,
+        subtitleTruncation: .tail
       )
-      .id(thread.id)
-    }
-    .kettuNavigationTitle(
-      Text(verbatim: info.name),
-      subtitle: info.subtitle.isEmpty ? nil : Text(verbatim: info.subtitle),
-      ground: Palette.app,
-      subtitleTruncation: .tail
-    )
-    .toolbar {
-      ToolbarItem(placement: .topBarTrailing) {
-        PopButton {
-          moreMenu(thread: thread, host: host)
-        } label: {
-          Image(icon: .more)
-            .frame(minWidth: 32, minHeight: 32)
+      .toolbar {
+        ToolbarItem(placement: .topBarTrailing) {
+          PopButton {
+            moreMenu(thread: thread, host: host)
+          } label: {
+            Image(icon: .more)
+              .frame(minWidth: 32, minHeight: 32)
+          }
+          .accessibilityLabel("More")
         }
-        .accessibilityLabel("More")
       }
     }
   }
+
+  private enum SenderPageAnchor { case replies, error }
 
   // MARK: - More Menu
 
@@ -427,63 +503,51 @@ struct InboxDetailPage: View {
   private func buildAttachmentRows(thread: InboxSenderThread, info: InboxSenderInfo) -> [AttachmentRow] {
     let item = thread.latest
     let host = info.host
+    let resolved = InboxAttachmentResolver.resolve(
+      item: item,
+      summary: info.summary,
+      hasSessionTarget: host != nil
+    )
     var rows: [AttachmentRow] = []
 
-    // 1. Pull requests (from `finished.pullRequests`, or session summary PR if absent)
-    var seenPRNumbers: Set<Int> = []
-    for pr in item.finished?.pullRequests ?? [] {
-      seenPRNumbers.insert(pr.number)
-      let summaryPR = info.summary?.pr?.number == pr.number ? info.summary?.pr : nil
-      let iconColor = prColor(summaryPR?.state)
-      let subtitle = prSubtitle(summaryPR: summaryPR, fallbackRepo: pr.repo)
-      rows.append(
-        AttachmentRow(
-          id: "pr:\(pr.number)",
-          icon: .pr,
-          iconColor: iconColor,
-          title: String(localized: "Pull request #\(pr.number)"),
-          subtitle: subtitle,
-          subtitleColor: Palette.ink2,
-          trailingIcon: .external,
-          action: URL(string: pr.url).map { url in { openURL(url) } }
+    for entry in resolved {
+      switch entry {
+      case .pullRequest(let pr):
+        let subtitle: String =
+          if pr.isMerged {
+            String(localized: "Merged")
+          } else if !pr.repo.isEmpty {
+            pr.repo
+          } else {
+            prFallbackState(pr.state)
+          }
+        rows.append(
+          AttachmentRow(
+            id: "pr:\(pr.key)",
+            icon: .pr,
+            iconColor: prColor(pr.state),
+            title: String(localized: "Pull request #\(pr.number)"),
+            subtitle: subtitle,
+            subtitleColor: Palette.ink2,
+            trailingIcon: .external,
+            action: InboxAttachmentResolver.safeExternalURL(pr.url).map { url in { openURL(url) } }
+          )
         )
-      )
-    }
-    if seenPRNumbers.isEmpty, let summaryPR = info.summary?.pr {
-      let prURL = URL(string: summaryPR.url)
-      rows.append(
-        AttachmentRow(
-          id: "pr:\(summaryPR.number)",
-          icon: .pr,
-          iconColor: prColor(summaryPR.state),
-          title: String(localized: "Pull request #\(summaryPR.number)"),
-          subtitle: prSubtitle(summaryPR: summaryPR, fallbackRepo: nil),
-          subtitleColor: Palette.ink2,
-          trailingIcon: .external,
-          action: prURL.map { url in { openURL(url) } }
+      case .link(let id, let title, let subtitle, let rawURL):
+        rows.append(
+          AttachmentRow(
+            id: id,
+            icon: .globe,
+            iconColor: Palette.ink2,
+            title: title,
+            subtitle: subtitle ?? "",
+            subtitleColor: Palette.ink2,
+            trailingIcon: .external,
+            action: InboxAttachmentResolver.safeExternalURL(rawURL).map { url in { openURL(url) } }
+          )
         )
-      )
-    }
-
-    // 2. External link
-    if let link = item.link {
-      rows.append(
-        AttachmentRow(
-          id: "link:\(link.url)",
-          icon: .globe,
-          iconColor: Palette.ink2,
-          title: link.label,
-          subtitle: link.subtitle ?? (URL(string: link.url)?.host() ?? link.url),
-          subtitleColor: Palette.ink2,
-          trailingIcon: .external,
-          action: URL(string: link.url).map { url in { openURL(url) } }
-        )
-      )
-    }
-
-    // 3. Artifacts
-    if let artifacts = item.artifacts, let host {
-      for artifact in artifacts {
+      case .artifact(let artifact):
+        guard let host else { continue }
         let meta = [artifact.kind?.capitalized, artifact.version.map { "v\($0)" }]
           .compactMap { $0 }
           .joined(separator: ", ")
@@ -499,29 +563,38 @@ struct InboxDetailPage: View {
             action: { app.open(.artifact(hostId: host.id, id: artifact.id, sheet: nil)) }
           )
         )
+      case .fact(let idx, let label, let value, let mono, let opensSession):
+        let isFailureFact = item.kind == .failed && idx == (item.facts?.count ?? 0) - 1 && !mono
+        let icon: ImageResource =
+          if item.autoArchiveSummary == true {
+            .note
+          } else if label.localizedCaseInsensitiveContains("asked")
+            || label.localizedCaseInsensitiveContains("run")
+          {
+            .repeat
+          } else {
+            .info
+          }
+        rows.append(
+          AttachmentRow(
+            id: "fact:\(idx):\(label)",
+            icon: icon,
+            iconColor: Palette.ink2,
+            title: label,
+            subtitle: value,
+            subtitleColor: isFailureFact ? Palette.danger : Palette.ink2,
+            trailingIcon: opensSession ? .external : .chevronRight,
+            action: opensSession
+              ? host.map { host in
+                { openFullSession(host: host, thread: thread, info: info) }
+              }
+              : nil
+          )
+        )
       }
     }
 
-    // 4. Facts
-    for (idx, fact) in (item.facts ?? []).enumerated() {
-      let isFailureFact = item.kind == .failed && idx == (item.facts?.count ?? 0) - 1 && fact.mono != true
-      rows.append(
-        AttachmentRow(
-          id: "fact:\(idx):\(fact.label)",
-          icon: fact.label.localizedCaseInsensitiveContains("asked")
-            || fact.label.localizedCaseInsensitiveContains("run")
-            ? .repeat : .info,
-          iconColor: Palette.ink2,
-          title: fact.label,
-          subtitle: fact.value,
-          subtitleColor: isFailureFact ? Palette.danger : Palette.ink2,
-          trailingIcon: .chevronRight,
-          action: nil
-        )
-      )
-    }
-
-    // 5. Last row is ALWAYS Full session (or Last run for routines)
+    // Last row is ALWAYS Full session (or Last run for routines)
     let isRoutine = thread.sender.kind == .routine
     let sessionTitle = isRoutine ? String(localized: "Last run") : String(localized: "Full session")
     let (sessionSubtitle, isBad) = fullSessionSubtitle(thread: thread, info: info)
@@ -551,16 +624,13 @@ struct InboxDetailPage: View {
     }
   }
 
-  private func prSubtitle(summaryPR: PullRequestRef?, fallbackRepo: String?) -> String {
-    if let summaryPR {
-      switch summaryPR.state.lowercased() {
-      case "merged": return String(localized: "Merged")
-      case "closed": return String(localized: "Closed")
-      case "draft": return String(localized: "Draft")
-      default: return fallbackRepo ?? String(localized: "Open")
-      }
+  private func prFallbackState(_ state: String?) -> String {
+    switch state?.lowercased() {
+    case "merged": String(localized: "Merged")
+    case "closed": String(localized: "Closed")
+    case "draft": String(localized: "Draft")
+    default: String(localized: "Open")
     }
-    return fallbackRepo ?? String(localized: "Open")
   }
 
   private func fullSessionSubtitle(thread: InboxSenderThread, info: InboxSenderInfo) -> (String, Bool) {
@@ -770,14 +840,32 @@ struct InboxDetailPage: View {
 
   private func sentRepliesSection(replies: [String], thread: InboxSenderThread, info: InboxSenderInfo) -> some View {
     let isWorking = info.summary?.working == true || info.task?.status == .running
-    let workingLabel: String = {
-      if let step = info.summary?.plan?.current?.text, !step.isEmpty {
+    // Between sending a reply and its turn: no turn has ended since the reply left.
+    let isAwaited: Bool = {
+      guard let host = info.host, host.state.isConnected,
+        let sentAt = app.agentInbox.lastReplySentAt(for: thread)
+      else { return false }
+      guard let endedAt = info.summary?.lastTurn?.endedAt else { return true }
+      return host.clock.local(endedAt) < sentAt
+    }()
+    let restored = app.agentInbox.restoredSession(for: thread)
+    let liveActivity: String? = {
+      if let title = info.summary?.activity?.title.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+        return title
+      }
+      if let step = info.summary?.plan?.current?.text.trimmingCharacters(in: .whitespacesAndNewlines), !step.isEmpty {
         return step
       }
-      if let outcome = thread.latest.done?.outcomeText, !outcome.isEmpty {
-        return outcome
+      return nil
+    }()
+    let workingLabel: String = {
+      if restored {
+        if let liveActivity {
+          return String(localized: "Session restored, \(liveActivity)")
+        }
+        return String(localized: "Session restored, working on it")
       }
-      return String(localized: "Working")
+      return liveActivity ?? String(localized: "Working")
     }()
 
     return VStack(alignment: .trailing, spacing: 8) {
@@ -791,15 +879,17 @@ struct InboxDetailPage: View {
           .frame(maxWidth: 290, alignment: .trailing)
       }
 
-      HStack(spacing: 9) {
-        DotMatrix(size: 14, tint: Palette.fox, live: isWorking || info.host?.state.isConnected == true)
-        Text(verbatim: workingLabel)
-          .font(Typography.scaled(15, relativeTo: .subheadline))
-          .foregroundStyle(Palette.ink2)
-          .lineLimit(1)
-        Spacer(minLength: 0)
+      if isWorking || isAwaited {
+        HStack(spacing: 9) {
+          DotMatrix(size: 14, tint: Palette.fox, live: true)
+          Text(verbatim: workingLabel)
+            .font(Typography.scaled(15, relativeTo: .subheadline))
+            .foregroundStyle(Palette.ink2)
+            .lineLimit(1)
+          Spacer(minLength: 0)
+        }
+        .padding(.top, 4)
       }
-      .padding(.top, 4)
     }
     .frame(maxWidth: .infinity, alignment: .trailing)
   }
@@ -1049,7 +1139,7 @@ private struct InboxReplyFooter: View {
   }
 
   private var canSend: Bool {
-    (!trimmed.isEmpty || hasSelectedOption) && connected && !busy
+    (!trimmed.isEmpty || hasSelectedOption) && !busy
   }
 
   var body: some View {
@@ -1070,7 +1160,7 @@ private struct InboxReplyFooter: View {
                   .background(Palette.messageUserBg, in: Capsule())
               }
               .buttonStyle(.plain)
-              .disabled(!connected || busy)
+              .disabled(busy)
             }
           }
           .padding(.horizontal, 16)

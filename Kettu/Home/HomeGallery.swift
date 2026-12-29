@@ -22,6 +22,7 @@
       "inbox-sheet", "inbox-pick", "inbox-handoff", "inbox-library", "inbox-routines",
       "overview-v2", "overview-v2-away", "overview-v2-flow", "overview-v2-fork", "overview-v2-wait",
       "overview-v2-cut", "overview-v2-pick", "overview-v2-persist",
+      "arch-list", "arch-sum", "arch-back", "arch-bot", "arch-session-auto", "arch-session-manual",
     ]
     static var isOn: Bool { page.map { modes.contains($0) } ?? false || NewSessionGallery.isOn }
     private static var page: String? { UserDefaults.standard.string(forKey: "KettuGallery") }
@@ -249,6 +250,62 @@
           }
           app.open(.inboxDetail(.message(hostId: "gallery-macbook", itemId: "msg-pick")))
         }
+      case "arch-list":
+        app.section = .inbox
+        app.overviewStore.side = .inbox
+      case "arch-sum":
+        app.section = .inbox
+        app.overviewStore.side = .inbox
+        Task { @MainActor in
+          for _ in 0..<120 {
+            if app.agentInbox.item(hostId: "gallery-macbook", itemId: "msg-arch-login") != nil { break }
+            try? await Task.sleep(for: .milliseconds(100))
+          }
+          app.open(
+            .inboxDetail(.message(hostId: "gallery-macbook", itemId: "msg-arch-login", sessionId: "g-arch-auto")))
+        }
+      case "arch-back":
+        app.section = .inbox
+        app.overviewStore.side = .inbox
+        Task { @MainActor in
+          let sender = AgentInboxSender(kind: .session, id: "g-arch-auto")
+          for _ in 0..<120 {
+            if app.agentInbox.senderThread(hostId: "gallery-macbook", sender: sender) != nil { break }
+            try? await Task.sleep(for: .milliseconds(100))
+          }
+          app.agentInbox.seedSentReplyForGallery(
+            hostId: "gallery-macbook", sender: sender, text: "Fix the hero image jitter too",
+            at: Date.now.timeIntervalSince1970 * 1000, restored: true)
+          app.open(.inboxDetail(.sender(hostId: "gallery-macbook", sender: sender)))
+        }
+      case "arch-bot":
+        app.section = .inbox
+        app.overviewStore.side = .inbox
+        Task { @MainActor in
+          for _ in 0..<120 {
+            if app.agentInbox.item(hostId: "gallery-macbook", itemId: "msg-arch-bot") != nil { break }
+            try? await Task.sleep(for: .milliseconds(100))
+          }
+          app.open(.inboxDetail(.message(hostId: "gallery-macbook", itemId: "msg-arch-bot", sessionId: "g-arch-bot")))
+        }
+      case "arch-session-auto":
+        app.section = .home
+        Task { @MainActor in
+          for _ in 0..<120 {
+            if app.host("gallery-macbook")?.summary("g-arch-auto") != nil { break }
+            try? await Task.sleep(for: .milliseconds(100))
+          }
+          app.open(SessionRef(hostId: "gallery-macbook", sessionId: "g-arch-auto"))
+        }
+      case "arch-session-manual":
+        app.section = .home
+        Task { @MainActor in
+          for _ in 0..<120 {
+            if app.host("gallery-macbook")?.summary("g-arch-manual") != nil { break }
+            try? await Task.sleep(for: .milliseconds(100))
+          }
+          app.open(SessionRef(hostId: "gallery-macbook", sessionId: "g-arch-manual"))
+        }
       case "inbox-handoff":
         app.section = .inbox
         app.overviewStore.side = .inbox
@@ -289,9 +346,28 @@
         overviewOnly
         ? [] : (oneOnly || readyOnly || emptyInbox) ? boxSessions.filter { $0.entry == nil } : boxSessions
       let isOverviewV2 = page?.hasPrefix("overview-v2") == true
+      let isArchGallery = page?.hasPrefix("arch-") == true
       var macSessionValues = macList.map { $0.summary(now) }
       if isOverviewV2 {
         macSessionValues.append(overviewV2InterruptedSession(now))
+      }
+      if isArchGallery {
+        macSessionValues.append(contentsOf: archGallerySessions(now))
+        mac["sessions.open#g-arch-auto"] = archGallerySessionSnapshot(
+          "g-arch-auto", title: "Fix login page flicker", project: tracker, now: now,
+          userText: "Fix the theme toggle flicker on the login page and merge. Archive when done.",
+          agentText:
+            "Login flicker fixed and merged.\n\nTheme is now read before first paint. Verified in light and dark modes.\n\nNot done: Hero image still jitters slightly; left out of scope."
+        )
+        mac["sessions.open#g-arch-manual"] = archGallerySessionSnapshot(
+          "g-arch-manual", title: "Fix login page flicker", project: tracker, now: now,
+          userText: "Fix the theme toggle flicker on the login page.",
+          agentText: "Theme is now read before first paint. Verified in light and dark modes.")
+        mac["sessions.open#g-arch-bot"] = archGallerySessionSnapshot(
+          "g-arch-bot", title: "Fill in refund docs", project: tracker, now: now,
+          userText: "Add two examples for partial and cross-day refunds.",
+          agentText: "Added both refund examples and checked all payload fields.")
+        for method in ["sessions.watch", "sessions.unwatch", "sessions.show"] { mac[method] = .null }
       }
       mac["sessions.list"] = .array(macSessionValues)
       box["sessions.list"] = .array(boxList.map { $0.summary(now) })
@@ -552,6 +628,7 @@
             [
               "kind": "agent", "id": "a-1", "at": .double(now - 120_000),
               "markdown": "Three highlights are ready for v2.3: three-tier pricing, faster search, and upload fixes.",
+              "attachments": [], "streaming": false,
             ],
           ],
           "seq": 2,
@@ -1438,6 +1515,147 @@
       return .object(view)
     }
 
+    private static func archGallerySessions(_ now: Double) -> [JSONValue] {
+      let at = now - 20 * 60_000
+      return [
+        [
+          "id": "g-arch-auto",
+          "agentId": "antigravity",
+          "projectPath": .string(tracker),
+          "scratch": false,
+          "title": "Fix login page flicker",
+          "status": "closed",
+          "attention": "none",
+          "permissionCount": 0,
+          "createdAt": .double(at - 540_000),
+          "updatedAt": .double(at),
+          "parentId": nil,
+          "origin": "user",
+          "bot": nil,
+          "routine": nil,
+          "task": nil,
+          "description": nil,
+          "missing": false,
+          "branch": "fix/login-flicker",
+          "pr": ["number": 218, "state": "merged", "url": "https://github.com/acme/shop-web/pull/218"],
+          "prs": [
+            [
+              "url": "https://github.com/acme/shop-web/pull/218",
+              "owner": "acme",
+              "repo": "shop-web",
+              "number": 218,
+              "state": "merged",
+              "failing": false,
+            ]
+          ],
+          "cache": nil,
+          "model": nil,
+          "pinnedAt": nil,
+          "archivedAt": .double(at),
+          "autoArchived": ["at": .double(at), "inboxItemId": "msg-arch-login"],
+          "acpSessionId": nil,
+          "plan": nil,
+          "turnStartedAt": nil,
+          "activity": nil,
+          "phase": nil,
+          "lastTurn": ["reason": "end_turn", "endedAt": .double(at)],
+        ],
+        [
+          "id": "g-arch-manual",
+          "agentId": "antigravity",
+          "projectPath": .string(tracker),
+          "scratch": false,
+          "title": "Fix login page flicker",
+          "status": "closed",
+          "attention": "none",
+          "permissionCount": 0,
+          "createdAt": .double(at - 540_000),
+          "updatedAt": .double(at),
+          "parentId": nil,
+          "origin": "user",
+          "bot": nil,
+          "routine": nil,
+          "task": nil,
+          "description": nil,
+          "missing": false,
+          "branch": "fix/login-flicker",
+          "pr": nil,
+          "prs": [],
+          "cache": nil,
+          "model": nil,
+          "pinnedAt": nil,
+          "archivedAt": .double(at),
+          "autoArchived": nil,
+          "acpSessionId": nil,
+          "plan": nil,
+          "turnStartedAt": nil,
+          "activity": nil,
+          "phase": nil,
+          "lastTurn": ["reason": "end_turn", "endedAt": .double(at)],
+        ],
+        [
+          "id": "g-arch-bot",
+          "agentId": "antigravity",
+          "projectPath": .string(tracker),
+          "scratch": false,
+          "title": "Fill in refund docs",
+          "status": "closed",
+          "attention": "none",
+          "permissionCount": 0,
+          "createdAt": .double(at - 240_000),
+          "updatedAt": .double(at),
+          "parentId": nil,
+          "origin": "bot_work",
+          "bot": ["botId": "b-scout", "botName": "Scout"],
+          "routine": nil,
+          "task": nil,
+          "description": nil,
+          "missing": false,
+          "branch": nil,
+          "pr": nil,
+          "prs": [],
+          "cache": nil,
+          "model": nil,
+          "pinnedAt": nil,
+          "archivedAt": .double(at),
+          "autoArchived": ["at": .double(at), "inboxItemId": "msg-arch-bot"],
+          "acpSessionId": nil,
+          "plan": nil,
+          "turnStartedAt": nil,
+          "activity": nil,
+          "phase": nil,
+          "lastTurn": ["reason": "end_turn", "endedAt": .double(at)],
+        ],
+      ]
+    }
+
+    private static func archGallerySessionSnapshot(
+      _ id: String, title: String, project: String, now: Double, userText: String, agentText: String
+    ) -> JSONValue {
+      [
+        "session": [
+          "id": .string(id), "agentId": "antigravity", "projectPath": .string(project),
+          "acpSessionId": .string("acp-\(id)"), "status": "ready", "title": .string(title),
+          "config": [], "commands": [], "usage": nil, "error": nil, "turnStartedAt": nil,
+          "turnStartUsed": nil, "createdAt": .double(now - 3_600_000), "updatedAt": .double(now - 1_200_000),
+          "parentId": nil, "origin": "user", "subagent": nil, "routine": nil, "queue": [], "queuePaused": false,
+        ],
+        "entries": [
+          [
+            "kind": "user", "id": .string("u-\(id)"), "at": .double(now - 1_500_000),
+            "content": [["type": "text", "text": .string(userText)]],
+          ],
+          [
+            "kind": "agent", "id": .string("a-\(id)"), "at": .double(now - 1_200_000),
+            "markdown": .string(agentText),
+            "attachments": [], "streaming": false,
+          ],
+        ],
+        "seq": 2,
+        "hostNow": .double(now),
+      ]
+    }
+
     private static func overviewV2InterruptedSession(_ now: Double) -> JSONValue {
       [
         "id": "g-interrupted",
@@ -1873,6 +2091,83 @@
     }
 
     private static func galleryAgentInbox(_ now: Double, host: String) -> JSONValue {
+      if host == "mac", page?.hasPrefix("arch-") == true {
+        return [
+          "muted": [],
+          "items": [
+            [
+              "id": "msg-arch-login",
+              "sessionId": "g-arch-auto",
+              "projectPath": .string(tracker),
+              "sender": ["kind": "session", "id": "g-arch-auto"],
+              "agentId": "antigravity",
+              "agentName": "Antigravity",
+              "kind": "report",
+              "renderKind": "report",
+              "title": "Login flicker fixed and merged",
+              "context":
+                "Theme used to be read after first paint; now it is read upfront. Verified in both light and dark modes.",
+              "notDone": "Hero image still jitters slightly; left out of scope for now.",
+              "taskTitle": "Fix login page flicker",
+              "createdAt": .double(now - 20 * 60_000),
+              "updatedAt": .double(now - 20 * 60_000),
+              "unread": true,
+              "status": "open",
+              "autoArchiveSummary": true,
+              "sessionArchived": true,
+              "wasArchived": true,
+              "suggestions": ["Fix the hero image jitter too"],
+              "link": ["label": "Pull request #218", "url": "https://github.com/acme/shop-web/pull/218"],
+              "facts": [
+                ["label": "Pull request #218", "value": "acme/shop-web"],
+                ["label": "Changed 3 files", "value": "+24 −9"],
+                ["label": "Preview build", "value": "", "url": "https://preview.example.com/login"],
+              ],
+              "finished": [
+                "steps": 18,
+                "durationMs": 540_000,
+                "pullRequests": [
+                  [
+                    "url": "https://github.com/acme/shop-web/pull/218",
+                    "repo": "acme/shop-web",
+                    "number": 218,
+                    "state": "merged",
+                  ]
+                ],
+              ],
+            ],
+            [
+              "id": "msg-arch-bot",
+              "sessionId": "g-arch-bot",
+              "botId": "b-scout",
+              "projectPath": .string(tracker),
+              "sender": ["kind": "session", "id": "g-arch-bot"],
+              "agentId": "antigravity",
+              "agentName": "Scout",
+              "kind": "report",
+              "renderKind": "report",
+              "title": "Refund docs completed with two examples",
+              "context": "Added partial-refund and cross-day refund examples and verified every response field.",
+              "notDone": "Cross-day reconciliation script still pending.",
+              "taskTitle": "Fill in refund docs",
+              "createdAt": .double(now - 45 * 60_000),
+              "updatedAt": .double(now - 45 * 60_000),
+              "unread": true,
+              "status": "open",
+              "autoArchiveSummary": true,
+              "sessionArchived": true,
+              "wasArchived": true,
+              "facts": [
+                ["label": "docs.example.com", "value": "", "url": "https://docs.example.com/refunds"]
+              ],
+              "finished": [
+                "steps": 9,
+                "durationMs": 240_000,
+              ],
+            ],
+          ],
+        ]
+      }
       if host == "box" {
         return [
           "muted": [],

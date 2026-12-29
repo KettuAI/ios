@@ -1328,6 +1328,24 @@ final class HostModel: Identifiable {
     return false
   }
 
+  /// Returns the archived project that owns `summary`, or nil when the session is scratch or in an
+  /// active project. Sessions in an archived project stay read-only until the project is restored.
+  func archivedProject(for summary: SessionSummary?) -> Project? {
+    guard let summary, !summary.scratch, !summary.projectPath.isEmpty else { return nil }
+    return projects.first { $0.path == summary.projectPath && $0.archivedAt != nil }
+  }
+
+  /// Restores an archived project on its host (`projects.unarchive`).
+  func unarchiveProject(_ path: String) {
+    Task {
+      do {
+        _ = try await self.client.unarchiveProject(path)
+      } catch {
+        self.actionError = self.words(for: error)
+      }
+    }
+  }
+
   /// Archived sessions, latest first: top-level user sessions and archived `bot_work` sessions
   /// (shown with a Bot badge), excluding `bot_main` and sub-agents.
   var archivedSessions: [SessionSummary] {
