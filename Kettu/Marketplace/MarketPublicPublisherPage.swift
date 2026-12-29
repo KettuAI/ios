@@ -91,8 +91,7 @@ struct MarketPublicPublisherPage: View {
     }
     .deskForm()
     .contentMargins(.top, -10, for: .scrollContent)
-    .kettuNavigationTitle(Text(verbatim: ""))
-    .navigationBarTitleDisplayMode(.inline)
+    .marketHistoryTitle(displayName)
     .toolbar {
       if let shareURL = publicURL {
         ToolbarItem(placement: .topBarTrailing) {

@@ -118,9 +118,13 @@ extension View {
     }
   }
 
-  /// A page that opens on a `PageHero` under the bar, with no title of its own.
+  /// Keep the name in back history while HeroTopEdge controls the visible title. Not through
+  /// `formPage`, which draws the title it is given.
   func heroPage<Mark: View>(_ name: Text, @ViewBuilder mark: () -> Mark) -> some View {
-    formPage(Text(verbatim: "")).modifier(HeroTopEdge(name: name, mark: mark()))
+    deskForm()
+      .navigationTitle(name)
+      .navigationBarTitleDisplayMode(.inline)
+      .modifier(HeroTopEdge(name: name, mark: mark()))
   }
 
   /// A `Form` drawn as the kit's groups on the gray ground.

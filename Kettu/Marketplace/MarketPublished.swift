@@ -1111,8 +1111,7 @@ struct MineListingPage: View {
     }
     .deskForm()
     .contentMargins(.top, -16, for: .scrollContent)
-    .kettuNavigationTitle(Text(verbatim: ""))
-    .navigationBarTitleDisplayMode(.inline)
+    .marketHistoryTitle(listing.name)
     .safeAreaInset(edge: .bottom, spacing: 0) {
       MarketBar {
         if listing.takenDown == nil, model.canPublish {
