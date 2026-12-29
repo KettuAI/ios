@@ -41,7 +41,7 @@ struct NewRoutinePage: View {
 
   private var canCreate: Bool {
     host?.state.isConnected == true && !prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-      && schedule.problem(now: Date.now.timeIntervalSince1970 * 1000) == nil
+      && schedule.problem(now: Date.now.timeIntervalSince1970 * 1000, timeZone: schedule.zone(host: nil)) == nil
   }
 
   var body: some View {
@@ -101,13 +101,13 @@ struct NewRoutinePage: View {
         }
       }
       Section {
-        ScheduleEditor(schedule: $schedule)
+        ScheduleEditor(schedule: $schedule, hostZone: nil)
           .formRowInsets(EdgeInsets(top: 12, leading: 12, bottom: 0, trailing: 12))
       } header: {
         Text("When")
       } footer: {
         FormFootnoteMark {
-          ScheduleNote(schedule: schedule, hostName: host?.displayName)
+          ScheduleNote(schedule: schedule)
         }
       }
       Section {
@@ -193,7 +193,7 @@ struct NewRoutinePage: View {
     var draft = draft
     draft.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
     draft.prompt = prompt
-    draft.schedule = schedule
+    draft.schedule = schedule.stamped(TimeZone.current.identifier)
     Task {
       defer { creating = false }
       do {
