@@ -6,7 +6,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 等你处理"
+            "value": "%@ 待处理"
           }
         }
       }
@@ -16,7 +16,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "超过了 20 MB，电脑最多只收这么大。"
+            "value": "文件超过电脑可接收的大小上限（20 MB）。"
           }
         }
       }
@@ -26,7 +26,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这台电脑上的 Kettu 需要更新才能用插件。更新之后再试。"
+            "value": "请更新此电脑上的 Kettu 后再使用插件。"
           }
         }
       }
@@ -96,7 +96,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电脑发来的字节数对不上。"
+            "value": "电脑返回的字节数与预期不符。"
           }
         }
       }
@@ -304,7 +304,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一个问题等待你选择"
+            "value": "有一个问题需要选择答案"
           }
         }
       }
@@ -314,7 +314,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一项请求等待你确认"
+            "value": "有一项请求待确认"
           }
         }
       }
@@ -324,7 +324,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一个会话完成了当前回合"
+            "value": "会话已完成当前回合"
           }
         }
       }
@@ -344,7 +344,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一个会话运行异常中止"
+            "value": "会话异常中止"
           }
         }
       }
@@ -364,7 +364,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一项定时任务已运行结束"
+            "value": "定时任务已完成"
           }
         }
       }
@@ -384,7 +384,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一个订阅账号接近或达到套餐上限"
+            "value": "一个订阅账号的用量已接近或达到套餐上限"
           }
         }
       }
@@ -404,7 +404,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一台设备请求加入此电脑"
+            "value": "有设备请求加入此电脑"
           }
         }
       }
@@ -414,7 +414,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一台新设备已加入此电脑"
+            "value": "新设备已加入此电脑"
           }
         }
       }
@@ -434,7 +434,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电脑只发来了命令的大小（%@），没有原文"
+            "value": "仅收到命令大小（%@），未收到命令原文"
           }
         }
       }
@@ -444,7 +444,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电脑没有说明是哪个文件"
+            "value": "未收到文件信息"
           }
         }
       }
@@ -474,7 +474,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想运行 %@"
+            "value": "请求运行 %@"
           }
         }
       }
@@ -484,7 +484,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想运行一条命令"
+            "value": "请求运行命令"
           }
         }
       }
@@ -494,7 +494,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想运行一条命令。智能体的说明：%@"
+            "value": "请求运行命令。智能体的说明：%@"
           }
         }
       }
@@ -580,7 +580,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想修改 %@"
+            "value": "请求修改 %@"
           }
         }
       }
@@ -590,7 +590,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想删除 %@"
+            "value": "请求删除 %@"
           }
         }
       }
@@ -600,7 +600,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想移动 %@"
+            "value": "请求移动 %@"
           }
         }
       }
@@ -610,7 +610,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想使用 %@"
+            "value": "请求使用 %@"
           }
         }
       }
@@ -620,7 +620,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在问：%@"
+            "value": "提问：%@"
           }
         }
       }
@@ -736,7 +736,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在 token 上限处停止"
+            "value": "已达到 token 上限，运行停止"
           }
         }
       }
@@ -746,7 +746,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在请求上限处停止"
+            "value": "已达到请求上限，运行停止"
           }
         }
       }

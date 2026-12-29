@@ -174,7 +174,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你授权"
+            "value": "待授权"
           }
         }
       }
@@ -204,7 +204,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你有一台电脑在线，Kettu 就能把它加进去。"
+            "value": "任一电脑上线后即可添加。"
           }
         }
       }

@@ -65,9 +65,9 @@
           "stringSet": {
             "state": "translated",
             "values": [
-              "${applicationName}里什么在等我",
+              "${applicationName}有哪些待处理请求",
               "查看${applicationName}的请求",
-              "显示${applicationName}里等待的请求"
+              "显示${applicationName}中的待处理请求"
             ]
           }
         }
