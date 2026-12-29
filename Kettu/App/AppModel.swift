@@ -1381,6 +1381,7 @@ final class AppModel {
     allHosts.forEach { $0.setForeground(foreground) }
     Task { [regions = account.regions] in await regions.setForeground(foreground) }
     if foreground {
+      account.retryPictureIfNeeded()
       allHosts.forEach { $0.requestsMayDiffer() }
       readAgain()
       startHosts()

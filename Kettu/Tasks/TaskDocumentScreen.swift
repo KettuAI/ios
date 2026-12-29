@@ -502,7 +502,7 @@ private struct TaskCommentCard: View {
       Text(host.agentName(agentId)).fontWeight(.medium).foregroundStyle(Palette.threadInk)
     } else {
       let profile = app.account.account?.profile
-      AccountAvatar(name: profile?.displayName, url: profile?.avatarURL, size: 24)
+      AccountAvatar(name: profile?.displayName, picture: app.account.picture, size: 24)
       Text("You").fontWeight(.medium).foregroundStyle(Palette.threadInk)
     }
   }

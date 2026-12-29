@@ -124,13 +124,8 @@ struct SwarmYouMark: View {
         }
       }
       .overlay {
-        if let url = profile?.avatarURL {
-          AsyncImage(url: url) { image in
-            image.resizable().scaledToFill()
-          } placeholder: {
-            Color.clear
-          }
-          .clipShape(Circle())
+        if let picture = app.account.picture {
+          Image(uiImage: picture).resizable().scaledToFill().clipShape(Circle())
         }
       }
       .frame(width: size, height: size)

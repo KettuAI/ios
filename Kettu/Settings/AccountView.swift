@@ -25,7 +25,7 @@ struct AccountView: View {
           YouHead(
             name: Text(verbatim: account.profile.displayName),
             line: account.profile.name == nil ? nil : Text(verbatim: account.profile.email)
-          ) { AccountAvatar(name: account.profile.displayName, url: account.profile.avatarURL, size: 76) }
+          ) { AccountAvatar(name: account.profile.displayName, picture: app.account.picture, size: 76) }
           .formBareRow()
         }
         if let limits = PlanLimits(account: account) {

@@ -213,12 +213,15 @@ extension GlassButton where Label == AnyView {
 struct AccountAvatar: View {
   var name: String?
   var url: URL?
+  var picture: UIImage?
   var size: CGFloat = 36
 
   var body: some View {
     initial
       .overlay {
-        if let url {
+        if let picture {
+          Image(uiImage: picture).resizable().scaledToFill().clipShape(Circle())
+        } else if let url {
           AsyncImage(url: url) { image in
             image.resizable().scaledToFill()
           } placeholder: {
