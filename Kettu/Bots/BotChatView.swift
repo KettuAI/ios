@@ -314,7 +314,7 @@ struct BotChatView: View {
           header.setTyping(true)
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-          header.setTyping(false)
+          UIApplication.shared.onKeyboardHide { header.setTyping(false) }
         }
       } else {
         ContentUnavailableView(

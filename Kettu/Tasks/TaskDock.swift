@@ -196,7 +196,7 @@ private struct TaskNeedDock: View {
       typing = true
     }
     .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-      typing = false
+      UIApplication.shared.onKeyboardHide { typing = false }
     }
     .stopWorkflowAlert(
       isPresented: $confirmingStop,
