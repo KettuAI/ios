@@ -11846,6 +11846,16 @@
         }
       }
     },
+    "Stop download": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "停止下载"
+          }
+        }
+      }
+    },
     "Stop and archive": {
       "localizations": {
         "zh-Hans": {
@@ -104612,16 +104622,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "没能检查这个文件夹"
-          }
-        }
-      }
-    },
-    "Couldn't download this video.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "没能下载这个视频。"
           }
         }
       }
