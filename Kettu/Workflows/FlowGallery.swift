@@ -10,11 +10,12 @@
   enum FlowGallery {
     static var isOn: Bool { UserDefaults.standard.string(forKey: "KettuGallery") == "flow" }
     private static var cardState: String { UserDefaults.standard.string(forKey: "KettuFlowCard") ?? "waiting" }
+    private static var openTarget: String? { UserDefaults.standard.string(forKey: "KettuFlowOpen") }
 
     static func hosts() -> [HostModel] {
       let now = Date.now.timeIntervalSince1970 * 1000
       var answers = ComputersGallery.answers()
-      let started = cardState == "started" || delivered
+      let started = cardState == "started" || delivered || hasOriginTask
       answers["sessions.list"] = [origin(now)]
       answers["sessions.watch"] = .null
       answers["sessions.unwatch"] = .null
@@ -34,8 +35,40 @@
       ]
     }
 
+    /// Opens the requested page directly when launched with `-KettuFlowOpen` or a stop-flow task state.
+    @MainActor static func stage(_ app: AppModel) {
+      let hostId = "gallery-macbook"
+      let target = openTarget ?? FlowTaskGallery.defaultOpenTarget
+      guard let target else { return }
+      let originRef = SessionRef(hostId: hostId, sessionId: originId)
+      switch target {
+      case "origin":
+        app.open(originRef)
+      case "step":
+        let stepRef = SessionRef(hostId: hostId, sessionId: FlowTaskGallery.stepSessionIdForState)
+        if app.usesSplitSelection {
+          app.selection = stepRef
+          app.paths[.home] = []
+        } else {
+          app.paths[.home] = [.session(originRef), .session(stepRef)]
+        }
+      case "task":
+        app.open(TaskRef(hostId: hostId, taskId: FlowTaskGallery.state == nil ? taskId : FlowTaskGallery.taskId))
+      default:
+        break
+      }
+    }
+
     /// The task the card started has ended and come back into the conversation.
     private static var delivered: Bool { FlowTaskGallery.state == "done" }
+
+    /// A FlowTaskGallery state that links its task back to the originating conversation's card.
+    private static var hasOriginTask: Bool {
+      guard let state = FlowTaskGallery.state else { return false }
+      return [
+        "held-stopped", "held-talking", "workflow-stopped", "workflow-stopped-origin", "held-origin", "stuck-step",
+      ].contains(state)
+    }
 
     private static let originId = "g-origin"
     private static let cardId = "wfs-gallerycard2"
@@ -212,7 +245,7 @@
             "kind": "starting",
             "items": [done(connected), done(add), ["item": first, "state": "running", "error": nil]],
           ]
-        case _ where delivered:
+        case _ where delivered || hasOriginTask:
           [
             "kind": "started", "taskId": .string(FlowTaskGallery.taskId),
             "items": [done(connected), done(add), done(first)],
@@ -266,7 +299,7 @@
           }),
         "at": 1, "needsYou": false, "error": false, "running": true, "branch": "kettu/export-shortcut",
         "worktreePath": nil, "agents": ["claude-code"], "pinnedAt": nil, "archivedAt": nil, "unread": false,
-        "createdAt": .double(start), "updatedAt": .double(start),
+        "createdAt": .double(start), "updatedAt": .double(start), "from": ["sessionId": .string(originId)],
       ]
     }
   }

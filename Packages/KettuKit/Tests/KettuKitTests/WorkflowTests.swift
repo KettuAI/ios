@@ -841,3 +841,102 @@ private func suggestionFields(answer: JSONValue = ["kind": "waiting"]) -> JSONOb
     #expect(locked.resolvedStepTitle(stepName: "Build", sessionTitle: "   ") == "Build")
   }
 }
+
+@Suite struct HeldByUserDecodingAndNeeds {
+  private func decodeTask(
+    status: String = "running",
+    stepHeld: JSONValue? = nil,
+    roundHeld: JSONValue? = nil,
+    needs: [JSONValue] = []
+  ) throws -> TaskView {
+    var fields = try #require(taskView().objectValue)
+    fields["status"] = .string(status)
+    if case .array(var steps)? = fields["steps"], var buildStep = steps[1].objectValue {
+      if let stepHeld { buildStep["heldByUser"] = stepHeld }
+      steps[1] = .object(buildStep)
+      fields["steps"] = .array(steps)
+    }
+    if case .array(var rounds)? = fields["rounds"], var buildRound = rounds[1].objectValue {
+      if let roundHeld { buildRound["heldByUser"] = roundHeld }
+      rounds[1] = .object(buildRound)
+      fields["rounds"] = .array(rounds)
+    }
+    fields["needs"] = .array(needs)
+    return try JSONValue.object(fields).decode()
+  }
+
+  @Test func decodesHeldByUserOnRoundViewAndStepSummary() throws {
+    let omitted = try decodeTask()
+    #expect(omitted.steps[1].heldByUser == nil)
+    #expect(omitted.rounds[1].heldByUser == nil)
+
+    let explicitNull = try decodeTask(stepHeld: .null, roundHeld: .null)
+    #expect(explicitNull.steps[1].heldByUser == nil)
+    #expect(explicitNull.rounds[1].heldByUser == nil)
+
+    let stopped = try decodeTask(stepHeld: "stopped", roundHeld: "stopped")
+    #expect(stopped.steps[1].heldByUser == .stopped)
+    #expect(stopped.rounds[1].heldByUser == .stopped)
+
+    let talking = try decodeTask(stepHeld: "talking", roundHeld: "talking")
+    #expect(talking.steps[1].heldByUser == .talking)
+    #expect(talking.rounds[1].heldByUser == .talking)
+
+    // Unknown values from a newer host fall back to `.talking` rather than failing decoding.
+    let unknown = try decodeTask(stepHeld: "paused_elsewhere", roundHeld: "future_hold_mode")
+    #expect(unknown.steps[1].heldByUser == .talking)
+    #expect(unknown.rounds[1].heldByUser == .talking)
+  }
+
+  @Test func roundTripsHeldByUserThroughCachedTaskSummary() throws {
+    let stopped = try decodeTask(stepHeld: "stopped", roundHeld: "stopped")
+    let data = try JSONEncoder().encode(stopped.summary)
+    let restored = try JSONDecoder().decode(TaskSummary.self, from: data)
+    #expect(restored.steps[1].heldByUser == .stopped)
+    #expect(restored.steps[0].heldByUser == nil)
+  }
+
+  @Test func hidesNeedsForHeldStepsAndCancelledTasks() throws {
+    let stuckBuild: JSONValue = [
+      "kind": "stuck", "stepId": "build", "roundId": "r2", "reason": "no_report", "detail": nil,
+    ]
+    let reviewPlan: JSONValue = ["kind": "review", "stepId": "plan", "roundId": "r1"]
+
+    // Unheld running task keeps both needs.
+    let unheld = try decodeTask(needs: [stuckBuild, reviewPlan])
+    #expect(unheld.actionableNeeds().count == 2)
+
+    // Held on the round suppresses its stuck panel while keeping sibling step needs.
+    let roundHeld = try decodeTask(roundHeld: "stopped", needs: [stuckBuild, reviewPlan])
+    #expect(roundHeld.actionableNeeds() == [.review(stepId: "plan", roundId: "r1")])
+
+    // Held on the step summary suppresses needs for that step too.
+    let stepHeld = try decodeTask(stepHeld: "talking", needs: [stuckBuild, reviewPlan])
+    #expect(stepHeld.actionableNeeds() == [.review(stepId: "plan", roundId: "r1")])
+
+    // Cancelled task exposes no actionable needs.
+    let cancelled = try decodeTask(status: "cancelled", needs: [stuckBuild, reviewPlan])
+    #expect(cancelled.actionableNeeds().isEmpty)
+  }
+
+  @Test func cancelledWorkflowNeverEntersNeedsYouEvenWithStaleStepWait() throws {
+    var taskFields = summaryFields(status: "cancelled")
+    taskFields["needsYou"] = true
+    let task: TaskSummary = try JSONValue.object(taskFields).decode()
+    var stepSessionFields = try #require(
+      session(origin: "task", task: ["taskId": .string(task.id), "stepId": "build", "roundId": "r2"]).objectValue)
+    stepSessionFields["permissionCount"] = 1
+    stepSessionFields["attention"] = "permission"
+    let stepSession: SessionSummary = try JSONValue.object(stepSessionFields).decode()
+
+    let built = HomeTreeBuilder.build(
+      summaries: [stepSession.id: stepSession],
+      tasks: [task.id: task],
+      projects: []
+    )
+    let node = try #require(built.nodes.first { $0.id == task.id })
+    #expect(!node.ownWaits)
+    #expect(!node.needsYou)
+    #expect(node.requests == 0)
+  }
+}
