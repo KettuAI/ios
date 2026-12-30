@@ -1235,9 +1235,19 @@ struct SessionScreen: View {
       words: words, current: finder.current == item.entryId, comments: reply ? model.comments.map(\.passage) : [])
   }
 
+  private func isHiddenTaskDelivery(_ item: ConversationItem) -> Bool {
+    guard case .taskDelivery(let entry) = item else { return false }
+    return entry.isHiddenByStartedSuggestion(
+      suggestions: suggestions.cards.values,
+      hasTaskInHost: model.host.tasks[entry.taskId] != nil
+    )
+  }
+
   private func insets(_ item: ConversationItem) -> EdgeInsets {
     let side = threadHorizontalInset
     switch item {
+    case .taskDelivery where isHiddenTaskDelivery(item):
+      return EdgeInsets()
     case .work: return EdgeInsets(top: 3, leading: side, bottom: 3, trailing: side)
     // The user's own bubble gets more room above and below, so a turn reads apart from the last reply
     // and the bubble does not touch the answer under it.

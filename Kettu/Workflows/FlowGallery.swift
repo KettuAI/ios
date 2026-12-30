@@ -15,12 +15,13 @@
     static func hosts() -> [HostModel] {
       let now = Date.now.timeIntervalSince1970 * 1000
       var answers = ComputersGallery.answers()
+      let standaloneDelivery = FlowTaskGallery.state == "workflow-stopped-delivery"
       let started = cardState == "started" || delivered || hasOriginTask
       answers["sessions.list"] = [origin(now)]
       answers["sessions.watch"] = .null
       answers["sessions.unwatch"] = .null
-      answers["sessions.open#\(originId)"] = snapshot(now, started: started)
-      answers["workflows.suggestions#\(originId)"] = [card(now)]
+      answers["sessions.open#\(originId)"] = snapshot(now, started: started, standaloneDelivery: standaloneDelivery)
+      answers["workflows.suggestions#\(originId)"] = standaloneDelivery ? [] : [card(now)]
       answers["tasks.list"] = started ? [task(now)] : []
       if case .object(var settings) = answers["settings.get"] ?? [:] {
         settings["marketplace"] = ["mcp": [github], "skills": []]
@@ -94,7 +95,7 @@
       ]
     }
 
-    private static func snapshot(_ now: Double, started: Bool) -> JSONValue {
+    private static func snapshot(_ now: Double, started: Bool, standaloneDelivery: Bool = false) -> JSONValue {
       let config: JSONValue = [
         [
           "id": "mode", "name": "Mode", "category": "mode", "type": "select", "value": "default",
@@ -140,7 +141,9 @@
             "This touches the shortcut registry and every text field, so I’d do it in steps and show you the design first.",
           "attachments": [], "streaming": false, "at": .double(now - 100_000),
         ],
-        [
+      ]
+      if !standaloneDelivery {
+        entries.append([
           "kind": "tool", "id": "t-suggest", "title": "mcp__kettu__suggest_workflow", "toolKind": "other",
           "status": "completed",
           "content": [
@@ -151,9 +154,9 @@
           ],
           "locations": [], "permission": nil, "permissionResult": nil, "rawInput": "{}",
           "structured": ["suggestion": ["id": .string(cardId)]],
-        ],
-      ]
-      if started {
+        ])
+      }
+      if started && !standaloneDelivery {
         entries.append([
           "kind": "agent", "id": "m-2",
           "markdown":
@@ -163,6 +166,9 @@
       }
       entries.append(["kind": "turn_end", "id": "e-end", "stopReason": "end_turn", "durationMs": 41_000, "after": nil])
       if delivered { entries += delivery(now) }
+      if FlowTaskGallery.state == "workflow-stopped-origin" || standaloneDelivery {
+        entries += cancelledDelivery(now)
+      }
       return [
         "session": [
           "id": .string(originId), "agentId": "claude-code", "projectPath": .string(tracker), "acpSessionId": nil,
@@ -201,6 +207,28 @@
               "tools": ["mcp": .array(step.mcp.map(JSONValue.string)), "skills": []],
             ]
           }),
+      ]
+    }
+
+    /// A cancelled task delivery followed by a normal follow-up turn.
+    private static func cancelledDelivery(_ now: Double) -> [JSONValue] {
+      [
+        [
+          "kind": "task_delivery", "id": "d-cancel", "taskId": .string(FlowTaskGallery.taskId),
+          "title": "Export shortcut", "status": "cancelled", "steps": 3, "durationMs": 1_080_000,
+          "deliverables": [], "written": nil, "publishAsked": nil,
+        ],
+        [
+          "kind": "user", "id": "u-after-cancel",
+          "content": [["type": "text", "text": "No need for the rest, commit what we have."]],
+          "at": .double(now - 20_000),
+        ],
+        [
+          "kind": "agent", "id": "m-after-cancel",
+          "markdown": "Committed the changes without running the remaining steps.",
+          "attachments": [], "streaming": false, "at": .double(now - 10_000),
+        ],
+        ["kind": "turn_end", "id": "e-end-cancel", "stopReason": "end_turn", "durationMs": 10_000, "after": nil],
       ]
     }
 

@@ -17,7 +17,7 @@
     static var defaultOpenTarget: String? {
       switch state {
       case "held-stopped", "held-talking", "workflow-stopped", "stuck-step": "step"
-      case "held-origin", "workflow-stopped-origin": "origin"
+      case "held-origin", "workflow-stopped-origin", "workflow-stopped-delivery": "origin"
       default: nil
       }
     }
@@ -668,7 +668,7 @@
             "detail": nil,
           ]
         ]
-      case "workflow-stopped", "workflow-stopped-origin":
+      case "workflow-stopped", "workflow-stopped-origin", "workflow-stopped-delivery":
         status = "cancelled"
         at = 4
         rounds = [
