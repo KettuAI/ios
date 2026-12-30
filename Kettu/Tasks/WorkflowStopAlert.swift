@@ -1,5 +1,6 @@
 import KettuKit
 import SwiftUI
+import UIKit
 
 /// What a workflow stop confirmation dialog names: the workflow's title and its active step (if any).
 struct WorkflowStopPrompt: Equatable {
@@ -67,27 +68,88 @@ struct WorkflowStopPrompt: Equatable {
 }
 
 extension View {
-  /// Confirmation alert for stopping a running workflow, using the primary (non-destructive)
-  /// action styling and unified copy across every screen.
+  /// Confirmation alert for stopping a running workflow, presenting the native system alert with
+  /// "Stop workflow" emphasized as the preferred (non-destructive) action.
+  ///
+  /// Uses `UIAlertController` directly (like `TextAlert`) instead of SwiftUI's `.alert` so the
+  /// app's root `.tint(Palette.control)` does not override the preferred button's white-on-blue
+  /// label contrast on iOS 26/27.
   func stopWorkflowAlert(
     isPresented: Binding<Bool>,
     prompt: WorkflowStopPrompt?,
     confirm: @escaping () -> Void
   ) -> some View {
-    alert(
-      prompt?.alertTitle ?? String(localized: "Stop workflow?"),
-      isPresented: isPresented
-    ) {
-      Button("Keep running", role: .cancel) {}
-      Button("Stop workflow", action: confirm)
-    } message: {
-      Text(
-        prompt?.alertMessage
+    background(
+      WorkflowStopSystemAlert(
+        title: prompt?.alertTitle ?? String(localized: "Stop workflow?"),
+        message: prompt?.alertMessage
           ?? String(
             localized:
               "The running step stops, and the steps after it are not done. The changed files and every step's session stay."
-          )
+          ),
+        isPresented: isPresented,
+        confirm: confirm
       )
+    )
+  }
+}
+
+private struct WorkflowStopSystemAlert: UIViewControllerRepresentable {
+  let title: String
+  let message: String
+  @Binding var isPresented: Bool
+  let confirm: () -> Void
+
+  func makeCoordinator() -> Coordinator { Coordinator() }
+
+  func makeUIViewController(context: Context) -> UIViewController {
+    let controller = UIViewController()
+    controller.view.backgroundColor = .clear
+    controller.view.isUserInteractionEnabled = false
+    return controller
+  }
+
+  func updateUIViewController(_ controller: UIViewController, context: Context) {
+    let coordinator = context.coordinator
+    coordinator.onConfirm = confirm
+    if !isPresented {
+      if let presented = coordinator.presented, presented.presentingViewController != nil {
+        coordinator.presented = nil
+        presented.dismiss(animated: true)
+      }
+      return
     }
+    guard coordinator.presented == nil, !coordinator.presenting, controller.presentedViewController == nil else {
+      return
+    }
+    let alert = UIAlertController(title: title, message: message, preferredStyle: .alert)
+    let isPresentedBinding = $isPresented
+    let keepAction = UIAlertAction(title: String(localized: "Keep running"), style: .cancel) { _ in
+      coordinator.presented = nil
+      isPresentedBinding.wrappedValue = false
+    }
+    let stopAction = UIAlertAction(title: String(localized: "Stop workflow"), style: .default) { _ in
+      coordinator.presented = nil
+      coordinator.onConfirm?()
+      isPresentedBinding.wrappedValue = false
+    }
+    alert.addAction(keepAction)
+    alert.addAction(stopAction)
+    alert.preferredAction = stopAction
+    coordinator.presenting = true
+    DispatchQueue.main.async {
+      coordinator.presenting = false
+      guard isPresentedBinding.wrappedValue, coordinator.presented == nil,
+        controller.presentedViewController == nil, controller.view.window != nil
+      else { return }
+      coordinator.presented = alert
+      controller.present(alert, animated: true)
+    }
+  }
+
+  final class Coordinator {
+    weak var presented: UIAlertController?
+    var presenting = false
+    var onConfirm: (() -> Void)?
   }
 }

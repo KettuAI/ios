@@ -1,16 +1,6 @@
 import KettuKit
 import SwiftUI
 
-/// The workflow-hold state displayed in the card tucked directly above a step session's composer.
-enum StepHoldBarState: Equatable {
-  /// The user stopped the step; Stop workflow is the primary action.
-  case stopped
-  /// The user spoke into the step; Keep going is the primary action.
-  case talking(stepName: String)
-  /// The whole workflow has been stopped; offers returning to the originating conversation when present.
-  case workflowStopped(canReturnToOrigin: Bool)
-}
-
 /// The row tucked behind `ComposerTray`'s upper edge (matching `ComposerQueue`'s single card)
 /// when a workflow step is held by the user or its workflow has stopped.
 ///

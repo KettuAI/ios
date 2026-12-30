@@ -939,4 +939,56 @@ private func suggestionFields(answer: JSONValue = ["kind": "waiting"]) -> JSONOb
     #expect(!node.needsYou)
     #expect(node.requests == 0)
   }
+
+  @Test func resolvesStepHoldBarVisibilityAcrossIdleAndActiveTurns() {
+    // Held and idle -> shown.
+    #expect(
+      StepHoldBarState.resolve(
+        taskStatus: .running, heldByUser: .stopped, isActivelyRunning: false, stepName: "Build",
+        canReturnToOrigin: true
+      ) == .stopped
+    )
+    #expect(
+      StepHoldBarState.resolve(
+        taskStatus: .running, heldByUser: .talking, isActivelyRunning: false, stepName: "Build",
+        canReturnToOrigin: true
+      ) == .talking(stepName: "Build")
+    )
+
+    // Held while a turn is actively running -> hidden until the turn finishes.
+    #expect(
+      StepHoldBarState.resolve(
+        taskStatus: .running, heldByUser: .stopped, isActivelyRunning: true, stepName: "Build",
+        canReturnToOrigin: true
+      ) == nil
+    )
+    #expect(
+      StepHoldBarState.resolve(
+        taskStatus: .running, heldByUser: .talking, isActivelyRunning: true, stepName: "Build",
+        canReturnToOrigin: true
+      ) == nil
+    )
+
+    // Workflow stopped -> stays visible whether idle or actively chatting in the step session.
+    #expect(
+      StepHoldBarState.resolve(
+        taskStatus: .cancelled, heldByUser: nil, isActivelyRunning: true, stepName: "Build",
+        canReturnToOrigin: true
+      ) == .workflowStopped(canReturnToOrigin: true)
+    )
+    #expect(
+      StepHoldBarState.resolve(
+        taskStatus: .cancelled, heldByUser: nil, isActivelyRunning: false, stepName: "Build",
+        canReturnToOrigin: false
+      ) == .workflowStopped(canReturnToOrigin: false)
+    )
+
+    // Unheld running step -> hidden.
+    #expect(
+      StepHoldBarState.resolve(
+        taskStatus: .running, heldByUser: nil, isActivelyRunning: false, stepName: "Build",
+        canReturnToOrigin: true
+      ) == nil
+    )
+  }
 }

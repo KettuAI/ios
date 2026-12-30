@@ -72,17 +72,13 @@ final class StepSessionModel {
 
   /// State for the workflow-hold bar tucked above this step session's composer.
   var holdBarState: StepHoldBarState? {
-    if summary?.status == .cancelled {
-      return .workflowStopped(canReturnToOrigin: fromSessionId != nil)
-    }
-    guard let held = heldByUser else { return nil }
-    switch held {
-    case .stopped:
-      return .stopped
-    case .talking:
-      let name = stepName ?? session.summary?.title ?? ""
-      return .talking(stepName: name)
-    }
+    StepHoldBarState.resolve(
+      taskStatus: summary?.status,
+      heldByUser: heldByUser,
+      isActivelyRunning: session.session?.isActivelyRunning == true,
+      stepName: stepName ?? session.summary?.title ?? "",
+      canReturnToOrigin: fromSessionId != nil
+    )
   }
 
   var isBusy: Bool { task?.busy == true }

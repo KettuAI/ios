@@ -12,6 +12,7 @@
   enum FlowTaskGallery {
     static var state: String? { UserDefaults.standard.string(forKey: "KettuFlowTask") }
     private static var withQueue: Bool { UserDefaults.standard.bool(forKey: "KettuFlowQueue") }
+    private static var withBusy: Bool { UserDefaults.standard.bool(forKey: "KettuFlowBusy") }
 
     static var defaultOpenTarget: String? {
       switch state {
@@ -235,14 +236,16 @@
           ]
         ]
         : []
+      let sessionStatus = withBusy ? "running" : "closed"
+      let turnStartedAt: JSONValue = withBusy ? .double(now - 12_000) : nil
       let summary: JSONValue = [
         "id": .string(sessionId), "agentId": "claude-code", "projectPath": .string(tracker), "scratch": false,
-        "title": "Build", "status": "closed", "attention": "none", "permissionCount": 0,
+        "title": "Build", "status": .string(sessionStatus), "attention": "none", "permissionCount": 0,
         "createdAt": .double(now - 6 * 60_000), "updatedAt": .double(now - 30_000), "parentId": nil, "origin": "task",
         "routine": nil, "task": ["taskId": .string(taskId), "stepId": "build", "roundId": .string(roundId)],
         "description": nil, "missing": false, "branch": .string(branch), "pr": nil, "prs": [], "cache": nil,
         "model": "fable", "pinnedAt": nil, "archivedAt": nil, "acpSessionId": nil, "plan": summaryPlan,
-        "turnStartedAt": nil,
+        "turnStartedAt": turnStartedAt,
         "activity": nil, "phase": nil, "lastTurn": nil,
       ]
       answers["tasks.sessions#\(taskId)"] = [summary]
@@ -290,7 +293,17 @@
           ],
         ]
       }
-      entries.append(["kind": "turn_end", "id": "sf-end", "stopReason": "end_turn", "durationMs": 38_000, "after": nil])
+      if withBusy {
+        entries.append([
+          "kind": "user", "id": "sf-u-busy",
+          "content": [["type": "text", "text": "Also check how the shortcut behaves inside modal sheets."]],
+          "at": .double(now - 12_000),
+        ])
+      } else {
+        entries.append([
+          "kind": "turn_end", "id": "sf-end", "stopReason": "end_turn", "durationMs": 38_000, "after": nil,
+        ])
+      }
       let config: JSONValue = [
         [
           "id": "mode", "name": "Mode", "category": "mode", "type": "select", "value": "default",
@@ -308,12 +321,12 @@
       answers["sessions.open#\(sessionId)"] = [
         "session": [
           "id": .string(sessionId), "agentId": "claude-code", "projectPath": .string(tracker), "acpSessionId": nil,
-          "status": "closed", "title": "Build", "config": config,
+          "status": .string(sessionStatus), "title": "Build", "config": config,
           "usage": [
             "used": 74_000, "size": 200_000, "cost": nil, "tokens": nil,
             "cache": ["lastRequestAt": .double(now - 45_000), "ttl": 300_000],
           ],
-          "error": nil, "turnStartedAt": nil, "turnStartUsed": nil, "createdAt": .double(now - 6 * 60_000),
+          "error": nil, "turnStartedAt": turnStartedAt, "turnStartUsed": nil, "createdAt": .double(now - 6 * 60_000),
           "updatedAt": .double(now - 30_000), "parentId": nil, "origin": "task", "routine": nil, "subagent": nil,
           "queue": queue, "queuePaused": false, "commands": [],
         ],
