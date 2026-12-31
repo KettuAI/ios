@@ -896,6 +896,9 @@ public struct TaskStepSummary: Codable, Hashable, Sendable, Identifiable {
   public var question: String? = nil
   /// The user left this step out: the task passes through it. Nil otherwise and from older hosts.
   public var skipped: Bool? = nil
+  /// Its agent was stopped before it handed anything in, as the task ended or the user left the step
+  /// out, so what it changed is still in its folder. Nil otherwise and from older hosts.
+  public var stoppedHalfway: Bool? = nil
   /// What its latest finished round brought about, in one short line without a period; nil without
   /// one and from older hosts.
   public var did: String? = nil
@@ -929,6 +932,7 @@ extension TaskStepSummary {
     heldByUser = try c.decodeIfPresent(HeldByUser.self, forKey: .heldByUser)
     question = c.words(forKey: .question)
     skipped = try? c.decodeIfPresent(Bool.self, forKey: .skipped)
+    stoppedHalfway = try? c.decodeIfPresent(Bool.self, forKey: .stoppedHalfway)
     did = c.words(forKey: .did)
   }
 }

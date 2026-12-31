@@ -46,9 +46,10 @@ private func task(_ steps: [JSONValue], status: String = "running", _ more: JSON
   @Test(arguments: [JSONValue.null, 3, "", ["en": "Text"]] as [JSONValue])
   func neverFailsATaskOverThem(_ odd: JSONValue) throws {
     let read = try task(
-      [step("plan", "done", ["did": odd, "skipped": odd, "question": odd])], ["endedEarly": odd, "result": odd])
+      [step("plan", "done", ["did": odd, "skipped": odd, "stoppedHalfway": odd, "question": odd])],
+      ["endedEarly": odd, "result": odd])
     #expect(read.steps[0].did == nil && !read.steps[0].isSkipped && read.steps[0].question == nil)
-    #expect(read.endedEarly == nil && read.result == nil)
+    #expect(read.steps[0].stoppedHalfway == nil && read.endedEarly == nil && read.result == nil)
 
     let end: TaskDeliveryEntry = try JSONValue.object([
       "id": "e", "taskId": "t-1", "title": "Totals", "status": "done", "steps": 1, "durationMs": 1,
@@ -71,6 +72,39 @@ private func task(_ steps: [JSONValue], status: String = "running", _ more: JSON
         == [.done, .cut, .running, .held, .asking, .stuck, .waiting, .waiting])
     #expect(read.steps.map { $0.look(ended: true) } == [.done] + Array(repeating: .cut, count: 7))
     #expect(read.doneCount == 1 && read.keptSteps.count == 7)
+  }
+
+  @Test func anEarlyEndTellsWhichStepWasStoppedHalfway() throws {
+    let steps = [
+      step("cause", "done", ["startedAt": 1]),
+      step("change", "not_reached", ["startedAt": 2, "stoppedHalfway": true]),
+      // It began too, and only the host knows whether anyone was at work.
+      step("test", "not_reached", ["startedAt": 3]),
+      step("review", "not_reached", ["startedAt": 4, "stoppedHalfway": true, "skipped": true]),
+    ]
+    #expect(try task(steps, status: "done", ["endedEarly": true]).cutShortSteps.map(\.id) == ["change"])
+    #expect(try task(steps, status: "done").cutShortSteps.isEmpty)
+    #expect(try task(steps, status: "cancelled").cutShortSteps.isEmpty)
+  }
+
+  @Test func anEarlyEndCountsItsFinishedStepsAlone() throws {
+    let steps = [
+      step("cause", "done"), step("tidy", "not_reached", ["skipped": true]), step("change", "done"),
+      step("test", "not_reached", ["stoppedHalfway": true]), step("review", "not_reached"),
+    ]
+    let early = try task(steps, status: "done", ["endedEarly": true, "at": 4])
+    #expect(early.doneCount == 2 && early.keptSteps.map(\.id) == ["cause", "change"])
+    #expect(early.place?.at == 2 && early.place?.total == 2)
+    let stopped = try task(steps, status: "cancelled", ["at": 4])
+    #expect(stopped.doneCount == 2 && stopped.place?.at == 3 && stopped.place?.total == 4)
+  }
+
+  @Test func tellsAQuestionFromTheNextOneAndFromTheSameInALaterRound() throws {
+    let first = try task([step("review", "needs_you")]).steps[0]
+    let later = try task([step("review", "needs_you", ["rounds": 2])]).steps[0]
+    #expect(first.asked("Tax too?") == first.asked("Tax too?"))
+    #expect(first.asked("Tax too?") != first.asked("Coupons too?"))
+    #expect(first.asked("Tax too?") != later.asked("Tax too?"))
   }
 
   @Test func theHeadingTellsOfWhatWaitsForTheUserFirst() throws {

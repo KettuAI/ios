@@ -178,3 +178,96 @@ private let flows: [Flow] = [
     #expect(try flows[2].workflow.wayForward(from: "triage") == nil)
   }
 }
+
+@Suite struct TaskSkipsTests {
+  private static let row = [("plan", "build"), ("build", "review"), ("review", "ship"), ("ship", nil)]
+
+  /// Plan, build, review and ship in a row, where the review can also send back to the build.
+  private func task(_ states: [String], skipped: Set<String> = [], at: Int? = nil, status: String = "running") throws
+    -> TaskSummary
+  {
+    let steps: [JSONValue] = zip(Self.row, states).map { step, state in
+      let fields: JSONObject = [
+        "id": .string(step.0), "name": .string(step.0), "state": .string(state), "rounds": 1,
+        "skipped": .bool(skipped.contains(step.0)),
+      ]
+      return .object(fields)
+    }
+    var edges: [JSONValue] = Self.row.map { from, to in
+      let fields: JSONObject = [
+        "from": .string(from), "outcome": "Done", "to": .array(to.map { [JSONValue.string($0)] } ?? []),
+        "end": to == nil ? "done" : nil,
+      ]
+      return .object(fields)
+    }
+    let back: JSONObject = ["from": "review", "outcome": "Fix", "to": ["build"], "end": nil, "back": true]
+    edges.append(.object(back))
+    var fields: JSONObject = [
+      "id": "t-1", "projectPath": "/p", "title": "Rounding", "workflowId": "w", "workflowName": "Fix", "end": nil,
+      "needsYou": false, "error": false, "running": true, "agents": [], "unread": false, "createdAt": 1,
+      "updatedAt": 2,
+    ]
+    fields["status"] = .string(status)
+    fields["steps"] = .array(steps)
+    fields["edges"] = .array(edges)
+    if let at { fields["at"] = JSONValue.int(at) }
+    return try JSONValue.object(fields).decode()
+  }
+
+  @Test func readsTheArrowsOfASummary() throws {
+    let skips = try #require(TaskSkips(try task(["done", "done", "running", "not_reached"], at: 3)))
+    #expect(!skips.canSkip("build"), "a step that is done is not left out")
+    #expect(skips.canSkip("review"))
+    #expect(skips.canSkip("ship"))
+    #expect(skips.after("review") == ["ship"])
+    #expect(skips.after("ship").isEmpty)
+    var older = try task(["running", "not_reached", "not_reached", "not_reached"])
+    older.edges = nil
+    #expect(TaskSkips(older) == nil)
+    let ended = try task(["done", "done", "not_reached", "not_reached"], status: "cancelled")
+    #expect(TaskSkips(ended)?.canSkip("review") == false)
+  }
+
+  @Test func passesTheStepsLeftOutBefore() throws {
+    let skips = try #require(
+      TaskSkips(try task(["done", "running", "not_reached", "not_reached"], skipped: ["review"], at: 2)))
+    #expect(!skips.canSkip("review"), "it is left out already")
+    #expect(skips.after("build") == ["ship"])
+    #expect(skips.stoppedByBringingBack("review").isEmpty, "the task has yet to reach it")
+  }
+
+  @Test func saysWhatBringingAStepBackStops() throws {
+    let skips = try #require(
+      TaskSkips(try task(["done", "done", "not_reached", "running"], skipped: ["review"], at: 4)))
+    #expect(skips.since("review") == ["ship"])
+    #expect(skips.stoppedByBringingBack("review") == ["ship"])
+  }
+
+  @Test func countsAndNamesTheStepAtHand() throws {
+    let passed = try task(["done", "done", "not_reached", "running"], skipped: ["review"], at: 4)
+    #expect(passed.place?.at == 3)
+    #expect(passed.place?.total == 3)
+    #expect(passed.stepAtHand?.id == "ship")
+    #expect(passed.canFinishEarly)
+    let first = try task(["running", "not_reached", "not_reached", "not_reached"], at: 1)
+    #expect(first.stepAtHand?.id == "plan")
+    #expect(!first.canFinishEarly, "without a step done it is a stop")
+    let between = try task(["done", "waiting", "not_reached", "not_reached"], at: 1)
+    #expect(between.stepAtHand?.id == "build")
+    #expect(try task(["not_reached", "not_reached", "not_reached", "not_reached"]).place == nil)
+  }
+
+  @Test func drawsAStepLeftOutWithOnlyItsWayForward() throws {
+    let flow = Flow(
+      why: "a review that can send the work back",
+      steps: [("build", [["review"]]), ("review", [["ship"], ["build"]]), ("ship", [["end:done"], ["review"]])],
+      asks: [])
+    let workflow = try flow.workflow
+    let arrows = { (drawn: Workflow) in drawn.steps.map { $0.outcomes.map(\.name) } }
+    #expect(workflow.drawn(without: []) { _, _ in false } == workflow)
+    let drawn = workflow.drawn(without: ["review"]) { _, _ in false }
+    #expect(arrows(drawn) == [["Outcome 1"], ["Outcome 1"], ["Outcome 1"]])
+    let taken = workflow.drawn(without: ["review"]) { from, outcome in from == "review" && outcome == "Outcome 2" }
+    #expect(arrows(taken) == [["Outcome 1"], ["Outcome 1", "Outcome 2"], ["Outcome 1"]])
+  }
+}

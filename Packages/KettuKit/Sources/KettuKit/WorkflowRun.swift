@@ -9,6 +9,10 @@ public enum StepLook: Hashable, Sendable {
 }
 
 extension TaskStepSummary {
+  /// Tells what it asks from its next question, by its round and its words. An agent that asks again
+  /// at once may never show as at work in between.
+  public func asked(_ question: String) -> String { "\(rounds) \(question)" }
+
   /// The user left it out, so the task passes through it.
   public var isSkipped: Bool { skipped == true }
 
@@ -47,11 +51,23 @@ extension TaskSummary {
   /// Whether it is over, however it ended.
   public var hasEnded: Bool { status == .done || status == .dropped || status == .cancelled }
 
-  /// The steps that are part of the run: those the user did not leave out.
-  public var keptSteps: [TaskStepSummary] { steps.filter { !$0.isSkipped } }
+  /// The steps that are part of the run: those the user did not leave out, and once they ended it
+  /// early, only the finished ones.
+  public var keptSteps: [TaskStepSummary] { steps.filter(keeps) }
+
+  func keeps(_ step: TaskStepSummary) -> Bool {
+    !step.isSkipped && (endedEarly != true || step.state == .done)
+  }
 
   /// How many of its steps are done.
   public var doneCount: Int { steps.count { $0.state == .done && !$0.isSkipped } }
+
+  /// The steps that were at work when the user ended it early. What they changed is there but nothing
+  /// reported it, so the workflow then has no result to tell: an earlier step's would be wrong.
+  public var cutShortSteps: [TaskStepSummary] {
+    guard status == .done, endedEarly == true else { return [] }
+    return steps.filter { $0.stoppedHalfway == true && !$0.isSkipped }
+  }
 
   /// What the heading tells of: what waits for the user comes before what is only at work.
   public var focus: RunFocus {
