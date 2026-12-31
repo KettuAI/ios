@@ -34,6 +34,19 @@
       "created_at": "2026-12-29T15:35:39.464Z",
       "commentId": 8190698400,
       "commentUrl": "https://github.com/KettuAI/ios/pull/1214#issuecomment-8190698400"
+    },
+    {
+      "name": "Harukili0321",
+      "id": 228295432,
+      "repository": "KettuAI/ios",
+      "pullRequestNo": 1232,
+      "prHeadSha": "fa8b7b1b935b5d1ad2996ca2b328cdf3cf859ae7",
+      "claVersion": "1.1",
+      "claCommitSha": "e51d3510aecb945fd29e456481221956ea204487",
+      "claDocumentSha": "e45f6b73deb7070b6e14f18135a88ef92bc91b7a",
+      "created_at": "2026-12-31T03:44:13.822Z",
+      "commentId": 8243332192,
+      "commentUrl": "https://github.com/KettuAI/ios/pull/1232#issuecomment-8243332192"
     }
   ]
 }
