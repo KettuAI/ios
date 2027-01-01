@@ -135,6 +135,11 @@ private final class StubChannel: HostChannel {
     #expect(first.models[1].contextWindow == nil)
     #expect(ProviderFormat.balance(first.balance) == "¥82.40")
     #expect(ProviderFormat.contextTokens(128_000) == "128K")
+    #expect(ProviderFormat.contextTokens(999_500) == "1000K")
+    #expect(ProviderFormat.contextTokens(1_048_576) == "1M")
+    #expect(ProviderFormat.contextTokens(1_500_000) == "1.5M")
+    #expect(ProviderFormat.contextTokens(2_000_000) == "2M")
+    #expect(ProviderFormat.contextTokens(2_500_000) == "2.5M")
     #expect(ProviderFormat.contextTokens(1_000_000) == "1M")
 
     let presets = try await client.providerPresets()
