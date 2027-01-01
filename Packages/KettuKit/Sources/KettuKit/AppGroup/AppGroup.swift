@@ -42,6 +42,19 @@ public struct AppGroupFile<Value: Codable & Sendable>: Sendable {
     }
   }
 
+  /// Whether the file is there and cannot be read, as a protected one on a locked phone.
+  public var isUnreadable: Bool { Self.isUnreadable(url) }
+
+  static func isUnreadable(_ url: URL) -> Bool {
+    FileManager.default.fileExists(atPath: url.path) && (try? Data(contentsOf: url)) == nil
+  }
+
+  /// Whether a new value has to wait: a locked phone lets neither what was written last nor what a
+  /// new one is made from be read, and writing then would empty the file.
+  public func mustKeep(last written: Value?, sourcesUnread: Bool) -> Bool {
+    sourcesUnread || written == nil && isUnreadable
+  }
+
   public func write(_ value: Value) throws {
     let data = try JSONEncoder().encode(value)
     try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

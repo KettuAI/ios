@@ -69,8 +69,22 @@ extension HostCache {
       known: known)
   }
 
-  /// Starts from the lists this device saved, before the host sends its own.
+  /// Starts from the lists this device saved; one the host has sent already stays as it is.
   public mutating func load(_ cached: CachedLists) {
+    let sent = known
+    var cached = cached
+    if sent.contains(.sessions) { cached.sessions = Array(summaries.values) }
+    if sent.contains(.projects) { cached.projects = projects }
+    if sent.contains(.agents) { cached.agents = agents }
+    if sent.contains(.agentOptions) { cached.agentOptions = agentOptions }
+    if sent.contains(.tasks) { cached.tasks = Array(tasks.values) }
+    if sent.contains(.bots) {
+      cached.bots = Array(bots.values)
+      cached.botRequests = Array(botRequests.values)
+      cached.botChannels = botChannels
+    }
+    if !botPins.isEmpty { cached.botPins = botPins }
+    if let noProject { cached.noProject = noProject }
     load(sessions: cached.sessions, projects: cached.projects, agents: cached.agents, agentOptions: cached.agentOptions)
     load(tasks: cached.tasks ?? [])
     load(
@@ -78,7 +92,7 @@ extension HostCache {
         bots: cached.bots ?? [], requests: cached.botRequests ?? [], channels: cached.botChannels ?? []))
     load(botPins: cached.botPins ?? [:])
     load(noProject: cached.noProject)
-    known = cached.known ?? Set(HostList.allCases)
+    known = (cached.known ?? Set(HostList.allCases)).union(sent)
     // Disk cache does not persist the host's live revision, so the first live sync fetches a full baseline (since=0).
     resetSessionsRevision()
   }
@@ -184,6 +198,11 @@ public final class DeviceCache: Sendable {
     let file = listsFile(hostId)
     if case .lists(let lists)? = state.withLock({ $0.pending[file]?.content }) { return lists }
     return read(CachedLists.self, from: file)
+  }
+
+  /// Whether the host's saved lists are there and cannot be read, as on a locked phone.
+  public func listsUnreadable(_ hostId: String) -> Bool {
+    AppGroupFile<CachedLists>.isUnreadable(listsFile(hostId))
   }
 
   public func thread(_ sessionId: String, on hostId: String) -> CachedThread? {
