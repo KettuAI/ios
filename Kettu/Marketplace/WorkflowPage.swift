@@ -368,7 +368,9 @@ struct WorkflowPage: View {
           let name = row.skill?.name ?? row.name
           useRow(art: MarketTileArt.skillArt(name), name: MarketText.title(name), state: state(row.use))
         }
-        let unread = (serverUses.map(\.use) + skillUses.map(\.use)).contains { $0 == .unread || $0 == .signInUnread }
+        // What an earlier read said still shows after one that failed.
+        let unread =
+          usesFailed || (serverUses.map(\.use) + skillUses.map(\.use)).contains { $0 == .unread || $0 == .signInUnread }
         if unread && host.state.isConnected {
           Button {
             Task { await readUses() }
