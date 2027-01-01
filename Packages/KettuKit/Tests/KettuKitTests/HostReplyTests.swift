@@ -287,6 +287,17 @@ private let cutSummary = String(repeating: "a", count: 139) + #"\ud83c"#
     older.known = nil
     restored.load(older)
     #expect(restored.known == Set(HostList.allCases))
+
+    // Saved lists read late fill in only what the host has not sent.
+    var late = HostCache()
+    late.load(projects: [])
+    late.load(tasks: [])
+    var full = saved
+    let old = #"[{"path": "/old", "name": "Old", "missing": false, "lastOpenedAt": 0}]"#
+    full.projects = try JSONDecoder().decode([Project].self, from: Data(old.utf8))
+    late.load(full)
+    #expect(late.projects.isEmpty)
+    #expect(late.loaded && late.known.contains(.tasks))
     try await recorder.until { $0.states.contains(.connected) }
     #expect(recorder.states == [.connecting, .connected])
     await channel.stop()
