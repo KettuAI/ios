@@ -67,6 +67,8 @@ public struct PushNotice: Codable, Hashable, Sendable {
   public var requestText: String?
   /// Inbox summary item opened when tapping an auto-archive completion notification (`turn-ended`).
   public var inboxItemId: String?
+  /// It says that muting failed, which reading the session does not settle.
+  public var muteFailed: Bool?
 
   public init(
     host: String, hostName: String, tag: String, kind: Kind, sessionId: String? = nil, agentId: String? = nil,

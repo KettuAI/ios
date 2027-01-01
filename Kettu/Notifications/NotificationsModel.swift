@@ -583,7 +583,8 @@ final class NotificationsModel {
           stale.append(request.identifier)
           continue
         }
-        guard host.isLive, let sessionId = notice.sessionId, notice.typed == nil else { continue }
+        guard host.isLive, let sessionId = notice.sessionId, notice.typed == nil, notice.muteFailed != true
+        else { continue }
         let summary = host.summaries[sessionId]
         let applies: Bool =
           switch notice.kind {
@@ -692,7 +693,7 @@ final class NotificationsModel {
     let ids = await center.deliveredNotifications().map(\.request)
       .filter { request in
         guard let notice = Self.notice(of: request.content, opener: opener) else { return false }
-        guard notice.host == signingId, notice.typed == nil else { return false }
+        guard notice.host == signingId, notice.typed == nil, notice.muteFailed != true else { return false }
         if let sessionId, notice.sessionId != sessionId { return false }
         switch notice.kind {
         case .turnEnded, .error, .routineEnded:
