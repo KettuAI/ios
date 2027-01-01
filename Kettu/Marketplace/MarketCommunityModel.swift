@@ -474,19 +474,27 @@ extension MarketplaceModel {
   func updateCommunityServer(
     _ kept: MarketServer, to server: CatalogServer, values: [String: String] = [:], quiet: Bool = false
   ) async -> MarketUpdateOutcome {
+    var outcome = MarketUpdateOutcome.skipped
     do {
       try await editServersByID(put: { list in
         guard var next = list.first(where: { $0.id == kept.id }) else { return [] }
+        // "Update all" compared the listing with what was kept then, not with an edit made since.
+        if quiet, next.spec != kept.spec {
+          outcome = .needsReview
+          return []
+        }
+        outcome = .updated
         next.title = server.title
         next.version = server.version
         next.spec = server.spec
         return [next]
       })
       await loadCommunityInstalled(refresh: true)
+      guard outcome == .updated else { return outcome }
       let filled = values.filter { !$0.value.isEmpty }
       if !filled.isEmpty { keys = try await host.client.setMarketKeys(serverId: kept.id, values: filled) }
       if !quiet { show(String(localized: "\(server.title) updated to \(server.version).")) }
-      return .updated
+      return outcome
     } catch {
       if !quiet {
         show(String(localized: "Couldn't update \(kept.title): \(error.localizedDescription)"), ok: false)

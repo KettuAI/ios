@@ -44,11 +44,25 @@ public enum McpUpdateReview {
     !next.inputs.isEmpty || unversioned(installed.json) != unversioned(next.json)
   }
 
+  private static let packageRunners: Set<String> = ["npx", "bunx", "pnpx", "uvx", "pipx"]
+
+  /// Only the package itself loses its version: the first argument of a package runner that is no
+  /// option, and a container's image. The same ending elsewhere may be a host or a path.
   private static func unversioned(_ spec: JSONValue) -> JSONValue {
-    guard case .object(var object) = spec, case .array(let args)? = object["args"] else { return spec }
+    guard case .object(var object) = spec, case .array(let args)? = object["args"],
+      let command = object["command"]?.stringValue
+    else { return spec }
+    let isContainer = command == "docker" || command == "podman"
+    guard isContainer || packageRunners.contains(command) else { return spec }
+    let skipped: Set<String> = ["run", "--"]
+    let package = args.firstIndex { arg in
+      arg.stringValue.map { !$0.hasPrefix("-") && !skipped.contains($0) } ?? false
+    }
     object["args"] = .array(
-      args.map { arg in
-        guard let text = arg.stringValue else { return arg }
+      args.enumerated().map { index, arg in
+        guard let text = arg.stringValue, !text.contains("://"),
+          isContainer ? !text.contains("@") && !text.contains("=") : index == package
+        else { return arg }
         // `pkg@1.2.3`, `pkg==1.2.3`, `image:1.2`; an address such as `10.0.0.1` stays as it is.
         return .string(
           text.replacingOccurrences(

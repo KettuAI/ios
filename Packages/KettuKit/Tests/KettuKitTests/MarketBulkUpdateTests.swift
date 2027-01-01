@@ -33,6 +33,28 @@ import Testing
     #expect(McpUpdateReview.isNeeded(from: old, to: new))
   }
 
+  @Test(arguments: [
+    (#"["mcp-remote@1.0.0","https://a.example/mcp@1.0.0"]"#, #"["mcp-remote@1.0.0","https://a.example/mcp@1.1.0"]"#),
+    (#"["-y","tunnel@1.0.0","mcp@127.1"]"#, #"["-y","tunnel@1.0.0","mcp@192.168.1"]"#),
+  ])
+  func aVersionLikeEndingOfAnotherArgumentNeedsReview(from old: String, to next: String) throws {
+    let specs = try [old, next].map { try spec(#"{"type":"stdio","command":"npx","args":\#($0)}"#) }
+    #expect(McpUpdateReview.isNeeded(from: specs[0], to: specs[1]))
+  }
+
+  @Test func imageAndPythonPackageVersionsApplyWithoutReview() throws {
+    for (old, next) in [
+      (
+        #""docker","args":["run","-i","--rm","acme/notes:1.0"]"#,
+        #""docker","args":["run","-i","--rm","acme/notes:1.1"]"#
+      ),
+      (#""uvx","args":["--from","notes==1.0.0","notes"]"#, #""uvx","args":["--from","notes==1.1.0","notes"]"#),
+    ] {
+      let specs = try [old, next].map { try spec(#"{"type":"stdio","command":\#($0)}"#) }
+      #expect(!McpUpdateReview.isNeeded(from: specs[0], to: specs[1]))
+    }
+  }
+
   @Test func keysAskedForNeedReviewEvenWhenUnchanged() throws {
     let same = try spec(
       #"{"type":"http","url":"https://a.example/mcp","headers":[{"name":"Authorization","input":true}]}"#)
