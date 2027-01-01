@@ -253,6 +253,8 @@ extension AppModel {
     var cached = HostSpendStore()
     var loadedFromDisk = false
     var snapshotDirty = false
+    /// A computer was dropped and the widget may still show its totals.
+    var clearing = false
     var lastDay: Double?
     var lastActiveIds: Set<String> = []
     var lastVisibleIds: Set<String> = []
@@ -307,10 +309,12 @@ extension AppModel {
           }
         }
         var pruned = false
-        if !hostsUnreadable {
+        // A computer whose record cannot be read is not in the list, yet was not removed.
+        if knownHostsIssue == nil {
           pruned = store.prune(keeping: activeIds)
           if pruned {
             storeChanged = true
+            clearing = true
             lastFetch = lastFetch.filter { activeIds.contains($0.key) }
           }
         }
@@ -335,23 +339,19 @@ extension AppModel {
             let spend = store.spend(
               for: visibleIds, days: HostSpendStore.dayCount(for: starts), today: today, calendar: calendar,
               agentName: LiveNames.agent, otherLabel: String(localized: "Other"))
-            if let spend {
-              if snapshot.spend != spend {
-                snapshot.spend = spend
-                snapshot.todayTokens = spend.today
-                try? await Self.writeFile(snapshot, to: file)
+            snapshotDirty = false
+            if snapshot.spend != spend, spend != nil || clearing {
+              snapshot.spend = spend
+              snapshot.todayTokens = spend?.today
+              do {
+                try await Self.writeFile(snapshot, to: file)
                 WidgetCenter.shared.reloadTimelines(ofKind: "usage")
+              } catch {
+                snapshotDirty = true
+                Logger.appGroup.error("Could not write the widgets' spend: \(error.localizedDescription)")
               }
-              snapshotDirty = false
-            } else if pruned, snapshot.spend != nil {
-              snapshot.spend = nil
-              snapshot.todayTokens = nil
-              try? await Self.writeFile(snapshot, to: file)
-              WidgetCenter.shared.reloadTimelines(ofKind: "usage")
-              snapshotDirty = false
-            } else {
-              snapshotDirty = false
             }
+            if !snapshotDirty { clearing = false }
           } else if fetched || pruned || !store.hosts.isEmpty {
             snapshotDirty = true
           }
