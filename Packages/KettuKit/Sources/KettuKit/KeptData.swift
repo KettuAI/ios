@@ -27,9 +27,13 @@ public enum KeptData {
     _ file: AppGroupFile<Value>?, preferences: URL = preferencesFile, fallback: () -> Value?,
     unset: @autoclosure () -> Value
   ) -> Value? {
+    // Whether each is locked is asked before it is read, or an unlock between the two would pass
+    // for nothing having been kept.
+    let fileLocked = file.map { isUnreadable($0.url) } ?? false
     if let value = file?.read() { return value }
-    if let file, isUnreadable(file.url) { return nil }
+    if fileLocked { return nil }
+    let preferencesLocked = isUnreadable(preferences)
     if let value = fallback() { return value }
-    return isUnreadable(preferences) ? nil : unset()
+    return preferencesLocked ? nil : unset()
   }
 }

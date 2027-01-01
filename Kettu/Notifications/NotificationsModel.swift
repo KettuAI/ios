@@ -102,6 +102,7 @@ final class NotificationsModel {
     _ preset: KettuNotificationSoundPreset?,
     for scenario: KettuNotificationSoundScenario
   ) {
+    readSoundPreferences()
     guard soundPreferences.override(for: scenario) != preset else { return }
     soundPreferences.setOverride(preset, for: scenario)
     persistSoundPreferences()
@@ -110,6 +111,7 @@ final class NotificationsModel {
 
   /// Clears all per-scenario manual overrides, restoring built-in defaults or active theme sounds.
   func resetSoundOverrides() {
+    readSoundPreferences()
     guard soundPreferences.hasAnyOverride else { return }
     soundPreferences.resetOverrides()
     persistSoundPreferences()

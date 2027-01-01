@@ -276,6 +276,8 @@ final class ThemeStore {
 
   /// Selects a theme on this device (`kettu` or an installed theme ID) and live-updates the UI.
   func select(id: String, host: HostModel? = nil, crossFade: Bool = true) {
+    readIfUnread()
+    if unread { return }
     if id == KettuThemeConstants.builtinId {
       selectedId = KettuThemeConstants.builtinId
       activeSnapshot = nil
