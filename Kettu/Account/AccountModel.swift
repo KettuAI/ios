@@ -160,7 +160,7 @@ final class AccountModel {
       let result = try? await Self.downloadPicture(url)
       guard !Task.isCancelled else { return }
       guard let (image, data) = result else {
-        self?.retryPicture = !retrying
+        self?.retryPicture = true
         return
       }
       self?.picture = image
