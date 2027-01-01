@@ -61,7 +61,7 @@ public struct EditorLineBreaks: Sendable {
     var removed: Set<Int> = []
     var inserted: Set<Int> = []
     // A diff of thousands of changed lines costs too much; those are matched by their place.
-    if min(left.count, right.count) <= 4000 {
+    if left.count * right.count <= 16_000_000 {
       for change in right.difference(from: left) {
         switch change {
         case .remove(let at, _, _): removed.insert(at)
