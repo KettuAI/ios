@@ -732,7 +732,7 @@ struct BotChannelReplyCard: View {
           .foregroundStyle(Palette.ink3)
       }
 
-      if let error = entry.error, !error.isEmpty {
+      if let error = draft?.failure ?? entry.error, !error.isEmpty {
         ReplyProblem(Text(verbatim: error))
       }
 
@@ -858,6 +858,8 @@ private struct BotReplyEditor: View {
     VStack(spacing: 0) {
       DrawerBar(title: Text("Edit reply")) {
         Button("Send") {
+          // What this editor shows is what goes, also after another window changed the same reply.
+          model.replyDrafts[replyId]?.text = text
           Task {
             if await send() { putAway() }
           }
