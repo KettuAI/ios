@@ -26,14 +26,16 @@ public enum SiteIcon {
   }
 
   /// The hosts to try for a link's icon, in order: its full host, followed by its registrable
-  /// domain when the host is a subdomain of it. Empty for links whose host is not allowed.
+  /// domain when the host is a subdomain of it. A subdomain that seems to carry something out of the
+  /// conversation is left out. Empty for links whose host is not allowed.
   public static func sites(of link: URL) -> [String] {
     guard let scheme = link.scheme?.lowercased(), scheme == "http" || scheme == "https" else { return [] }
     guard link.user(percentEncoded: true) == nil, link.password(percentEncoded: true) == nil else { return [] }
     guard let rawHost = link.host(percentEncoded: true), let host = normalizedHost(rawHost),
       let registrable = registrableDomain(ofNormalizedHost: host)
     else { return [] }
-    return registrable == host ? [host] : [host, registrable]
+    if registrable == host { return [host] }
+    return AddressRisk("https://\(host)/") == nil ? [host, registrable] : [registrable]
   }
 
   /// The service's address for a validated site host; nil when `site` is not a registrable public

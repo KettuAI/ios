@@ -632,7 +632,8 @@ struct AgentMessage: View {
         streaming: streaming,
         mediaUnder: { [model] references in AnyView(BlockMedia(references: references, model: model)) },
         follows: follows, formulasBefore: formulasBefore, mediaBefore: mediaBefore,
-        sessionModel: model)
+        sessionModel: model,
+        webPictures: WebPictureScope(model: model, entryId: entryId, writing: streaming))
       if !attachments.isEmpty {
         VStack(alignment: .leading, spacing: 10) {
           ForEach(Array(attachments.enumerated()), id: \.offset) { index, ref in
