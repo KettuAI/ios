@@ -39,6 +39,9 @@ struct StepDockChoiceTests {
     choice.giveWay()
     #expect(choice.isFolded(replying: true))
     #expect(!choice.isFolded(replying: false))
+    choice.fold()
+    choice.giveWay()
+    #expect(choice.isFolded(replying: false))
   }
 
   @Test func openingItFromThePillWaits() {
