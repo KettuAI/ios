@@ -462,6 +462,7 @@ public actor RemoteChannel: HostChannel {
   private var lastMoveAt: ContinuousClock.Instant = .now
   /// Scheduled timer to probe higher-priority relay tiers once `timing.failbackCooldown` elapses.
   private var failbackTimer: Task<Void, Never>?
+  private var failbackAt: ContinuousClock.Instant?
   /// Looks for a preferred tier since the last move that left the session below it.
   private var failbackLooks = 0
   /// When the last ping on the connection went, until its answer, which times the path.
@@ -1007,6 +1008,7 @@ public actor RemoteChannel: HostChannel {
           await self.sendPreference()
           if currentPreference != lastPreference {
             lastPreference = currentPreference
+            await self.clearFailbackTimer()
             await self.preferenceChanged()
           }
         }
@@ -1874,6 +1876,7 @@ public actor RemoteChannel: HostChannel {
   private func clearFailbackTimer() {
     failbackTimer?.cancel()
     failbackTimer = nil
+    failbackAt = nil
     failbackLooks = 0
   }
 
@@ -1885,11 +1888,12 @@ public actor RemoteChannel: HostChannel {
       clearFailbackTimer()
       return
     }
+    let armed = failbackTimer
     let (policy, currentTier) = await effectivePolicyAndTier(for: origin)
     // Other calls ran meanwhile: after a stop, a move or leaving the front, theirs stands.
     guard !stopped, !ended, foreground, case .relay(origin, _, _, _)? = self.session?.reach else { return }
     guard policy.mode == .priority, let currentTier, currentTier > 0 else {
-      clearFailbackTimer()
+      if failbackTimer == armed { clearFailbackTimer() }
       return
     }
     let now = ContinuousClock.now
@@ -1904,16 +1908,29 @@ public actor RemoteChannel: HostChannel {
       failbackLooks = min(failbackLooks + 1, 3)
       if let end = times.nextRelayCooldownEnd(after: now) { wait = min(wait, end - now) }
     }
-    failbackTimer = Task { [weak self, wait] in
-      guard (try? await Task.sleep(for: wait)) != nil else { return }
+    armFailback(at: now + wait)
+  }
+
+  private func armFailback(at: ContinuousClock.Instant) {
+    failbackTimer?.cancel()
+    failbackAt = at
+    failbackTimer = Task { [weak self] in
+      guard (try? await Task.sleep(until: at)) != nil else { return }
       await self?.fireFailbackCheck()
     }
+  }
+
+  /// A comparison may have just put a relay on a cooldown that ends before the next look.
+  private func hastenFailbackCheck() {
+    guard let failbackAt, let end = times.nextRelayCooldownEnd(), end < failbackAt else { return }
+    armFailback(at: end)
   }
 
   private func fireFailbackCheck() async {
     // Cancelled after the sleep ended: another timer may have taken its place.
     guard !Task.isCancelled else { return }
     failbackTimer = nil
+    failbackAt = nil
     await scheduleFailbackCheck()
   }
 
@@ -2140,6 +2157,7 @@ public actor RemoteChannel: HostChannel {
         }
       }
     }
+    hastenFailbackCheck()
     let penalties = await relay?.regions?.regionPenalties() ?? [:]
     guard !stopped, connection == from, self.session != nil, !holdsRequests else {
       for path in opened { path.transport.close() }
