@@ -81,6 +81,17 @@ struct BotPagingTests {
     #expect(ids(cache) == ["c4", "c5", "c6"])
   }
 
+  @Test func keepsWhatChangedWhileOlderChatsWereRead() {
+    var bot = view([5, 6], total: 4, before: 5, removed: ["c3"])
+    var restored = chat(4)
+    restored.archived = false
+    bot.chats?.append(restored)
+    let next = bot.addingArchivedChats(
+      BotChatsResult(chats: [chat(3), chat(4)], before: cursor(3)), from: cursor(5))
+    #expect(Set((next.chats ?? []).map(\.id)) == ["c4", "c5", "c6"])
+    #expect(next.chats?.first { $0.id == "c4" }?.archived == false)
+  }
+
   @Test func savesOnlyWhatTheViewsCarry() {
     var cache = HostCache()
     cache.load(bots: BotList(bots: [view(Array(11...30), total: 25, before: 11)], requests: []))

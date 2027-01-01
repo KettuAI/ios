@@ -115,11 +115,16 @@ extension BotView {
   }
 
   /// This view with a page of archived chats read from `from`. The mark moves on only when the
-  /// view did not start over meanwhile.
+  /// view did not start over meanwhile. A chat restored, changed or removed since the page was
+  /// asked for stays as the view has it.
   func addingArchivedChats(_ result: BotChatsResult, from: BotPageCursor) -> BotView {
-    var answered = Dictionary(result.chats.map { ($0.id, $0) }) { _, last in last }
+    let removed = Set(chatPage?.removed ?? [])
+    var answered = Dictionary(result.chats.filter { !removed.contains($0.id) }.map { ($0.id, $0) }) { _, last in last }
     var next = self
-    var known = (chats ?? []).map { answered.removeValue(forKey: $0.id) ?? $0 }
+    var known = (chats ?? []).map { chat in
+      guard let read = answered.removeValue(forKey: chat.id) else { return chat }
+      return chat.archived && chat.updatedAt <= read.updatedAt ? read : chat
+    }
     if !answered.isEmpty { known = Self.inBotOrder(known + result.chats.filter { answered[$0.id] != nil }) }
     next.chats = known
     if chatPage?.archived.before == from { next.chatPage?.archived.before = result.before }
