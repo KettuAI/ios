@@ -301,7 +301,8 @@ final class DraftAttachments {
     ref.word = PluginMention.freeWord(ref.word) { word in
       var same = ref
       same.word = word
-      return surfaces.contains { $0.token == "@" + word && $0.ref != .plugin(same) }
+      return items.contains { $0.mention == "@" + word }
+        || surfaces.contains { $0.token == "@" + word && $0.ref != .plugin(same) }
     }
     attachSurface(.plugin(ref), token: "@" + ref.word)
     return ref.word
