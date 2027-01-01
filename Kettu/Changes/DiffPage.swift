@@ -21,8 +21,16 @@ struct DiffPage: View {
   var body: some View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: 0) {
-        summary
-        if let file { DiffBody(changes: changes, file: file) }
+        if let file {
+          summary
+          DiffBody(changes: changes, file: file)
+        } else if changes.commit == nil {
+          Text("No uncommitted changes.")
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+        }
       }
       .padding(.bottom, 24)
     }
@@ -124,10 +132,12 @@ private struct DiffBody: View {
 
   var body: some View {
     switch changes.diffs[file.path] {
-    case .ready(let document):
+    case .ready(let document, let generation):
       UnifiedDiffRows(document: document, revealed: changes.revealed[file.path] ?? []) {
+        guard generation == changes.generation else { return }
         changes.reveal($0, in: file.path)
       }
+      .disabled(generation != changes.generation)
     case .binary:
       message(Text("A binary file's change is not shown."))
     case .tooLarge:

@@ -82,7 +82,7 @@ nonisolated struct DiffDocument: Sendable {
 final class DiffSet {
   enum Diff {
     case loading
-    case ready(DiffDocument)
+    case ready(DiffDocument, generation: UInt64)
     case binary
     case tooLarge
     case failed(String)
@@ -118,8 +118,16 @@ final class DiffSet {
     coloringTasks = [:]
     loadTokens = [:]
     self.files = files
-    diffs = [:]
-    revealed = [:]
+    // Keep the previous answer on screen until this generation has one of its own.
+    let paths = Set(files.map(\.path))
+    diffs = diffs.filter { path, diff in
+      guard paths.contains(path) else { return false }
+      switch diff {
+      case .ready, .binary, .tooLarge: return true
+      case .loading, .failed: return false
+      }
+    }
+    revealed = revealed.filter { diffs[$0.key] != nil }
     loaded = true
   }
 
@@ -134,25 +142,22 @@ final class DiffSet {
     }
   }
 
-  /// Reads a file's diff unless it is read or being read.
-  func open(_ file: ChangedFile) {
-    guard diffs[file.path] == nil else { return }
-    diffs[file.path] = .loading
-    let loadGeneration = generation
-    Task {
-      guard generation == loadGeneration else { return }
-      await load(file)
-    }
-  }
-
-  func load(_ file: ChangedFile) async {
+  /// Opening and prefetching share one read per path in this generation, even with an old diff visible.
+  @discardableResult
+  func open(_ file: ChangedFile) -> Task<Void, Never>? {
+    guard loadTokens[file.path] == nil else { return nil }
     let loadGeneration = generation
     nextLoadToken &+= 1
     let token = nextLoadToken
     loadTokens[file.path] = token
-    coloringTasks[file.path]?.cancel()
-    coloringTasks[file.path] = nil
-    diffs[file.path] = .loading
+    if diffs[file.path] == nil { diffs[file.path] = .loading }
+    return Task {
+      guard generation == loadGeneration else { return }
+      await load(file, generation: loadGeneration, token: token)
+    }
+  }
+
+  private func load(_ file: ChangedFile, generation loadGeneration: UInt64, token: UInt64) async {
     do {
       let diff = try await host.client.fileDiff(projectPath, path: file.path, oldPath: file.oldPath, ref: commit?.oid)
       guard isCurrent(path: file.path, generation: loadGeneration, token: token) else { return }
@@ -167,14 +172,17 @@ final class DiffSet {
         let document = await task.value
         guard isCurrent(path: file.path, generation: loadGeneration, token: token) else { return }
         coloringTasks[file.path] = nil
-        diffs[file.path] = .ready(document)
+        diffs[file.path] = .ready(document, generation: loadGeneration)
       }
     } catch {
       guard isCurrent(path: file.path, generation: loadGeneration, token: token) else { return }
       coloringTasks[file.path] = nil
       // Given up as the page went: read again when it is opened next.
       diffs[file.path] = host.words(for: error).map(Diff.failed)
+      if diffs[file.path] == nil { loadTokens[file.path] = nil }
     }
+    // Expanded gaps are indexed by hunk in the document just replaced.
+    revealed[file.path] = nil
   }
 
   private func isCurrent(path: String, generation loadGeneration: UInt64, token: UInt64) -> Bool {
@@ -184,7 +192,9 @@ final class DiffSet {
   /// A file's added and removed lines, from git or else from its diff once read.
   func counts(_ file: ChangedFile) -> (insertions: Int, deletions: Int)? {
     if let insertions = file.insertions, let deletions = file.deletions { return (insertions, deletions) }
-    if case .ready(let document) = diffs[file.path] { return (document.diff.insertions, document.diff.deletions) }
+    if case .ready(let document, let readGeneration) = diffs[file.path], readGeneration == generation {
+      return (document.diff.insertions, document.diff.deletions)
+    }
     return nil
   }
 
@@ -340,9 +350,7 @@ final class ChangesModel {
     let missingCounts = files.filter { $0.insertions == nil || $0.deletions == nil }.prefix(8)
     for file in missingCounts {
       guard uncommitted.generation == generation else { break }
-      if uncommitted.diffs[file.path] == nil {
-        await uncommitted.load(file)
-      }
+      await uncommitted.open(file)?.value
     }
   }
 
