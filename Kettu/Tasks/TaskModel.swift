@@ -51,6 +51,8 @@ final class TaskPageModel {
 
   func read() async {
     guard host.state.isConnected else { return }
+    let host = host
+    Task { await StepSkipping.of(host).ask(host) }
     do {
       view = try await host.client.task(taskId)
       failure = nil
@@ -83,7 +85,9 @@ final class TaskPageModel {
     busy = true
     defer { busy = false }
     do {
-      view = try await request(host.client)
+      let next = try await request(host.client)
+      view = next
+      host.applyTaskSummary(next.summary)
       return true
     } catch {
       actionError = host.words(for: error)
@@ -107,9 +111,17 @@ final class TaskPageModel {
     }
   }
 
-  func cancel() async {
+  @discardableResult
+  func cancel() async -> Bool {
     let id = taskId
-    await run { try await $0.cancelTask(id) }
+    return await run { try await $0.cancelTask(id) }
+  }
+
+  /// Resumes a step currently held by the user via `tasks.retry` in its existing session.
+  @discardableResult
+  func resumeHeld(_ stepId: String) async -> Bool {
+    let id = taskId
+    return await run { try await $0.retryStep(taskId: id, stepId: stepId, note: nil) }
   }
 
   /// Deletes an ended task with its steps' sessions; true once it is gone.

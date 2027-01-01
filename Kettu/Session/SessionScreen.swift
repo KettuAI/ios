@@ -83,6 +83,7 @@ struct SessionScreen: View {
   @State private var renaming = false
   @State private var deleting = false
   @State private var archiving: ArchiveAsk?
+  @State private var stoppingWorkflow: StopWorkflowTarget?
   @State private var newTitle = ""
   @FocusState private var titleFocused: Bool
   @State private var followPace = FollowPace()
@@ -149,6 +150,40 @@ struct SessionScreen: View {
       dismiss()
     } else {
       app.open(TaskRef(hostId: model.host.id, taskId: taskId))
+    }
+  }
+
+  /// Returns from a step session to its workflow's originating conversation when one exists.
+  private func returnToOriginIfAvailable() {
+    guard let originId = step?.fromSessionId, originId != model.id else { return }
+    let target = SessionRef(hostId: model.host.id, sessionId: originId)
+    if app.hasInNavigationStack(target) {
+      app.returnToOriginSession(target)
+    } else if taskBelow != nil {
+      dismiss()
+      Task { @MainActor in
+        app.returnToOriginSession(target)
+      }
+    } else {
+      app.returnToOriginSession(target)
+    }
+  }
+
+  private func confirmStopWorkflow(_ target: StopWorkflowTarget) {
+    Task {
+      if target.fromStep, let step {
+        if await step.stopWorkflow() {
+          returnToOriginIfAvailable()
+        }
+      } else {
+        do {
+          let updated = try await model.host.client.cancelTask(target.taskId)
+          model.host.applyTaskSummary(updated.summary)
+          if target.fromStep { returnToOriginIfAvailable() }
+        } catch {
+          model.host.actionError = model.host.words(for: error)
+        }
+      }
     }
   }
 
@@ -600,8 +635,11 @@ struct SessionScreen: View {
         mediaZoom: mediaZoom,
         deleting: $deleting,
         archiving: $archiving,
+        stoppingWorkflow: $stoppingWorkflow,
+        onConfirmStopWorkflow: confirmStopWorkflow,
         onWindowPresence: { inWindow in
           isActiveScreen = inWindow
+          if !inWindow { model.skippedStep = nil }
           if inWindow {
             app.sessionFocused(screen, ref: ref)
             keyboard.scheduleReconcile()
@@ -864,8 +902,14 @@ struct SessionScreen: View {
     )
   }
 
+  /// The workflow capsule shown on an originating conversation while its workflow has not been stopped.
+  private var originTaskCrumb: TaskSummary? {
+    guard !isStep, let task = suggestions.startedTask, task.status != .cancelled else { return nil }
+    return task
+  }
+
   private var hasTaskCrumb: Bool {
-    step?.summary != nil || suggestions.startedTask != nil
+    step?.summary != nil || originTaskCrumb != nil
   }
 
   private var showsConnectionCapsule: Bool {
@@ -959,11 +1003,11 @@ struct SessionScreen: View {
             if isArchivedSession {
               ArchivedBar(model: model) { deleting = true }
             }
-            StepWaitDock(session: model, step: step) {
+            StepWaitDock(session: model, step: step, onStopped: returnToOriginIfAvailable) {
               ComposerArea(
                 model: model, session: session, botContext: botHeader, keyboard: keyboard,
                 isActiveScreen: isActiveScreen, compactHeight: viewportHeight > 0 && viewportHeight < 720,
-                archivedRestore: isArchivedSession)
+                archivedRestore: isArchivedSession, step: step, onReturnToOrigin: returnToOriginIfAvailable)
             }
           }
         }
@@ -1013,7 +1057,8 @@ struct SessionScreen: View {
   private var answersPlace: AnswersPlace {
     AnswersPlace(
       page: "\(model.host.id)/\(model.id)", onScreen: isActiveScreen,
-      live: model.cachedAt == nil && model.host.state.isConnected, writing: model.composing, keyboard: keyboard)
+      live: model.cachedAt == nil && model.host.state.isConnected, writing: model.composing || model.answeringStep,
+      keyboard: keyboard)
   }
 
   /// The answers that stand at the bottom: a request's, or those of a step that waits.
@@ -1146,7 +1191,7 @@ struct SessionScreen: View {
             agentId: step.round?.by?.agentId ?? model.session?.agentId, name: step.stepName ?? displayTitle,
             round: step.round?.n)
         ) { openTask(task.id) }
-      } else if let task = suggestions.startedTask {
+      } else if let task = originTaskCrumb {
         StepTaskCapsule(task: task) { openTask(task.id) }
       }
     }
@@ -1192,9 +1237,17 @@ struct SessionScreen: View {
       words: words, current: finder.current == item.entryId, comments: reply ? model.comments.map(\.passage) : [])
   }
 
+  /// Its card further up shows the result.
+  private func isHiddenTaskDelivery(_ item: ConversationItem) -> Bool {
+    guard case .taskDelivery(let entry) = item else { return false }
+    return model.workflowPlaces.hidden.contains(entry.id)
+  }
+
   private func insets(_ item: ConversationItem) -> EdgeInsets {
     let side = threadHorizontalInset
     switch item {
+    case .taskDelivery where isHiddenTaskDelivery(item):
+      return EdgeInsets()
     case .work: return EdgeInsets(top: 3, leading: side, bottom: 3, trailing: side)
     // The user's own bubble gets more room above and below, so a turn reads apart from the last reply
     // and the bubble does not touch the answer under it.
@@ -1994,13 +2047,39 @@ struct SessionScreen: View {
     return items
   }
 
-  /// A step's session goes with its task: no archive or delete of its own.
+  /// A step's session goes with its task: no archive or delete of its own, only what
+  /// leaves it out, ends the workflow as done or stops it while the workflow still runs. An
+  /// originating conversation also offers those while its task runs.
   private func endings(_ summary: SessionSummary) -> [PopItem] {
-    guard !isStep else { return [] }
+    if isStep {
+      guard let task = step?.summary, task.status == .running else { return [] }
+      let prompt =
+        step?.view.map { WorkflowStopPrompt(view: $0, preferredStepId: step?.ref?.stepId) }
+        ?? WorkflowStopPrompt(summary: task, preferredStepId: step?.ref?.stepId)
+      let leaveOut = LeaveOutMenu.items(
+        host: model.host, task: task, workflow: step?.view?.workflow, stepId: step?.ownStepId
+      ) { id in Task { await model.skipStep(id, of: task.id) } }
+      return leaveOut + [
+        .row(String(localized: "Stop workflow…"), icon: .stopCircle, danger: true) {
+          stoppingWorkflow = StopWorkflowTarget(taskId: task.id, prompt: prompt, fromStep: true)
+        }
+      ]
+    }
     var items: [PopItem] = []
     if summary.parentId == nil {
       items.append(
         .row(String(localized: "Archive"), icon: .archive) { archive(summary) })
+    }
+    if let runningTask = suggestions.runningTask {
+      let prompt = WorkflowStopPrompt(summary: runningTask)
+      items += LeaveOutMenu.items(
+        host: model.host, task: runningTask, workflow: suggestions.workflow(of: runningTask.id),
+        stepId: runningTask.stepAtHand?.id
+      ) { id in Task { await model.skipStep(id, of: runningTask.id) } }
+      items.append(
+        .row(String(localized: "Stop workflow…"), icon: .stopCircle, danger: true) {
+          stoppingWorkflow = StopWorkflowTarget(taskId: runningTask.id, prompt: prompt, fromStep: false)
+        })
     }
     items.append(.row(String(localized: "Delete…"), icon: .trash, danger: true) { deleting = true })
     return items
@@ -2873,6 +2952,13 @@ private struct SessionTasksModifier: ViewModifier {
   }
 }
 
+/// Pending workflow stop confirmation initiated from `SessionScreen`'s title menu.
+private struct StopWorkflowTarget: Equatable {
+  let taskId: String
+  let prompt: WorkflowStopPrompt
+  let fromStep: Bool
+}
+
 /// Full-screen media viewer, fork routing, window visibility tracking, and delete alert.
 private struct SessionPresentationAndPresenceModifier: ViewModifier {
   let model: SessionModel
@@ -2883,6 +2969,8 @@ private struct SessionPresentationAndPresenceModifier: ViewModifier {
   let mediaZoom: Namespace.ID
   @Binding var deleting: Bool
   @Binding var archiving: ArchiveAsk?
+  @Binding var stoppingWorkflow: StopWorkflowTarget?
+  let onConfirmStopWorkflow: (StopWorkflowTarget) -> Void
   let onWindowPresence: (Bool) -> Void
   let onDeleted: () -> Void
   let onArchived: () -> Void
@@ -2908,6 +2996,15 @@ private struct SessionPresentationAndPresenceModifier: ViewModifier {
         app.sessionRefChanged(screen, ref: next)
       }
       .modifier(DeleteFromTitle(isPresented: $deleting, host: model.host, summary: summary, deleted: onDeleted))
+      .stopWorkflowAlert(
+        isPresented: Binding(get: { stoppingWorkflow != nil }, set: { if !$0 { stoppingWorkflow = nil } }),
+        prompt: stoppingWorkflow?.prompt
+      ) {
+        if let target = stoppingWorkflow {
+          stoppingWorkflow = nil
+          onConfirmStopWorkflow(target)
+        }
+      }
       .sheet(item: $archiving) { ask in ArchiveSheet(ask: ask, archived: onArchived) }
   }
 }
@@ -3093,8 +3190,9 @@ private struct JumpLayer: View {
   let jump: () -> Void
 
   var body: some View {
+    let shown = scroll.farFromEnd && !model.answeringStep
     Group {
-      if scroll.farFromEnd {
+      if shown {
         Group {
           if docksSession, (model.dockRequest != nil || hasWaitingDecision), !model.replyingInstead {
             WaitingBelowChip(agentName: model.agentName) { jump() }
@@ -3107,7 +3205,7 @@ private struct JumpLayer: View {
       }
     }
     // The animation covers the floating button alone, not the whole thread's list.
-    .animation(.easeOut(duration: 0.18), value: scroll.farFromEnd)
+    .animation(.easeOut(duration: 0.18), value: shown)
   }
 }
 

@@ -254,6 +254,28 @@ public struct TaskDeliveryEntry: Decodable, Hashable, Sendable {
   public var written: Written?
   /// When the user last asked the session's agent to publish that workflow.
   public var publishAsked: Double?
+  /// What came out of it, in one or two sentences; nil without any and from older hosts.
+  public var result: String? = nil
+
+  private enum CodingKeys: String, CodingKey {
+    case id, taskId, title, status, steps, durationMs, deliverables, written, publishAsked, result
+  }
+}
+
+extension TaskDeliveryEntry {
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    taskId = try c.decode(String.self, forKey: .taskId)
+    title = try c.decode(String.self, forKey: .title)
+    status = try c.decode(Status.self, forKey: .status)
+    steps = try c.decode(Int.self, forKey: .steps)
+    durationMs = try c.decode(Double.self, forKey: .durationMs)
+    deliverables = try c.decode([Deliverable].self, forKey: .deliverables)
+    written = try c.decodeIfPresent(Written.self, forKey: .written)
+    publishAsked = try c.decodeIfPresent(Double.self, forKey: .publishAsked)
+    result = c.words(forKey: .result)
+  }
 }
 
 extension HostClient {
@@ -271,13 +293,16 @@ extension HostClient {
 
   /// Answers a card. Start answers once it is under way, `workflows.suggestion` events following
   /// its items; `agentId` and `options` are the first step's agent and its values as the session
-  /// runs them. Hosts before 0.1.15 throw `unknown_method`.
+  /// runs them, and `skip` the steps the user left out on the card, by id. Hosts before 0.1.15 throw
+  /// `unknown_method`.
   public func answerWorkflowSuggestion(
-    _ id: String, reply: WorkflowSuggestion.Reply, agentId: String? = nil, options: [String: ConfigValue] = [:]
+    _ id: String, reply: WorkflowSuggestion.Reply, agentId: String? = nil, options: [String: ConfigValue] = [:],
+    skip: [String] = []
   ) async throws -> WorkflowSuggestion {
     var params: JSONObject = ["id": .string(id), "answer": .string(reply.rawValue)]
     if let agentId { params["agentId"] = .string(agentId) }
     if !options.isEmpty { params["options"] = .object(options.mapValues(\.json)) }
+    if !skip.isEmpty { params["skip"] = .array(skip.map(JSONValue.string)) }
     return try await call("workflows.answerSuggestion", .object(params))
   }
 

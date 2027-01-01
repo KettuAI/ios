@@ -11,13 +11,15 @@ enum SuggestionText {
     card.workflow.text(locale: WorkflowLocale.code).name
   }
 
-  static func steps(_ card: KettuKit.WorkflowSuggestion) -> String {
-    Inflected.text("^[\(card.workflow.steps.count) step](inflect: true)")
+  /// "5 steps", without those the user took out.
+  static func steps(_ card: KettuKit.WorkflowSuggestion, without skipped: Set<String> = []) -> String {
+    Inflected.text("^[\(card.workflow.steps.count { !skipped.contains($0.id) }) step](inflect: true)")
   }
 
-  /// "6 steps, you see Design and Plan, another agent does Code review".
-  static func summary(_ card: KettuKit.WorkflowSuggestion) -> String {
-    let steps = card.workflow.steps
+  /// "6 steps, you see Design and Plan, another agent does Code review", without those the user took
+  /// out.
+  static func summary(_ card: KettuKit.WorkflowSuggestion, without skipped: Set<String> = []) -> String {
+    let steps = card.workflow.steps.filter { !skipped.contains($0.id) }
     let named = { (list: [WorkflowStep]) in TaskWords.list(list.map { card.workflow.shownName($0.id) }) }
     if card.purpose == .save {
       return Inflected.text("^[\(steps.count) step](inflect: true), kept with yours for agents to suggest when it fits")
@@ -26,7 +28,7 @@ enum SuggestionText {
     let yours = steps.filter { $0.by == .you }
     let reviews = steps.filter { !$0.reviewOf.isEmpty }
     let parts = [
-      Self.steps(card),
+      Self.steps(card, without: skipped),
       seen.isEmpty ? nil : String(localized: "you see \(named(seen))"),
       yours.isEmpty ? nil : String(localized: "you do \(named(yours))"),
       reviews.isEmpty ? nil : String(localized: "another agent does \(named(reviews))"),
@@ -98,15 +100,15 @@ extension KettuKit.WorkflowSuggestion.Answer {
 
 // MARK: In the thread
 
-/// The card in the thread: who suggested it, what it plans, the chart, what it costs and needs, and
-/// Details; Start's progress while it starts. Its answers are in the dock; where the session has
-/// none, under the card.
+/// The card in the thread: who suggested it, what it plans, its steps, what it costs and needs, and
+/// Details; Start's progress while it starts, then the workflow it started. Its answers are in the
+/// dock; where the session has none, or asks about it no longer, under the card.
 struct SuggestionCard: View {
   let tool: ToolEntry
   let card: KettuKit.WorkflowSuggestion
   let model: SessionModel
   let cards: SuggestionCards
-  @Environment(\.answersInDock) private var inDock
+  @Environment(\.answersInDock) private var docks
   @Environment(AppModel.self) private var app
   @State private var details = false
   @State private var reconsidering = false
@@ -114,6 +116,7 @@ struct SuggestionCard: View {
   private var host: HostModel { model.host }
   private var agent: String { host.harnessName(card.agentId) }
   private var save: Bool { card.purpose == .save }
+  private var inDock: Bool { docks && model.suggestionsInDock.contains(card.id) }
 
   var body: some View {
     Group {
@@ -154,19 +157,21 @@ struct SuggestionCard: View {
           .padding(.horizontal, 14)
           .padding(.top, 13)
         VStack(alignment: .leading, spacing: 0) {
-          Text(verbatim: SuggestionText.summary(card))
+          Text(verbatim: SuggestionText.summary(card, without: cards.skipped(card)))
             .threadFont(14.5, relativeTo: .subheadline)
             .foregroundStyle(Palette.threadText)
             .lineSpacing(2)
             .fixedSize(horizontal: false, vertical: true)
-          WorkflowTiles(workflow: card.workflow, agentId: card.agentId, tools: card.tools)
-            .padding(.top, 8)
-            .padding(.leading, -2)
-            .padding(.trailing, -14)
+            .contentTransition(.numericText())
           if save {
+            WorkflowTiles(workflow: card.workflow, agentId: card.agentId, tools: card.tools)
+              .padding(.top, 8)
+              .padding(.leading, -2)
+              .padding(.trailing, -14)
             saveFacts
-          } else if card.answer.isWaiting {
-            facts
+          } else {
+            SuggestionSteps(card: card, cards: cards).padding(.top, 10)
+            if card.answer.isWaiting { facts }
           }
           switch card.answer {
           case .starting(let items), .failed(let items): SuggestionProgress(items: items)
@@ -216,7 +221,8 @@ struct SuggestionCard: View {
 
   /// How long it took before, how much more it uses, and where it works.
   private var facts: some View {
-    let steps = card.workflow.steps
+    let skipped = cards.skipped(card)
+    let steps = card.workflow.steps.filter { !skipped.contains($0.id) }
     let agents = steps.count { $0.by == .agent }
     let branches = steps.contains { $0.outcomes.contains { $0.to.count > 1 } }
     return WrapLayout(spacing: 12, lineSpacing: 4) {
@@ -334,41 +340,22 @@ struct SuggestionCard: View {
 
   // MARK: Answered
 
-  /// Once its task started: the title, which workflow, and Open task.
-  private func started(_ taskId: String) -> some View {
-    HStack(alignment: .top, spacing: 8) {
-      Image(icon: .checkCircle).font(Typography.icon(17)).foregroundStyle(Palette.success).padding(.top, 2)
-      VStack(alignment: .leading, spacing: 1) {
-        Text("I plan to do it like this").fontWeight(.medium).foregroundStyle(Palette.threadInk)
-        Group {
-          if case .draft = card.source {
-            Text("Started · a workflow \(agent) wrote")
-          } else {
-            Text("Started · \(SuggestionText.name(card))")
-          }
-        }
-        .foregroundStyle(Palette.threadText)
-      }
-      .lineLimit(1)
-      Spacer(minLength: 6)
-      Button {
+  /// Once its task started: the workflow itself, from its first step to its result. A task the host no
+  /// longer lists, whose end the thread does not tell either, leaves the way to its page.
+  @ViewBuilder private func started(_ taskId: String) -> some View {
+    let end = model.workflowPlaces.byTask[taskId]?.end
+    let entry = end.flatMap(model.taskDelivery)
+    let task = host.tasks[taskId]
+    if task != nil || entry != nil {
+      let draft = if case .draft = card.source { true } else { false }
+      WorkflowRunCard(
+        model: model, taskId: taskId, workflow: card.workflow, entry: entry,
+        title: task?.title ?? entry?.title ?? SuggestionText.name(card), written: draft || entry?.written != nil)
+    } else {
+      answered(icon: .flow, Text("Started · \(SuggestionText.name(card))"), action: Text("Open task")) {
         app.open(TaskRef(hostId: host.id, taskId: taskId))
-      } label: {
-        HStack(spacing: 2) {
-          Text("Open task")
-          Image(icon: .chevronRight).font(Typography.icon(14))
-        }
-        .threadFont(14, .medium, relativeTo: .subheadline)
-        .foregroundStyle(Palette.control)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
       }
-      .buttonStyle(.plain)
-      .frame(maxHeight: .infinity)
     }
-    .threadFont(14.5, relativeTo: .subheadline)
-    .lineSpacing(1)
-    .fixedSize(horizontal: false, vertical: true)
   }
 
   private var declined: some View {
@@ -591,7 +578,7 @@ struct SuggestionDock: View {
         // A long name gives way before its step count.
         HStack(spacing: 0) {
           Text(verbatim: SuggestionText.name(card)).fontWeight(.medium).foregroundStyle(Palette.ink)
-          Text(verbatim: " · \(SuggestionText.steps(card))").fixedSize()
+          Text(verbatim: " · \(SuggestionText.steps(card, without: cards.skipped(card)))").fixedSize()
         }
       } trail: {
         if !starting {
@@ -636,7 +623,7 @@ private struct SuggestionDetails: View {
     VStack(spacing: 0) {
       DrawerBar(title: Text("Details"))
       VStack(alignment: .leading, spacing: 0) {
-        Text(verbatim: "\(SuggestionText.name(card)) · \(SuggestionText.steps(card))")
+        Text(verbatim: "\(SuggestionText.name(card)) · \(SuggestionText.steps(card, without: cards.skipped(card)))")
           .font(Typography.scaled(16, .semibold, relativeTo: .callout))
           .foregroundStyle(Palette.ink)
           .fixedSize(horizontal: false, vertical: true)

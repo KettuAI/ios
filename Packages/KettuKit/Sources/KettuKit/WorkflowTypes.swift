@@ -475,6 +475,48 @@ public enum PickedBy: Hashable, Sendable, Decodable {
   }
 }
 
+/// The user holds a step: they stopped it, or spoke into it. It waits until they let it go on.
+public enum HeldByUser: String, Codable, Hashable, Sendable {
+  case stopped, talking
+
+  public init(from decoder: any Decoder) throws { try self.init(lenient: decoder, or: .talking) }
+}
+
+/// The workflow-hold state displayed in the bar tucked directly above a step session's composer.
+public enum StepHoldBarState: Equatable, Sendable {
+  /// The user stopped the step; Stop workflow is the primary action.
+  case stopped
+  /// The user spoke into the step; Keep going is the primary action.
+  case talking(stepName: String)
+  /// The whole workflow has been stopped; offers returning to the originating conversation when present.
+  case workflowStopped(canReturnToOrigin: Bool)
+
+  /// Resolves what the step hold bar should display for a step session.
+  ///
+  /// When the workflow is cancelled, `.workflowStopped` stays visible even while a turn runs so
+  /// the user can always return to the originating conversation. While a step is held by the user,
+  /// the bar hides during an active turn (`isActivelyRunning == true`) because the host keeps
+  /// `heldByUser` set until the turn finishes, and reappears once the turn ends if still held.
+  public static func resolve(
+    taskStatus: TaskStatus?,
+    heldByUser: HeldByUser?,
+    isActivelyRunning: Bool,
+    stepName: String,
+    canReturnToOrigin: Bool
+  ) -> StepHoldBarState? {
+    if taskStatus == .cancelled {
+      return .workflowStopped(canReturnToOrigin: canReturnToOrigin)
+    }
+    guard !isActivelyRunning, let heldByUser else { return nil }
+    switch heldByUser {
+    case .stopped:
+      return .stopped
+    case .talking:
+      return .talking(stepName: stepName)
+    }
+  }
+}
+
 /// A round's state: `queued` waits for a free session, `starting` opens its session, `working` until
 /// its report, `picking` until it picked who does the next steps, `reviewing` while the person
 /// reviews what it handed in, `person` while a person's step waits for its answer, `stuck` while it
@@ -570,6 +612,8 @@ public struct RoundView: Decodable, Hashable, Sendable, Identifiable {
   public var stuck: Stuck?
   /// The session asks the person something: a permission, a question or a plan.
   public var asking: Bool?
+  /// Non-nil when the user holds this round (stopped it or spoke into it); omitted by older hosts.
+  public var heldByUser: HeldByUser?
   public var merge: Merge?
 
   /// Waiting for the person's review with no document handed in, as a `hand_in: note` step does:
@@ -846,6 +890,21 @@ public struct TaskStepSummary: Codable, Hashable, Sendable, Identifiable {
   /// Start timestamp of the latest round (epoch ms) when a step runs again after send-back.
   public var roundStartedAt: Double? = nil
   public var endedAt: Double?
+  /// Non-nil when the user holds this step (stopped it or spoke into it); omitted by older hosts.
+  public var heldByUser: HeldByUser? = nil
+  /// What it asked the user and waits for; nil otherwise and from a host before 0.1.103.
+  public var question: String? = nil
+  /// The user left this step out: the task passes through it. Nil otherwise and from older hosts.
+  public var skipped: Bool? = nil
+  /// Its agent was stopped before it handed anything in, as the task ended or the user left the step
+  /// out, so what it changed is still in its folder. Nil otherwise and from older hosts.
+  public var stoppedHalfway: Bool? = nil
+  /// It handed in its work and only waits for what comes after, such as the user's review, so it is
+  /// done where the task ends early. Nil otherwise and from older hosts.
+  public var handedIn: Bool? = nil
+  /// What its latest finished round brought about, in one short line without a period; nil without
+  /// one and from older hosts.
+  public var did: String? = nil
 
   public var shownName: String {
     if let displayName, !displayName.isEmpty { return displayName }
@@ -854,6 +913,41 @@ public struct TaskStepSummary: Codable, Hashable, Sendable, Identifiable {
 
   public var effectiveRoundStartedAt: Double? {
     roundStartedAt ?? startedAt
+  }
+}
+
+extension TaskStepSummary {
+  /// What only adds words to a step reads as nothing when it does not decode, so it never fails the
+  /// task it belongs to.
+  public init(from decoder: any Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    name = try c.decode(String.self, forKey: .name)
+    displayName = try c.decodeIfPresent(String.self, forKey: .displayName)
+    mode = try c.decodeIfPresent(String.self, forKey: .mode)
+    state = try c.decode(StepState.self, forKey: .state)
+    rounds = try c.decode(Int.self, forKey: .rounds)
+    agentId = try c.decodeIfPresent(String.self, forKey: .agentId)
+    sessionId = try c.decodeIfPresent(String.self, forKey: .sessionId)
+    startedAt = try c.decodeIfPresent(Double.self, forKey: .startedAt)
+    roundStartedAt = try c.decodeIfPresent(Double.self, forKey: .roundStartedAt)
+    endedAt = try c.decodeIfPresent(Double.self, forKey: .endedAt)
+    heldByUser = try c.decodeIfPresent(HeldByUser.self, forKey: .heldByUser)
+    question = c.words(forKey: .question)
+    skipped = try? c.decodeIfPresent(Bool.self, forKey: .skipped)
+    stoppedHalfway = try? c.decodeIfPresent(Bool.self, forKey: .stoppedHalfway)
+    handedIn = try? c.decodeIfPresent(Bool.self, forKey: .handedIn)
+    did = c.words(forKey: .did)
+  }
+}
+
+extension KeyedDecodingContainer {
+  /// Text that is only shown: nil when it is missing, blank or not text.
+  func words(forKey key: Key) -> String? {
+    guard let text = try? decodeIfPresent(String.self, forKey: key),
+      !text.allSatisfy(\.isWhitespace)
+    else { return nil }
+    return text
   }
 }
 
@@ -894,6 +988,10 @@ public struct TaskSummary: Codable, Hashable, Sendable, Identifiable {
   public var updatedAt: Double
   /// When it ended; nil while it runs and from an older host.
   public var endedAt: Double?
+  /// The user ended it as done before its last step; nil otherwise and from older hosts.
+  public var endedEarly: Bool? = nil
+  /// What came out of a task that ended done, in one or two sentences; nil without any.
+  public var result: String? = nil
   /// The session whose suggestion card started it; nil from an older host.
   public var from: TaskView.From?
 
@@ -912,6 +1010,7 @@ public struct TaskSummary: Codable, Hashable, Sendable, Identifiable {
     case id, projectPath, title, workflowId, workflowName, workflowShortName, status, end, steps
     case edges, sendBackLimit, at, needsYou, needKinds, error, running
     case branch, worktreePath, agents, pinnedAt, pinScope, archivedAt, unread, createdAt, updatedAt, endedAt, from
+    case endedEarly, result
   }
 
   public init(from decoder: any Decoder) throws {
@@ -942,6 +1041,8 @@ public struct TaskSummary: Codable, Hashable, Sendable, Identifiable {
     createdAt = try container.decode(Double.self, forKey: .createdAt)
     updatedAt = try container.decode(Double.self, forKey: .updatedAt)
     endedAt = try container.decodeIfPresent(Double.self, forKey: .endedAt)
+    endedEarly = try? container.decodeIfPresent(Bool.self, forKey: .endedEarly)
+    result = container.words(forKey: .result)
     from = try container.decodeIfPresent(TaskView.From.self, forKey: .from)
   }
 }
@@ -1015,6 +1116,35 @@ public struct TaskView: Decodable, Hashable, Sendable, Identifiable {
         step.outcomes.contains(where: { $0.name == last.outcome && $0.to.contains(stepId) })
       else { return nil }
       return last
+    }
+  }
+
+  /// The step ids currently held by the user (stopped or being talked to).
+  public var heldStepIds: Set<String> {
+    var ids = Set(summary.steps.filter { $0.heldByUser != nil }.map(\.id))
+    for round in rounds where round.heldByUser != nil && round.state != .done && round.state != .stopped {
+      ids.insert(round.stepId)
+    }
+    return ids
+  }
+
+  /// Needs that the UI dock should offer to act on: none once the task has ended, none unknown to
+  /// this version, and none belonging to a step or round currently held by the user.
+  public func actionableNeeds() -> [TaskNeed] {
+    guard summary.status == .running else { return [] }
+    let heldSteps = heldStepIds
+    let heldRounds = Set(
+      rounds.filter { $0.heldByUser != nil && $0.state != .done && $0.state != .stopped }.map(\.id))
+    return needs.filter { need in
+      switch need {
+      case .unknown:
+        return false
+      case .stuck(let stepId, let roundId, _, _):
+        return !heldSteps.contains(stepId) && !heldRounds.contains(roundId)
+      default:
+        if let stepId = need.stepId, heldSteps.contains(stepId) { return false }
+        return true
+      }
     }
   }
 
