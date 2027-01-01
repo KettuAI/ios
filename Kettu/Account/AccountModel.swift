@@ -173,7 +173,7 @@ final class AccountModel {
   @concurrent private static func downloadPicture(_ url: URL) async throws -> (UIImage, Data)? {
     let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
     let (bytes, response) = try await URLSession.shared.bytes(for: request)
-    let limit = 2 * 1024 * 1024
+    let limit = 10 * 1024 * 1024
     guard (response as? HTTPURLResponse)?.statusCode == 200, response.expectedContentLength <= limit else { return nil }
     var data = Data()
     for try await byte in bytes {
