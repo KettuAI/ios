@@ -69,6 +69,7 @@ extension AppModel {
       await nextChange {
         _ = usageReadings
         _ = hosts.map(\.displayName)
+        _ = knownHostsIssue
       }
     }
   }

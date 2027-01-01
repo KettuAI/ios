@@ -898,7 +898,8 @@ final class AppModel {
 
   /// Updates the user's preferred relay selection across official regions and owner-hosted relays.
   func setPreferredRelay(_ preference: RelayPreference) {
-    guard account.preferredRelay != preference else { return }
+    // While the saved choice is unread, choosing what stands in for it is a choice too.
+    guard account.preferredRelay != preference || account.hasUnreadRelayPreferences else { return }
     account.preferredRelay = preference
   }
 
