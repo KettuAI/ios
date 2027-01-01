@@ -29,7 +29,7 @@ public enum TableCells {
       }
       if let open = table {
         let text = content.drop(while: { $0 == " " })
-        let listed = content.count - text.count < 4 && text.prefixMatch(of: /(?:[-*+]|\d{1,9}[.)])[ \t]/) != nil
+        let listed = content.count - text.count < 4 && text.prefixMatch(of: /(?:[-*+]|[0-9]{1,9}[.)])[ \t]/) != nil
         if open.depth == depth, !text.hasPrefix("#"), !listed {
           out[index] = masked(line, columns: open.columns, isHeader: false)
           continue
