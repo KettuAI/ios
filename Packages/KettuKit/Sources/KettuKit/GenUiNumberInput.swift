@@ -38,6 +38,18 @@ public enum GenUiNumberInput {
     let decimalSep = locale.decimalSeparator ?? "."
     let groupingSep = locale.groupingSeparator ?? ""
 
+    // Separators in the wrong places are a slip, not another number.
+    if !groupingSep.isEmpty, groupingSep != decimalSep, trimmed.contains(groupingSep),
+      decimalSep == "." || trimmed.contains(decimalSep)
+    {
+      let parts = trimmed.components(separatedBy: decimalSep)
+      let groups = parts[0].drop { $0 == "-" }.components(separatedBy: groupingSep)
+      guard parts.count <= 2, parts.count == 1 || !parts[1].contains(groupingSep),
+        (1...3).contains(groups[0].count), groups.last?.count == 3,
+        groups.dropFirst().allSatisfy({ (2...3).contains($0.count) })
+      else { return nil }
+    }
+
     let parsed: Double?
     if decimalSep != "." {
       if trimmed.contains(decimalSep) {
@@ -63,6 +75,8 @@ public enum GenUiNumberInput {
   }
 
   private static func parseStrictDouble(_ text: String) -> Double? {
+    // A very large or small value is shown with an exponent, and can be left as it is shown.
+    if let value = Double(text), text.contains("e"), GenUiValue.formatNumber(value) == text { return value }
     // Reject trailing/leading weirdness like "1e" or "NaN"/"inf".
     guard text.range(of: #"^-?(?:\d+\.?\d*|\.\d+)$"#, options: .regularExpression) != nil else {
       return nil

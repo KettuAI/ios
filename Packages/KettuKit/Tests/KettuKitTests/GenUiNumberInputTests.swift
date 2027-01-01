@@ -25,6 +25,13 @@ import Testing
     #expect(GenUiNumberInput.parse("\u{2212}7.25", locale: us, min: -50, max: 50) == -7.25)
     #expect(GenUiNumberInput.parse("1,234.5", locale: us) == 1234.5)
     #expect(GenUiNumberInput.parse("-0", locale: us) == 0)
+    #expect(GenUiNumberInput.parse("-12,34,567", locale: us) == -1_234_567)
+    for raw in ["1.2,3", "1,,2", "1,2", ",123", "1234,567"] {
+      #expect(GenUiNumberInput.parse(raw, locale: us) == nil, "\(raw)")
+    }
+    for value in [1e-100, -2.5e20, 1e16] {
+      #expect(GenUiNumberInput.parse(GenUiValue.formatNumber(value), locale: us) == value)
+    }
   }
 
   @Test func parsesLocalizedDecimalComma() {

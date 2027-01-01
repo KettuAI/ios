@@ -307,6 +307,8 @@ private struct GenUiTabsView: View {
           GenUiNodeListView(nodes: activeTab.children, ctx: ctx)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // A field being edited belongs to its own tab.
+        .id(activeTab.id)
       }
     }
   }
@@ -1165,8 +1167,13 @@ private struct GenUiNumberInputView: View {
     }
   }
 
+  /// What the field says, or the saved value while that is no number.
+  private var typed: Double {
+    GenUiNumberInput.parse(draftText, locale: locale, min: bounds.min, max: bounds.max) ?? current
+  }
+
   private func adjust(by delta: Double) {
-    let base = GenUiNumberInput.parse(draftText, locale: locale, min: bounds.min, max: bounds.max) ?? current
+    let base = typed
     guard (base + delta).isFinite else { return }
     let next = clamp(base + delta)
     ctx.onClearPendingNumber(node.bind)
@@ -1180,7 +1187,7 @@ private struct GenUiNumberInputView: View {
         .threadFont(13, .medium, relativeTo: .footnote)
         .foregroundStyle(Palette.ink)
       HStack(spacing: 6) {
-        stepButton(icon: .minus, disabled: ctx.readOnly || ctx.busy || (bounds.min.map { current <= $0 } ?? false)) {
+        stepButton(icon: .minus, disabled: ctx.readOnly || ctx.busy || (bounds.min.map { typed <= $0 } ?? false)) {
           adjust(by: -bounds.step)
         }
         TextField(node.placeholder ?? "", text: $draftText)
@@ -1222,7 +1229,7 @@ private struct GenUiNumberInputView: View {
               commitDraft()
             }
           }
-        stepButton(icon: .plus, disabled: ctx.readOnly || ctx.busy || (bounds.max.map { current >= $0 } ?? false)) {
+        stepButton(icon: .plus, disabled: ctx.readOnly || ctx.busy || (bounds.max.map { typed >= $0 } ?? false)) {
           adjust(by: bounds.step)
         }
         if let unit = node.unit, !unit.isEmpty {

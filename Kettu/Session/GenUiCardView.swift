@@ -36,7 +36,7 @@ struct GenUiCardView: View {
 
   private var canReset: Bool {
     guard !readOnly, let initial = entry.initialState else { return false }
-    return draftState != initial
+    return draftState != initial || !pendingNumbers.isEmpty
   }
 
   private var renderContext: GenUiRenderContext {
@@ -498,7 +498,7 @@ struct GenUiCardView: View {
 /// Holds uncommitted raw text from focused `GenUiNumberInputView` fields so Submit/Copy read the
 /// latest typed value even when tapped before the field loses focus.
 @MainActor
-private final class GenUiPendingNumbers {
+@Observable private final class GenUiPendingNumbers {
   struct Entry {
     let raw: String
     let min: Double?
@@ -506,6 +506,7 @@ private final class GenUiPendingNumbers {
   }
 
   private var entries: [String: Entry] = [:]
+  var isEmpty: Bool { entries.isEmpty }
 
   func set(key: String, raw: String, min: Double?, max: Double?) {
     entries[key] = Entry(raw: raw, min: min, max: max)
