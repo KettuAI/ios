@@ -45,7 +45,7 @@ public struct ProjectEdit: Equatable, Sendable {
   // MARK: What the page shows
 
   /// Empty stands for the folder's name.
-  public func name(of project: Project) -> String { name?.to ?? Self.typedName(project) }
+  public func name(of project: Project) -> String { keptName(on: project)?.to ?? Self.typedName(project) }
 
   public func icon(of project: Project) -> ProjectIcon? {
     if let icon { icon.to } else { project.icon }
@@ -63,7 +63,7 @@ public struct ProjectEdit: Equatable, Sendable {
   // MARK: What the user does
 
   public mutating func setName(_ text: String, on project: Project) {
-    let from = name?.from ?? Self.typedName(project)
+    let from = keptName(on: project)?.from ?? Self.typedName(project)
     name = text == from ? nil : Change(from: from, to: text)
   }
 
@@ -95,7 +95,7 @@ public struct ProjectEdit: Equatable, Sendable {
   /// Only the fields the user changed, and only where that differs from what the project has now.
   public func patch(for project: Project) -> ProjectPatch {
     var patch = ProjectPatch()
-    if let name {
+    if let name = keptName(on: project) {
       let to = name.to.trimmingCharacters(in: .whitespacesAndNewlines)
       if to != name.from.trimmingCharacters(in: .whitespacesAndNewlines), to != Self.typedName(project) {
         patch.name = .set(to.isEmpty ? nil : to)
@@ -123,6 +123,15 @@ public struct ProjectEdit: Equatable, Sendable {
   private static func sameIgnore(_ project: Project) -> (String, String) -> Bool {
     let windows = project.path.contains("\\") || project.path.dropFirst().first == ":"
     return { windows ? $0.lowercased() == $1.lowercased() : $0 == $1 }
+  }
+
+  /// The name as typed, unless it only adds spaces and the computer has renamed the project since.
+  private func keptName(on project: Project) -> Change<String>? {
+    guard let name else { return nil }
+    let same =
+      name.to.trimmingCharacters(in: .whitespacesAndNewlines)
+      == name.from.trimmingCharacters(in: .whitespacesAndNewlines)
+    return same && name.from != Self.typedName(project) ? nil : name
   }
 
   private static func typedName(_ project: Project) -> String {

@@ -64,6 +64,8 @@ struct ProjectEditTests {
     edit.setName("", on: opened)
     #expect(edit.patch(for: changed).name == .set(nil))
     edit.setName("App ", on: opened)
+    #expect(edit.name(of: opened) == "App ")
+    #expect(edit.name(of: changed) == "Renamed")
     #expect(edit.patch(for: changed).isEmpty)
   }
 
