@@ -132,7 +132,8 @@ struct SessionExportSheet: View {
       .padding(.bottom, 12)
     }
     .drawerHeight(.fit)
-    .task {
+    // A reply still being written moves on in the preview, and so does the file.
+    .task(id: markdown) {
       exportURL = writeTempMarkdownFile()
     }
   }
