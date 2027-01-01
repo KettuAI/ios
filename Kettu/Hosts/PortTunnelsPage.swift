@@ -96,6 +96,7 @@ struct PortTunnelsPage: View {
     guard admin.settings?.remote.allowUserForwards != false else { return }
     do {
       ports = try await admin.listLoopbackPorts()
+      readFailure = nil
     } catch is CancellationError {
       return
     } catch {
