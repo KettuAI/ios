@@ -91510,12 +91510,12 @@
         }
       }
     },
-    "That's the Kettu relay. Enable Quality Relay Pool or Sponsor Relay Pool instead.": {
+    "That's the Kettu relay. Turn it on in the relay settings instead.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是 Kettu 云中继地址，请改为启用优质中继池或赞助中继池。"
+            "value": "这是 Kettu 云中继地址，请改为在中继设置里开启。"
           }
         }
       }
