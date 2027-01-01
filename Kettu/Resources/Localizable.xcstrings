@@ -88542,6 +88542,16 @@
         }
       }
     },
+    "Export as Excel to see all of it.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "导出为 Excel 可查看全部内容。"
+          }
+        }
+      }
+    },
     "Export as Excel…": {
       "localizations": {
         "zh-Hans": {

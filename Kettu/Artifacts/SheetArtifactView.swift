@@ -148,6 +148,7 @@ struct SheetArtifactView: View {
       if grid.totalCols > grid.colCount {
         Text("Showing the first \(grid.colCount) of \(grid.totalCols) columns.")
       }
+      Text("Export as Excel to see all of it.")
     }
     .font(Typography.facts)
     .foregroundStyle(Palette.ink3)
