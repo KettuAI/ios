@@ -42,6 +42,15 @@ import Testing
     #expect(McpUpdateReview.isNeeded(from: specs[0], to: specs[1]))
   }
 
+  @Test(arguments: [
+    (#"["run","-i","acme/notes:1.0","profile:1.0"]"#, #"["run","-i","acme/notes:1.1","profile:1.1"]"#),
+    (#"["run","--network","net:1.0","acme/notes:1.0"]"#, #"["run","--network","net:1.1","acme/notes:1.0"]"#),
+  ])
+  func onlyTheImageOfAContainerMayMoveOn(from old: String, to next: String) throws {
+    let specs = try [old, next].map { try spec(#"{"type":"stdio","command":"docker","args":\#($0)}"#) }
+    #expect(McpUpdateReview.isNeeded(from: specs[0], to: specs[1]))
+  }
+
   @Test func imageAndPythonPackageVersionsApplyWithoutReview() throws {
     for (old, next) in [
       (

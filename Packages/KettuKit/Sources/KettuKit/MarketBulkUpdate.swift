@@ -46,6 +46,21 @@ public enum McpUpdateReview {
 
   private static let packageRunners: Set<String> = ["npx", "bunx", "pnpx", "uvx", "pipx"]
 
+  private static let containerSwitches: Set<String> = [
+    "-i", "-t", "-it", "-ti", "-d", "--rm", "--init", "--interactive", "--tty", "--detach", "--privileged",
+    "--read-only",
+  ]
+
+  /// Where the image stands in a container's arguments: behind `run` and its options. An option not
+  /// known to stand alone takes the argument behind it along.
+  private static func imageIndex(_ args: [String]) -> Int? {
+    guard var index = args.firstIndex(of: "run").map({ $0 + 1 }) else { return nil }
+    while index < args.count, args[index].hasPrefix("-") {
+      index += args[index].contains("=") || containerSwitches.contains(args[index]) ? 1 : 2
+    }
+    return index < args.count ? index : nil
+  }
+
   /// Only the package itself loses its version: the first argument of a package runner that is no
   /// option, and a container's image. The same ending elsewhere may be a host or a path.
   private static func unversioned(_ spec: JSONValue) -> JSONValue {
@@ -55,14 +70,15 @@ public enum McpUpdateReview {
     let isContainer = command == "docker" || command == "podman"
     guard isContainer || packageRunners.contains(command) else { return spec }
     let skipped: Set<String> = ["run", "--"]
-    let package = args.firstIndex { arg in
-      arg.stringValue.map { !$0.hasPrefix("-") && !skipped.contains($0) } ?? false
-    }
+    let package =
+      isContainer
+      ? imageIndex(args.map { $0.stringValue ?? "" })
+      : args.firstIndex { arg in
+        arg.stringValue.map { !$0.hasPrefix("-") && !skipped.contains($0) } ?? false
+      }
     object["args"] = .array(
       args.enumerated().map { index, arg in
-        guard let text = arg.stringValue, !text.contains("://"),
-          isContainer ? !text.contains("@") && !text.contains("=") : index == package
-        else { return arg }
+        guard let text = arg.stringValue, index == package, !text.contains("://") else { return arg }
         // `pkg@1.2.3`, `pkg==1.2.3`, `image:1.2`; an address such as `10.0.0.1` stays as it is.
         return .string(
           text.replacingOccurrences(
