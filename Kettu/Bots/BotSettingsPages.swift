@@ -344,7 +344,7 @@ struct BotRoleEditor: View {
               set: { text in
                 guard !session.cancelled else { return }
                 session.draft.text = text
-                if draft.edited || session.saving { remembered = session } else { forget(session) }
+                if draft.edited || session.saving { remembered = session } else { follow() }
               })
           )
           .font(Typography.mono(14.5, relativeTo: .callout))
@@ -395,6 +395,8 @@ struct BotRoleEditor: View {
     .onDisappear { visible = false }
     .onChange(of: role) { follow() }
     .onChange(of: hash) { follow() }
+    // What came while a save was on its way.
+    .onChange(of: session.saving) { follow() }
   }
 
   private var notice: some View {
