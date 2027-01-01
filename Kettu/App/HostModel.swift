@@ -210,6 +210,9 @@ final class HostModel: Identifiable {
   /// What was typed in the Commit and Create pull request sheets, until the write it was for goes through.
   var gitDrafts: [String: GitMessage] = [:]
   var taskSends: Set<String> = []
+  /// Notes being written for tasks as a whole, by task id, and the tasks whose note is on its way.
+  var taskNotes: [String: String] = [:]
+  var taskNoteSends: Set<String> = []
   /// The lists went stale only because the connection dropped, so a resumed session makes them
   /// live again.
   @ObservationIgnored private var listsDropped = false

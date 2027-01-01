@@ -20,6 +20,11 @@ extension HostModel {
     Binding(get: { self.taskDrafts[key] ?? "" }, set: { self.taskDrafts[key] = $0.isEmpty ? nil : $0 })
   }
 
+  /// The note being written for a task, kept until the computer takes it or it is put away.
+  func taskNote(_ taskId: String) -> Binding<String> {
+    Binding(get: { self.taskNotes[taskId] ?? "" }, set: { self.taskNotes[taskId] = $0.isEmpty ? nil : $0 })
+  }
+
   /// Sends one answer for a step that waits. A second one while it is on its way is dropped, the
   /// note stays until the answer went, and a refusal reads the task again to tell a step already
   /// handled from a request that failed.
@@ -42,8 +47,8 @@ extension HostModel {
   }
 }
 
-/// Notes written for steps of this task that no longer wait, so an answer given elsewhere does not
-/// throw away what was typed here.
+/// Notes that have no field left: those for steps that no longer wait, and the task's own once it
+/// ended, so what happens elsewhere does not throw away what was typed here.
 struct TaskLeftNotes: View {
   let view: TaskView
   let host: HostModel
@@ -55,19 +60,38 @@ struct TaskLeftNotes: View {
     }.sorted()
   }
 
+  /// The task's note that was never added, once no field takes it any more.
+  private var taskNote: String? {
+    guard view.status != .running, !host.taskNoteSends.contains(view.id) else { return nil }
+    return host.taskNotes[view.id]?.noteValue
+  }
+
   var body: some View {
-    ForEach(keys, id: \.self) { key in
-      Banner(tone: .bad, icon: .alert) {
-        VStack(alignment: .leading, spacing: 6) {
-          Text("This step no longer waits. Your note is still here:")
-          Text(verbatim: host.taskDrafts[key] ?? "").textSelection(.enabled).lineLimit(6)
-          Button("Discard note") { host.taskDrafts[key] = nil }.fontWeight(.medium)
-        }
-        .fixedSize(horizontal: false, vertical: true)
-      }
-      .padding(.horizontal, 16)
-      .padding(.bottom, 8)
+    if let taskNote {
+      // Copied by a button, since a long note is cut here and a selection takes a word at a time.
+      left(Text("The task ended. Your note is still here:"), taskNote, copies: true) { host.taskNotes[view.id] = nil }
     }
+    ForEach(keys, id: \.self) { key in
+      left(Text("This step no longer waits. Your note is still here:"), host.taskDrafts[key] ?? "") {
+        host.taskDrafts[key] = nil
+      }
+    }
+  }
+
+  private func left(_ title: Text, _ note: String, copies: Bool = false, discard: @escaping () -> Void) -> some View {
+    Banner(tone: .bad, icon: .alert) {
+      VStack(alignment: .leading, spacing: 6) {
+        title
+        Text(verbatim: note).textSelection(.enabled).lineLimit(6)
+        HStack(spacing: 18) {
+          if copies { Button("Copy") { UIPasteboard.general.string = note }.fontWeight(.medium) }
+          Button("Discard note", action: discard).fontWeight(.medium)
+        }
+      }
+      .fixedSize(horizontal: false, vertical: true)
+    }
+    .padding(.horizontal, 16)
+    .padding(.bottom, 8)
   }
 }
 
