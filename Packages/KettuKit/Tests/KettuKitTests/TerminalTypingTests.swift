@@ -28,6 +28,9 @@ import Testing
       #expect(TerminalTyping.lost(HostRequestError(code: code, message: "")))
     }
     #expect(TerminalTyping.lost(CancellationError()))
+    #expect(
+      TerminalTyping.lost(
+        HostRequestError(code: "internal", message: "", reply: ReplyFailure(stage: .parse, code: "internal"))))
     #expect(!TerminalTyping.lost(HostRequestError(code: "terminal_not_allowed", message: "")))
   }
 

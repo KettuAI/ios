@@ -23,7 +23,8 @@ public struct TerminalTyping: Sendable {
   /// it must not follow.
   public static func lost(_ error: any Error) -> Bool {
     guard let error = error as? HostRequestError else { return true }
-    return [droppedCode, "offline", "host_restarted", "host_offline", "unavailable", "timeout"].contains(error.code)
+    return error.reply != nil
+      || [droppedCode, "offline", "host_restarted", "host_offline", "unavailable", "timeout"].contains(error.code)
   }
 
   /// Typed and not sent yet, in order.
