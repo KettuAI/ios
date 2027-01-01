@@ -195,6 +195,7 @@ final class SessionModel {
     didSet {
       guard replyingInstead else { return }
       dockChosen = nil
+      stepDock.giveWay()
       focusComposer = true
     }
   }

@@ -26,6 +26,9 @@ public struct StepDockChoice: Equatable, Sendable {
 
   public mutating func fold() { folded = true }
 
+  /// A reply is to be written, so a dock opened before makes room for the composer too.
+  public mutating func giveWay() { folded = nil }
+
   public mutating func turn(to key: String?) {
     turned = key
     chosen = key
