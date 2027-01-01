@@ -6,7 +6,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
 
-VERSION="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+VERSION="$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || true)"
 VERSION="${VERSION#v}"
 VERSION="${VERSION:-0.0.10}"
 
