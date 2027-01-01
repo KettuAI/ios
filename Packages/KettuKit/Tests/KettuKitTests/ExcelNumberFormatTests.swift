@@ -83,6 +83,7 @@ import Testing
       #expect(shown(45000, format) == "45000", "\(format)")
     }
     #expect(shown(-1, "yyyy-mm-dd") == "-1")
+    #expect(shown(-45000, "yyyy-mm-dd;yyyy-mm-dd") == "-45000")
     #expect(shown(-5, "[>100]0;0.0") == "-5")
     // Within half a second of midnight or noon.
     #expect(shown(45000.999999, "yyyy-mm-dd h:mm") == "45000.999999")

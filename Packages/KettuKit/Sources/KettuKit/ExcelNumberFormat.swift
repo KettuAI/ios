@@ -20,7 +20,8 @@ struct ExcelNumberFormat: Sendable {
   func string(_ value: Double) -> String? {
     guard !sections.isEmpty, value.isFinite else { return nil }
     let index = value < 0 && sections.count > 1 ? 1 : value == 0 && sections.count > 2 ? 2 : 0
-    // A negative section writes its own sign.
+    // A negative section writes its own sign, but has no date for a time before 1900 either.
+    if value < 0, case .date = sections[index] { return nil }
     return sections[index].string(abs(value), negative: value < 0 && index == 0)
   }
 
@@ -155,8 +156,7 @@ struct ExcelNumberFormat: Sendable {
     func string(_ value: Double, negative: Bool) -> String? {
       switch self {
       case .number(let number): number.string(value, negative: negative)
-      // A time before 1900 has no date; the computer shows `######`.
-      case .date(let parts, _): negative ? nil : Part.string(parts, value)
+      case .date(let parts, _): Part.string(parts, value)
       }
     }
   }
