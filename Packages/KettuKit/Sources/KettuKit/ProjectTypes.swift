@@ -28,21 +28,51 @@ public struct ProjectWorktreeSettings: Codable, Hashable, Sendable {
   public var setup: String?
   /// The first message waits for the files and the command.
   public var waitForSetup: Bool
+  /// Host fields this version does not edit or model (`repositories`, `defaultWorkspace`,
+  /// `setupMinutes`, `botsOnCurrentBranch`, and future keys), preserved for fallback saves.
+  public var rest: JSONObject
 
-  public init(branchTemplate: String, copy: [String], setup: String?, waitForSetup: Bool) {
+  private static let modeled: Set<String> = ["branchTemplate", "copy", "setup", "waitForSetup"]
+
+  public init(
+    branchTemplate: String, copy: [String], setup: String?, waitForSetup: Bool, rest: JSONObject = [:]
+  ) {
     self.branchTemplate = branchTemplate
     self.copy = copy
     self.setup = setup
     self.waitForSetup = waitForSetup
+    self.rest = rest
+  }
+
+  public init(from decoder: any Decoder) throws {
+    let all = try JSONValue(from: decoder)
+    guard let object = all.objectValue else {
+      throw DecodingError.dataCorrupted(
+        .init(codingPath: decoder.codingPath, debugDescription: "Not worktree settings"))
+    }
+    func field<T: Decodable>(_ key: String) throws -> T { try (object[key] ?? .null).decode() }
+    branchTemplate = try field("branchTemplate")
+    copy = try field("copy")
+    setup = try field("setup")
+    waitForSetup = try field("waitForSetup")
+    rest = object.filter { !Self.modeled.contains($0.key) }
+  }
+
+  /// The four editable fields sent as `changes` to `projects.updateWorktreeSettings`.
+  public var editableChanges: JSONObject {
+    [
+      "branchTemplate": .string(branchTemplate),
+      "copy": .array(copy.map(JSONValue.string)),
+      // The host takes null for no command, never an omitted key.
+      "setup": setup.map(JSONValue.string) ?? .null,
+      "waitForSetup": .bool(waitForSetup),
+    ]
   }
 
   public func encode(to encoder: any Encoder) throws {
-    var container = encoder.container(keyedBy: CodingKeys.self)
-    try container.encode(branchTemplate, forKey: .branchTemplate)
-    try container.encode(copy, forKey: .copy)
-    // The host takes null for no command, never a missing key.
-    try container.encode(setup, forKey: .setup)
-    try container.encode(waitForSetup, forKey: .waitForSetup)
+    var object = rest
+    for (key, value) in editableChanges { object[key] = value }
+    try JSONValue.object(object).encode(to: encoder)
   }
 }
 
