@@ -24,6 +24,7 @@ struct AddressRiskTests {
       "https://upload.example.org/thumb/%E4%B8%8A%E6%B5%B7%E5%A4%96%E6%BB%A9%E5%A4%9C%E6%99%AF.jpg/800px-%E4%B8%8A%E6%B5%B7%E5%A4%96%E6%BB%A9%E5%A4%9C%E6%99%AF.jpg",
       "https://docs.example.com/guide#\(String(repeating: "section-", count: 20))",
       "https://example.com",
+      "https://user:word@example.com/p.png",
     ])
   func passes(_ address: String) {
     #expect(AddressRisk(address) == nil)
@@ -40,6 +41,8 @@ struct AddressRiskTests {
       "https://x.example.com/p.png?d=\(base64(token).replacingOccurrences(of: "=", with: ""))",
       "https://x.example.com/\(hex(token)).png",
       "https://x.example.com/?u=\(escaped("https://y.example.com/?d=\(token)"))",
+      "https://\(token)@example.com/p.png",
+      "https://x.example.com/?u=\(escaped("https://\(token)@example.com/"))",
       "https://x.example.com/p.png?api_key=a1b2c3d4e5f6g7h8",
       // Right behind a letter of another script.
       "https://x.example.com/p.png?d=\(escaped("密钥" + token))",
