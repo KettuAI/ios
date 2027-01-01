@@ -547,7 +547,9 @@ final class NotificationsModel {
         for host in app.hosts {
           _ = host.cachedNeedsYouCount
           _ = host.cachedOverviewBadge
+          _ = host.isLive
           _ = host.state
+          _ = host.notificationTidyState
         }
       }
       let currentNeedsYou = app.hosts.reduce(0) { $0 + $1.cachedNeedsYouCount }
@@ -584,19 +586,12 @@ final class NotificationsModel {
           continue
         }
         guard host.isLive, let sessionId = notice.sessionId, notice.typed == nil else { continue }
-        let summary = host.summaries[sessionId]
-        let applies: Bool =
-          switch notice.kind {
-          case .permission: (summary?.permissionCount ?? 0) > 0
-          case .turnEnded:
-            if let inboxItemId = notice.inboxItemId {
-              app?.agentInbox.item(hostId: host.id, itemId: inboxItemId)?.item.unread ?? true
-            } else {
-              summary?.attention == .unread
-            }
-          case .error: summary?.attention == .error
-          case .routineEnded, .routinePaused, .planLimit, .deviceRequest, .deviceJoined: true
-          }
+        let applies: Bool
+        if notice.kind == .turnEnded, let inboxItemId = notice.inboxItemId {
+          applies = app?.agentInbox.item(hostId: host.id, itemId: inboxItemId)?.item.unread ?? true
+        } else {
+          applies = host.notificationTidyState.applies(sessionId: sessionId, kind: notice.kind)
+        }
         if !applies { stale.append(request.identifier) }
       }
       if !stale.isEmpty { center.removeDeliveredNotifications(withIdentifiers: stale) }
