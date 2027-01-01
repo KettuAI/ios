@@ -719,6 +719,8 @@ struct MarketToastView: View {
     .task(id: toast.id) {
       AccessibilityNotification.Announcement(toast.text).post()
       try? await Task.sleep(for: .seconds(toast.action != nil ? 5.5 : 4))
+      // A toast that took this one's place is not this one's to close.
+      guard !Task.isCancelled else { return }
       close()
     }
   }
