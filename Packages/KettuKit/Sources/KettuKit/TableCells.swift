@@ -28,7 +28,9 @@ public enum TableCells {
         continue
       }
       if let open = table {
-        if open.depth == depth, !content.drop(while: { $0 == " " }).hasPrefix("#") {
+        let text = content.drop(while: { $0 == " " })
+        let listed = content.count - text.count < 4 && text.prefixMatch(of: /(?:[-*+]|\d{1,9}[.)])[ \t]/) != nil
+        if open.depth == depth, !text.hasPrefix("#"), !listed {
           out[index] = masked(line, columns: open.columns, isHeader: false)
           continue
         }
@@ -149,7 +151,8 @@ public enum TableCells {
       excess -= pipes.count
     }
     for index in chosen { chars[index] = pipeMask }
-    for span in spans where span.dollarBody != nil && !span.pipes.contains(where: chosen.contains) {
+    let joined = Set(chosen)
+    for span in spans where span.dollarBody != nil && joined.isDisjoint(with: span.pipes) {
       literal.append(span.start)
     }
     for index in literal.sorted(by: >) { chars.insert("\\", at: index) }

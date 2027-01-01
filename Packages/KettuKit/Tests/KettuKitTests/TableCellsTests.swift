@@ -72,6 +72,12 @@ struct TableCellsTests {
     #expect(!MathMarkup.prepare(markdown).contains("\\|"))
   }
 
+  @Test(arguments: ["- $|x|$ | y", "1. $|x|$ | y", "+ a \\(b|c\\)"])
+  func aListEndsTheTable(item: String) {
+    let table = "| a | b |\n|---|---|\n| 1 | 2 |\n"
+    #expect(MathMarkup.prepare(table + item) == MathMarkup.prepare(table) + MathMarkup.prepare(item))
+  }
+
   @Test(.timeLimit(.minutes(1))) func longTableStaysLinear() {
     let table = "| a | b |\n|---|---|\n" + String(repeating: "| $|x|$ \\( ` $ | $5 |\n", count: 3000)
     #expect(!MathMarkup.prepare(table).isEmpty)
