@@ -33,6 +33,17 @@ struct StepDockChoiceTests {
     #expect(!page.held)
   }
 
+  @Test func anOpenedDockGivesWayToAReply() {
+    var choice = StepDockChoice()
+    choice.open()
+    choice.giveWay()
+    #expect(choice.isFolded(replying: true))
+    #expect(!choice.isFolded(replying: false))
+    choice.fold()
+    choice.giveWay()
+    #expect(choice.isFolded(replying: false))
+  }
+
   @Test func openingItFromThePillWaits() {
     // The dock comes up where the pill was, under the second tap.
     var page = Page()
