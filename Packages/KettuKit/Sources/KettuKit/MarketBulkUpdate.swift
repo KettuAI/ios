@@ -57,10 +57,12 @@ public enum McpUpdateReview {
     guard var index = args.firstIndex(of: "run").map({ $0 + 1 }) else { return nil }
     while index < args.count, args[index].hasPrefix("-") {
       let option = args[index]
-      // One-letter switches may be written together, as in `-dit`.
+      // One-letter options may be written together, as in `-dit`; the first one that takes a value has
+      // it attached (`-itv/a:/b`) unless it comes last (`-itv /a:/b`).
+      let letters = option.hasPrefix("--") ? "" : option.dropFirst().drop(while: "ditPq".contains)
       let alone =
         option.contains("=") || containerSwitches.contains(option)
-        || (!option.hasPrefix("--") && option.dropFirst().allSatisfy("ditPq".contains))
+        || (!option.hasPrefix("--") && letters.count != 1)
       index += alone ? 1 : 2
     }
     return index < args.count ? index : nil

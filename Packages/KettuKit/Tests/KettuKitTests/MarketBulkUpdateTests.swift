@@ -45,6 +45,11 @@ import Testing
   @Test(arguments: [
     (#"["run","-i","acme/notes:1.0","profile:1.0"]"#, #"["run","-i","acme/notes:1.1","profile:1.1"]"#),
     (#"["run","-dit","acme/notes:1.0","profile:1.0"]"#, #"["run","-dit","acme/notes:1.0","profile:1.1"]"#),
+    (
+      #"["run","-itv/tmp:/data","acme/notes:1.0","profile:1.0"]"#,
+      #"["run","-itv/tmp:/data","acme/notes:1.0","profile:1.1"]"#
+    ),
+    (#"["run","-itu","app:1.0","acme/notes:1.0"]"#, #"["run","-itu","app:1.1","acme/notes:1.0"]"#),
     (#"["run","--network","net:1.0","acme/notes:1.0"]"#, #"["run","--network","net:1.1","acme/notes:1.0"]"#),
   ])
   func onlyTheImageOfAContainerMayMoveOn(from old: String, to next: String) throws {
