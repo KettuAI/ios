@@ -599,8 +599,8 @@ struct NewSessionView: View {
         if let folder { pickMention(row, at: mention, in: folder) }
       } pickPlugin: { group, item in
         let ref = group.ref(item)
-        let (text, at) = mention.replaced(in: prompt, with: ref.word)
-        attachments?.attachSurface(.plugin(ref), token: "@" + ref.word)
+        let word = attachments?.attachPlugin(ref) ?? ref.word
+        let (text, at) = mention.replaced(in: prompt, with: word)
         prompt = text
         moveCaret = at
       }

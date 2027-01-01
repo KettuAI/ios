@@ -345,6 +345,18 @@ public enum PluginMention {
     let cut = String(made.prefix(wordLimit)).replacing(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/, with: "")
     return isWord(cut) ? cut : "item"
   }
+
+  /// `word`, or with a number after it where it already names something else in the text.
+  public static func freeWord(_ word: String, taken: (String) -> Bool) -> String {
+    var free = word
+    var number = 2
+    while taken(free) {
+      let end = "-\(number)"
+      free = word.prefix(wordLimit - end.count) + end
+      number += 1
+    }
+    return free
+  }
 }
 
 /// A link pattern, `https://host/path`, which matches addresses and never runs as code. The host is

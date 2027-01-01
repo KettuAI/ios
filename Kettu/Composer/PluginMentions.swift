@@ -61,7 +61,9 @@ final class PluginMentionSearch {
         for await result in group {
           guard !Task.isCancelled else { return }
           answered.append(result)
-          self?.groups = sources.compactMap { _, source in answered.first { $0.source.id == source.id } }
+          self?.groups = sources.compactMap { plugin, source in
+            answered.first { $0.plugin.pluginId == plugin.pluginId && $0.source.id == source.id }
+          }
         }
       }
     }

@@ -294,6 +294,20 @@ final class DraftAttachments {
     surfaces.append((token, ref))
   }
 
+  /// Mentions what a plugin offered and gives the word the text holds for it: items of two plugins
+  /// may go by the same one.
+  func attachPlugin(_ ref: PluginMentionRef) -> String {
+    var ref = ref
+    ref.word = PluginMention.freeWord(ref.word) { word in
+      var same = ref
+      same.word = word
+      return items.contains { $0.mention == "@" + word }
+        || surfaces.contains { $0.token == "@" + word && $0.ref != .plugin(same) }
+    }
+    attachSurface(.plugin(ref), token: "@" + ref.word)
+    return ref.word
+  }
+
   /// How the text mentions a terminal, tab or device, as the desktop writes it: its kind and
   /// enough of its id, since a name with spaces would end the mention.
   static func surfaceToken(kind: String, id: String) -> String {

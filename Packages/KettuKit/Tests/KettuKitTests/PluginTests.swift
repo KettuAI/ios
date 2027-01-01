@@ -184,6 +184,13 @@ private func installed(extra: JSONObject = [:]) -> JSONValue {
     #expect(word(String(repeating: "a", count: 41), "Short title") == "Short-title")
   }
 
+  @Test func numbersAWordThatNamesSomethingElse() {
+    #expect(PluginMention.freeWord("42") { _ in false } == "42")
+    #expect(PluginMention.freeWord("42") { ["42", "42-2"].contains($0) } == "42-3")
+    let long = String(repeating: "a", count: PluginMention.wordLimit)
+    #expect(PluginMention.freeWord(long) { $0 == long } == long.dropLast(2) + "-2")
+  }
+
   @Test func namesAPluginsToolAsWords() {
     let name = PluginToolName("release_tools__find_issue")
     #expect(name?.plugin == "Release tools" && name?.tool == "Find issue")
