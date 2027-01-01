@@ -91,7 +91,7 @@ struct UsageBreakdownCard: View {
   }
 
   private func shared(_ total: Double) -> Bool {
-    group == .model && kind == .turns && total > Double(board.turns)
+    group == .model && kind == .turns && total > max(Double(board.turns), .leastNonzeroMagnitude)
   }
 
   // MARK: The ring
