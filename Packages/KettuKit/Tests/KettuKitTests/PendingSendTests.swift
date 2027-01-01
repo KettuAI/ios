@@ -314,18 +314,19 @@ private let refused = HostRequestError(code: "invalid_params", message: "No")
       #expect(try await secondId(after: first, sending: changed) == false)
     }
     #expect(try await secondId(after: first, sending: first, picks: ["model": .string("small")]) == false)
+    #expect(try await secondId(after: first, sending: first, role: "reviewer") == false)
   }
 
   /// Whether `second`, sent after the answer to `first` was lost, carries the first one's id.
   private func secondId(
-    after first: TaskStart, sending second: TaskStart, picks: [String: ConfigValue] = [:]
+    after first: TaskStart, sending second: TaskStart, picks: [String: ConfigValue] = [:], role: String? = nil
   ) async throws -> Bool {
     let host = LostTaskHost()
     let once = SendOnce(wait: { _ in })
     let client = HostClient(channel: host)
-    for (start, chosen) in [(first, [:]), (second, picks)] {
+    for (start, chosen, role) in [(first, [:], nil), (second, picks, role)] {
       await #expect(throws: HostRequestError.self) {
-        _ = try await once.startTask(start, picks: chosen, on: "h1", client: client)
+        _ = try await once.startTask(start, picks: chosen, role: role, on: "h1", client: client)
       }
     }
     let ids = host.ids.withLock { $0 }
