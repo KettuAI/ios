@@ -116,7 +116,9 @@ enum DiscoverEntry: Identifiable, Hashable {
       case .server(let server): server.searchParts
       case .skill(let skill): skill.searchParts + [MarketText.title(skill.name)]
       case .community(let item): item.searchParts
-      case .officialWorkflow: [searchableText]
+      case .officialWorkflow(let entry):
+        [searchableText, entry.workflow?.description]
+          + (entry.workflow?.locales.values.flatMap { [$0.name, $0.description] } ?? [])
       }
     return MarketTextMatch.matches(parts, query: query)
   }
@@ -127,7 +129,9 @@ enum DiscoverEntry: Identifiable, Hashable {
     case .server(let server): "mcp:\(server.id.lowercased())"
     case .skill(let skill): "skill:\(skill.id.lowercased())"
     case .community(let item):
-      item.kind == "workflow" ? "workflow:\(item.slug.lowercased())" : "community:\(item.id.lowercased())"
+      // Only an official one is the same as a workflow here; others may share its slug.
+      item.kind == "workflow" && item.official == true
+        ? "workflow:\(item.slug.lowercased())" : "community:\(item.id.lowercased())"
     case .officialWorkflow(let entry): "workflow:\(entry.id.lowercased())"
     }
   }
