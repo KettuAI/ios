@@ -362,7 +362,8 @@ struct GenUiCardView: View {
     if let coordinated = model.genUiState.currentDraft(key: entry.id), draftState != coordinated {
       draftState = coordinated
     }
-    if result.needsResave {
+    // A save that failed waits without a timer of its own.
+    if result.needsResave || (saveTask == nil && model.genUiState.hasPendingSave(key: entry.id)) {
       armSaveTimer()
     }
   }

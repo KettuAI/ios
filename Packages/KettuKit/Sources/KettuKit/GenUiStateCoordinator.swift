@@ -71,7 +71,7 @@ public final class GenUiStateCoordinator {
   public init() {}
 
   private static func isTerminal(_ status: GenUiStatus) -> Bool {
-    status != .active && status != .waiting
+    status == .submitted || status == .dismissed
   }
 
   private func evictIdleCardsIfNeeded() {
