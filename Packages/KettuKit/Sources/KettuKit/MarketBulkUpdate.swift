@@ -47,8 +47,8 @@ public enum McpUpdateReview {
   private static let packageRunners: Set<String> = ["npx", "bunx", "pnpx", "uvx", "pipx"]
 
   private static let containerSwitches: Set<String> = [
-    "-i", "-t", "-it", "-ti", "-d", "--rm", "--init", "--interactive", "--tty", "--detach", "--privileged",
-    "--read-only",
+    "--rm", "--init", "--interactive", "--tty", "--detach", "--privileged", "--read-only", "--no-healthcheck",
+    "--oom-kill-disable", "--publish-all", "--quiet", "--sig-proxy",
   ]
 
   /// Where the image stands in a container's arguments: behind `run` and its options. An option not
@@ -56,7 +56,12 @@ public enum McpUpdateReview {
   private static func imageIndex(_ args: [String]) -> Int? {
     guard var index = args.firstIndex(of: "run").map({ $0 + 1 }) else { return nil }
     while index < args.count, args[index].hasPrefix("-") {
-      index += args[index].contains("=") || containerSwitches.contains(args[index]) ? 1 : 2
+      let option = args[index]
+      // One-letter switches may be written together, as in `-dit`.
+      let alone =
+        option.contains("=") || containerSwitches.contains(option)
+        || (!option.hasPrefix("--") && option.dropFirst().allSatisfy("ditPq".contains))
+      index += alone ? 1 : 2
     }
     return index < args.count ? index : nil
   }
