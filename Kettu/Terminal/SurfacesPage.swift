@@ -53,7 +53,6 @@ struct SurfacesPage: View {
   @State private var deviceTapBubble: CGPoint?
   /// When the recording of the device shown began, while it records.
   @State private var recordingSince: Date?
-  @State private var closingDeviceIds: Set<String> = []
   /// The shown device's appearance, `light` or `dark`; nil where the host can't set it.
   @State private var appearance: String?
   @State private var toast: MarketToast?
@@ -1082,11 +1081,11 @@ struct SurfacesPage: View {
   }
 
   private func closeDevice(_ device: MobileDevice, shutdown: Bool) {
-    guard closingDeviceIds.insert(device.id).inserted else { return }
+    guard devices.closingDeviceIds.insert(device.id).inserted else { return }
     let close: () -> Void = {
       Task {
         await devices.close(device, in: sessionId, shutdown: shutdown)
-        closingDeviceIds.remove(device.id)
+        devices.closingDeviceIds.remove(device.id)
       }
     }
     // Closing the active device releases its stream, including the recorder.
@@ -1098,7 +1097,7 @@ struct SurfacesPage: View {
   }
 
   private func startRecording() {
-    guard let stream = devices.stream, !closingDeviceIds.contains(stream.deviceId) else { return }
+    guard let stream = devices.stream, !devices.closingDeviceIds.contains(stream.deviceId) else { return }
     stream.decoder.startRecording()
     recordingSince = .now
   }
