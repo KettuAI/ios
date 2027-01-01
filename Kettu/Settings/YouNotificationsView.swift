@@ -312,7 +312,7 @@ private struct FromRow: View {
       .accessibilityHint("Shows what it sends")
       if known {
         Toggle(isOn: Binding(get: { on }, set: { turn($0) })) { Text(verbatim: host.displayName) }
-          .labelsHidden()
+          .kettuLabelsHidden()
           .disabled(host.state != .connected)
       }
     }

@@ -72,11 +72,10 @@ struct TaskTimeline: View {
       }
     }
     .contentMargins(.top, 2, for: .scrollContent)
-    .defaultScrollAnchor(view.status == .running ? .bottom : .top, for: .initialOffset)
-    .defaultScrollAnchor(.top, for: .alignment)
+    .kettuDefaultScrollAnchor(initialOffset: view.status == .running ? .bottom : .top, alignment: .top)
     // 与会话正文保持一致：底部采用自管键盘垫高底栏，需滚动即收起键盘并在拖拽开始时释放焦点。
     .scrollDismissesKeyboard(.immediately)
-    .onScrollPhaseChange { oldPhase, phase in
+    .kettuOnScrollPhaseChange { oldPhase, phase in
       if oldPhase != .interacting && phase == .interacting {
         keyboard?.dismissKeyboard()
       }

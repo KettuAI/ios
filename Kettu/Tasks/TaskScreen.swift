@@ -77,8 +77,8 @@ struct TaskScreen: View {
       }
     }
     .background(Palette.app)
-    .toolbarVisibility(.hidden, for: .tabBar)
-    .toolbarVisibility(.visible, for: .navigationBar)
+    .toolbar(.hidden, for: .tabBar)
+    .toolbar(.visible, for: .navigationBar)
     .toolbar {
       if let summary = model.summary {
         ToolbarItem(placement: .principal) { titleButton(summary) }

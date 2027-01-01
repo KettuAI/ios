@@ -1,6 +1,5 @@
 import Foundation
 import KettuKit
-import Synchronization
 import UIKit
 
 /// Executes a host RPC for interactive Live Activity and notification actions without waiting for
@@ -97,7 +96,7 @@ enum BackgroundResponder {
   }
 
   private nonisolated final class WentOut: Sendable {
-    private let value = Mutex(false)
+    private let value = KettuMutex(false)
     var isMarked: Bool { value.withLock { $0 } }
     func mark() { value.withLock { $0 = true } }
   }

@@ -1513,7 +1513,7 @@ private struct GenUiDatePickerView: View {
           DatePicker("", selection: binding, displayedComponents: .date)
         }
       }
-      .labelsHidden()
+      .kettuLabelsHidden()
       .disabled(ctx.readOnly || ctx.busy)
     }
   }

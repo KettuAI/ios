@@ -305,7 +305,7 @@ private struct SshCanaryPickerBox: View {
             }
           }
           .pickerStyle(.menu)
-          .labelsHidden()
+          .kettuLabelsHidden()
           .tint(Palette.ink)
           .disabled(disabled)
         }

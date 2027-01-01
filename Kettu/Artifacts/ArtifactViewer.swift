@@ -662,8 +662,8 @@ struct ArtifactViewer: View {
         consentMessage(ask)
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
-    .toolbarVisibility(chromeHidden ? .hidden : .visible, for: .navigationBar)
+    .toolbar(.hidden, for: .tabBar)
+    .toolbar(chromeHidden ? .hidden : .visible, for: .navigationBar)
     .statusBarHidden(chromeHidden)
     .kettuScrollEdgeSoftTop()
     .navigationTitle(model.title)

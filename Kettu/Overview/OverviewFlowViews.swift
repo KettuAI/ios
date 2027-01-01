@@ -12,7 +12,7 @@ struct OverviewMiniFlowchart: View {
   let host: HostModel
   let mode: OverviewFlowSummaryLayout.Mode
   @Environment(\.colorScheme) private var scheme
-  @State private var scrollPosition = ScrollPosition(edge: .leading)
+  @State private var scrollController = KettuScrollController()
   @State private var viewportWidth: CGFloat = 0
   @State private var userScrolled = false
   @State private var lastScrolledTarget: String?
@@ -57,8 +57,8 @@ struct OverviewMiniFlowchart: View {
       .frame(width: max(1, layout.width), height: max(1, layout.height), alignment: .topLeading)
       .padding(.vertical, 2)
     }
-    .scrollPosition($scrollPosition)
-    .onScrollPhaseChange { _, newPhase in
+    .kettuScrollController(scrollController)
+    .kettuOnScrollPhaseChange { _, newPhase in
       if newPhase == .interacting {
         userScrolled = true
       }
@@ -80,7 +80,7 @@ struct OverviewMiniFlowchart: View {
       let desired = max(0, min(maxOffset, node.x + node.width / 2 - viewportWidth / 2))
       lastScrolledTarget = key
       if desired > 1 {
-        scrollPosition.scrollTo(x: desired)
+        scrollController.scrollTo(x: desired)
       }
     }
     .accessibilityElement(children: .ignore)
@@ -311,7 +311,7 @@ struct OverviewVerticalFlowchart: View {
     }
     .frame(maxWidth: .infinity)
     .frame(height: max(190, scaledH + 18))
-    .onGeometryChange(for: CGFloat.self) { proxy in
+    .kettuOnGeometryChange(for: CGFloat.self) { proxy in
       proxy.size.width
     } action: { _, width in
       if width > 0 { measuredWidth = width }

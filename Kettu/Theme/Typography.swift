@@ -1,6 +1,6 @@
 import CoreText
+import KettuKit
 import SwiftUI
-import Synchronization
 import UIKit
 
 /// Separate text size roles controlled in Settings > Appearance > Text.
@@ -80,7 +80,7 @@ enum Typography {
     var heading: String?
   }
 
-  nonisolated private static let themeFontFamilies = Mutex<ThemeFontFamilies>(ThemeFontFamilies())
+  nonisolated private static let themeFontFamilies = KettuMutex<ThemeFontFamilies>(ThemeFontFamilies())
 
   /// Applies optional theme font family overrides without altering user-configured text size.
   nonisolated static func applyThemeFonts(ui: String?, prose: String?, code: String?, heading: String?) {
@@ -118,7 +118,7 @@ enum Typography {
 
   /// Fonts scaled at the text size now, which views ask for on every draw; emptied when the text
   /// size or active theme font changes.
-  nonisolated private static let scaledFonts = Mutex<[FontKey: ScaledFont]>([:])
+  nonisolated private static let scaledFonts = KettuMutex<[FontKey: ScaledFont]>([:])
 
   private static func customUIFont(family: String, size: CGFloat, weight: UIFont.Weight) -> UIFont? {
     let baseDesc = UIFontDescriptor(fontAttributes: [

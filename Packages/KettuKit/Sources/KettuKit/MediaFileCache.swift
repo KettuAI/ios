@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 #if canImport(Darwin)
   import Darwin
@@ -223,7 +222,7 @@ private final class SharedMediaOperation<Value: Sendable>: @unchecked Sendable {
     var task: Task<Void, Never>?
   }
 
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
   private let onAbandoned: @Sendable () -> Void
 
   var isAbandoned: Bool {
@@ -446,7 +445,7 @@ public final class MediaResourceCache<Thumbnail: AnyObject & Sendable>: @uncheck
   private let maxMetadataEntries: Int
   private let revalidationInterval: Duration
   private let clock: @Sendable () -> ContinuousClock.Instant
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   public convenience init(
     bytesCostLimit: Int = 96 * 1024 * 1024,

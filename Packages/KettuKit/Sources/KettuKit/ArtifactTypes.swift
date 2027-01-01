@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// An artifact as the host lists it.
 public struct ArtifactSummary: Codable, Hashable, Sendable, Identifiable {
@@ -707,12 +706,12 @@ public final class ArtifactStrictStore: @unchecked Sendable {
 
   private let defaults: UserDefaults
   private let key: String
-  private let entries: Mutex<Set<String>>
+  private let entries: KettuMutex<Set<String>>
 
   public init(defaults: UserDefaults = .standard, key: String = "artifactStrictIds") {
     self.defaults = defaults
     self.key = key
-    entries = Mutex(Set(defaults.stringArray(forKey: key) ?? []))
+    entries = KettuMutex(Set(defaults.stringArray(forKey: key) ?? []))
   }
 
   /// Stable host scope shared across viewers, thumbnails, and exports.

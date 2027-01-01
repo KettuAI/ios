@@ -7,6 +7,7 @@ import WidgetKit
 // from a symbol and two lines, so a Bot is its name here, not its face.
 
 /// How many requests wait; opens the first of them.
+@available(iOS 18.0, *)
 struct RequestsControlWidget: ControlWidget {
   static let kind = "sh.kettu.ios.control.requests"
 
@@ -27,6 +28,7 @@ struct RequestsControlWidget: ControlWidget {
   }
 }
 
+@available(iOS 18.0, *)
 struct NewSessionControlWidget: ControlWidget {
   static let kind = "sh.kettu.ios.control.new-session"
 
@@ -47,6 +49,7 @@ struct NewSessionControlWidget: ControlWidget {
 }
 
 /// One Bot and how it is; opens its chat.
+@available(iOS 18.0, *)
 struct BotControlWidget: ControlWidget {
   static let kind = "sh.kettu.ios.control.bot"
 
@@ -69,6 +72,7 @@ struct BotControlWidget: ControlWidget {
 }
 
 /// A new session in one project.
+@available(iOS 18.0, *)
 struct ProjectControlWidget: ControlWidget {
   static let kind = "sh.kettu.ios.control.project"
 
@@ -90,17 +94,20 @@ struct ProjectControlWidget: ControlWidget {
   }
 }
 
+@available(iOS 18.0, *)
 nonisolated struct RequestsControlProvider: ControlValueProvider {
   var previewValue: Int { 3 }
   func currentValue() async throws -> Int { Glance.sessions()?.needs ?? 0 }
 }
 
+@available(iOS 18.0, *)
 struct BotControlConfiguration: ControlConfigurationIntent {
   static let title: LocalizedStringResource = "Bot"
   @Parameter(title: "Bot") var bot: BotChoice?
   init() {}
 }
 
+@available(iOS 18.0, *)
 nonisolated struct BotControlProvider: AppIntentControlValueProvider {
   func previewValue(configuration: BotControlConfiguration) -> BotCard? { nil }
   func currentValue(configuration: BotControlConfiguration) async throws -> BotCard? {
@@ -110,12 +117,14 @@ nonisolated struct BotControlProvider: AppIntentControlValueProvider {
   }
 }
 
+@available(iOS 18.0, *)
 struct ProjectControlConfiguration: ControlConfigurationIntent {
   static let title: LocalizedStringResource = "Project"
   @Parameter(title: "Project") var project: ProjectChoice?
   init() {}
 }
 
+@available(iOS 18.0, *)
 nonisolated struct ProjectControlProvider: AppIntentControlValueProvider {
   func previewValue(configuration: ProjectControlConfiguration) -> ProjectCard? { nil }
   func currentValue(configuration: ProjectControlConfiguration) async throws -> ProjectCard? {
@@ -125,6 +134,7 @@ nonisolated struct ProjectControlProvider: AppIntentControlValueProvider {
   }
 }
 
+@available(iOS 18.0, *)
 struct OpenWaitingRequestsControlIntent: AppIntent {
   static let title: LocalizedStringResource = "Open what needs you"
   static let isDiscoverable = false
@@ -134,6 +144,7 @@ struct OpenWaitingRequestsControlIntent: AppIntent {
   }
 }
 
+@available(iOS 18.0, *)
 struct OpenNewSessionControlIntent: AppIntent {
   static let title: LocalizedStringResource = "New session"
   static let isDiscoverable = false
@@ -143,6 +154,7 @@ struct OpenNewSessionControlIntent: AppIntent {
   }
 }
 
+@available(iOS 18.0, *)
 struct OpenBotControlIntent: AppIntent {
   static let title: LocalizedStringResource = "Open a Bot"
   static let isDiscoverable = false
@@ -157,6 +169,7 @@ struct OpenBotControlIntent: AppIntent {
   }
 }
 
+@available(iOS 18.0, *)
 struct OpenProjectControlIntent: AppIntent {
   static let title: LocalizedStringResource = "New session in a project"
   static let isDiscoverable = false

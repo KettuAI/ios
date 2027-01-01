@@ -144,7 +144,7 @@ struct RoutinePage: View {
           Toggle(isOn: Binding(get: { routine.enabled }, set: { save(.enabled($0)) })) {
             Text(routine.enabled ? "Turn off \(routine.name)" : "Turn on \(routine.name)")
           }
-          .labelsHidden()
+          .kettuLabelsHidden()
           .toggleStyle(.soft)
           .disabled(!live || spent(routine))
         }

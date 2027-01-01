@@ -153,7 +153,7 @@ final class ThreadListScroller {
     guard !isOpening,
       !isTakenElsewhere,
       !(list.isTracking || list.isDragging || list.isDecelerating),
-      !list.isScrollAnimating,
+      !list.kettuIsScrollAnimating,
       shouldPinBottom?() == true
     else { return }
 
@@ -212,7 +212,7 @@ final class ThreadListScroller {
   /// bar. Not so a list that SwiftUI lays out anew, which can stand at its top for a moment, or the
   /// way to an end that came closer, as when the phone turns.
   var isTakenElsewhere: Bool {
-    guard let collectionView, collectionView.isScrollAnimating else { return false }
+    guard let collectionView, collectionView.kettuIsScrollAnimating else { return false }
     guard let sent, CACurrentMediaTime() < sent.until else { return true }
     return collectionView.contentOffset.y < sent.to - 2
   }

@@ -128,7 +128,7 @@ struct KeyBar: View {
     }
     .scrollIndicators(.hidden)
     .frame(height: Self.height)
-    .background(Palette.subtle.mix(with: Palette.app, by: 0.18))
+    .background(Palette.subtle.kettuMix(with: Palette.app, by: 0.18))
     .overlay(alignment: .top) { Rectangle().fill(Palette.line).frame(height: 0.5) }
     // A keyboard's keys keep their size, as the system keyboard's do.
     .dynamicTypeSize(.large)

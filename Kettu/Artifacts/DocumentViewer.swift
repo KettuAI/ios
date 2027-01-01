@@ -52,7 +52,7 @@ struct DocumentViewer: View {
       .padding(.bottom, 24)
       .frame(maxWidth: .infinity)
     }
-    .onScrollGeometryChange(for: CGFloat.self) {
+    .kettuOnScrollGeometryChange(for: CGFloat.self) {
       $0.contentOffset.y + $0.contentInsets.top
     } action: { old, new in
       guard new >= 0 else { return }
@@ -378,7 +378,7 @@ struct DocumentTableView: View {
           }
         }
         .scrollIndicators(.automatic)
-        .onScrollGeometryChange(for: MarkdownTableScrollEdgeState.self) { geo in
+        .kettuOnScrollGeometryChange(for: MarkdownTableScrollEdgeState.self) { geo in
           MarkdownTableScrollEdgeState.resolve(
             offsetX: Double(geo.contentOffset.x),
             contentWidth: Double(geo.contentSize.width),

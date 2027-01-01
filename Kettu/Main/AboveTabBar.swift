@@ -74,7 +74,7 @@ private struct FoldedBarInset: ViewModifier {
   func body(content: Content) -> some View {
     content
       .safeAreaPadding(.bottom, nudged ? 1 : 0)
-      .onGeometryChange(for: CGFloat.self) {
+      .kettuOnGeometryChange(for: CGFloat.self) {
         $0.safeAreaInsets.bottom
       } action: { old, new in
         guard #available(iOS 26.0, *), new != old else { return }

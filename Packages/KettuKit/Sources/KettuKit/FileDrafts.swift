@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// A project file's text as the editor held it and had not saved, with the version of the file the
 /// edits started from, so saving them over a newer one is still a conflict.
@@ -16,7 +15,7 @@ public struct FileDraft: Codable, Hashable, Sendable {
 /// One host's unsaved file edits, so an editor the system takes down gets them back. They are kept
 /// with the sessions' drafts in `DraftStore`; those of a file that may hold secrets stay in memory.
 public final class FileDrafts: Sendable {
-  private let memory = Mutex<[String: FileDraft]>([:])
+  private let memory = KettuMutex<[String: FileDraft]>([:])
 
   public init() {}
 

@@ -495,9 +495,7 @@ struct BackgroundTaskPage: View {
       .padding(.bottom, 96)
     }
     .scrollDisabled(!pulledUp)
-    .defaultScrollAnchor(.top, for: .alignment)
-    .defaultScrollAnchor(live ? .bottom : .top, for: .initialOffset)
-    .defaultScrollAnchor(live ? .bottom : nil, for: .sizeChanges)
+    .kettuDefaultScrollAnchor(initialOffset: live ? .bottom : .top, alignment: .top, sizeChanges: live ? .bottom : nil)
     .overlay(alignment: .bottom) {
       HStack(spacing: 8) {
         Button {

@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import os
 
 // Independent client Data Lane (`Noise_IK` + `hello.role = "data"` + `StreamMux`) with strict
@@ -16,11 +15,11 @@ public final class NoiseStreamMuxTransport: StreamMuxTransport {
   }
 
   private let transport: any Transport
-  private let sendState: Mutex<SendState>
+  private let sendState: KettuMutex<SendState>
 
   public init(transport: any Transport, channel: NoiseChannel) {
     self.transport = transport
-    self.sendState = Mutex(SendState(channel: channel))
+    self.sendState = KettuMutex(SendState(channel: channel))
   }
 
   public func sendJson(_ message: DataLaneControlMessage) throws {
@@ -75,7 +74,7 @@ public final class ClientDataLane: Sendable {
       weak var value: ClientDataLane?
     }
 
-    private let inner = Mutex(Inner())
+    private let inner = KettuMutex(Inner())
 
     var value: ClientDataLane? {
       get { inner.withLock { $0.value } }
@@ -107,7 +106,7 @@ public final class ClientDataLane: Sendable {
   private let quietInterval: Duration
   private let answerTimeout: Duration
   private let selfBox: WeakLaneBox
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
 
   /// Creates an active `ClientDataLane` from an already-welcomed `NoiseChannel` and `Transport`.
   public init(
@@ -128,7 +127,7 @@ public final class ClientDataLane: Sendable {
     self.idleTimeout = idleTimeout
     self.quietInterval = quietInterval
     self.answerTimeout = answerTimeout
-    self.state = Mutex(State(onEnded: onEnded))
+    self.state = KettuMutex(State(onEnded: onEnded))
 
     let muxTransport = NoiseStreamMuxTransport(transport: transport, channel: channel)
     self.muxTransport = muxTransport
@@ -680,7 +679,7 @@ public final class ClientDataLane: Sendable {
     let hasOwnRelay = !safeOwns.isEmpty && hostRelayId != nil && relayOpen != nil
     let headStart: Duration = (directCount > 0 && hasOwnRelay) ? DataLaneConstants.directHeadStart : .zero
     let (directFailedStream, directFailedContinuation) = AsyncStream.makeStream(of: Void.self)
-    let remainingDirect = Mutex(directCount)
+    let remainingDirect = KettuMutex(directCount)
 
     return try await withThrowingTaskGroup(of: Event.self) { group in
       group.addTask {

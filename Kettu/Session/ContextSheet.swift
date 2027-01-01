@@ -80,7 +80,7 @@ struct ContextSheet: View {
         .scrollBounceBehavior(.basedOnSize)
       }
       .toolbar(.hidden, for: .navigationBar)
-      .containerBackground(Palette.card, for: .navigation)
+      .kettuNavigationContainerBackground(Palette.card)
       .navigationDestination(for: ContextList.self) { ContextListView(list: $0) }
     }
     .drawerHeight(.full, fill: Palette.card)

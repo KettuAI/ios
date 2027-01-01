@@ -909,7 +909,7 @@ struct OnboardingNotifications: View {
             Tile(icon: row.1)
           } trail: {
             Toggle(isOn: binding(row.0, hosts)) { Text(row.2) }
-              .labelsHidden()
+              .kettuLabelsHidden()
               .toggleStyle(.soft)
           }
           .disabled(hosts.allSatisfy { notifications.states[$0.id] == nil })
@@ -920,7 +920,7 @@ struct OnboardingNotifications: View {
           Tile(icon: .phone)
         } trail: {
           Toggle(isOn: $notifications.liveActivity) { Text("Live Activity") }
-            .labelsHidden()
+            .kettuLabelsHidden()
             .toggleStyle(.soft)
         }
         .onboardingSeparator(true)

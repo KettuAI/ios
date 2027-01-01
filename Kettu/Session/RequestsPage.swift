@@ -43,7 +43,7 @@ struct RequestsPage: View {
       }
       .padding(.bottom, 24)
     }
-    .onScrollPhaseChange { _, phase in
+    .kettuOnScrollPhaseChange { _, phase in
       if phase == .interacting { scrolled = true }
     }
     .panelPage(Text("Requests"), subtitle: subtitle)

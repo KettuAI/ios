@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 // Encrypted Data Lane stream multiplexer (`StreamMux`) matching Kettu's shared wire protocol:
 // - Initiator allocates odd stream IDs (1, 3, 5...); responder allocates even IDs (2, 4, 6...).
@@ -58,7 +57,7 @@ public final class MuxIncomingRequest: Sendable {
   public let initWindow: Int
   public let meta: JSONObject?
 
-  private let settled = Mutex(false)
+  private let settled = KettuMutex(false)
   private let acceptHandler: @Sendable (_ initWindow: Int?) -> MuxStream
   private let rejectHandler: @Sendable (_ error: HostRequestError?) -> Void
 
@@ -147,7 +146,7 @@ public final class MuxStream: Sendable {
 
   private let continuation: AsyncStream<MuxStreamEvent>.Continuation
   private let creditThreshold: Double
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
 
   init(
     id: UInt32,
@@ -162,7 +161,7 @@ public final class MuxStream: Sendable {
     self.target = target
     self.meta = meta
     self.creditThreshold = creditThreshold
-    self.state = Mutex(State(mux: mux, sendCredit: sendCredit, receiveWindow: receiveWindow))
+    self.state = KettuMutex(State(mux: mux, sendCredit: sendCredit, receiveWindow: receiveWindow))
     (self.events, self.continuation) = AsyncStream.makeStream(of: MuxStreamEvent.self)
   }
 
@@ -425,8 +424,8 @@ public final class MuxStream: Sendable {
     }
     try Task.checkCancellation()
 
-    let tokenBox = Mutex<UInt64?>(nil)
-    let taskBox = Mutex<Task<Void, Never>?>(nil)
+    let tokenBox = KettuMutex<UInt64?>(nil)
+    let taskBox = KettuMutex<Task<Void, Never>?>(nil)
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
         let immediate = state.withLock { state -> Result<Void, any Error>? in
@@ -513,7 +512,7 @@ public final class MuxStream: Sendable {
       break
     }
 
-    let tokenBox = Mutex<UInt64?>(nil)
+    let tokenBox = KettuMutex<UInt64?>(nil)
     try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
         let immediate = state.withLock { state -> Result<Void, any Error>? in
@@ -585,7 +584,7 @@ public final class MuxStream: Sendable {
       case .failed(let error):
         throw error
       case .wait:
-        let tokenBox = Mutex<UInt64?>(nil)
+        let tokenBox = KettuMutex<UInt64?>(nil)
         try await withTaskCancellationHandler {
           try await withCheckedThrowingContinuation { continuation in
             let immediate = state.withLock { state -> Result<Void, any Error>? in
@@ -645,7 +644,7 @@ public final class StreamMux: Sendable {
   private let creditThreshold: Double
   private let onIncoming: (@Sendable (MuxIncomingRequest) -> Void)?
   private let onActiveCountChange: (@Sendable (Int) -> Void)?
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
 
   public init(
     role: StreamMuxRole,
@@ -661,7 +660,7 @@ public final class StreamMux: Sendable {
     self.creditThreshold = max(0.05, min(creditThreshold, 0.95))
     self.onIncoming = onIncoming
     self.onActiveCountChange = onActiveCountChange
-    self.state = Mutex(State(nextLocalId: role == .initiator ? 1 : 2))
+    self.state = KettuMutex(State(nextLocalId: role == .initiator ? 1 : 2))
   }
 
   /// Total active + opening streams on this multiplexer.
@@ -690,7 +689,7 @@ public final class StreamMux: Sendable {
         code: "invalid_params", message: "lane.open meta exceeds \(DataLaneConstants.maxMetaBytes) bytes")
     }
 
-    let openBox = Mutex<(id: UInt32?, cancelled: Bool, sendError: HostRequestError?)>((nil, false, nil))
+    let openBox = KettuMutex<(id: UInt32?, cancelled: Bool, sendError: HostRequestError?)>((nil, false, nil))
 
     let stream: MuxStream = try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<MuxStream, any Error>) in

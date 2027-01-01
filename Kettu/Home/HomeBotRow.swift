@@ -163,7 +163,7 @@ struct HomeBotRow: View {
       }
     }
     .contextMenu { HomeBotMenu(item: item) }
-    .gesture(StraySwipe(leadingActions: bot.unread))
+    .modifier(StraySwipeModifier(leadingActions: bot.unread))
     .swipeActions(edge: .leading) {
       if bot.unread {
         SwipeButton(title: Text("Mark as read"), icon: .checkDouble, color: Palette.control) {
@@ -204,8 +204,21 @@ struct HomeBotRow: View {
   }
 }
 
+private struct StraySwipeModifier: ViewModifier {
+  let leadingActions: Bool
+
+  @ViewBuilder func body(content: Content) -> some View {
+    if #available(iOS 18.0, *) {
+      content.gesture(StraySwipe(leadingActions: leadingActions))
+    } else {
+      content
+    }
+  }
+}
+
 /// Takes a sideways drag that no swipe action takes. Without it the row's button counts such a
 /// drag as a tap once the finger lifts.
+@available(iOS 18.0, *)
 private struct StraySwipe: UIGestureRecognizerRepresentable {
   /// The list swipes this row from the left, so that way is left to it.
   let leadingActions: Bool

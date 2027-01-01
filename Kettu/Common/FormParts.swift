@@ -27,6 +27,7 @@ extension EnvironmentValues {
   @Entry var formWideIcons = false
 }
 
+@available(iOS 18.0, *)
 extension ContainerValues {
   @Entry var formBare = false
   @Entry var formRowInsets: EdgeInsets?
@@ -40,7 +41,7 @@ struct FormFootnoteMark<Content: View>: View {
   @ViewBuilder var content: Content
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 4) { content }.containerValue(\.formFootnote, true)
+    VStack(alignment: .leading, spacing: 4) { content }.modifier(FormFootnoteMarker())
   }
 }
 
@@ -54,7 +55,7 @@ private struct HeroTopEdge<Mark: View>: ViewModifier {
 
   func body(content: Content) -> some View {
     content
-      .onScrollGeometryChange(for: Bool.self) {
+      .kettuOnScrollGeometryChange(for: Bool.self) {
         $0.contentOffset.y + $0.contentInsets.top > 44
       } action: { _, now in
         passed = now
@@ -123,10 +124,19 @@ extension View {
     formPage(Text(verbatim: "")).modifier(HeroTopEdge(name: name, mark: mark()))
   }
 
-  /// A `Form` drawn as the kit's groups on the gray ground.
+  /// A `Form` drawn as the kit's groups on the gray ground. On iOS 17 the custom section cards are
+  /// unavailable (`Group(sections:)` requires iOS 18), so the form uses the system grouped style.
+  @ViewBuilder
   func deskForm(_ density: FormDensity = .regular, wideIcons: Bool = false) -> some View {
-    formStyle(DeskFormStyle())
-      .scrollContentBackground(.hidden)
+    if #available(iOS 18.0, *) {
+      formStyle(DeskFormStyle()).deskFormChrome(density: density, wideIcons: wideIcons)
+    } else {
+      formStyle(.grouped).deskFormChrome(density: density, wideIcons: wideIcons)
+    }
+  }
+
+  fileprivate func deskFormChrome(density: FormDensity, wideIcons: Bool) -> some View {
+    scrollContentBackground(.hidden)
       .kettuScrollEdgeSoftTop()
       .background {
         Palette.desk.ignoresSafeArea()
@@ -144,28 +154,30 @@ extension View {
       .listRowBackground(Color.clear)
       .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
       .listRowSeparator(.hidden)
-      .containerValue(\.formBare, true)
+      .modifier(FormBareMarker())
   }
 
   /// A form row's own padding inside its card, in place of the density's.
   func formRowInsets(_ insets: EdgeInsets) -> some View {
-    containerValue(\.formRowInsets, insets)
+    modifier(FormRowInsetsMarker(insets: insets))
   }
 
   /// A form row's own ground inside its card, such as a tinted warning.
   func formRowFill(_ fill: Color) -> some View {
-    containerValue(\.formRowFill, fill)
+    modifier(FormRowFillMarker(fill: fill))
   }
 }
 
 /// A `Form` as the kit's groups. Each section becomes its label, a card of its rows and its
 /// footnote, as rows of a plain list, so the cards take the kit's radius and ring.
+@available(iOS 18.0, *)
 struct DeskFormStyle: FormStyle {
   func makeBody(configuration: Configuration) -> some View {
     DeskFormList(content: configuration.content)
   }
 }
 
+@available(iOS 18.0, *)
 private struct DeskFormList<Content: View>: View {
   let content: Content
   @Environment(\.kettuAnchoredBottomBarHeight) private var anchoredBottomBarHeight
@@ -222,6 +234,7 @@ private struct FormFootnote<Content: View>: View {
 }
 
 /// A section's rows on one card; a bare row breaks the card around it.
+@available(iOS 18.0, *)
 private struct FormCard: View {
   let rows: SubviewsCollection
   @Environment(\.formDensity) private var density
@@ -255,6 +268,7 @@ private struct FormCard: View {
   }
 }
 
+@available(iOS 18.0, *)
 extension FormCard {
   fileprivate static func breaks(_ row: Subview) -> Bool {
     row.containerValues.formBare || row.containerValues.formFootnote

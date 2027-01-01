@@ -509,7 +509,7 @@ struct ModelProviderDetailPage: View {
                 }
               })
           ) { Text(verbatim: model.displayName) }
-          .labelsHidden()
+          .kettuLabelsHidden()
         }
       }
     } header: {

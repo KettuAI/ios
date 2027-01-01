@@ -32,7 +32,7 @@ extension Palette {
   /// A model or a project by its rank, the largest in the full attention orange.
   static func usageRank(_ rank: Int) -> Color {
     let steps = [1, 0.74, 0.54, 0.38, 0.24, 0.14]
-    return attDot.mix(with: app, by: 1 - steps[min(rank, steps.count - 1)])
+    return attDot.kettuMix(with: app, by: 1 - steps[min(rank, steps.count - 1)])
   }
   static let usageRest = ink.opacity(0.14)
 
@@ -209,11 +209,9 @@ struct UsageFoot<Content: View>: View {
   var body: some View {
     ViewThatFits(in: .horizontal) {
       HStack(spacing: 10) {
-        Group(subviews: content) { parts in
-          ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
-            if index > 0 { Spacer(minLength: 0) }
-            part
-          }
+        content.kettuRows { index, part in
+          if index > 0 { Spacer(minLength: 0) }
+          part
         }
       }
       VStack(alignment: .leading, spacing: 3) { content }
@@ -347,6 +345,7 @@ struct UsageDrawerHead<Trail: View>: View {
 
 /// A finger that slides along a chart. It starts only on a sideways move, so the page still
 /// scrolls when the finger goes up or down over the chart, and a tap reads one place.
+@available(iOS 18.0, *)
 struct UsageScrub: UIGestureRecognizerRepresentable {
   /// The place under the finger, and whether the finger only tapped it.
   let at: (CGPoint, Bool) -> Void
@@ -379,6 +378,7 @@ struct UsageScrub: UIGestureRecognizerRepresentable {
 }
 
 /// A finger that rests on a card for a moment, and then slides along it.
+@available(iOS 18.0, *)
 private struct UsageHold: UIGestureRecognizerRepresentable {
   let at: (CGPoint) -> Void
   let ended: () -> Void
@@ -404,15 +404,21 @@ struct UsageReader<Part: Equatable>: ViewModifier {
   @Binding var read: Part?
   let part: (CGPoint) -> Part?
 
-  func body(content: Content) -> some View {
-    content
-      .gesture(UsageHold(at: { read = part($0) }, ended: { read = nil }))
-      .gesture(UsageScrub(at: { point, _ in read = part(point) }, ended: { read = nil }))
-      .onContinuousHover { phase in
-        if case .active(let point) = phase { read = part(point) } else { read = nil }
+  @ViewBuilder func body(content: Content) -> some View {
+    Group {
+      if #available(iOS 18.0, *) {
+        content
+          .gesture(UsageHold(at: { read = part($0) }, ended: { read = nil }))
+          .gesture(UsageScrub(at: { point, _ in read = part(point) }, ended: { read = nil }))
+      } else {
+        content.modifier(KettuUsageHoldScrubModifier(read: $read, part: part))
       }
-      .sensoryFeedback(.selection, trigger: read) { $1 != nil }
-      .animation(.easeOut(duration: 0.12), value: read)
+    }
+    .onContinuousHover { phase in
+      if case .active(let point) = phase { read = part(point) } else { read = nil }
+    }
+    .sensoryFeedback(.selection, trigger: read) { $1 != nil }
+    .animation(.easeOut(duration: 0.12), value: read)
   }
 }
 
@@ -428,9 +434,92 @@ extension View {
   }
 
   /// Reads the place under a tap or a sideways finger.
-  func usageScrub(_ at: @escaping (CGPoint, Bool) -> Void) -> some View {
-    contentShape(Rectangle())
+  @ViewBuilder func usageScrub(_ at: @escaping (CGPoint, Bool) -> Void) -> some View {
+    let base = contentShape(Rectangle())
       .onTapGesture(coordinateSpace: .local) { at($0, true) }
-      .gesture(UsageScrub(at: at))
+    if #available(iOS 18.0, *) {
+      base.gesture(UsageScrub(at: at))
+    } else {
+      base.modifier(KettuUsageScrubModifier(at: at))
+    }
+  }
+}
+
+// MARK: - iOS 17 SwiftUI gesture fallbacks for the usage charts
+
+private struct KettuUsageScrubModifier: ViewModifier {
+  let at: (CGPoint, Bool) -> Void
+  @State private var active = false
+
+  func body(content: Content) -> some View {
+    content.simultaneousGesture(
+      DragGesture(minimumDistance: 4, coordinateSpace: .local)
+        .onChanged { value in
+          if !active {
+            guard abs(value.translation.width) > abs(value.translation.height) else { return }
+            active = true
+          }
+          at(value.location, false)
+        }
+        .onEnded { _ in
+          guard active else { return }
+          active = false
+        }
+    )
+  }
+}
+
+private struct KettuUsageHoldScrubModifier<Part: Equatable>: ViewModifier {
+  @Binding var read: Part?
+  let part: (CGPoint) -> Part?
+
+  private enum Mode: Equatable {
+    case idle, pending, hold, scrub, ignoring
+  }
+
+  @State private var mode: Mode = .idle
+  @State private var pressLocation: CGPoint = .zero
+  @State private var holdTask: Task<Void, Never>?
+
+  func body(content: Content) -> some View {
+    content.simultaneousGesture(
+      DragGesture(minimumDistance: 0, coordinateSpace: .local)
+        .onChanged { value in
+          if mode == .idle {
+            mode = .pending
+            pressLocation = value.startLocation
+            let location = value.startLocation
+            holdTask = Task { @MainActor in
+              try? await Task.sleep(for: .milliseconds(180))
+              guard !Task.isCancelled, mode == .pending else { return }
+              mode = .hold
+              read = part(location)
+            }
+          }
+          switch mode {
+          case .pending:
+            let dx = abs(value.translation.width)
+            let dy = abs(value.translation.height)
+            if dx > 6, dx > dy {
+              holdTask?.cancel()
+              mode = .scrub
+              read = part(value.location)
+            } else if dy > 8, dy > dx {
+              holdTask?.cancel()
+              mode = .ignoring
+            }
+          case .hold, .scrub:
+            read = part(value.location)
+          case .idle, .ignoring:
+            break
+          }
+        }
+        .onEnded { _ in
+          holdTask?.cancel()
+          holdTask = nil
+          if mode == .hold || mode == .scrub { read = nil }
+          mode = .idle
+        }
+    )
   }
 }

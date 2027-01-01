@@ -128,7 +128,7 @@ struct AgentPage: View {
             .opacity(isOn ? 1 : 0.45)
         } end: {
           Toggle(isOn: Binding(get: { isOn }, set: { turn($0) })) { Text("On") }
-            .labelsHidden()
+            .kettuLabelsHidden()
             .disabled(admin.settings == nil || busy || !host.state.isConnected)
         }
       }

@@ -268,7 +268,7 @@ struct BotChatView: View {
             )
             .id("\(host.id)/\(sessionId)")
             .onAppear { applyQuoteIfNeeded(sessionId: sessionId) }
-            .onScrollGeometryChange(for: Bool.self) { scroll in
+            .kettuOnScrollGeometryChange(for: Bool.self) { scroll in
               // A thread that fits stays at its top, however far a finger pulls it.
               let topInset = scroll.contentInsets.top
               let bottomInset = scroll.contentInsets.bottom
@@ -891,7 +891,7 @@ struct BotChatView: View {
     }
     // 底部使用自管键盘垫高底栏，采用滚动即收起键盘并在拖拽开始时兜底释放焦点。
     .scrollDismissesKeyboard(.immediately)
-    .onScrollPhaseChange { oldPhase, phase in
+    .kettuOnScrollPhaseChange { oldPhase, phase in
       if oldPhase != .interacting && phase == .interacting {
         firstKeyboard.dismissKeyboard()
       }
@@ -924,7 +924,7 @@ struct BotChatView: View {
     .ignoresSafeArea(.keyboard, edges: .bottom)
     .background { KeyboardInsetAnchor(observer: firstKeyboard).ignoresSafeArea() }
     .navigationBarTitleDisplayMode(.inline)
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .toolbar(.hidden, for: .tabBar)
     .toolbar {
       ToolbarItem(placement: .principal) {
         BotNavTitleView(context: headerCtx)

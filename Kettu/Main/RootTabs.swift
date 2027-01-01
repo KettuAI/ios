@@ -20,32 +20,22 @@ struct RootTabs: View {
 
   var body: some View {
     TabView(selection: $tab) {
-      Tab(value: Choice.section(.home)) {
-        root(.home) { StandingPage { HomeView() }.equatable() }
-      } label: {
-        TabIcon.view(.home, "Home", scheme: scheme)
-      }
-      Tab(value: Choice.section(.inbox)) {
-        root(.inbox) { StandingPage { OverviewTabRootView() }.equatable() }
-      } label: {
-        TabIcon.view(.overview, "Overview", mark: app.tabMark(.inbox), scheme: scheme)
-      }
-      Tab(value: Choice.section(.library)) {
-        root(.library) { StandingPage { LibraryView() }.equatable() }
-      } label: {
-        TabIcon.view(.library, "Library", scheme: scheme)
-      }
-      Tab(value: Choice.section(.computers)) {
-        root(.computers) { StandingPage { ComputersTab() }.equatable() }
-      } label: {
-        TabIcon.view(.laptop, "Computers", scheme: scheme)
-      }
-      // New session is the separate round button and never stays chosen.
-      Tab(value: Choice.newSession, role: Self.separate) {
-        Color.clear
-      } label: {
-        TabIcon.view(.newSession, "New session", scheme: scheme)
-      }
+      root(.home) { StandingPage { HomeView() }.equatable() }
+        .tabItem { TabIcon.view(.home, "Home", scheme: scheme) }
+        .tag(Choice.section(.home))
+      root(.inbox) { StandingPage { OverviewTabRootView() }.equatable() }
+        .tabItem { TabIcon.view(.overview, "Overview", mark: app.tabMark(.inbox), scheme: scheme) }
+        .tag(Choice.section(.inbox))
+      root(.library) { StandingPage { LibraryView() }.equatable() }
+        .tabItem { TabIcon.view(.library, "Library", scheme: scheme) }
+        .tag(Choice.section(.library))
+      root(.computers) { StandingPage { ComputersTab() }.equatable() }
+        .tabItem { TabIcon.view(.laptop, "Computers", scheme: scheme) }
+        .tag(Choice.section(.computers))
+      // New session is a normal fifth tab on iOS 17 and never stays chosen.
+      Color.clear
+        .tabItem { TabIcon.view(.newSession, "New session", scheme: scheme) }
+        .tag(Choice.newSession)
     }
     // The chosen tab is ink on the selected gray; the pages keep the blue tint.
     .tint(Palette.ink)
@@ -88,20 +78,6 @@ struct RootTabs: View {
     }
   }
 
-  /// iOS 27+ 用 `.prominent`、iOS 26 用 `.search` 将新建会话拆成独立悬浮圆钮；
-  /// iOS 18 底栏不支持分离角色，返回 `nil` 作为常规第 5 个标签触发新建会话。
-  private static var separate: TabRole? {
-    #if compiler(>=6.4)
-      if #available(iOS 27.0, *) {
-        return .prominent
-      }
-    #endif
-    if #available(iOS 26.0, *) {
-      return .search
-    } else {
-      return nil
-    }
-  }
 }
 
 /// The same tabs standing in the column an open iPhone Duo on its side keeps for the time and the

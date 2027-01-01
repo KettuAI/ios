@@ -1779,7 +1779,15 @@ private struct ChipsDrawn: ViewModifier {
   let on: Bool
 
   func body(content: Content) -> some View {
-    if on { content.textRenderer(ChipRenderer()) } else { content }
+    if on {
+      if #available(iOS 18.0, *) {
+        content.textRenderer(ChipRenderer())
+      } else {
+        content
+      }
+    } else {
+      content
+    }
   }
 }
 

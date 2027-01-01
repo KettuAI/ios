@@ -1,7 +1,6 @@
 #if DEBUG
   import Foundation
   import KettuKit
-  import Synchronization
 
   /// Three computers on fixtures for Usage: several accounts, windows for one model, extra usage,
   /// reset credits, two API providers, an offline computer and a year of usage that adds up over
@@ -418,16 +417,16 @@
     /// that fails or waits where a state needs it.
     final class Channel: HostChannel {
       private let base: [String: JSONValue]
-      private let agents: Mutex<[JSONValue]>
+      private let agents: KettuMutex<[JSONValue]>
       private let usage: Usage
       private let page: String?
-      private let spends = Mutex(0)
+      private let spends = KettuMutex(0)
       private let stream: AsyncStream<ChannelMessage>
       private let events: AsyncStream<ChannelMessage>.Continuation
 
       init(base: [String: JSONValue], agents: [JSONValue], usage: Usage, offline: Bool) {
         self.base = base
-        self.agents = Mutex(agents)
+        self.agents = KettuMutex(agents)
         self.usage = usage
         page = UsageGallery.page
         let (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)

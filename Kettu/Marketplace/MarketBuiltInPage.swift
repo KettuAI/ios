@@ -147,7 +147,7 @@ struct MarketBuiltInPage: View {
                   }
                 })
             )
-            .labelsHidden()
+            .kettuLabelsHidden()
             .disabled(skill.disabledByGroup)
           }
           .padding(.vertical, 2)

@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 /// Runs work serially on an on-demand `Thread` configured with a large stack (default 8 MB),
 /// isolating deeply recursive framework serialization (such as MetricKit's
@@ -20,7 +19,7 @@ public final class LargeStackWorker: Sendable {
 
   public let stackSize: Int
   public let name: String
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   public init(stackSize: Int = LargeStackWorker.defaultStackSize, name: String = "sh.kettu.large-stack") {
     self.stackSize = Self.normalizedStackSize(stackSize)
@@ -58,7 +57,7 @@ public final class LargeStackWorker: Sendable {
     name: String = "sh.kettu.large-stack.sync",
     _ work: @escaping @Sendable () -> T
   ) -> T {
-    let resultBox = Mutex<T?>(nil)
+    let resultBox = KettuMutex<T?>(nil)
     let done = DispatchSemaphore(value: 0)
     let thread = Thread {
       let value = work()

@@ -1,7 +1,6 @@
 #if DEBUG
   import Foundation
   import KettuKit
-  import Synchronization
 
   /// Interactive fixture host for verifying every "When the quota runs out" screen on iOS,
   /// including an older host without `atLimit`. Launched with `-KettuGallery at-limit` and
@@ -115,7 +114,7 @@
   }
 
   private final class AtLimitGalleryChannel: HostChannel {
-    private let state: Mutex<State>
+    private let state: KettuMutex<State>
     private let stream: AsyncStream<ChannelMessage>
     private let events: AsyncStream<ChannelMessage>.Continuation
 
@@ -752,7 +751,7 @@
         answers["agents.claudeSettings"] = ["defaultWindow": nil, "compact": [], "promptCacheTtl": nil]
       }
 
-      self.state = Mutex(State(answers: answers, threads: threads))
+      self.state = KettuMutex(State(answers: answers, threads: threads))
       (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
       events.yield(.state(.connected))
     }

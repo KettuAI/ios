@@ -1,6 +1,6 @@
 import Foundation
+import KettuKit
 import SwiftTreeSitter
-import Synchronization
 import TreeSitterBash
 import TreeSitterCSS
 import TreeSitterGo
@@ -75,7 +75,7 @@ public final class SyntaxHighlighter: Sendable {
   }
 
   // Queries are read once per language; a Query is immutable after it is built.
-  private let grammars = Mutex<[CodeLanguage: Grammar]>([:])
+  private let grammars = KettuMutex<[CodeLanguage: Grammar]>([:])
 
   public init() {}
 

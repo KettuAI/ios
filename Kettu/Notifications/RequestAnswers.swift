@@ -315,7 +315,7 @@ extension NotificationsModel {
     await removeDelivered(tag: notice.tag)
     await removeDelivered(host: notice.host, sessionId: sessionId, kind: .permission)
     for kind in AppModel.sessionWidgets { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
-    ControlCenter.shared.reloadControls(ofKind: "sh.kettu.ios.control.requests")
+    if #available(iOS 18.0, *) { ControlCenter.shared.reloadControls(ofKind: "sh.kettu.ios.control.requests") }
 
     if previousWaitingCount > 0 {
       let elapsed = ContinuousClock.now - feedbackShownAt

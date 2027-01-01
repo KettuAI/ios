@@ -57,7 +57,7 @@ struct TaskPanelPage: View {
         documentsList
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .toolbar(.hidden, for: .tabBar)
   }
 
   /// The documents handed in, newest first, each at the version its round handed in.

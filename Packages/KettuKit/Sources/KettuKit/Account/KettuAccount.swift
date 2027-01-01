@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 import os
 
 /// What this device keeps of its sign-in: the refresh token, and the account as last read so the
@@ -131,7 +130,7 @@ public actor KettuAccount {
   /// Ordered list of status watchers so subscribers receive updates in deterministic registration order.
   private var watchers: [(id: UUID, continuation: AsyncStream<AccountStatus>.Continuation)] = []
   /// Synchronously updated copy of `status.account?.profile.id` readable off-actor before watchers wake.
-  private let latestAccountId: Mutex<String?>
+  private let latestAccountId: KettuMutex<String?>
   private let now: @Sendable () -> Date
 
   /// The sign-in went while a request was out, as by Sign out.
@@ -159,7 +158,7 @@ public actor KettuAccount {
     let initialStatus: AccountStatus = stored.map { .signedIn($0.account) } ?? .signedOut
     status = initialStatus
     launchStatus = initialStatus
-    latestAccountId = Mutex(initialStatus.account?.profile.id)
+    latestAccountId = KettuMutex(initialStatus.account?.profile.id)
   }
 
   /// The currently signed-in account id, updated synchronously before status watchers are notified.

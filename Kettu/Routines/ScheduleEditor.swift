@@ -60,7 +60,7 @@ struct ScheduleEditor: View {
           selection: Binding(get: { Self.date(fromOnce: at) }, set: { schedule = .once(at: Self.once($0)) }),
           in: Date.now...
         )
-        .labelsHidden()
+        .kettuLabelsHidden()
       }
       .padding(.top, 4)
     case .every(let minutes, let from):
@@ -85,7 +85,7 @@ struct ScheduleEditor: View {
             set: { schedule = .every(minutes: minutes, from: ($0.timeIntervalSince1970 * 1000).rounded()) }),
           displayedComponents: .hourAndMinute
         )
-        .labelsHidden()
+        .kettuLabelsHidden()
       }
       .overlay(alignment: .top) { SchedHairline() }
     case .weekly(let days, let time):
@@ -99,7 +99,7 @@ struct ScheduleEditor: View {
             get: { Self.date(fromClock: time) }, set: { schedule = .weekly(days: days, time: Self.clock($0)) }),
           displayedComponents: .hourAndMinute
         )
-        .labelsHidden()
+        .kettuLabelsHidden()
       }
       .padding(.top, 4)
     case .cron:

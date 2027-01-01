@@ -666,7 +666,7 @@ private struct PluginToolAgentsSheet: View {
               isOn: Binding(get: { current.includes(agent.id) }, set: { on in set(agent.id, on: on) })
             )
             .toggleStyle(.soft)
-            .labelsHidden()
+            .kettuLabelsHidden()
           }
         }
       }

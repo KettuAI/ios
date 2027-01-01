@@ -79,7 +79,7 @@ struct McpTerminalRowView: View {
           McpTerminalApps.app(of: row.target) == nil
             ? "Use Kettu’s servers in \(name)’s terminal" : "Use Kettu’s servers in \(name)")
       }
-      .labelsHidden()
+      .kettuLabelsHidden()
       .disabled(row.switchDisabled)
       PopButton {
         var items: [PopItem] = [
@@ -231,11 +231,9 @@ struct McpSheetGroup<Content: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Group(subviews: content) { rows in
-        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-          if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 14) }
-          row
-        }
+      content.kettuRows { index, row in
+        if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5).padding(.leading, 14) }
+        row
       }
     }
     .kitCard(padding: nil)

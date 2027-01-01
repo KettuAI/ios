@@ -6,6 +6,7 @@ import SwiftUI
 struct ChipRun: TextAttribute {}
 
 /// Draws a raised white box behind each stretch of `ChipRun` text, then the text over it.
+@available(iOS 18.0, *)
 struct ChipRenderer: TextRenderer {
   func draw(layout: Text.Layout, in context: inout GraphicsContext) {
     for line in layout {

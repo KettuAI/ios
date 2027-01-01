@@ -1,7 +1,6 @@
 #if DEBUG
   import Foundation
   import KettuKit
-  import Synchronization
 
   /// Two computers whose sessions each wait on a request of another kind, a workflow task waiting
   /// for a review, a Bot's work session and a routine's run waiting too, sessions at work, a failed
@@ -821,7 +820,7 @@
     private final class BrokenListChannel: HostChannel {
       private let whole: FixtureChannel
       private let method: String
-      private let asked = Mutex(false)
+      private let asked = KettuMutex(false)
 
       init(_ whole: FixtureChannel, breaks method: String) {
         self.whole = whole

@@ -362,7 +362,7 @@ struct ShelfRow: View {
         .contentShape(Rectangle())
       }
       Toggle(isOn: Binding(get: { item.on }, set: item.set)) { Text(verbatim: item.title) }
-        .labelsHidden()
+        .kettuLabelsHidden()
         .toggleStyle(.soft)
     }
     .task {
@@ -426,7 +426,7 @@ private struct KettuToolsRow: View {
         }
         if models.contains(where: { off($0) != nil }) {
           Toggle(isOn: Binding(get: { models.contains(where: on) }, set: set)) { Text("Kettu tools") }
-            .labelsHidden()
+            .kettuLabelsHidden()
             .toggleStyle(.soft)
         }
       }

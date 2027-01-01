@@ -45,7 +45,7 @@ struct SideChatSheet: View {
           }
           // 侧边问答消息流与主会话保持一致：滚动即收起键盘，并在用户开始拖拽时同步清除焦点。
           .scrollDismissesKeyboard(.immediately)
-          .onScrollPhaseChange { oldPhase, phase in
+          .kettuOnScrollPhaseChange { oldPhase, phase in
             if oldPhase != .interacting && phase == .interacting && focused {
               focused = false
             }

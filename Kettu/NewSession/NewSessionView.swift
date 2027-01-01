@@ -285,10 +285,10 @@ struct NewSessionView: View {
         .frame(maxWidth: wide && workflow == nil ? 370 : 720, alignment: .leading)
         .frame(maxWidth: .infinity)
     }
-    .defaultScrollAnchor(wide ? .bottom : .top, for: .alignment)
+    .kettuDefaultScrollAnchor(alignment: wide ? .bottom : .top)
     // The keyboard moves the insets by a hair as it comes up, which the system takes for a scroll and
     // then blurs the greeting at the page's top.
-    .onScrollGeometryChange(for: Bool.self) {
+    .kettuOnScrollGeometryChange(for: Bool.self) {
       $0.contentOffset.y + $0.contentInsets.top > 1
     } action: { _, now in
       scrolled = now
@@ -296,7 +296,7 @@ struct NewSessionView: View {
     .kettuScrollEdgeTopHidden(!scrolled)
     .scrollBounceBehavior(.basedOnSize)
     .scrollDismissesKeyboard(.immediately)
-    .onScrollPhaseChange { oldPhase, phase in
+    .kettuOnScrollPhaseChange { oldPhase, phase in
       if oldPhase != .interacting && phase == .interacting { keyboard.dismissKeyboard() }
       if phase == .idle { keyboard.reconcileIfNeeded() }
     }

@@ -219,7 +219,7 @@ private struct AgentsSheet: View {
                 agent.name,
                 isOn: Binding(get: { current.includes(agent.id) }, set: { set(agent.id, $0, skills: skills) })
               )
-              .toggleStyle(.soft).labelsHidden()
+              .toggleStyle(.soft).kettuLabelsHidden()
             } else {
               Text("Not applicable").font(.subheadline).foregroundStyle(.secondary)
             }

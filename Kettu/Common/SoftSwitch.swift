@@ -83,10 +83,10 @@ struct SoftSwitch: View {
 /// `SoftSwitch` for every `Toggle`: the label, then the switch at the end of the row. With
 /// `labelsHidden()` it is the switch alone, its label left for VoiceOver.
 struct SoftToggleStyle: ToggleStyle {
-  @Environment(\.labelsVisibility) private var labelsVisibility
+  @Environment(\.kettuSoftLabelsHidden) private var labelsHidden
 
   func makeBody(configuration: Configuration) -> some View {
-    if labelsVisibility == .hidden {
+    if labelsHidden {
       control(configuration)
     } else {
       // Not LabeledContent: in a form it stacks the switch under a label that is wide.

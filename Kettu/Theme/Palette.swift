@@ -516,3 +516,30 @@ nonisolated extension UIColor {
       blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
   }
 }
+
+extension Color {
+  /// iOS 17 fallback for `Color.mix(with:by:in:)` (iOS 18+): interpolates resolved sRGB components.
+  func kettuMix(with other: Color, by fraction: Double) -> Color {
+    let traits = UITraitCollection.current
+    let a = UIColor(self).resolvedColor(with: traits)
+    let b = UIColor(other).resolvedColor(with: traits)
+    var ar: CGFloat = 0
+    var ag: CGFloat = 0
+    var ab: CGFloat = 0
+    var aa: CGFloat = 0
+    var br: CGFloat = 0
+    var bg: CGFloat = 0
+    var bb: CGFloat = 0
+    var ba: CGFloat = 0
+    a.getRed(&ar, green: &ag, blue: &ab, alpha: &aa)
+    b.getRed(&br, green: &bg, blue: &bb, alpha: &ba)
+    let t = CGFloat(min(max(fraction, 0), 1))
+    return Color(
+      uiColor: UIColor(
+        red: ar + (br - ar) * t,
+        green: ag + (bg - ag) * t,
+        blue: ab + (bb - ab) * t,
+        alpha: aa + (ba - aa) * t
+      ))
+  }
+}

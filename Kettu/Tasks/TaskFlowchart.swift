@@ -17,7 +17,7 @@ struct TaskFlowchart<Accessory: View>: View {
   @ViewBuilder var accessory: Accessory
   @State private var zoom: CGFloat = 1
   @State private var pinchFrom: CGFloat?
-  @State private var position = ScrollPosition(edge: .top)
+  @State private var scrollController = KettuScrollController()
   /// 非观察矩形盒子：仅在捏合/按钮缩放计算锚点时读取，彻底消除滚动每帧写入 `@State` 驱动无效状态更新。
   @State private var visibleBox = RectBox()
   @State private var viewport: CGSize = .zero
@@ -52,12 +52,12 @@ struct TaskFlowchart<Accessory: View>: View {
         .frame(width: layout.width * zoom, height: layout.height * zoom, alignment: .topLeading)
         .frame(minWidth: viewport.width, alignment: .leading)
     }
-    .scrollPosition($position)
+    .kettuScrollController(scrollController)
     .scrollIndicators(.hidden)
     // The column starts just under the view switch, as the canvas sits under it.
     .contentMargins(.top, -20, for: .scrollContent)
     .contentMargins(.bottom, Self.bottom, for: .scrollContent)
-    .onScrollGeometryChange(for: CGRect.self) {
+    .kettuOnScrollGeometryChange(for: CGRect.self) {
       $0.visibleRect
     } action: { _, rect in
       if GeometrySafety.isValidRect(rect) { visibleBox.rect = rect }
@@ -96,7 +96,7 @@ struct TaskFlowchart<Accessory: View>: View {
       guard let id, let node = layout.nodes.first(where: { $0.id == id }) else { return }
       withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
         // The arrow into it shows above it.
-        position.scrollTo(y: max(0, node.y * zoom - 30))
+        scrollController.scrollTo(y: max(0, node.y * zoom - 30))
       }
     }
   }
@@ -119,7 +119,7 @@ struct TaskFlowchart<Accessory: View>: View {
     let point = CGPoint(
       x: max(0, (visible.minX + anchor.x) * ratio - anchor.x), y: max(0, (visible.minY + anchor.y) * ratio - anchor.y))
     zoom = next
-    position.scrollTo(point: point)
+    scrollController.scrollTo(point: point)
   }
 
   private func step(by factor: CGFloat) {
@@ -143,7 +143,7 @@ struct TaskFlowchart<Accessory: View>: View {
     )
     withAnimation(reduceMotion ? nil : .smooth(duration: 0.3)) {
       zoom = GeometrySafety.clamped(next, min: Self.zooms.lowerBound, max: Self.zooms.upperBound)
-      position.scrollTo(point: .zero)
+      scrollController.scrollTo(point: .zero)
     }
   }
 

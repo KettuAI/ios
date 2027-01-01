@@ -415,7 +415,7 @@ struct SessionPanelPage: View {
         }
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .toolbar(.hidden, for: .tabBar)
   }
 }
 

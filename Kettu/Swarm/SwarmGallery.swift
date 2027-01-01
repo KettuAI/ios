@@ -1,7 +1,6 @@
 #if DEBUG
   import Foundation
   import KettuKit
-  import Synchronization
 
   /// Debug-only fixture host for visually inspecting every Swarm UI state on simulator:
   /// - `-KettuGallery swarm`: active Swarm (`1 working · 1 needs you`)
@@ -135,14 +134,14 @@
 
     private let base: [String: JSONValue]
     private let now: Double
-    private let state: Mutex<State>
+    private let state: KettuMutex<State>
     private let stream: AsyncStream<ChannelMessage>
     private let events: AsyncStream<ChannelMessage>.Continuation
 
     init(base: [String: JSONValue], now: Double, done: Bool) {
       self.base = base
       self.now = now
-      self.state = Mutex(Self.makeState(now: now, done: done))
+      self.state = KettuMutex(Self.makeState(now: now, done: done))
       let (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
       self.stream = stream
       self.events = events

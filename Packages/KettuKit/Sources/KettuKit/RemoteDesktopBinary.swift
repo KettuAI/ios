@@ -1,6 +1,5 @@
 import Foundation
 import Security
-import Synchronization
 
 // Binary Data Lane protocol codecs (`rd/control` length-prefixed UTF-8 JSON and `rd/video`
 // 24-byte Big-Endian packet framing), immediate receive-ack scheduling, and
@@ -734,7 +733,7 @@ public final class RemoteDesktopBinarySession: Sendable {
   private let eventContinuation: AsyncStream<RemoteDesktopBinaryInbound>.Continuation
   private let outboundStream: AsyncStream<RemoteDesktopViewerToHostControl>
   private let outboundContinuation: AsyncStream<RemoteDesktopViewerToHostControl>.Continuation
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   private init(viewerId: String) {
     self.viewerId = viewerId

@@ -104,8 +104,12 @@ extension View {
   }
 
   /// The viewer grows from the thumbnail it opened at, and a swipe down shrinks it back.
-  func mediaZoomTransition(_ target: MediaTarget, in namespace: Namespace.ID) -> some View {
-    navigationTransition(.zoom(sourceID: target.items[target.index].source, in: namespace))
+  @ViewBuilder func mediaZoomTransition(_ target: MediaTarget, in namespace: Namespace.ID) -> some View {
+    if #available(iOS 18.0, *) {
+      navigationTransition(.zoom(sourceID: target.items[target.index].source, in: namespace))
+    } else {
+      self
+    }
   }
 }
 
@@ -113,8 +117,8 @@ private struct MediaZoomSource: ViewModifier {
   let item: MediaItem
   @Environment(\.mediaZoom) private var namespace
 
-  func body(content: Content) -> some View {
-    if let namespace {
+  @ViewBuilder func body(content: Content) -> some View {
+    if #available(iOS 18.0, *), let namespace {
       content.matchedTransitionSource(id: item.source, in: namespace)
     } else {
       content

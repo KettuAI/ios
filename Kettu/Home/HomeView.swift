@@ -130,7 +130,7 @@ struct HomeView: View {
     .listSectionSpacing(0)
     .contentMargins(.top, 0, for: .scrollContent)
     .contentMargins(.bottom, 24, for: .scrollContent)
-    .onScrollPhaseChange { _, phase in board.setMoving(phase != .idle) }
+    .kettuOnScrollPhaseChange { _, phase in board.setMoving(phase != .idle) }
   }
 
   private var opening: HomeOpening {

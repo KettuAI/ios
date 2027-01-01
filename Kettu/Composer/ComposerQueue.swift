@@ -438,7 +438,7 @@ private struct QueueStackCard: View {
       return Palette.queueFocused
     }
     let mixFraction = min(placement.depth, 3.0) * 0.20
-    return Palette.queueFront.mix(with: Palette.app, by: mixFraction)
+    return Palette.queueFront.kettuMix(with: Palette.app, by: mixFraction)
   }
 
   private var borderColor: Color {

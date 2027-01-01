@@ -1,5 +1,4 @@
 import Foundation
-import Synchronization
 
 // Peer-to-peer WebRTC DataChannel signaling, anti-abuse guards, multi-STUN NAT diagnostics,
 // single-RTCPeerConnection dual-channel lifecycle (`kettu` + `kettu-data`), and exponential backoff.
@@ -576,7 +575,7 @@ public final class DataChannelTransport: Transport {
 
   private let channel: any PeerDataChannel
   private let onCloseRelease: (@Sendable () -> Void)?
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
 
   public init(
     channel: any PeerDataChannel,
@@ -585,7 +584,7 @@ public final class DataChannelTransport: Transport {
   ) {
     self.channel = channel
     self.onCloseRelease = onClose
-    self.state = Mutex(State(closed: channel.isClosed))
+    self.state = KettuMutex(State(closed: channel.isClosed))
     channel.setBufferedAmountLowThreshold(lowWaterBytes)
     if !channel.isClosed {
       channel.setCallbacks(
@@ -764,7 +763,7 @@ final class SharedPeerConnection: Sendable {
 
   let pc: any PeerConnection
   private let onAllClosed: (@Sendable () -> Void)?
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   init(pc: any PeerConnection, onAllClosed: (@Sendable () -> Void)? = nil) {
     self.pc = pc
@@ -787,7 +786,7 @@ final class SharedPeerConnection: Sendable {
   }
 
   func attach(_ channel: any PeerDataChannel) -> DataChannelTransport {
-    let keyBox = Mutex<ObjectIdentifier?>(nil)
+    let keyBox = KettuMutex<ObjectIdentifier?>(nil)
     let transport = DataChannelTransport(channel: channel) { [weak self] in
       guard let self, let key = keyBox.withLock({ $0 }) else { return }
       let shouldClosePeer = self.state.withLock { state -> Bool in
@@ -868,7 +867,7 @@ public final class PeerOffer: Sendable {
   public let id: String
   public let label: P2pChannelLabel
   private let sendMessage: @Sendable (P2pMessage) -> Void
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   public init(
     system: any PeerSystem,
@@ -959,7 +958,7 @@ public final class PeerOffer: Sendable {
     if channel.isOpen {
       return shared.attach(channel)
     }
-    let done = Mutex(false)
+    let done = KettuMutex(false)
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation { continuation in
         let finish: @Sendable (Result<DataChannelTransport, any Error>) -> Void = { result in
@@ -1291,7 +1290,7 @@ public final class PeerAnswers: Sendable {
     }
     let id: String
     let pc: any PeerConnection
-    let inner = Mutex(Inner())
+    let inner = KettuMutex(Inner())
 
     init(id: String, pc: any PeerConnection) {
       self.id = id
@@ -1312,7 +1311,7 @@ public final class PeerAnswers: Sendable {
   private let maxOffersPerWindow: Int
   private let rateLimitWindowMs: Int64
   private let nowMs: @Sendable () -> Int64
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   public init(
     system: any PeerSystem,

@@ -79,11 +79,9 @@ struct DeskCard<Content: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Group(subviews: content) { rows in
-        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-          if index > 0 { Palette.line.frame(height: 0.5).padding(.leading, inset) }
-          row
-        }
+      content.kettuRows { index, row in
+        if index > 0 { Palette.line.frame(height: 0.5).padding(.leading, inset) }
+        row
       }
     }
     .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))

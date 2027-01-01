@@ -73,7 +73,7 @@ struct TaskDocumentScreen: View {
         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
       }
     }
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .toolbar(.hidden, for: .tabBar)
     .ignoresSafeArea(.keyboard, edges: .bottom)
     .background { KeyboardInsetAnchor(observer: keyboard).ignoresSafeArea() }
     .task { await model.start() }

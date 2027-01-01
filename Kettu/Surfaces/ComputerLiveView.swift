@@ -371,7 +371,7 @@ struct ComputerLiveView: View {
                   set: { next in Task { await toggleComputerUse(next) } }
                 )
               )
-              .labelsHidden()
+              .kettuLabelsHidden()
               .toggleStyle(SoftToggleStyle())
               .disabled(togglingSetting || !host.state.isConnected)
             } else {

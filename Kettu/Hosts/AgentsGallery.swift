@@ -1,7 +1,6 @@
 #if DEBUG
   import Foundation
   import KettuKit
-  import Synchronization
 
   /// A computer's agents, model providers, SSH servers, roles, memory and permissions on fixtures that
   /// answer to what is changed on them, for states a test host cannot make. A Debug build launched with
@@ -48,7 +47,7 @@
 
   private final class AgentsGalleryChannel: HostChannel {
     private let bots: (any HostChannel)?
-    private let answers: Mutex<[String: JSONValue]>
+    private let answers: KettuMutex<[String: JSONValue]>
     private let stream: AsyncStream<ChannelMessage>
     private let events: AsyncStream<ChannelMessage>.Continuation
 
@@ -65,7 +64,7 @@
         }
       }
       let since = (Date.now.timeIntervalSince1970 * 1000 - written).rounded()
-      self.answers = Mutex(answers.mapValues { Self.moved($0, by: since) })
+      self.answers = KettuMutex(answers.mapValues { Self.moved($0, by: since) })
       (stream, events) = AsyncStream.makeStream(of: ChannelMessage.self)
       events.yield(.state(.connected))
     }

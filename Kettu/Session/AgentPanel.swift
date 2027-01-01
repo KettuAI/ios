@@ -516,7 +516,7 @@ struct AgentPanel: View {
             change(option, .bool($0), of: id)
           })
       ) { name }
-      .labelsHidden()
+      .kettuLabelsHidden()
       .toggleStyle(.soft)
       .controlSize(.small)
       .disabled(held)

@@ -421,7 +421,7 @@ extension View {
       .listRowBackground(Color.clear)
       .listRowInsets(EdgeInsets())
       .listRowSeparator(.hidden)
-      .containerValue(\.formBare, true)
+      .modifier(FormBareMarker())
   }
 }
 

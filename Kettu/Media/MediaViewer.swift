@@ -2,7 +2,6 @@ import AVKit
 import KettuKit
 import QuartzCore
 import SwiftUI
-import Synchronization
 import UIKit
 
 /// The viewer's colors: dark in both themes, since pictures read best on dark, as the desktop's
@@ -655,7 +654,7 @@ struct MediaViewer: View {
     }
     let client = host.client
     let batcher = ProbeBatcher()
-    let probeReads = Mutex<[Int: MediaRead]>([:])
+    let probeReads = KettuMutex<[Int: MediaRead]>([:])
     await MediaViewerOrder.probeAvailability(
       items: toProbe,
       maxConcurrency: 4,

@@ -487,14 +487,12 @@ struct AskRows<Content: View>: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      Group(subviews: content) { rows in
-        ForEach(Array(rows.enumerated()), id: \.element.id) { index, row in
-          row
-            .frame(minHeight: 36)
-            .overlay(alignment: .top) {
-              if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5) }
-            }
-        }
+      content.kettuRows { index, row in
+        row
+          .frame(minHeight: 36)
+          .overlay(alignment: .top) {
+            if index > 0 { Rectangle().fill(Palette.line).frame(height: 0.5) }
+          }
       }
     }
     .font(Typography.scaled(14.5, relativeTo: .subheadline))

@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import Synchronization
 import os
 
 /// Per-host relay route override controlling how this device routes to a host across
@@ -241,7 +240,7 @@ public final class KnownHostStore: Sendable {
   public struct NoCopy: Error {}
 
   public let file: URL
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
 
   /// `known-hosts.json` in the app's Application Support folder.
   public static var defaultFile: URL {
@@ -250,7 +249,7 @@ public final class KnownHostStore: Sendable {
 
   public init(file: URL = KnownHostStore.defaultFile) {
     self.file = file
-    state = Mutex(Self.read(file))
+    state = KettuMutex(Self.read(file))
   }
 
   public var hosts: [KnownHost] {

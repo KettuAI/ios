@@ -6,7 +6,9 @@ struct KettuWidgets: WidgetBundle {
   var body: some Widget {
     HomeWidgets().body
     LockWidgets().body
-    KettuControls().body
+    if #available(iOS 18.0, *) {
+      KettuControls().body
+    }
   }
 }
 
@@ -31,6 +33,7 @@ private struct LockWidgets: WidgetBundle {
   }
 }
 
+@available(iOS 18.0, *)
 private struct KettuControls: WidgetBundle {
   var body: some Widget {
     RequestsControlWidget()

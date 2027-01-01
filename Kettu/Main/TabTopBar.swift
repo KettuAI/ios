@@ -198,7 +198,7 @@ private struct TabTopBarModifier<Actions: View>: ViewModifier {
             .allowsHitTesting(false)
         }
       }
-      .onScrollGeometryChange(for: Bool.self) {
+      .kettuOnScrollGeometryChange(for: Bool.self) {
         $0.contentOffset.y + $0.contentInsets.top > 4
       } action: { _, now in
         scrolled = now

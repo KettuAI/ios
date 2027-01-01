@@ -112,7 +112,7 @@ struct McpToolsTab: View {
         Toggle(isOn: Binding(get: { !tool.off }, set: { on in set(tool, on) })) {
           Text("Turn \(tool.name) on for every agent")
         }
-        .labelsHidden()
+        .kettuLabelsHidden()
         .padding(.top, 1)
       }
       VStack(alignment: .leading, spacing: 3) {

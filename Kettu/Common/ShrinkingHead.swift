@@ -160,7 +160,7 @@ private struct ShrinkingHead<Picture: View>: ViewModifier {
   func body(content: Content) -> some View {
     content
       .environment(\.headPlace, place)
-      .onScrollGeometryChange(for: CGFloat.self) {
+      .kettuOnScrollGeometryChange(for: CGFloat.self) {
         $0.contentOffset.y + $0.contentInsets.top
       } action: { _, y in
         place.scrolled = y
@@ -198,7 +198,7 @@ private struct HeadEdge: ViewModifier {
     } else {
       // The bar's own background would lie over the head.
       content
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        .toolbarBackground(.hidden, for: .navigationBar)
         .overlay(alignment: .top) {
           Color.clear.frame(height: 0)
             .background { Palette.desk.ignoresSafeArea(edges: .top) }

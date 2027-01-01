@@ -205,7 +205,7 @@ struct StillDots: View {
           x: CGFloat(index % 3) * step + (step - dot) / 2, y: CGFloat(index / 3) * step + (step - dot) / 2,
           width: dot, height: dot)
         let shade =
-          isSolid ? Color.black.mix(with: color, by: shades[index], in: .device) : color.opacity(shades[index])
+          isSolid ? Color.black.kettuMix(with: color, by: shades[index]) : color.opacity(shades[index])
         context.fill(Path(ellipseIn: rect), with: .color(shade))
       }
     }

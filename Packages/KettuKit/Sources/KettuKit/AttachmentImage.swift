@@ -107,7 +107,7 @@ public enum AttachmentFile {
     if let named, !isText(named), named.hasPrefix("video/") || named.hasPrefix("audio/") {
       return named
     }
-    if !data.contains(0), String(validating: data, as: UTF8.self) != nil {
+    if !data.contains(0), String(data: data, encoding: .utf8) != nil {
       return named.flatMap { isText($0) ? $0 : nil } ?? "text/plain"
     }
     // 小体积非 UTF-8 文件避免被旧版主机误判为纯文本。

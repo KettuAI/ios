@@ -433,7 +433,7 @@ struct RouteView: View {
     case .botTerminals(let ref):
       if let host = app.host(ref.hostId) {
         SurfacesPage(session: host.session(ref.sessionId), initialFocus: .chatTerminals)
-          .toolbarVisibility(.hidden, for: .tabBar)
+          .toolbar(.hidden, for: .tabBar)
       }
     case .botPanel(let route):
       if let host = app.host(route.hostId) {

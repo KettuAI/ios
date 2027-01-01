@@ -1,7 +1,6 @@
 import AppIntents
 import KettuKit
 import SwiftUI
-import Synchronization
 
 /// Sends a message to a Bot's main chat and, when it answers soon, reads the answer out.
 struct MessageBotIntent: AppIntent {
@@ -112,7 +111,7 @@ enum HostActions {
   private nonisolated static let messageTimeout: Duration = .seconds(27)
 
   private nonisolated final class DeliveryFlag: Sendable {
-    private let value = Mutex(false)
+    private let value = KettuMutex(false)
     var isMarked: Bool { value.withLock { $0 } }
     func mark() { value.withLock { $0 = true } }
   }

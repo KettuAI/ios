@@ -268,7 +268,7 @@ private struct QuotaReorder: ViewModifier {
         frames.all[id] = next
         keep()
       }
-      .gesture(QuotaHold(on: on, follow: follow))
+      .modifier(QuotaGestureModifier(on: on, follow: follow))
       .sensoryFeedback(.impact(weight: .light), trigger: held) { _, now in now }
       .accessibilityActions {
         if on, let index = ids.firstIndex(of: id) {
@@ -279,7 +279,7 @@ private struct QuotaReorder: ViewModifier {
   }
 
   /// Moves the card with the finger and swaps it with the one it passes.
-  private func follow(_ hold: QuotaHold.Phase) {
+  private func follow(_ hold: QuotaHoldPhase) {
     switch hold {
     case .lifted:
       start = frame
@@ -324,16 +324,61 @@ private struct QuotaReorder: ViewModifier {
   }
 }
 
-/// A card held for a moment and then dragged. A finger that moves at once scrolls the page.
-private struct QuotaHold: UIGestureRecognizerRepresentable {
-  enum Phase {
-    case lifted
-    case moved(CGSize)
-    case dropped
+/// Where a held card is in its pan.
+enum QuotaHoldPhase {
+  case lifted
+  case moved(CGSize)
+  case dropped
+}
+
+/// iOS 17 and later: a long press that turns into a drag, using SwiftUI gestures.
+private struct QuotaGestureModifier: ViewModifier {
+  let on: Bool
+  let follow: (QuotaHoldPhase) -> Void
+  @State private var lifted = false
+
+  @ViewBuilder func body(content: Content) -> some View {
+    if #available(iOS 18.0, *) {
+      content.gesture(QuotaHold(on: on, follow: follow))
+    } else {
+      content.gesture(fallback, including: on ? .all : .none)
+    }
   }
 
+  private var fallback: some Gesture {
+    LongPressGesture(minimumDuration: 0.3)
+      .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .global))
+      .onChanged { value in
+        switch value {
+        case .first(true):
+          if !lifted {
+            lifted = true
+            follow(.lifted)
+          }
+        case .second(true, let drag):
+          if !lifted {
+            lifted = true
+            follow(.lifted)
+          }
+          if let drag { follow(.moved(drag.translation)) }
+        default:
+          break
+        }
+      }
+      .onEnded { _ in
+        if lifted {
+          lifted = false
+          follow(.dropped)
+        }
+      }
+  }
+}
+
+/// A card held for a moment and then dragged. A finger that moves at once scrolls the page.
+@available(iOS 18.0, *)
+private struct QuotaHold: UIGestureRecognizerRepresentable {
   let on: Bool
-  let follow: (Phase) -> Void
+  let follow: (QuotaHoldPhase) -> Void
 
   final class Coordinator {
     var start = CGPoint.zero
@@ -846,7 +891,7 @@ private struct QuotaBar: View {
       }
       .overlay(alignment: .leading) {
         if window.showsTime, let time {
-          RoundedRectangle(cornerRadius: 1).fill(Palette.ink.mix(with: Palette.app, by: 0.38))
+          RoundedRectangle(cornerRadius: 1).fill(Palette.ink.kettuMix(with: Palette.app, by: 0.38))
             .frame(width: 2, height: 12)
             .background {
               RoundedRectangle(cornerRadius: 2.5).fill(scheme == .dark ? Palette.usageWell : Palette.app).padding(-1.5)
@@ -966,7 +1011,7 @@ private struct QuotaSourceView: View {
             isOn: Binding(
               get: { QuotaSources.shared.ring.contains(key) }, set: { QuotaSources.shared.setRing(key, $0) })
           )
-          .toggleStyle(SoftToggleStyle()).labelsHidden()
+          .toggleStyle(SoftToggleStyle()).kettuLabelsHidden()
         }
       }
     }

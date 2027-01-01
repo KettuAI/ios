@@ -2,7 +2,6 @@ import AVFoundation
 import CoreMedia
 import CoreVideo
 import KettuKit
-import Synchronization
 import VideoToolbox
 
 /// Decodes one device's frames with VideoToolbox off the main thread and shows each at once in
@@ -26,7 +25,7 @@ nonisolated final class DeviceDecoder: @unchecked Sendable {
   private var imageFormat: CMVideoFormatDescription?
   private var shownCount: Int64 = 0
   private var recorder: DeviceRecorder?
-  private let pendingCount = Mutex(0)
+  private let pendingCount = KettuMutex(0)
 
   /// Number of decode jobs currently queued or executing on the decoder's serial queue.
   var pendingDecodeCount: Int {

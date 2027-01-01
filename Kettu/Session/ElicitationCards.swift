@@ -249,7 +249,7 @@ struct ElicitationFormCard: View {
       ) {
         Text(verbatim: field.title)
       }
-      .labelsHidden()
+      .kettuLabelsHidden()
       .datePickerStyle(.compact)
     } else {
       Button("Pick a date") { texts[field.key] = Self.string(.now, time: time) }

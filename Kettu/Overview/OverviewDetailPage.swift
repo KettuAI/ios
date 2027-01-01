@@ -157,7 +157,7 @@ struct OverviewDetailPage: View {
                   .frame(height: 12)
                   .id("overview-active-step-panel-bottom")
               }
-              .onGeometryChange(for: CGFloat.self) { proxy in
+              .kettuOnGeometryChange(for: CGFloat.self) { proxy in
                 proxy.frame(in: .scrollView).maxY
               } action: { _, maxY in
                 waitingPanelBottom = maxY
@@ -229,12 +229,12 @@ struct OverviewDetailPage: View {
         .frame(maxWidth: 640, alignment: .leading)
         .frame(maxWidth: .infinity)
       }
-      .onScrollGeometryChange(for: CGFloat.self) { geo in
+      .kettuOnScrollGeometryChange(for: CGFloat.self) { geo in
         geo.containerSize.height - geo.contentInsets.bottom
       } action: { _, bottom in
         workflowVisibleBottom = bottom
       }
-      .onScrollPhaseChange { _, newPhase in
+      .kettuOnScrollPhaseChange { _, newPhase in
         if newPhase == .interacting {
           userScrolledWorkflow = true
         }

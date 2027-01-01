@@ -61,7 +61,7 @@ struct RecentlyDeletedView: View {
       .padding(.bottom, 24)
     }
     .listGround()
-    .toolbarVisibility(.hidden, for: .tabBar)
+    .toolbar(.hidden, for: .tabBar)
     .kettuNavigationTitle(Text("Recently deleted"), subtitle: Text("\(count) artifacts"))
     .navigationBarTitleDisplayMode(.inline)
     // The page below stops following while this one covers it.

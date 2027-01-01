@@ -20,7 +20,7 @@ struct UsageView: View {
   @State private var spending: QuotaCard?
   @State private var datesShown = false
   @State private var toast: String?
-  @State private var position = ScrollPosition(edge: .top)
+  @State private var scrollController = KettuScrollController()
   /// The agent the page was opened for, until its account was found.
   @State private var wanted: String?
 
@@ -71,7 +71,7 @@ struct UsageView: View {
       .frame(maxWidth: .infinity)
     }
     .contentMargins(.bottom, 32, for: .scrollContent)
-    .scrollPosition($position)
+    .kettuScrollController(scrollController)
     .listGround()
     .modifier(UsageBar(model: model, hosts: hosts, hostId: $hostId, now: now))
     .overlay(alignment: .bottom) { toastView }
@@ -194,7 +194,7 @@ struct UsageView: View {
     guard next != part else { return }
     opened = nil
     part = next
-    position.scrollTo(edge: .top)
+    scrollController.scrollTo(edge: .top)
     if next == .quota { Task { await model.readAgain() } }
   }
 

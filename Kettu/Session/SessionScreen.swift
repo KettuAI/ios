@@ -17,7 +17,7 @@ private final class ScrollTracking {
   @ObservationIgnored var dragging = false
   /// How far the end is below, as last read.
   @ObservationIgnored var toEnd: CGFloat = 0
-  @ObservationIgnored var phase: ScrollPhase = .idle
+  @ObservationIgnored var phase: KettuScrollPhase = .idle
   /// The thread that opened has landed at its end. Its list is laid out from the top first, which
   /// is no one scrolling there: earlier items drawn then held up the push for rows no one sees.
   @ObservationIgnored var landed = false
@@ -494,7 +494,7 @@ struct SessionScreen: View {
     .modifier(RailTitle(title: showsVerticalRail ? AnyView(titleItem) : nil))
     .navigationTitle(showsVerticalRail ? "" : (botHeader?.bot.name ?? displayTitle))
     .navigationBarTitleDisplayMode(.inline)
-    .toolbarBackgroundVisibility(showsVerticalRail || drawsTopGround ? .hidden : .automatic, for: .navigationBar)
+    .toolbarBackground(showsVerticalRail || drawsTopGround ? .hidden : .automatic, for: .navigationBar)
     .provideMenuSafeTop()
     .modifier(FlashedPill(model: model, topInset: topBaseInset, reduceMotion: reduceMotion))
     .modifier(
@@ -2292,9 +2292,9 @@ private struct SessionViewportChromeModifier: ViewModifier {
           keyboard.scheduleReconcile(delayMilliseconds: 60)
         }
       }
-      .toolbarVisibility(.hidden, for: .tabBar)
-      .toolbarVisibility(.visible, for: .navigationBar)
-      .toolbarVisibility(.hidden, for: .bottomBar)
+      .toolbar(.hidden, for: .tabBar)
+      .toolbar(.visible, for: .navigationBar)
+      .toolbar(.hidden, for: .bottomBar)
       .navigationBarBackButtonHidden(showsBadgedBackButton)
       .background {
         InteractivePopEnabler(enabled: showsBadgedBackButton, allowPop: allowInteractivePop)
@@ -3284,7 +3284,7 @@ private struct SessionListScrollModifier: ViewModifier {
       }
       // One rounded reading for both the distance to the end and the outline: to 2 pt within 160 pt of
       // the end, to 12 pt further up, so most scrolling changes nothing.
-      .onScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
+      .kettuOnScrollGeometryChange(for: ThreadOutlineScroll.self) { geometry in
         ThreadOutlineScroll.quantized(
           contentOffsetY: Double(geometry.contentOffset.y),
           contentHeight: Double(geometry.contentSize.height),
@@ -3322,7 +3322,7 @@ private struct SessionListScrollModifier: ViewModifier {
       .onChange(of: scrollState.following, initial: true) { _, now in
         track.setFollowing(now)
       }
-      .onScrollGeometryChange(for: Bool.self) {
+      .kettuOnScrollGeometryChange(for: Bool.self) {
         $0.contentOffset.y + $0.contentInsets.top > 4
       } action: { _, now in
         scrollState.underBar = now
@@ -3335,7 +3335,7 @@ private struct SessionListScrollModifier: ViewModifier {
           TopBarGround(shown: scrollState.underBar)
         }
       }
-      .onScrollPhaseChange { oldPhase, phase in
+      .kettuOnScrollPhaseChange { oldPhase, phase in
         scrollState.dragging = phase == .interacting
         track.setScrolling(phase == .interacting || phase == .decelerating)
         if phase == .interacting {

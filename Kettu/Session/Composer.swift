@@ -1357,7 +1357,7 @@ struct SwitchTab: View {
         HStack(spacing: 10) {
           Text("Summarize first").foregroundStyle(Palette.ink).lineLimit(1)
           Toggle("Summarize first", isOn: $summarize)
-            .labelsHidden()
+            .kettuLabelsHidden()
             .toggleStyle(.soft)
         }
         Spacer(minLength: 4)

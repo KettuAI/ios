@@ -228,7 +228,7 @@ struct RemoteDesktopView: View {
             set: { stream.setLocalCursor($0) }
           )
         )
-        .labelsHidden()
+        .kettuLabelsHidden()
         .tint(Palette.switchOn)
         .scaleEffect(0.82, anchor: .trailing)
       }

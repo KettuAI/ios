@@ -727,7 +727,7 @@ struct ReadingMark: ViewModifier {
   func body(content: Content) -> some View {
     if case .user = item {
       content
-        .onScrollVisibilityChange(threshold: 0.3) { shown in track.show(item.id, shown) }
+        .kettuOnScrollVisibilityChange(threshold: 0.3) { shown in track.show(item.id, shown) }
         // In the window: the scroll view's own space does not follow a List's rows as they scroll.
         // Quantize to an 8 pt grid (only on user rows, written un-observed) for crisp tracking without churn.
         .onGeometryChange(for: Int?.self) {

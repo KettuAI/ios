@@ -2,7 +2,6 @@ import AuthenticationServices
 import KettuKit
 import Observation
 import SwiftUI
-import Synchronization
 import os
 
 /// The signed-in account's id, which every connection's hello names, readable off the main thread.
@@ -14,11 +13,11 @@ nonisolated final class SignedInAccountId: Sendable {
     var override: String??
   }
 
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
   private let live: (@Sendable () -> String?)?
 
   init(_ id: String?, live: (@Sendable () -> String?)? = nil) {
-    self.state = Mutex(State(id: id))
+    self.state = KettuMutex(State(id: id))
     self.live = live
   }
 
@@ -230,9 +229,14 @@ final class AccountModel {
     let core = core
     let web: KettuAccount.WebSignIn = { @MainActor url in
       do {
-        return try await session.authenticate(
-          using: url, callback: .customScheme(AccountService.callbackScheme), preferredBrowserSession: .shared,
-          additionalHeaderFields: [:])
+        if #available(iOS 17.4, *) {
+          return try await session.authenticate(
+            using: url, callback: .customScheme(AccountService.callbackScheme), preferredBrowserSession: .shared,
+            additionalHeaderFields: [:])
+        } else {
+          return try await session.authenticate(
+            using: url, callbackURLScheme: AccountService.callbackScheme, preferredBrowserSession: .shared)
+        }
       } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
         throw SignInCancelled()
       }

@@ -1,6 +1,5 @@
 import Foundation
 import KettuKit
-import Synchronization
 import libdatachannel
 import os
 
@@ -17,8 +16,8 @@ private enum LibDataChannelRegistry {
     _ = rtcPreload()
   }()
 
-  static let peers = Mutex<[Int32: LibDataChannelPeerConnection]>([:])
-  static let channels = Mutex<[Int32: LibDataChannelDataChannel]>([:])
+  static let peers = KettuMutex<[Int32: LibDataChannelPeerConnection]>([:])
+  static let channels = KettuMutex<[Int32: LibDataChannelDataChannel]>([:])
 }
 
 /// WebRTC DataChannel / ICE backend powered by `libdatachannel` (`v0.25.0`, MPL-2.0).
@@ -58,7 +57,7 @@ final class LibDataChannelPeerConnection: PeerConnection {
   }
 
   private let id: Int32
-  private let state = Mutex(State())
+  private let state = KettuMutex(State())
 
   init(iceServers: [String]) throws {
     let filteredStun = P2PValidation.selectStunServers(iceServers)
@@ -357,7 +356,7 @@ final class LibDataChannelDataChannel: PeerDataChannel {
 
   private let id: Int32
   let label: String
-  private let state: Mutex<State>
+  private let state: KettuMutex<State>
 
   init(id: Int32, knownLabel: String? = nil) {
     self.id = id
@@ -375,7 +374,7 @@ final class LibDataChannelDataChannel: PeerDataChannel {
     }
     let initiallyOpen = rtcIsOpen(id)
     let initiallyClosed = rtcIsClosed(id)
-    self.state = Mutex(State(open: initiallyOpen, closed: initiallyClosed))
+    self.state = KettuMutex(State(open: initiallyOpen, closed: initiallyClosed))
     LibDataChannelRegistry.channels.withLock { $0[id] = self }
 
     rtcSetOpenCallback(id) { dc, _ in
