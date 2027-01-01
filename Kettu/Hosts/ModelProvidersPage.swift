@@ -336,10 +336,10 @@ struct ModelProviderDetailPage: View {
     .failureAlert($failure)
     .drawer(isPresented: $settingKey) { ProviderSecretDrawer(host: host, provider: provider, onUpdated: apply) }
     .drawer(isPresented: $editing) {
-      EditProviderDrawer(host: host, provider: provider, latest: live.read, onUpdated: apply)
+      EditProviderDrawer(host: host, provider: provider, latest: latest, onUpdated: apply)
     }
     .drawer(isPresented: $addingModel) {
-      AddCustomModelDrawer(host: host, provider: provider, latest: live.read, onUpdated: apply)
+      AddCustomModelDrawer(host: host, provider: provider, latest: latest, onUpdated: apply)
     }
     .drawer(item: $shownModel) { model in
       ProviderModelDrawer(provider: provider, model: provider.models.first { $0.id == model.id } ?? model) { change in
@@ -598,6 +598,13 @@ struct ModelProviderDetailPage: View {
     do {
       if try await live.read() == nil { gone() }
     } catch {}
+  }
+
+  /// What the computer has now, for a drawer to save over; leaves when the provider was removed.
+  private func latest() async throws -> HostModelProvider? {
+    let now = try await live.read()
+    if now == nil { gone() }
+    return now
   }
 
   private func gone() {
