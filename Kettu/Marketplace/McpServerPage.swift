@@ -764,6 +764,7 @@ private struct McpServerActivityPage: View {
       .kettuNavigationTitle(Text("Activity & settings"), ground: Palette.desk)
       .navigationBarTitleDisplayMode(.inline)
       .marketSheets(model, $sheet)
+      .marketToasts(quiet: sheet != nil, bottom: 16)
     }
   }
 }
