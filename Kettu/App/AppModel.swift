@@ -42,39 +42,38 @@ final class AppModel {
     var hostFilter: String? {
       didSet { defaults.set(hostFilter, forKey: "computerFilter") }
     }
-    var hostOrder: [String] =
-      UserDefaults.standard.stringArray(forKey: HomeDisplayStorageKeys.hostOrder) ?? []
-    {
-      didSet { defaults.set(hostOrder, forKey: HomeDisplayStorageKeys.hostOrder) }
+    var hostOrder: [String] = [] {
+      didSet { persistHomeDisplay(key: HomeDisplayStorageKeys.hostOrder, value: hostOrder) }
     }
-    var homeProjectLayout: HomeProjectLayout =
-      UserDefaults.standard.string(forKey: HomeDisplayStorageKeys.projectLayout)
-      .flatMap(HomeProjectLayout.init(rawValue:)) ?? .computer
-    {
-      didSet { defaults.set(homeProjectLayout.rawValue, forKey: HomeDisplayStorageKeys.projectLayout) }
+    var homeProjectLayout: HomeProjectLayout = .computer {
+      didSet { persistHomeDisplay(key: HomeDisplayStorageKeys.projectLayout, value: homeProjectLayout.rawValue) }
     }
-    var homeProjectSort: HomeProjectSort =
-      UserDefaults.standard.string(forKey: HomeDisplayStorageKeys.projectSort)
-      .flatMap(HomeProjectSort.init(rawValue:)) ?? .custom
-    {
-      didSet { defaults.set(homeProjectSort.rawValue, forKey: HomeDisplayStorageKeys.projectSort) }
+    /// 首页项目排序偏好：自定义拖拽（默认）、最近活跃或按名称。
+    var homeProjectSort: HomeProjectSort = .custom {
+      didSet { persistHomeDisplay(key: HomeDisplayStorageKeys.projectSort, value: homeProjectSort.rawValue) }
     }
-    var homeShowEmptyProjects: Bool =
-      UserDefaults.standard.object(forKey: HomeDisplayStorageKeys.showEmptyProjects) as? Bool ?? true
-    {
-      didSet { defaults.set(homeShowEmptyProjects, forKey: HomeDisplayStorageKeys.showEmptyProjects) }
+    /// 首页是否显示尚无任何会话的空项目（默认开启）。
+    var homeShowEmptyProjects = true {
+      didSet { persistHomeDisplay(key: HomeDisplayStorageKeys.showEmptyProjects, value: homeShowEmptyProjects) }
     }
+    var homeFlatProjectOrder: [String] = [] {
+      didSet { persistHomeDisplay(key: HomeDisplayStorageKeys.flatProjectOrder, value: homeFlatProjectOrder) }
+    }
+    /// Local drag order for cross-computer projects inside Home's Pinned section (keys are `hostId/projectPath`).
+    var homePinnedProjectOrder: [String] = [] {
+      didSet { persistHomeDisplay(key: Self.pinnedProjectOrderKey, value: homePinnedProjectOrder) }
+    }
+    @ObservationIgnored private static let pinnedProjectOrderKey = "homePinnedProjectOrder"
+    @ObservationIgnored private static let homeOrderKeys: Set<String> = [
+      HomeDisplayStorageKeys.hostOrder,
+      HomeDisplayStorageKeys.flatProjectOrder,
+      pinnedProjectOrderKey,
+    ]
+    @ObservationIgnored private var unreadHomeDisplayKeys: Set<String> = []
+    @ObservationIgnored private var editedHomeDisplayKeys: Set<String> = []
+    @ObservationIgnored private var removedHostsWhileUnread: Set<String> = []
+    @ObservationIgnored private var restoringHomeDisplay = false
     var online = true
-    var homeFlatProjectOrder: [String] =
-      UserDefaults.standard.stringArray(forKey: HomeDisplayStorageKeys.flatProjectOrder) ?? []
-    {
-      didSet { defaults.set(homeFlatProjectOrder, forKey: HomeDisplayStorageKeys.flatProjectOrder) }
-    }
-    var homePinnedProjectOrder: [String] =
-      UserDefaults.standard.stringArray(forKey: "homePinnedProjectOrder") ?? []
-    {
-      didSet { defaults.set(homePinnedProjectOrder, forKey: "homePinnedProjectOrder") }
-    }
     var addedComputers = 0
     var needsLocalNetworkNote = false
     var chosenDeviceName = UserDefaults.standard.string(forKey: "deviceName") {
@@ -118,6 +117,90 @@ final class AppModel {
     @ObservationIgnored var foreground = false
     @ObservationIgnored var backgroundTask = UIBackgroundTaskIdentifier.invalid
     @ObservationIgnored var sessionFocusStack: [(screen: UUID, ref: SessionRef)] = []
+
+    private func persistHomeDisplay(key: String, value: Any) {
+      guard !restoringHomeDisplay else { return }
+      if unreadHomeDisplayKeys.contains(key) {
+        editedHomeDisplayKeys.insert(key)
+        return
+      }
+      defaults.set(value, forKey: key)
+    }
+
+    func syncHomeDisplayPreferences(initial: Bool) {
+      guard initial || !unreadHomeDisplayKeys.isEmpty else { return }
+      restoringHomeDisplay = true
+      defer { restoringHomeDisplay = false }
+
+      syncOrder(
+        key: HomeDisplayStorageKeys.hostOrder, current: hostOrder, matchPrefix: false, initial: initial
+      ) { hostOrder = $0 }
+      syncOrder(
+        key: HomeDisplayStorageKeys.flatProjectOrder, current: homeFlatProjectOrder, matchPrefix: true,
+        initial: initial
+      ) { homeFlatProjectOrder = $0 }
+      syncOrder(
+        key: Self.pinnedProjectOrderKey, current: homePinnedProjectOrder, matchPrefix: true, initial: initial
+      ) { homePinnedProjectOrder = $0 }
+      syncScalar(
+        key: HomeDisplayStorageKeys.projectLayout, type: String.self, initial: initial,
+        persist: { homeProjectLayout.rawValue },
+        apply: { homeProjectLayout = $0.flatMap(HomeProjectLayout.init(rawValue:)) ?? .computer })
+      syncScalar(
+        key: HomeDisplayStorageKeys.projectSort, type: String.self, initial: initial,
+        persist: { homeProjectSort.rawValue },
+        apply: { homeProjectSort = $0.flatMap(HomeProjectSort.init(rawValue:)) ?? .custom })
+      syncScalar(
+        key: HomeDisplayStorageKeys.showEmptyProjects, type: Bool.self, initial: initial,
+        persist: { homeShowEmptyProjects },
+        apply: { homeShowEmptyProjects = $0 ?? true })
+
+      if !initial && unreadHomeDisplayKeys.isDisjoint(with: Self.homeOrderKeys) {
+        removedHostsWhileUnread.removeAll()
+      }
+    }
+
+    private func syncOrder(
+      key: String, current: [String], matchPrefix: Bool, initial: Bool, apply: ([String]) -> Void
+    ) {
+      guard initial || unreadHomeDisplayKeys.contains(key) else { return }
+      let lookup = PreferenceLookup<[String]>.read(key, from: defaults)
+      if initial {
+        if lookup == .unreadable { unreadHomeDisplayKeys.insert(key) } else { apply(lookup.value ?? []) }
+        return
+      }
+      let resolved = HomeSequenceOrder.resolveAfterUnlock(
+        saved: lookup, current: current, edited: editedHomeDisplayKeys.contains(key),
+        removedHostIds: removedHostsWhileUnread, matchPrefix: matchPrefix)
+      guard !resolved.stillUnread else { return }
+      apply(resolved.order)
+      unreadHomeDisplayKeys.remove(key)
+      editedHomeDisplayKeys.remove(key)
+      if resolved.persist { defaults.set(resolved.order, forKey: key) }
+    }
+
+    private func syncScalar<Value: Equatable & Sendable>(
+      key: String, type: Value.Type, initial: Bool, persist: () -> Any, apply: (Value?) -> Void
+    ) {
+      guard initial || unreadHomeDisplayKeys.contains(key) else { return }
+      let lookup = PreferenceLookup<Value>.read(key, from: defaults)
+      guard lookup != .unreadable else {
+        unreadHomeDisplayKeys.insert(key)
+        return
+      }
+      unreadHomeDisplayKeys.remove(key)
+      if !initial && editedHomeDisplayKeys.remove(key) != nil {
+        defaults.set(persist(), forKey: key)
+      } else {
+        apply(lookup.value)
+      }
+    }
+
+    func noteRemovalWhileUnread(_ id: String) {
+      if !unreadHomeDisplayKeys.isDisjoint(with: Self.homeOrderKeys) {
+        removedHostsWhileUnread.insert(id)
+      }
+    }
 
     struct WindowEntry {
       let id: UUID
@@ -611,6 +694,7 @@ final class AppModel {
       await regions.stunServers()
     }
     LegacyDefaults.remove(from: defaults)
+    core.syncHomeDisplayPreferences(initial: true)
     ShownLanguage.show(language.localization)
     agentInbox.app = self
     ownRelayDiscoveries = (try? ownRelayDiscoveryStore.list()) ?? []
@@ -627,6 +711,7 @@ final class AppModel {
     followNetwork()
     Task { await syncAppGroup() }
     NotificationsModel.shared.attach(self)
+    observePreferenceUnlock()
     CrashReports.shared.start()
     MetricReports.shared.start()
     NotificationCenter.default.addObserver(
@@ -813,7 +898,8 @@ final class AppModel {
 
   /// Updates the user's preferred relay selection across official regions and owner-hosted relays.
   func setPreferredRelay(_ preference: RelayPreference) {
-    guard account.preferredRelay != preference else { return }
+    // While the saved choice is unread, choosing what stands in for it is a choice too.
+    guard account.preferredRelay != preference || account.hasUnreadRelayPreferences else { return }
     account.preferredRelay = preference
   }
 
@@ -1461,6 +1547,27 @@ final class AppModel {
     homePinnedProjectOrder = HomeSequenceOrder.move(
       from: source, to: destination, shownIds: shownIds, savedOrder: homePinnedProjectOrder
     )
+  }
+
+  private func observePreferenceUnlock() {
+    for name in [
+      UIApplication.protectedDataDidBecomeAvailableNotification,
+      UIApplication.willEnterForegroundNotification,
+    ] {
+      NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+        MainActor.assumeIsolated { self?.restoreProtectedPreferences() }
+      }
+    }
+  }
+
+  /// Re-reads relay and Home display preferences once the plist can be read again.
+  func restoreProtectedPreferences() {
+    if account.restoreRelayPreferences() {
+      let active = account.isSignedIn && account.relayOn
+      Task { await account.regions.setActive(active) }
+      allHosts.forEach { host in Task { await host.remote?.relayChanged() } }
+    }
+    core.syncHomeDisplayPreferences(initial: false)
   }
 
   /// This device's id on every host, which the hosts derive from its key.
@@ -2202,6 +2309,7 @@ final class AppModel {
     }
     clearSelectionAcrossWindows { $0.hostId == host.id }
     if hostFilter == host.id { hostFilter = nil }
+    core.noteRemovalWhileUnread(host.id)
     hostOrder = HomeSequenceOrder.removing(host.id, from: hostOrder)
     let prefix = "\(host.id)/"
     if homeFlatProjectOrder.contains(where: { $0.hasPrefix(prefix) }) {

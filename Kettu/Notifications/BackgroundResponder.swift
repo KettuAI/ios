@@ -111,11 +111,13 @@ enum BackgroundResponder {
     _ = await runtime.core.readStored()
     let status = await runtime.core.status
     runtime.signedInId.set(status.account?.profile.id)
-    let relayOn = UserDefaults.standard.object(forKey: AccountModel.relayKey) as? Bool ?? true
-    let preference = RelayPreference(
-      rawValue: UserDefaults.standard.string(forKey: AccountModel.preferredRelayKey))
-    await runtime.regions.setPreference(preference)
-    await runtime.regions.setActive(status.account != nil && relayOn)
+    let preference = PreferenceLookup<String>.read(AccountModel.preferredRelayKey)
+    // A choice that cannot be read is left as it is rather than replaced by automatic.
+    if preference != .unreadable {
+      await runtime.regions.setPreference(
+        preference.value.map(RelayPreference.init(rawValue:)) ?? .automatic)
+    }
+    await runtime.regions.setActive(status.account != nil && runtime.relayPending.relayAllowed)
 
     let device = UIDevice.current
     let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
