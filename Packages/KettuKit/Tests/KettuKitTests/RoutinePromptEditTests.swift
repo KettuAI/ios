@@ -229,4 +229,24 @@ struct RoutinePromptEditTests {
     #expect(edit.text == "second")
     #expect(edit.commit(remote: "second", canSync: true) == nil)
   }
+
+  @Test("Retry distinguishes a remote edit from a lost acknowledgement")
+  func retryConflict() throws {
+    var edit = RoutinePromptEdit(prompt: "base")
+    edit.text = "mine"
+    let pending = edit.commit(remote: "base", canSync: true)
+    let attempt = try #require(pending)
+    edit.failed(id: attempt.id)
+    #expect(edit.conflicts(with: "theirs"))
+    #expect(!edit.conflicts(with: "mine"))
+    #expect(!edit.conflicts(with: "base"))
+  }
+
+  @Test("Replace sends text put back to what it was before the edit")
+  func replaceWithTheOriginal() throws {
+    var edit = RoutinePromptEdit(prompt: "base")
+    #expect(edit.commit(remote: "base", canSync: true, replacing: true) == nil)
+    let attempt = edit.commit(remote: "theirs", canSync: true, replacing: true)
+    #expect(attempt?.prompt == "base")
+  }
 }

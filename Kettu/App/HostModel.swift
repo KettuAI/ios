@@ -207,6 +207,7 @@ final class HostModel: Identifiable {
   @ObservationIgnored private let fileDrafts = FileDrafts()
   /// Notes written for tasks' waiting steps, and the steps whose answer is on its way.
   var taskDrafts: [String: String] = [:]
+  var promptDrafts: [String: RoutinePromptDraft] = [:]
   /// What was typed in the Commit and Create pull request sheets, until the write it was for goes through.
   var gitDrafts: [String: GitMessage] = [:]
   var taskSends: Set<String> = []

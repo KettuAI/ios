@@ -543,21 +543,30 @@ private struct RoutineScopePage: View {
   }
 }
 
+/// Shared with a reopened editor while a write is pending or needs a decision.
+@Observable
+final class RoutinePromptDraft {
+  var edit: RoutinePromptEdit
+  var saving = false
+  var needsRetry = false
+
+  init(_ prompt: String) { edit = RoutinePromptEdit(prompt: prompt) }
+}
+
 /// What a routine's agent is told, saved as the page is left.
 private struct RoutinePromptPage: View {
   let store: RoutinesStore
   let host: HostModel
   let routine: Routine
-  @State private var edit: RoutinePromptEdit
-  @State private var pendingSaves = 0
-  @State private var saveTask: Task<Void, Never>?
+  @State private var draft: RoutinePromptDraft
   @FocusState private var focused: Bool
 
   init(store: RoutinesStore, host: HostModel, routine: Routine) {
     self.store = store
     self.host = host
     self.routine = routine
-    _edit = State(initialValue: RoutinePromptEdit(prompt: store.routine(host.id, routine.id)?.prompt ?? routine.prompt))
+    let prompt = store.routine(host.id, routine.id)?.prompt ?? routine.prompt
+    _draft = State(initialValue: host.promptDrafts[routine.id] ?? RoutinePromptDraft(prompt))
   }
 
   private var current: String { store.routine(host.id, routine.id)?.prompt ?? routine.prompt }
@@ -565,15 +574,35 @@ private struct RoutinePromptPage: View {
   var body: some View {
     Form {
       Section {
-        TextField("What should the agent do each time?", text: $edit.text, axis: .vertical)
+        TextField("What should the agent do each time?", text: $draft.edit.text, axis: .vertical)
           .font(Typography.scaled(16, relativeTo: .callout))
           .lineSpacing(4)
           .lineLimit(6...)
           .focused($focused)
-          .disabled(!host.state.isConnected)
+          .disabled(!host.state.isConnected || draft.saving)
           .formRowInsets(EdgeInsets(top: 14, leading: 14, bottom: 14, trailing: 14))
       } footer: {
         FormFootnoteMark { Text("Sent as written each time the routine runs.") }
+      }
+      if draft.needsRetry {
+        Section("Unsaved changes") {
+          let displayed = current
+          let conflict = draft.edit.conflicts(with: displayed)
+          if conflict {
+            Text("The prompt changed on the computer.")
+            Text(verbatim: displayed).foregroundStyle(Palette.ink2)
+          }
+          Button {
+            save(replacing: displayed)
+          } label: {
+            conflict ? Text("Replace") : Text("Retry")
+          }
+          .disabled(!host.state.isConnected || draft.edit.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+          Button("Discard", role: .destructive) {
+            draft.edit = RoutinePromptEdit(prompt: current)
+            draft.needsRetry = false
+          }
+        }
       }
     }
     .scrollDismissesKeyboard(.interactively)
@@ -583,35 +612,60 @@ private struct RoutinePromptPage: View {
         ToolbarItem(placement: .topBarTrailing) { Button("Done") { focused = false }.fontWeight(.medium) }
       }
     }
+    .onAppear {
+      // Windows with the same routine open edit one draft, so neither save replaces the other's text.
+      if let shared = host.promptDrafts[routine.id] {
+        draft = shared
+      } else {
+        host.promptDrafts[routine.id] = draft
+      }
+      if !draft.saving, !draft.needsRetry { draft.edit.sync(remote: current, focused: false) }
+    }
     .onChange(of: current) {
-      if pendingSaves == 0 { edit.sync(remote: current, focused: focused) }
+      if !draft.saving, !draft.needsRetry { draft.edit.sync(remote: current, focused: focused) }
     }
     .onChange(of: focused) { if !focused { save() } }
-    .onDisappear(perform: save)
+    .onDisappear { save() }
     .routineFailure(store)
   }
 
-  private func save() {
-    let saved = current
-    guard let attempt = edit.commit(remote: saved, canSync: pendingSaves == 0) else { return }
-    pendingSaves += 1
-    let prior = saveTask
-    let host = host
-    let store = store
-    let routineId = routine.id
-    saveTask = Task {
-      defer {
-        pendingSaves -= 1
-        if pendingSaves == 0 { saveTask = nil }
+  private func save(replacing displayed: String? = nil) {
+    let retrying = displayed != nil
+    guard !draft.saving, retrying || !draft.needsRetry else { return }
+    let expected = displayed ?? draft.edit.base
+    guard let attempt = draft.edit.commit(remote: current, canSync: true, replacing: retrying) else {
+      if retrying {
+        draft.needsRetry = false
       }
-      await prior?.value
+      return
+    }
+    let id = routine.id
+    draft.saving = true
+    draft.needsRetry = false
+    Task { [draft] in
+      defer { draft.saving = false }
       do {
-        let updated = try await host.client.updateRoutine(routineId, [.prompt(attempt.prompt)])
-        if edit.succeeded(id: attempt.id, prompt: updated.prompt) {
-          store.put(host.id, updated)
+        // A missed event must not let an old draft replace a newer prompt.
+        guard let latest = try await host.client.routines().routines.first(where: { $0.id == id }) else {
+          throw HostRequestError(code: "not_found", message: String(localized: "This routine isn’t here"))
         }
+        let updated: Routine
+        if latest.prompt == attempt.prompt {
+          updated = latest
+        } else if latest.prompt == expected {
+          updated = try await host.client.updateRoutine(id, [.prompt(attempt.prompt)])
+        } else {
+          store.put(host.id, latest)
+          draft.edit.failed(id: attempt.id)
+          draft.needsRetry = true
+          store.actionError = String(localized: "The prompt changed on the computer.")
+          return
+        }
+        draft.edit.succeeded(id: attempt.id, prompt: updated.prompt)
+        store.put(host.id, updated)
       } catch {
-        edit.failed(id: attempt.id)
+        draft.edit.failed(id: attempt.id)
+        draft.needsRetry = true
         store.actionError = host.words(for: error)
       }
     }

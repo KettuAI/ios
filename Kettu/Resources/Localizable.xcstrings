@@ -76742,6 +76742,16 @@
         }
       }
     },
+    "The prompt changed on the computer.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "电脑上的提示词已更改。"
+          }
+        }
+      }
+    },
     "Unsaved changes": {
       "localizations": {
         "zh-Hans": {
