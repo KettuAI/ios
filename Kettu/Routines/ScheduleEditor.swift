@@ -293,12 +293,16 @@ struct ScheduleNote: View {
     TimelineView(.periodic(from: .now, by: 60)) { context in
       let zone = schedule.zone(host: hostZone)
       // Whether the schedule's clock is not this device's, so the sentence has to tell them apart.
-      // Half a year on too, for zones whose clocks only agree until one of them changes.
-      let elsewhere = [0, 182].contains { days in
-        let at = context.date.addingTimeInterval(Double(days) * 86_400)
-        return zone.secondsFromGMT(for: at) != TimeZone.current.secondsFromGMT(for: at)
-      }
-      if let problem = schedule.problem(now: context.date.timeIntervalSince1970 * 1000, timeZone: zone) {
+      // Half a year on too, for zones whose clocks only agree until one of them changes, and at the
+      // runs shown, for zones that change on different days.
+      let now = context.date.timeIntervalSince1970 * 1000
+      let problem = schedule.problem(now: now, timeZone: zone)
+      let runs = problem == nil ? schedule.nextRuns(after: now, count: 3, timeZone: zone) : []
+      let times =
+        [0, 182].map { context.date.addingTimeInterval($0 * 86_400) }
+        + runs.map { Date(timeIntervalSince1970: $0.at / 1000) }
+      let elsewhere = times.contains { zone.secondsFromGMT(for: $0) != TimeZone.current.secondsFromGMT(for: $0) }
+      if let problem {
         Text(RoutineFormat.problem(problem)).foregroundStyle(Palette.danger)
         if elsewhere, let whose = whose(zone, elsewhere) { Text(verbatim: whose) }
       } else {
