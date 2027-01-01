@@ -65,6 +65,12 @@ struct PlainTextEditor: View {
     PlainTextStylePlanner.wholeWordRanges(of: words, in: text)
   }
 
+  /// As many lines as the empty field is high.
+  private var placeholderLines: Int {
+    guard let maxHeight else { return lines.lowerBound }
+    return min(lines.lowerBound, max(1, Int(maxHeight / Typography.preferred(style).lineHeight)))
+  }
+
   var body: some View {
     let suggestionPreview = PromptSuggestion.previewText(suggestion)
     let suggestionMaxLines = min(PromptSuggestion.maxPreviewLines, lines.upperBound)
@@ -98,7 +104,7 @@ struct PlainTextEditor: View {
         } else {
           Text(placeholder.shown)
             .font(Font(Typography.preferred(style)))
-            .lineLimit(lines.lowerBound)
+            .lineLimit(placeholderLines)
             // Two lines of text are a hair higher than the field's, which would cut them to one.
             .fixedSize(horizontal: false, vertical: true)
             .foregroundStyle(placeholderColor)
