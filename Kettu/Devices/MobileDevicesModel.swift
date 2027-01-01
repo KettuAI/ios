@@ -35,6 +35,9 @@ final class MobileDevicesModel {
   private(set) var connection: ConnectionState = .connecting
   /// The device each session is opening, booting it first when it is off.
   private(set) var opening: [String: String] = [:]
+  /// The devices being closed, one still saving its recording among them. Kept here, as the page may
+  /// be left and opened again meanwhile.
+  var closingDeviceIds: Set<String> = []
   var error: String?
   /// The device the user chose or its page showed last, by session.
   private var selection: [String: String] = [:]
