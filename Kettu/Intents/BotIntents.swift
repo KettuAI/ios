@@ -57,6 +57,8 @@ struct ProjectSessionsIntent: AppIntent {
   static let title: LocalizedStringResource = "Get a project's sessions"
   static let description = IntentDescription("See what needs you, what is working and what is done in a project.")
   static let openAppWhenRun = false
+  // Locked, neither the project nor its sessions can be read.
+  static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
 
   @Parameter(title: "Project", requestValueDialog: "Which project?") var project: ProjectChoice
 
@@ -65,7 +67,10 @@ struct ProjectSessionsIntent: AppIntent {
   @MainActor
   func perform() async throws -> some IntentResult & ReturnsValue<[String]> & ProvidesDialog & ShowsSnippetView {
     try await AppLock.authorizeBackgroundIntent(reason: String(localized: "View sessions in \(project.name)"))
-    guard let card = Glance.sessions()?.projects?.first(where: { $0.id == project.id }) else {
+    guard let snapshot = Glance.sessions() else {
+      throw Glance.isLocked ? HostActions.Failure.locked : HostActions.Failure.gone(project.name)
+    }
+    guard let card = snapshot.projects?.first(where: { $0.id == project.id }) else {
       throw HostActions.Failure.gone(project.name)
     }
     let dialog: IntentDialog =
@@ -88,7 +93,7 @@ struct ProjectSessionsIntent: AppIntent {
 @MainActor
 enum HostActions {
   enum Failure: LocalizedError {
-    case gone(String), offline(String), unsure(String)
+    case gone(String), offline(String), unsure(String), locked
 
     /// Why a message did not go, or that it may have.
     init(_ error: any Error, to name: String) {
@@ -102,6 +107,7 @@ enum HostActions {
       case .unsure(let name):
         String(
           localized: "\(name) didn't answer, so your message may have arrived. Look in Kettu before you send it again.")
+      case .locked: String(localized: "Kettu can't read your sessions while locked. Unlock to check again.")
       }
     }
   }
