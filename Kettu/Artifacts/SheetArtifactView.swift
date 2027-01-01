@@ -239,6 +239,13 @@ final class SheetGridData: Equatable {
         texts[at] = text
       }
     }
+    // The inspector starts on this cell, which may be past what is drawn.
+    if let first = resolved.firstPopulatedCell, lookup[first] == nil,
+      let cell = workbook.resolveCell(first, in: sheet)
+    {
+      lookup[first] = cell
+      texts[first] = cell.displayText
+    }
     cellsByAt = lookup
     displayTexts = texts
     firstPopulatedCell = resolved.firstPopulatedCell

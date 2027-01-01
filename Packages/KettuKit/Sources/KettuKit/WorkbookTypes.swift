@@ -603,6 +603,35 @@ public struct Workbook: Codable, Hashable, Sendable {
       .sorted { $0.row != $1.row ? $0.row < $1.row : $0.col < $1.col }
   }
 
+  /// One cell as the sheet has it, for the inspector to show one past what the grid draws.
+  public func resolveCell(_ place: CellAt, in sheet: WorkbookSheet) -> ResolvedCell? {
+    guard let input = sheet.cells.first(where: { Self.parseCell($0.key) == place })?.value else { return nil }
+    var cell = ResolvedCell(row: place.row, col: place.col)
+    for format in sheet.formats ?? [] {
+      guard let range = Self.parseRange(format.range), (range.r1...range.r2).contains(place.row),
+        (range.c1...range.c2).contains(place.col)
+      else { continue }
+      cell.style = cell.style.merging(format.style.resolve(in: self))
+    }
+    fill(&cell, with: input)
+    return cell
+  }
+
+  private func fill(_ cell: inout ResolvedCell, with input: CellInput) {
+    switch input {
+    case .scalar(let value):
+      if case .string(let s) = value, s.hasPrefix("=") {
+        cell.formula = Self.normalFormula(s)
+      } else {
+        cell.value = value
+      }
+    case .object(let value, let formula, let styleRef):
+      if let formula { cell.formula = Self.normalFormula(formula) }
+      if let value { cell.value = value }
+      if let styleRef { cell.style = cell.style.merging(styleRef.resolve(in: self)) }
+    }
+  }
+
   /// Resolves cells inside `0..<maxRows` and `0..<maxCols`, while still scanning all cells and merges
   /// for `usedRange` and `firstPopulatedCell`.
   public func resolveSheet(_ sheet: WorkbookSheet, maxRows: Int, maxCols: Int) -> ResolvedSheet {
@@ -653,18 +682,7 @@ public struct Workbook: Codable, Hashable, Sendable {
       guard let place = Self.parseCell(address) else { continue }
       if place.row < rowLimit && place.col < colLimit {
         var cell = cellAt(place.row, place.col)
-        switch input {
-        case .scalar(let value):
-          if case .string(let s) = value, s.hasPrefix("=") {
-            cell.formula = Self.normalFormula(s)
-          } else {
-            cell.value = value
-          }
-        case .object(let value, let formula, let styleRef):
-          if let formula { cell.formula = Self.normalFormula(formula) }
-          if let value { cell.value = value }
-          if let styleRef { cell.style = cell.style.merging(styleRef.resolve(in: self)) }
-        }
+        fill(&cell, with: input)
         map[place] = cell
       } else {
         let populated: Bool

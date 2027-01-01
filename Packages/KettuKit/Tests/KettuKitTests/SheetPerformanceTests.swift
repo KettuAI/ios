@@ -71,12 +71,17 @@ import Testing
     // Sheet whose only populated cell is past the render cap.
     let sparseSheet = WorkbookSheet(
       name: "Sparse",
-      cells: ["Z1000": .scalar(.string("Far"))])
+      cells: ["Z1000": .scalar(.string("Far"))],
+      formats: [SheetFormat(range: "Z600:Z2000", style: .inline(CellStyle(bold: true)))])
     let sparseBook = Workbook(sheets: [sparseSheet])
     let sparse = sparseBook.resolveSheet(sparseSheet, maxRows: 500, maxCols: 64)
     #expect(sparse.cells.isEmpty)
     #expect(sparse.usedRange == CellRange(r1: 0, c1: 0, r2: 999, c2: 25))
     #expect(sparse.firstPopulatedCell == CellAt(row: 999, col: 25))
+    let far = sparseBook.resolveCell(CellAt(row: 999, col: 25), in: sparseSheet)
+    #expect(far?.displayText == "Far")
+    #expect(far?.style.bold == true)
+    #expect(sparseBook.resolveCell(CellAt(row: 0, col: 0), in: sparseSheet) == nil)
   }
 
   @Test func sheetCacheReusesUnchangedAndRebuildsOnSwitchOrUpdate() {
