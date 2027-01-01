@@ -65,7 +65,7 @@ public struct AddressRisk: Hashable, Sendable {
     return start.hasPrefix("https://") || start.hasPrefix("http://")
   }
 
-  /// The names before the site's own, the folders and the file of the path, and the parameters.
+  /// The user, the names before the site's own, the path's folders and file, and the parameters.
   private static func pieces(of address: NSString) -> [Piece] {
     var pieces: [Piece] = []
     func add(_ start: Int, _ end: Int, named: Range<Int>? = nil) {
@@ -77,8 +77,12 @@ public struct AddressRisk: Hashable, Sendable {
         from: CharacterSet(charactersIn: marks), range: NSRange(location: start, length: end - start))
       return found.location == NSNotFound ? end : found.location
     }
-    let host = address.range(of: "//").upperBound
-    let path = first("/?#", from: host, to: address.length)
+    let authority = address.range(of: "//").upperBound
+    let path = first("/?#", from: authority, to: address.length)
+    let user = address.range(
+      of: "@", options: .backwards, range: NSRange(location: authority, length: path - authority))
+    let host = user.location == NSNotFound ? authority : user.upperBound
+    add(authority, host - 1)
     let labels = address.substring(with: NSRange(host..<path)).split(separator: ".", omittingEmptySubsequences: false)
     let site = labels.suffix(2).joined(separator: ".") as NSString
     add(host, path - site.length)
