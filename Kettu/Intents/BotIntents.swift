@@ -57,6 +57,8 @@ struct ProjectSessionsIntent: AppIntent {
   static let title: LocalizedStringResource = "Get a project's sessions"
   static let description = IntentDescription("See what needs you, what is working and what is done in a project.")
   static let openAppWhenRun = false
+  // Locked, neither the project nor its sessions can be read.
+  static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
 
   @Parameter(title: "Project", requestValueDialog: "Which project?") var project: ProjectChoice
 
