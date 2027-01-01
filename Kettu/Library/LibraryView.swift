@@ -294,10 +294,9 @@ private struct LibraryRoutines: View {
           }
         }
       }
+      if missing.contains(where: { store.lists[$0.id]?.error == nil }) { DeskLoadingRow() }
       if shown.isEmpty {
-        if missing.contains(where: { store.lists[$0.id]?.error == nil }) {
-          DeskLoadingRow()
-        } else if hosts.allSatisfy(\.isOffline) {
+        if hosts.allSatisfy(\.isOffline) {
           DeskEmpty(text: Text("Shown once a computer is back online."))
         } else if missing.isEmpty {
           DeskEmpty(
