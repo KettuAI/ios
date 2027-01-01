@@ -2,12 +2,14 @@ import KettuKit
 import SwiftUI
 
 /// Conversation and input on this device: what the keyboard's Return does, what sending does while an
-/// agent is still working, and what the composer says about the prompt cache.
+/// agent is still working, what the composer says about the prompt cache, and whether a reply's
+/// pictures whose address is a risk load like any other.
 struct InputSettingsView: View {
   @AppStorage(ComposerPreferences.returnToSendKey) private var returnToSend = false
   @AppStorage(RunningSendMode.storageKey) private var running = RunningSendMode.queue
   @AppStorage(ComposerPreferences.cacheExpiryNoticeKey) private var tellsExpiredCache = true
   @AppStorage(ComposerPreferences.cacheDropNoticeKey) private var tellsCacheDrop = false
+  @AppStorage(WebPictures.letsAllKey) private var showsRiskyPictures = false
 
   var body: some View {
     Form {
@@ -46,6 +48,17 @@ struct InputSettingsView: View {
       } footer: {
         FormFootnoteMark {
           Text("Shown in a row over the message box. Session info always has the cache's status.")
+        }
+      }
+      Section {
+        SetSwitch(Text("Show risky pictures too"), on: $showsRiskyPictures)
+      } header: {
+        Text("Pictures in replies")
+      } footer: {
+        FormFootnoteMark {
+          Text(
+            "When off, Kettu asks first if a picture's address seems to carry a key or a long piece of text. When on, every picture is shown without asking."
+          )
         }
       }
     }

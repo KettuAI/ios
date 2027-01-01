@@ -120,6 +120,8 @@ final class SessionModel {
   /// Only views rendering `.file` media observe this property.
   private(set) var mediaGeneration: UInt64 = 0
   @ObservationIgnored private var mediaRefreshTask: Task<Void, Never>?
+  /// The pictures on the web that its replies show.
+  @ObservationIgnored let webPictures: WebPictures
   /// The host's earlier page is on its way.
   private(set) var loadingOlder = false
   /// Steps whose whole entry is being read, and those whose read failed.
@@ -342,6 +344,7 @@ final class SessionModel {
   init(host: HostModel, id: String) {
     self.host = host
     self.id = id
+    webPictures = WebPictures(client: host.client, sessionId: id)
     attachments = DraftAttachments(host: host, kept: true)
     summary = host.summaries[id]
     mirrorSummary()

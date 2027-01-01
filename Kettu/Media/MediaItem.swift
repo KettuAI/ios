@@ -83,6 +83,13 @@ struct MediaItem: Identifiable, Hashable {
     kind = .image
     label = attachment.name
   }
+
+  /// A reply's picture from the web, in the copy the computer keeps with the session.
+  init(webPicture hash: String, name: String, sessionId: String) {
+    source = .blob(sessionId: sessionId, hash: hash)
+    kind = .image
+    label = name
+  }
 }
 
 /// The viewer's items and the one it opens at.
@@ -659,6 +666,10 @@ extension SessionModel {
       case .agent(let agent):
         items += MediaReferences.inMarkdown(agent.markdown).compactMap {
           MediaItem(path: $0, projectPath: projectPath, sessionId: id)
+        }
+        items += Self.webPictures(of: agent).compactMap { picture in
+          guard case .saved(let copy)? = webPictures[picture.address] else { return nil }
+          return picture.item(copy, sessionId: id)
         }
         items += agent.attachments.enumerated().compactMap {
           MediaItem(ref: $0.element, sessionId: id, entryId: agent.id, index: $0.offset)
