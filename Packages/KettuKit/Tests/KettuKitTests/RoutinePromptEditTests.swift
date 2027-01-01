@@ -241,4 +241,12 @@ struct RoutinePromptEditTests {
     #expect(!edit.conflicts(with: "mine"))
     #expect(!edit.conflicts(with: "base"))
   }
+
+  @Test("Replace sends text put back to what it was before the edit")
+  func replaceWithTheOriginal() throws {
+    var edit = RoutinePromptEdit(prompt: "base")
+    #expect(edit.commit(remote: "base", canSync: true, replacing: true) == nil)
+    let attempt = edit.commit(remote: "theirs", canSync: true, replacing: true)
+    #expect(attempt?.prompt == "base")
+  }
 }

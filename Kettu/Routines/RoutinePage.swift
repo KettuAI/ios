@@ -601,7 +601,6 @@ private struct RoutinePromptPage: View {
           Button("Discard", role: .destructive) {
             draft.edit = RoutinePromptEdit(prompt: current)
             draft.needsRetry = false
-            host.promptDrafts[routine.id] = nil
           }
         }
       }
@@ -612,6 +611,15 @@ private struct RoutinePromptPage: View {
       if focused {
         ToolbarItem(placement: .topBarTrailing) { Button("Done") { focused = false }.fontWeight(.medium) }
       }
+    }
+    .onAppear {
+      // Windows with the same routine open edit one draft, so neither save replaces the other's text.
+      if let shared = host.promptDrafts[routine.id] {
+        draft = shared
+      } else {
+        host.promptDrafts[routine.id] = draft
+      }
+      if !draft.saving { draft.edit.sync(remote: current, focused: false) }
     }
     .onChange(of: current) {
       if !draft.saving { draft.edit.sync(remote: current, focused: focused) }
@@ -625,15 +633,13 @@ private struct RoutinePromptPage: View {
     let retrying = displayed != nil
     guard !draft.saving, retrying || !draft.needsRetry else { return }
     let expected = displayed ?? draft.edit.base
-    guard let attempt = draft.edit.commit(remote: current, canSync: true) else {
+    guard let attempt = draft.edit.commit(remote: current, canSync: true, replacing: retrying) else {
       if retrying {
         draft.needsRetry = false
-        host.promptDrafts[routine.id] = nil
       }
       return
     }
     let id = routine.id
-    host.promptDrafts[id] = draft
     draft.saving = true
     draft.needsRetry = false
     Task { [draft] in
@@ -657,7 +663,6 @@ private struct RoutinePromptPage: View {
         }
         draft.edit.succeeded(id: attempt.id, prompt: updated.prompt)
         store.put(host.id, updated)
-        host.promptDrafts[id] = nil
       } catch {
         draft.edit.failed(id: attempt.id)
         draft.needsRetry = true

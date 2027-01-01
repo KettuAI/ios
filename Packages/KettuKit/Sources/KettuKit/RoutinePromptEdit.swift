@@ -33,9 +33,9 @@ public struct RoutinePromptEdit: Equatable, Sendable {
   }
 
   /// Returns the prompt to save with its attempt id, or nil when nothing changed or the draft was
-  /// cleared.
-  public mutating func commit(remote: String, canSync: Bool) -> SaveAttempt? {
-    guard text != base else {
+  /// cleared. `replacing` a prompt shown beside the text also saves text put back as it was.
+  public mutating func commit(remote: String, canSync: Bool, replacing: Bool = false) -> SaveAttempt? {
+    guard text != base || (replacing && text != remote) else {
       if canSync, remote != base {
         text = remote
         base = remote
