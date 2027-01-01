@@ -380,7 +380,7 @@ struct BotAboutView: View {
     if bot.external?.provider.abilities.conversations == false, let session = bot.mainSessionId {
       items.append(
         .row(String(localized: "Copy session ID"), icon: .copy) {
-          app.copySessionID(host.summary(session)?.copyableID ?? session)
+          app.copySessionID(session)
         })
     }
     if !items.isEmpty { items.append(.line) }

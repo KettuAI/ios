@@ -108,7 +108,7 @@ struct HomeSessionMenu: View {
         }
         if started {
           Button {
-            app.copySessionID(summary.copyableID)
+            app.copySessionID(summary.id)
           } label: {
             Label("Copy session ID", image: .copy)
           }
@@ -138,16 +138,17 @@ struct HomeSessionMenu: View {
   }
 }
 
-extension SessionSummary {
-  /// The ID the desktop copies, which session tools take: the agent's own once it is known.
-  var copyableID: String { acpSessionId ?? id }
-}
-
 extension AppModel {
+  /// What every Copy session ID does, and returns the words to say it with. The ID is Kettu's own
+  /// `session.id`, never the agent's: it is what the desktop copies and session and Bot tools take.
+  static func writeSessionID(_ id: String) -> String {
+    UIPasteboard.general.string = id
+    return String(localized: "Copied the session ID")
+  }
+
   /// Copies a session ID from a menu that closes on the pick, and says so.
   func copySessionID(_ id: String) {
-    UIPasteboard.general.string = id
-    toast = Toast(message: String(localized: "Copied the session ID"), action: String(localized: "OK")) {}
+    toast = Toast(message: Self.writeSessionID(id), action: String(localized: "OK")) {}
   }
 }
 
