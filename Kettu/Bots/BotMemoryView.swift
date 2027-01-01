@@ -368,11 +368,12 @@ struct BotMemoryView: View {
     }
     do {
       let page = try await memory.query(scope, query: q, offset: 0, limit: HostMemory.pageSize)
-      guard !Task.isCancelled else { return }
+      // Try again is not stopped by a new search as the search before it is.
+      guard !Task.isCancelled, q == trimmedQuery else { return }
       search = MemorySearchPage(
         query: q, items: page.items, hasMore: page.hasMore, total: page.total, mode: page.mode, loading: false)
     } catch {
-      guard !Task.isCancelled else { return }
+      guard !Task.isCancelled, q == trimmedQuery else { return }
       search = MemorySearchPage(query: q, loading: false, error: MemoryText.failure(error))
     }
   }
@@ -381,11 +382,12 @@ struct BotMemoryView: View {
     let q = trimmedQuery
     guard asksComputer, search.query == q, search.hasMore, !search.loadingMore else { return }
     search.loadingMore = true
+    let current = search.id
     do {
       let page = try await memory.query(
         scope, query: q, offset: search.items.count, limit: HostMemory.pageSize)
       // A page of an earlier search does not join the newer one.
-      guard search.query == q else { return }
+      guard search.id == current else { return }
       let seen = Set(search.items.map(\.id))
       search.items.append(contentsOf: page.items.filter { !seen.contains($0.id) })
       search.hasMore = page.hasMore
@@ -393,7 +395,7 @@ struct BotMemoryView: View {
       search.mode = page.mode ?? search.mode
       search.loadingMore = false
     } catch {
-      guard search.query == q else { return }
+      guard search.id == current else { return }
       search.loadingMore = false
       failure = MemoryText.failure(error)
     }

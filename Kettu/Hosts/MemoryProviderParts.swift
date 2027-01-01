@@ -220,6 +220,8 @@ struct MemoryDegradedCard: View {
 
 /// Shared paged search state for external memory layers (debounced `memory.query` + `Load more`).
 struct MemorySearchPage {
+  /// Tells one search's pages from those of the next, also when both look for the same text.
+  let id = UUID()
   /// What was searched for, where a page can outlast the text in the field.
   var query: String = ""
   var items: [MemoryEntry] = []
