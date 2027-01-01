@@ -131,7 +131,7 @@ final class SubSessionDetails {
   private(set) var menus: [String: ModelMenus] = [:]
   @ObservationIgnored private var readAt: [String: String] = [:]
   @ObservationIgnored private var lastRead: [String: Date] = [:]
-  @ObservationIgnored private var reading: [String: Task<Void, Never>] = [:]
+  @ObservationIgnored private let reads = KeyedReads()
   @ObservationIgnored private var menusReading: [String: Task<Void, Never>] = [:]
   @ObservationIgnored private var active = 0
   @ObservationIgnored private var queue: [CheckedContinuation<Void, Never>] = []
@@ -165,10 +165,7 @@ final class SubSessionDetails {
   private func read(_ host: HostModel, _ summary: SessionSummary) async {
     let key = Self.key(summary)
     while readAt[summary.id] != key, !Task.isCancelled {
-      if let other = reading[summary.id] {
-        await other.value
-        continue
-      }
+      if await reads.wait(for: summary.id) { continue }
       if let last = lastRead[summary.id], readAt[summary.id]?.hasPrefix(Self.stateKey(summary) + "/") == true {
         let left = Self.pause - Date.now.timeIntervalSince(last)
         if left > 0 {
@@ -185,14 +182,14 @@ final class SubSessionDetails {
       host.clock.local(summary.updatedAt) / 1000 > Date.now.timeIntervalSince1970 - 30
     else { return }
     try? await Task.sleep(for: .seconds(Self.pause))
-    guard !Task.isCancelled, reading[summary.id] == nil else { return }
+    guard !Task.isCancelled, !reads.isReading(summary.id) else { return }
     await fetch(host, summary, key)
   }
 
   /// Finishes also when the row that asked has gone, so one that changes often is still read.
   private func fetch(_ host: HostModel, _ summary: SessionSummary, _ key: String) async {
     let id = summary.id
-    let task = Task {
+    await reads.run(id) { [self] in
       await turn()
       defer { finish() }
       guard let snapshot = try? await host.client.snapshot(id), let thread = try? ThreadState(snapshot: snapshot)
@@ -212,9 +209,6 @@ final class SubSessionDetails {
       details[id] = SubSessionDetail(
         thread: thread, whole: snapshot.older == nil, above: above, host: host)
     }
-    reading[id] = task
-    await task.value
-    reading[id] = nil
   }
 
   /// Reads what names the models of the session a sub-agent works for, from its thread here when
