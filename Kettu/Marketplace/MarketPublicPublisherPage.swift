@@ -12,6 +12,8 @@ struct MarketPublicPublisherPage: View {
   var since: String?
 
   @State private var pages = CommunityPages()
+  /// Counts the reads of the first page, after each of which the next page is asked for anew.
+  @State private var firstPages = 0
   @State private var filter: DiscoverFilter = .all
   @State private var open: MarketOpen?
 
@@ -235,7 +237,7 @@ struct MarketPublicPublisherPage: View {
           }
         } else {
           FormLoadingRow().padding(.vertical, 16).formBareRow()
-            .task(id: next) { await loadMore() }
+            .task(id: "\(next)#\(firstPages)") { await loadMore() }
         }
       }
     }
@@ -243,6 +245,7 @@ struct MarketPublicPublisherPage: View {
 
   private func loadCloudListings(refresh: Bool = false) async {
     guard let handle, !handle.isEmpty, let token = pages.beginLoad(refresh: refresh) else { return }
+    defer { if !pages.loading { firstPages += 1 } }
     do {
       let page = try await model.host.client.marketCommunity(publisher: handle, sort: .popular, refresh: refresh)
       pages.finishLoad(token: token, page: page)
