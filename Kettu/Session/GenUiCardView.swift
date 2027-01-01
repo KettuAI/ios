@@ -12,7 +12,10 @@ struct GenUiCardView: View {
 
   @Environment(\.openInPlace) private var openInPlace
   @Environment(AppModel.self) private var app
+  @Environment(\.locale) private var locale
   @State private var draftState: GenUiState
+  @State private var numberReset = 0
+  @State private var pendingNumbers = GenUiPendingNumbers()
   @State private var busy = false
   @State private var errorMessage: String?
   @State private var expanded = false
@@ -33,7 +36,7 @@ struct GenUiCardView: View {
 
   private var canReset: Bool {
     guard !readOnly, let initial = entry.initialState else { return false }
-    return draftState != initial
+    return draftState != initial || !pendingNumbers.isEmpty
   }
 
   private var renderContext: GenUiRenderContext {
@@ -42,7 +45,14 @@ struct GenUiCardView: View {
       readOnly: readOnly || !connected,
       busy: busy,
       onChange: { key, value in handleFieldChange(key: key, value: value) },
-      onButton: { button in handleButton(button) }
+      onButton: { button in handleButton(button) },
+      numberReset: numberReset,
+      onPendingNumber: { key, raw, min, max in
+        pendingNumbers.set(key: key, raw: raw, min: min, max: max)
+      },
+      onClearPendingNumber: { key in
+        pendingNumbers.clear(key: key)
+      }
     )
   }
 
@@ -356,8 +366,20 @@ struct GenUiCardView: View {
     scheduleSave(draftState)
   }
 
+  private func flushPendingNumbers() {
+    let items = pendingNumbers.drain()
+    guard !items.isEmpty else { return }
+    for (key, entry) in items {
+      if let parsed = GenUiNumberInput.parse(entry.raw, locale: locale, min: entry.min, max: entry.max) {
+        handleFieldChange(key: key, value: .number(parsed))
+      }
+    }
+  }
+
   private func handleReset() {
     guard !readOnly, connected else { return }
+    pendingNumbers.clearAll()
+    numberReset += 1
     let base = entry.initialState ?? entry.state
     draftState = base
     errorMessage = nil
@@ -370,6 +392,7 @@ struct GenUiCardView: View {
     case .reset:
       handleReset()
     case .copy:
+      flushPendingNumbers()
       let text: String
       if let expr = button.copyExpr {
         text = GenUiEvaluator.evaluate(expr, state: draftState)?.displayString ?? ""
@@ -386,6 +409,7 @@ struct GenUiCardView: View {
       model.flash(String(localized: "Copied"))
     case .submit:
       guard !readOnly, !busy, connected else { return }
+      flushPendingNumbers()
       saveTask?.cancel()
       saveTask = nil
       busy = true
@@ -439,6 +463,7 @@ struct GenUiCardView: View {
 
   private func handleDismiss() {
     guard !readOnly, !busy, connected else { return }
+    pendingNumbers.clearAll()
     saveTask?.cancel()
     saveTask = nil
     busy = true
@@ -467,6 +492,38 @@ struct GenUiCardView: View {
         errorMessage = model.host.words(for: error) ?? error.localizedDescription
       }
     }
+  }
+}
+
+/// Holds uncommitted raw text from focused `GenUiNumberInputView` fields so Submit/Copy read the
+/// latest typed value even when tapped before the field loses focus.
+@MainActor
+@Observable private final class GenUiPendingNumbers {
+  struct Entry {
+    let raw: String
+    let min: Double?
+    let max: Double?
+  }
+
+  private var entries: [String: Entry] = [:]
+  var isEmpty: Bool { entries.isEmpty }
+
+  func set(key: String, raw: String, min: Double?, max: Double?) {
+    entries[key] = Entry(raw: raw, min: min, max: max)
+  }
+
+  func clear(key: String) {
+    entries.removeValue(forKey: key)
+  }
+
+  func clearAll() {
+    entries.removeAll()
+  }
+
+  func drain() -> [String: Entry] {
+    let current = entries
+    entries.removeAll()
+    return current
   }
 }
 
