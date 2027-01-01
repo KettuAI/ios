@@ -210,7 +210,10 @@ struct SessionExportSheet: View {
   }
 
   nonisolated private static func writeTempMarkdownFile(_ markdown: String, filename: String) -> URL? {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("kettu-export", isDirectory: true)
+    // A folder for each export: one still being written when its sheet closed can't replace a newer one.
+    let dir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("kettu-export", isDirectory: true)
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let fileURL = dir.appendingPathComponent(filename)
     do {
