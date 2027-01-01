@@ -619,10 +619,10 @@ private struct RoutinePromptPage: View {
       } else {
         host.promptDrafts[routine.id] = draft
       }
-      if !draft.saving { draft.edit.sync(remote: current, focused: false) }
+      if !draft.saving, !draft.needsRetry { draft.edit.sync(remote: current, focused: false) }
     }
     .onChange(of: current) {
-      if !draft.saving { draft.edit.sync(remote: current, focused: focused) }
+      if !draft.saving, !draft.needsRetry { draft.edit.sync(remote: current, focused: focused) }
     }
     .onChange(of: focused) { if !focused { save() } }
     .onDisappear { save() }
