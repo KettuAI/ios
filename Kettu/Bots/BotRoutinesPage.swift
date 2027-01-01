@@ -6,6 +6,8 @@ struct BotRoutinesPage: View {
   let host: HostModel
   let bot: BotView
 
+  @Environment(AppModel.self) private var app
+  @Environment(\.openBotPage) private var openPage
   @State private var routines: [Routine]?
   @State private var runs: [String: [RoutineRun]] = [:]
 
@@ -41,21 +43,35 @@ struct BotRoutinesPage: View {
   }
 
   private func card(_ routine: Routine) -> some View {
-    NavigationLink(value: AppRoute.routine(hostId: host.id, routineId: routine.id)) {
-      VStack(alignment: .leading, spacing: 0) {
-        HStack(spacing: 8) {
-          Text(verbatim: routine.name).font(Typography.rowTitle).foregroundStyle(Palette.ink).lineLimit(1)
-          Spacer(minLength: 8)
-          SoftSwitch(on: Binding(get: { routine.enabled }, set: { turn(routine, $0) }))
-            .disabled(!online)
-            .accessibilityLabel(Text(verbatim: routine.name))
+    // Keep the switch outside the detail button. A form's automatic link handles the entire row.
+    ZStack(alignment: .topTrailing) {
+      Button {
+        let route = AppRoute.routine(hostId: host.id, routineId: routine.id)
+        if let openPage { openPage(route) } else { app.open(route) }
+      } label: {
+        HStack(spacing: 12) {
+          VStack(alignment: .leading, spacing: 0) {
+            Text(verbatim: routine.name).font(Typography.rowTitle).foregroundStyle(Palette.ink).lineLimit(1)
+              .padding(.trailing, 52).frame(minHeight: 26)
+            Text(verbatim: when(routine))
+              .font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3).padding(.top, 2)
+            if let runs = runs[routine.id], !runs.isEmpty { BotRunStrip(runs: runs).padding(.top, 10) }
+          }
+          .frame(maxWidth: .infinity, alignment: .leading)
+          Image(icon: .chevronRight).font(Typography.icon(14)).foregroundStyle(Palette.faint).accessibilityHidden(true)
         }
-        Text(verbatim: when(routine))
-          .font(Typography.scaled(13.5, relativeTo: .footnote)).foregroundStyle(Palette.ink3).padding(.top, 2)
-        if let runs = runs[routine.id], !runs.isEmpty { BotRunStrip(runs: runs).padding(.top, 10) }
+        .contentShape(Rectangle())
       }
-      .padding(.vertical, 3)
+      .buttonStyle(.plain)
+      Toggle(isOn: Binding(get: { routine.enabled }, set: { turn(routine, $0) })) {
+        Text(verbatim: routine.name)
+      }
+      .labelsHidden()
+      .disabled(!online)
+      .padding(.trailing, 26)
     }
+    .padding(.vertical, 3)
+    .accessibilityElement(children: .contain)
   }
 
   /// "Weekdays at 9:00 · next in 23 h"
@@ -73,6 +89,9 @@ struct BotRoutinesPage: View {
     Task {
       do {
         let saved = try await host.client.updateRoutine(routine.id, [.enabled(on)])
+        // Details may open before the change event reaches the shared list.
+        let store = app.requests.routines
+        if store.lists[host.id]?.routines != nil { store.put(host.id, saved) }
         if let index = routines?.firstIndex(where: { $0.id == saved.id }) { routines?[index] = saved }
       } catch {
         if let index = routines?.firstIndex(where: { $0.id == routine.id }) { routines?[index].enabled = !on }
