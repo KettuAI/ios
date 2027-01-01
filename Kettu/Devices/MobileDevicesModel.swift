@@ -168,8 +168,8 @@ final class MobileDevicesModel {
       if selection[sessionId] == device.id { selection[sessionId] = nil }
     } catch {
       // The device is still the session's. A screen that was left meanwhile ended the stream, and
-      // it stays ended.
-      if let shown, stream === shown { shown.start() }
+      // it stays ended; in the background it starts once the app is back.
+      if let shown, stream === shown, UIApplication.shared.applicationState != .background { shown.start() }
       self.error = error.localizedDescription
     }
   }
