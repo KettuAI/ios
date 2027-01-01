@@ -226,12 +226,17 @@ public final class GenUiStateCoordinator {
   }
 
   /// Records completion of an in-flight save request. Failed saves drop their unacked snapshot so
-  /// no phantom echo is ever absorbed.
+  /// no phantom echo is ever absorbed, and what they carried waits again for the next save.
   public func finishSave(key: String, ticket: GenUiSaveTicket, succeeded: Bool) {
     guard var card = cards[key] else { return }
     card.inFlightCount = max(0, card.inFlightCount - 1)
     if !succeeded {
       card.unackedSaves.removeAll { $0.generation == ticket.generation }
+      if ticket.epoch == card.epoch, ticket.generation == card.localGeneration, card.pendingSave == nil,
+        !card.dirtyKeys.isEmpty, !card.inTerminalAction, !card.terminalSettled, !Self.isTerminal(card.status)
+      {
+        card.pendingSave = PendingSave(generation: card.localGeneration, state: card.draftState)
+      }
     } else {
       card.lastSucceededGeneration = max(card.lastSucceededGeneration, ticket.generation)
       if card.inFlightCount == 0 && card.dirtyKeys.isEmpty {

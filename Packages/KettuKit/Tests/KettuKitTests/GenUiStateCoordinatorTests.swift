@@ -104,6 +104,23 @@ import Testing
     #expect(afterFail == ["text": .string("retry")])
   }
 
+  @Test func failedSaveWaitsAgainUnlessANewerEditDoes() throws {
+    let coordinator = GenUiStateCoordinator()
+    let key = "g:retry"
+    coordinator.open(key: key, initialState: ["a": .string("0")], status: .active)
+    _ = coordinator.editField(key: key, field: "a", value: .string("1"))
+    let first = try #require(coordinator.takePendingSave(key: key))
+    #expect(!coordinator.hasPendingSave(key: key))
+    coordinator.finishSave(key: key, ticket: first, succeeded: false)
+    let again = try #require(coordinator.takePendingSave(key: key))
+    #expect(again.state == ["a": .string("1")])
+
+    _ = coordinator.editField(key: key, field: "a", value: .string("2"))
+    coordinator.finishSave(key: key, ticket: again, succeeded: false)
+    #expect(try #require(coordinator.takePendingSave(key: key)).state == ["a": .string("2")])
+    #expect(!coordinator.hasPendingSave(key: key))
+  }
+
   @Test func remoteResaveTriggersWhenDirtyFieldHadNoPendingTimer() throws {
     let coordinator = GenUiStateCoordinator()
     let key = "g:6"

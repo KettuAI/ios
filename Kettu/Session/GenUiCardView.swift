@@ -452,12 +452,13 @@ struct GenUiCardView: View {
       model.genUiState.beginTerminalAction(key: entry.id)
       busy = true
       errorMessage = nil
+      // Another window of this session may hold a newer edit than this view.
+      let stateSnapshot = model.genUiState.currentDraft(key: entry.id) ?? draftState
       let summarySource = button.summaryTemplate ?? entry.spec?.footer?.summaryTemplate
       let summary = summarySource.map {
-        GenUiEvaluator.interpolate($0, state: draftState).trimmingCharacters(in: .whitespacesAndNewlines)
+        GenUiEvaluator.interpolate($0, state: stateSnapshot).trimmingCharacters(in: .whitespacesAndNewlines)
       }
-      let label = GenUiEvaluator.interpolate(button.label, state: draftState)
-      let stateSnapshot = draftState
+      let label = GenUiEvaluator.interpolate(button.label, state: stateSnapshot)
       Task {
         defer { busy = false }
         do {
