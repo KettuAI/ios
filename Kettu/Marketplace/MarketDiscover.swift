@@ -212,9 +212,10 @@ enum DiscoverCatalog {
     for item in combinedCommunityItems(model: model) where item.kind != "plugin" {
       append(.community(item))
     }
-    let browsed = model.communityPages[
-      CommunityScope(kind: nil, query: nil, category: nil, publisher: nil, sort: .popular)]
-    for item in (browsed?.yours ?? []) + (browsed?.items ?? []) where item.kind != "plugin" {
+    // The page of all kinds first, then those of one kind, always in the same order.
+    let browsed = model.communityPages.filter { $0.key.query == nil }
+      .sorted { ($0.key.kind ?? "", $0.key.category ?? "") < ($1.key.kind ?? "", $1.key.category ?? "") }
+    for item in browsed.flatMap({ $0.value.yours + $0.value.items }) where item.kind != "plugin" {
       let entry = DiscoverEntry.community(item)
       if entry.matches(text) { append(entry) }
     }
