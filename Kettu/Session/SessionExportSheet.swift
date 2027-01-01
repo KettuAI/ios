@@ -5,7 +5,47 @@ import SwiftUI
 struct SessionExportSheet: View {
   let model: SessionModel
 
-  @State private var exportURL: URL?
+  private struct Document: Sendable {
+    let filename: String
+    let url: URL?
+    let markdown: String
+    let preview: String
+    let count: Int
+    let size: String
+    let missing: String?
+  }
+
+  @State private var document: Document?
+  /// The pages before the thread's own, read for the file alone.
+  @State private var earlier = ThreadExport.Earlier(cursor: nil)
+  /// The thread's first entry when those pages began to be read, which they go before.
+  @State private var anchor: String?
+  /// Where the first of them ended, to say how far the reading is.
+  @State private var total = 0
+  @State private var reading = true
+  @State private var stopped = false
+  @State private var attempt = 0
+
+  private struct Read: Hashable {
+    var attempt: Int
+    var stopped: Bool
+  }
+
+  /// A thread read again from its computer may no longer hold where the earlier pages end.
+  private var overtaken: Bool {
+    anchor.map { anchor in !model.entries.contains { $0.id == anchor } } ?? false
+  }
+
+  /// What the file says it leaves out; nil when it holds the whole conversation.
+  private var missing: String? {
+    if earlier.cursor != nil || (stopped && anchor == nil && model.older != nil) {
+      String(localized: "Earlier messages are not included.")
+    } else if model.cachedAt != nil, anchor == nil {
+      String(localized: "This is a saved copy; earlier messages may be missing.")
+    } else {
+      nil
+    }
+  }
 
   private var title: String {
     sessionTitle(summary: model.summary, session: model.session) ?? String(localized: "Conversation")
@@ -21,28 +61,6 @@ struct SessionExportSheet: View {
     return "\(stem).md"
   }
 
-  private var markdown: String {
-    Self.buildMarkdown(model: model, title: title)
-  }
-
-  private var messageCount: Int {
-    model.entries.reduce(0) { count, entry in
-      switch entry {
-      case .user(let u) where u.approval != true && u.kettu != true && u.kettuEvent?.isKettuDivider != true:
-        count + 1
-      case .agent(let a) where !a.markdown.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty:
-        count + 1
-      default:
-        count
-      }
-    }
-  }
-
-  private var byteSizeText: String {
-    let bytes = markdown.utf8.count
-    return ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
-  }
-
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       DrawerHead(title: Text("Export conversation"))
@@ -56,14 +74,20 @@ struct SessionExportSheet: View {
             .background(Palette.subtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
 
           VStack(alignment: .leading, spacing: 1) {
-            Text(verbatim: filename)
+            Text(verbatim: document?.filename ?? filename)
               .font(Typography.scaled(14.5, .semibold, relativeTo: .callout))
               .foregroundStyle(Palette.ink)
               .lineLimit(1)
               .truncationMode(.middle)
-            Text("\(messageCount) messages · \(byteSizeText)")
-              .font(Typography.scaled(12.5, relativeTo: .caption))
-              .foregroundStyle(Palette.ink3)
+            Group {
+              if let document {
+                Text("\(document.count) messages · \(document.size)")
+              } else {
+                Text("Reading earlier messages…")
+              }
+            }
+            .font(Typography.scaled(12.5, relativeTo: .caption))
+            .foregroundStyle(Palette.ink3)
           }
           Spacer(minLength: 0)
         }
@@ -72,7 +96,7 @@ struct SessionExportSheet: View {
         Rectangle().fill(Palette.line).frame(height: 0.5)
 
         ScrollView {
-          Text(verbatim: markdown)
+          Text(verbatim: document?.preview ?? "")
             .font(Typography.mono(12, relativeTo: .caption))
             .foregroundStyle(Palette.ink2)
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -84,6 +108,38 @@ struct SessionExportSheet: View {
       .hairlineCard()
       .padding(.horizontal, 16)
 
+      if reading {
+        HStack(spacing: 12) {
+          ProgressView(value: total > 0 ? Double(total - (earlier.cursor ?? 0)) / Double(total) : 0)
+          Button("Cancel") {
+            stopped = true
+          }
+          .buttonStyle(.secondary(.small))
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+      } else if let missing = document?.missing {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+          Text(verbatim: missing)
+            .font(Typography.scaled(13, relativeTo: .footnote))
+            .foregroundStyle(Palette.danger)
+            .fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 0)
+          if model.cachedAt == nil, model.thread != nil {
+            Button("Retry") {
+              if overtaken { anchor = nil }
+              document = nil
+              stopped = false
+              reading = true
+              attempt += 1
+            }
+            .buttonStyle(.secondary(.small))
+          }
+        }
+        .padding(.horizontal, 20)
+        .padding(.top, 12)
+      }
+
       Text("Tool output and thinking stay out.")
         .font(Typography.scaled(13, relativeTo: .footnote))
         .foregroundStyle(Palette.ink3)
@@ -92,7 +148,7 @@ struct SessionExportSheet: View {
         .padding(.top, 12)
 
       Group {
-        if let exportURL {
+        if let exportURL = document?.url {
           ShareLink(item: exportURL) {
             Label {
               Text("Share…")
@@ -103,7 +159,7 @@ struct SessionExportSheet: View {
           }
           .buttonStyle(.primary(.large, fill: true))
         } else {
-          ShareLink(item: markdown) {
+          ShareLink(item: document?.markdown ?? "") {
             Label {
               Text("Share…")
             } icon: {
@@ -112,6 +168,7 @@ struct SessionExportSheet: View {
             .frame(maxWidth: .infinity)
           }
           .buttonStyle(.primary(.large, fill: true))
+          .disabled(document == nil)
         }
       }
       .padding(.horizontal, 16)
@@ -119,13 +176,44 @@ struct SessionExportSheet: View {
       .padding(.bottom, 12)
     }
     .drawerHeight(.fit)
-    .task {
-      exportURL = writeTempMarkdownFile()
+    .task(id: Read(attempt: attempt, stopped: stopped)) {
+      guard document == nil else { return }
+      if !stopped, model.cachedAt == nil, model.thread != nil {
+        await readEarlier()
+        guard !Task.isCancelled, !stopped, !overtaken else { return }
+      }
+      reading = false
+      await prepareDocument()
+    }
+    .onChange(of: reading && !stopped && overtaken) { _, overtaken in
+      guard overtaken else { return }
+      anchor = nil
+      attempt += 1
     }
   }
 
-  private func writeTempMarkdownFile() -> URL? {
-    let dir = FileManager.default.temporaryDirectory.appendingPathComponent("kettu-export", isDirectory: true)
+  private func readEarlier() async {
+    if anchor == nil {
+      earlier = ThreadExport.Earlier(cursor: model.older)
+      total = model.older ?? 0
+      anchor = model.entries.first?.id
+    }
+    let client = model.host.client
+    let id = model.id
+    let read = await ThreadExport.read(earlier) { before in
+      try await client.page(id, before: before)
+    } reached: {
+      earlier = $0
+    }
+    guard !Task.isCancelled else { return }
+    earlier = read
+  }
+
+  nonisolated private static func writeTempMarkdownFile(_ markdown: String, filename: String) -> URL? {
+    // A folder for each export: one still being written when its sheet closed can't replace a newer one.
+    let dir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("kettu-export", isDirectory: true)
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
     try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     let fileURL = dir.appendingPathComponent(filename)
     do {
@@ -136,71 +224,40 @@ struct SessionExportSheet: View {
     }
   }
 
-  /// Builds a clean Markdown transcript excluding thinking blocks and raw tool outputs.
-  @MainActor
-  static func buildMarkdown(model: SessionModel, title: String) -> String {
-    var lines: [String] = []
-    lines.append("# \(title)")
-    lines.append("")
+  /// Freeze the thread and the notice together, including a partial read after Cancel.
+  private func prepareDocument() async {
+    let title = title
+    let filename = filename
+    let note = missing
+    let previous = earlier.entries
+    let current = model.entries
     let agentName = model.agentName
-    lines.append("- Agent: \(agentName)")
+    var facts = ["Agent: \(agentName)"]
     if let session = model.session,
       let title = model.host.modelTitle(model.config, provider: model.effectiveProvider, agentId: session.agentId)
     {
-      lines.append("- Model: \(title.words)")
+      facts.append("Model: \(title.words)")
     }
     if let projectPath = model.projectPath, model.summary?.scratch != true {
-      lines.append("- Project: \(model.host.projectName(projectPath))")
+      facts.append("Project: \(model.host.projectName(projectPath))")
     }
     if let createdAt = model.session?.createdAt ?? model.summary?.createdAt {
       let started = Date(timeIntervalSince1970: createdAt / 1000).formatted(date: .abbreviated, time: .shortened)
-      lines.append("- Started: \(started)")
+      facts.append("Started: \(started)")
     }
-    let exported = Date.now.formatted(date: .abbreviated, time: .shortened)
-    lines.append("- Exported: \(exported)")
-    lines.append("")
-    lines.append("---")
-
-    for entry in model.entries {
-      switch entry {
-      case .user(let user):
-        if user.approval == true || user.kettu == true || user.kettuEvent?.isKettuDivider == true { continue }
-        let body = SessionMentions.visibleText(user.content.plainText).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { continue }
-        lines.append("")
-        lines.append("## You")
-        lines.append("")
-        lines.append(body)
-
-      case .agent(let agent):
-        let body = ReplyCard.plain(agent.markdown).trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !body.isEmpty else { continue }
-        lines.append("")
-        lines.append("## \(agentName)")
-        lines.append("")
-        lines.append(body)
-
-      case .tool(let tool):
-        let title = tool.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !title.isEmpty else { continue }
-        lines.append("")
-        lines.append("> Tool: `\(title)`")
-
-      case .decision(let decision):
-        lines.append("")
-        if let answer = decision.answer, answer.kind == .pick,
-          let opt = decision.options.first(where: { $0.id == answer.optionId })
-        {
-          lines.append("> Decision: \(decision.title) — Picked \(opt.label)")
-        } else {
-          lines.append("> Decision: \(decision.title)")
-        }
-
-      default:
-        // Thinking blocks, raw tool output, and internal records stay out.
-        continue
-      }
-    }
-    return lines.joined(separator: "\n")
+    facts.append("Exported: \(Date.now.formatted(date: .abbreviated, time: .shortened))")
+    let result = await Task.detached(priority: .userInitiated) { [facts] in
+      let entries = ThreadExport.joined(previous, current)
+      let markdown = ThreadExport.markdown(title: title, facts: facts, agent: agentName, entries: entries, note: note)
+      let url = Self.writeTempMarkdownFile(markdown, filename: filename)
+      let prefix = markdown.prefix(6000)
+      return Document(
+        filename: filename, url: url, markdown: url == nil ? markdown : "",
+        preview: String(prefix) + (prefix.endIndex == markdown.endIndex ? "" : "…"),
+        count: ThreadExport.messageCount(entries),
+        size: ByteCountFormatter.string(fromByteCount: Int64(markdown.utf8.count), countStyle: .file),
+        missing: note)
+    }.value
+    if !Task.isCancelled { document = result }
   }
 }
