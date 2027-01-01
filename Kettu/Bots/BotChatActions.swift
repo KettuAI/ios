@@ -52,7 +52,13 @@ extension AppModel {
             String(localized: "Archived “\(title)”")
           }
         toast = Toast(message: message) {
-          Task { _ = try? await host.restoreBotChat(botId: bot.id, chatId: chat.id) }
+          Task {
+            do {
+              _ = try await host.restoreBotChat(botId: bot.id, chatId: chat.id)
+            } catch {
+              host.actionError = host.words(for: error)
+            }
+          }
         }
       } catch {
         host.actionError = host.words(for: error)
