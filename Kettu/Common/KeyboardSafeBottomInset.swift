@@ -484,11 +484,13 @@ final class KeyboardInsetObserver {
     else {
       return false
     }
-    heldByTransition = coordinator.animate(alongsideTransition: nil) { [weak self] context in
+    // The completion may run even if this returns false, which speaks of the animations only.
+    heldByTransition = true
+    _ = coordinator.animate(alongsideTransition: nil) { [weak self] context in
       self?.heldByTransition = false
       self?.scheduleReconcile(retryIfStillHidden: context.isCancelled)
     }
-    return heldByTransition
+    return true
   }
 
   private static func viewController(of view: UIView) -> UIViewController? {
@@ -1216,10 +1218,10 @@ extension UIApplication {
       guard let transition = (scene as? UIWindowScene)?.keyWindow?.rootViewController?.interactiveTransition else {
         continue
       }
-      let scheduled = transition.animate(alongsideTransition: nil) { context in
+      _ = transition.animate(alongsideTransition: nil) { context in
         if !context.isCancelled { hide() }
       }
-      if scheduled { return }
+      return
     }
     hide()
   }
