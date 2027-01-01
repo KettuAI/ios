@@ -30,12 +30,14 @@ public struct CommunityPages: Equatable, Sendable {
   public var read: Bool
   public var error: String?
   public var moreError: String?
+  /// How many listings the whole query matches, when the service says.
+  public var total: Int?
   private var generation = 0
 
   public static func == (lhs: Self, rhs: Self) -> Bool {
     lhs.signedIn == rhs.signedIn && lhs.items == rhs.items && lhs.yours == rhs.yours && lhs.next == rhs.next
       && lhs.loading == rhs.loading && lhs.read == rhs.read && lhs.error == rhs.error
-      && lhs.moreError == rhs.moreError
+      && lhs.moreError == rhs.moreError && lhs.total == rhs.total
   }
 
   public init(
@@ -77,6 +79,7 @@ public struct CommunityPages: Equatable, Sendable {
     items = page.items
     yours = page.yours
     next = page.next
+    total = page.total
     read = true
     error = normalizedError
     moreError = nil
@@ -119,6 +122,7 @@ public struct CommunityPages: Equatable, Sendable {
     let seen = Set(items.map(\.id))
     items += page.items.filter { !seen.contains($0.id) }
     next = page.next
+    total = page.total ?? total
     moreError = normalizedError
   }
 
@@ -133,6 +137,17 @@ public struct CommunityPages: Equatable, Sendable {
   public mutating func cancelMore(token: Int) {
     guard token == generation else { return }
     loading = false
+  }
+
+  /// Whether every page has been read, so what is here is all there is.
+  public var isComplete: Bool { read && next == nil }
+
+  /// How many listings to say there are when `shown` are on screen, `extra` of them from elsewhere
+  /// than the directory: all of them once read; before that the service's total, else "N+".
+  public func countText(shown: Int, extra: Int = 0) -> String {
+    if isComplete { return "\(shown)" }
+    if let total { return "\(max(total + extra, shown))" }
+    return "\(shown)+"
   }
 
   /// Plans which scopes to refresh and which stale search scopes to drop on pull-to-refresh
