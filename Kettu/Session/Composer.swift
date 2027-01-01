@@ -353,9 +353,8 @@ struct ComposerArea: View {
           model.draft = text
           moveCaret = at
         } pickPlugin: { group, item in
-          let ref = group.ref(item)
-          let (text, at) = mention.replaced(in: model.draft, with: ref.word)
-          model.attachments.attachSurface(.plugin(ref), token: "@" + ref.word)
+          let word = model.attachments.attachPlugin(group.ref(item))
+          let (text, at) = mention.replaced(in: model.draft, with: word)
           model.draft = text
           moveCaret = at
         }
