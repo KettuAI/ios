@@ -39,6 +39,16 @@ struct BotIdentityEditTests {
     #expect(edit.changes(for: renamed) == nil)
   }
 
+  @Test func aNameWithOnlySpacesAddedFollowsTheComputer() {
+    var edit = BotIdentityEdit()
+    edit.setName(opened.name + " ", on: opened)
+    #expect(edit.name(of: opened) == opened.name + " ")
+    var bot = opened
+    bot.name = "Ranger"
+    #expect(edit.name(of: bot) == "Ranger")
+    #expect(edit.changes(for: bot) == nil)
+  }
+
   @Test func anEmptyNameCannotBeSaved() {
     var edit = BotIdentityEdit()
     edit.setHandle("lookout", on: opened)

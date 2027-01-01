@@ -17,9 +17,11 @@ public struct BotIdentityEdit: Equatable, Sendable {
 
   // MARK: What the page shows
 
-  public func name(of bot: BotView) -> String { name?.to ?? bot.name }
-  public func handle(of bot: BotView) -> String { handle?.to ?? bot.handle }
-  public func summary(of bot: BotView) -> String { summary?.to ?? bot.description }
+  public func name(of bot: BotView) -> String { Self.kept(name, live: bot.name)?.to ?? bot.name }
+  public func handle(of bot: BotView) -> String { Self.kept(handle, live: bot.handle)?.to ?? bot.handle }
+  public func summary(of bot: BotView) -> String {
+    Self.kept(summary, live: bot.description)?.to ?? bot.description
+  }
 
   // MARK: What the user does
 
@@ -57,8 +59,14 @@ public struct BotIdentityEdit: Equatable, Sendable {
   }
 
   private static func change(_ old: Change?, to text: String, live: String) -> Change? {
-    let from = old?.from ?? live
+    let from = kept(old, live: live)?.from ?? live
     return text == from ? nil : Change(from: from, to: text)
+  }
+
+  /// The change, unless it only adds spaces and the computer has changed the field since.
+  private static func kept(_ change: Change?, live: String) -> Change? {
+    guard let change else { return nil }
+    return trimmed(change.to) == trimmed(change.from) && change.from != live ? nil : change
   }
 
   private static func send(_ change: Change?, live: String) -> String? {
