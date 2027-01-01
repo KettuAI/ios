@@ -223,7 +223,7 @@ struct AskCard<Content: View>: View {
       ViewThatFits(in: .horizontal) {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
           mark(destroys: destroys)
-          words.lineLimit(1)
+          words.fixedSize()
           Spacer(minLength: 0)
           RiskTag(risk: risk)
         }
