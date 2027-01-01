@@ -370,11 +370,16 @@ private struct VanishingFileChannel: HostChannel {
 /// A computer with a video of `size` bytes. `answer` can refuse or hold a call before the bytes go out.
 private final class VideoFileChannel: HostChannel {
   let size: Int
+  let name: String
   let calls = Mutex<[(method: String, offset: Int, length: Int)]>([])
   private let answer: @Sendable (_ method: String, _ offset: Int) async throws -> Void
 
-  init(size: Int, answer: @escaping @Sendable (String, Int) async throws -> Void = { _, _ in }) {
+  init(
+    size: Int, name: String = "clip.mp4",
+    answer: @escaping @Sendable (String, Int) async throws -> Void = { _, _ in }
+  ) {
     self.size = size
+    self.name = name
     self.answer = answer
   }
 
@@ -385,11 +390,11 @@ private final class VideoFileChannel: HostChannel {
     try await answer(method, offset)
     let got = min(length, size - offset)
     var result: JSONObject = [
-      "kind": "granted", "name": "clip.mp4", "size": .int(size), "offset": .int(offset),
+      "kind": "granted", "name": .string(name), "size": .int(size), "offset": .int(offset),
       "length": .int(got), "bytes": .bytes(Data(count: got)),
     ]
     if method == "media.read" {
-      result["media"] = ["name": "clip.mp4", "kind": "video", "mimeType": "video/mp4", "size": .int(size)]
+      result["media"] = ["name": .string(name), "kind": "video", "mimeType": "video/mp4", "size": .int(size)]
     }
     return .object(result)
   }
@@ -431,7 +436,7 @@ private func leftBehind(_ name: String) throws -> Bool {
   func cancelStopsReading(olderHost: Bool) async throws {
     let name = "stopped-\(UUID().uuidString).mp4"
     let reading = olderHost ? "media.read" : "file.read"
-    let channel = VideoFileChannel(size: part * 8) { method, offset in
+    let channel = VideoFileChannel(size: part * 8, name: name) { method, offset in
       if olderHost && method == "file.read" {
         throw HostRequestError(code: "unknown_method", message: "Unknown method: file.read")
       }
@@ -448,7 +453,7 @@ private func leftBehind(_ name: String) throws -> Bool {
   func droppedConnectionDoesNotFallBack(failingPart: Int) async throws {
     let name = "dropped-\(UUID().uuidString).mp4"
     let failingOffset = failingPart * part
-    let channel = VideoFileChannel(size: part * 4) { _, offset in
+    let channel = VideoFileChannel(size: part * 4, name: name) { _, offset in
       if offset == failingOffset { throw HostRequestError(code: "offline", message: "") }
     }
     await #expect { _ = try await download(channel, name: name) } throws: {
