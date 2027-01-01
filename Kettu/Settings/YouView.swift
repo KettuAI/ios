@@ -67,7 +67,7 @@ struct YouView: View {
       account.map { Text(verbatim: $0.profile.displayName) } ?? Text("Kettu without an account"), look: .you
     ) {
       if let account {
-        AccountAvatar(name: account.profile.displayName, url: account.profile.avatarURL, size: 76)
+        AccountAvatar(name: account.profile.displayName, picture: app.account.picture, size: 76)
       } else {
         Image(.appIconPreviewKettu).resizable().frame(width: 76, height: 76)
           .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))

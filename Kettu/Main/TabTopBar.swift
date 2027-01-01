@@ -29,7 +29,7 @@ struct TabTopBar<Actions: View>: View {
         app.open(.settings)
       } label: {
         let profile = app.account.account?.profile
-        AccountAvatar(name: profile?.name ?? profile?.email, url: profile?.avatarURL, size: 36)
+        AccountAvatar(name: profile?.name ?? profile?.email, picture: app.account.picture, size: 36)
           .frame(width: 44, height: 44).contentShape(Circle())
       }
       .buttonStyle(.plain)

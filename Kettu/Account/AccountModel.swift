@@ -116,7 +116,81 @@ final class SharedAccountRuntime {
 /// sign-in in the system's web sign-in, read the account again, and sign out.
 @Observable
 final class AccountModel {
-  private(set) var status: AccountStatus
+  private(set) var status: AccountStatus {
+    didSet {
+      let old = oldValue.account?.profile
+      let new = account?.profile
+      if old?.id != new?.id || old?.avatarURL != new?.avatarURL {
+        pictureTask?.cancel()
+        picture = nil
+        retryPicture = false
+        if old?.avatarURL != nil {
+          Self.pictureFiles.async { try? FileManager.default.removeItem(at: Self.pictureFile) }
+        }
+        loadPicture()
+      }
+    }
+  }
+
+  private(set) var picture: UIImage?
+  @ObservationIgnored private var pictureTask: Task<Void, Never>?
+  @ObservationIgnored private var retryPicture = false
+  nonisolated private static let pictureFiles = DispatchQueue(label: "account.picture")
+  nonisolated private static var pictureFile: URL { URL.cachesDirectory.appending(path: "account-picture.plist") }
+
+  func retryPictureIfNeeded() {
+    if retryPicture { loadPicture(retrying: true) }
+  }
+
+  private func loadPicture(retrying: Bool = false) {
+    guard let profile = account?.profile, let url = profile.avatarURL else { return }
+    let id = profile.id
+    retryPicture = false
+    pictureTask = Task { [weak self] in
+      if !retrying {
+        let cached = await withCheckedContinuation { continuation in
+          Self.pictureFiles.async {
+            let data = CachedAvatar.read(from: Self.pictureFile, id: id, url: url)
+            continuation.resume(returning: data.flatMap(Self.decodePicture))
+          }
+        }
+        guard !Task.isCancelled else { return }
+        self?.picture = cached
+      }
+      let result = try? await Self.downloadPicture(url)
+      guard !Task.isCancelled else { return }
+      guard let (image, data) = result else {
+        self?.retryPicture = true
+        return
+      }
+      self?.picture = image
+      Self.pictureFiles.async {
+        try? CachedAvatar(id: id, url: url, data: data).write(to: Self.pictureFile)
+      }
+    }
+  }
+
+  @concurrent private static func downloadPicture(_ url: URL) async throws -> (UIImage, Data)? {
+    let request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
+    let (bytes, response) = try await URLSession.shared.bytes(for: request)
+    let limit = 10 * 1024 * 1024
+    guard (response as? HTTPURLResponse)?.statusCode == 200, response.expectedContentLength <= limit else { return nil }
+    var data = Data()
+    for try await byte in bytes {
+      guard data.count < limit else { return nil }
+      data.append(byte)
+    }
+    return decodePicture(data).map { ($0, data) }
+  }
+
+  nonisolated private static func decodePicture(_ data: Data) -> UIImage? {
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+    let options: [CFString: Any] = [
+      kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+      kCGImageSourceThumbnailMaxPixelSize: 256, kCGImageSourceShouldCacheImmediately: true,
+    ]
+    return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
+  }
 
   /// The signed-in account, nil while signed out or signing in.
   var account: SignedInAccount? { status.account }
@@ -208,6 +282,7 @@ final class AccountModel {
     self.regions = regions
     regionStatus = RelayRegionStatus(regions)
     relayAccess = runtime.relayAccess
+    loadPicture()
     watching = Task { [weak self] in
       for await status in core.statuses() {
         #if DEBUG
