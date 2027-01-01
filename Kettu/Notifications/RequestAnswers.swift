@@ -264,6 +264,7 @@ extension NotificationsModel {
       // It opens the session, where it can be muted, and not the summary of an archived one.
       var session = notice
       session.inboxItemId = nil
+      session.muteFailed = true
       await couldNotAnswer(
         session, title: String(localized: "Session wasn't muted"),
         because: String(localized: "\(notice.hostName) didn't answer, so this session isn't muted. Open it to mute."))
