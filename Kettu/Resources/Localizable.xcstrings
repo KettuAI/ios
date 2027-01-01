@@ -49580,6 +49580,16 @@
         }
       }
     },
+    "Quality Relay Pool": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优质中继池"
+          }
+        }
+      }
+    },
     "Official relay + Own relay": {
       "localizations": {
         "zh-Hans": {
@@ -49656,6 +49666,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "官方中继 · %@"
+          }
+        }
+      }
+    },
+    "Quality Relay Pool · %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "优质中继池 · %@"
           }
         }
       }
@@ -90700,22 +90720,22 @@
         }
       }
     },
-    "Community pool": {
+    "Sponsor Relay Pool": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "社区赞助池"
+            "value": "赞助中继池"
           }
         }
       }
     },
-    "Community pool · %@": {
+    "Sponsor Relay Pool · %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "社区赞助池 · %@"
+            "value": "赞助中继池 · %@"
           }
         }
       }
@@ -91310,12 +91330,12 @@
         }
       }
     },
-    "Remote Desktop is not available over the Community Sponsored Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Official Relay, or a self-hosted relay.": {
+    "Remote Desktop is not available over the Sponsor Relay Pool or main relay. Connect on the same network, via VPN, peer-to-peer, Quality Relay Pool, or a self-hosted relay.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "远程桌面无法通过社区赞助池或主中继传输。请在同一局域网、VPN、P2P、官方中继或自建中继下连接。"
+            "value": "远程桌面无法通过赞助中继池或主中继传输。请在同一局域网、VPN、P2P、优质中继池或自建中继下连接。"
           }
         }
       }
@@ -91490,12 +91510,12 @@
         }
       }
     },
-    "That's the Kettu relay. Enable Official Relay or Community Pool instead.": {
+    "That's the Kettu relay. Turn it on in the relay settings instead.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是 Kettu 云中继地址，请改为启用官方中继或社区赞助池。"
+            "value": "这是 Kettu 云中继地址，请改为在中继设置里开启。"
           }
         }
       }
@@ -103398,12 +103418,12 @@
         }
       }
     },
-    "The free relays don’t carry a screen": {
+    "The Sponsor Relay Pool and main relay don’t carry a screen": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "免费中继不支持远程屏幕"
+            "value": "赞助中继池和主中继不支持远程屏幕"
           }
         }
       }
@@ -103568,12 +103588,12 @@
         }
       }
     },
-    "Turn on the official relay on the computer.": {
+    "Turn on the Quality Relay Pool on the computer.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在电脑上开启官方中继。"
+            "value": "在电脑上开启优质中继池。"
           }
         }
       }

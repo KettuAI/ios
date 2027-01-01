@@ -123,7 +123,7 @@ private struct ComputerStatusCard: View {
 }
 
 extension HostModel {
-  /// "Online · Local network", "Online · Official relay · Tokyo", or what the connection is doing.
+  /// "Online · Local network", "Online · Quality Relay Pool · Tokyo", or what the connection is doing.
   func reachSentence(_ app: AppModel) -> String {
     guard signal == .online else {
       if isRestartingForUpdate { return String(localized: "Restarting to install update…") }
@@ -132,7 +132,7 @@ extension HostModel {
     return [String(localized: "Online"), reachName(app)].compactMap(\.self).joined(separator: " · ")
   }
 
-  /// "Local network", "Official relay · Tokyo", "relay.example.com"; nil while not connected.
+  /// "Local network", "Quality Relay Pool · Tokyo", "relay.example.com"; nil while not connected.
   func reachName(_ app: AppModel) -> String? {
     let main = app.account.services.relay
     let regions = app.account.regionStatus
@@ -142,11 +142,11 @@ extension HostModel {
     case .ownRelay(_, let label, _): at(String(localized: "Own relay"), label)
     case .officialRelay(let origin, let region, let names):
       at(
-        String(localized: "Official relay"),
+        String(localized: "Quality Relay Pool"),
         regions.regionLabel(origin, main: main, fallbackRegion: region, fallbackNames: names))
     case .communityRelay(let origin, let region, let names):
       at(
-        String(localized: "Community pool"),
+        String(localized: "Sponsor Relay Pool"),
         regions.regionLabel(origin, main: main, fallbackRegion: region, fallbackNames: names))
     case .mainRelay: String(localized: "Main relay")
     case .disconnected: nil

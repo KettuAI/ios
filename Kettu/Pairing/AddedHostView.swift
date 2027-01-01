@@ -202,23 +202,16 @@ private struct AddedHostPage: View {
     }
   }
 
-  /// "macOS 26.1 · Kettu 0.3.0 · direct" or "Official relay · Shanghai" (never raw official hostnames).
+  /// "macOS 26.1 · Kettu 0.3.0 · direct" or "Quality Relay Pool · Shanghai" (never raw official hostnames).
   private var detail: String {
     var parts: [String] = []
     if let system = host.info.system { parts.append(system) }
     if let version = host.info.version { parts.append("Kettu \(version)") }
-    let main = app.account.services.relay
     switch host.reach {
     case .relay(let origin, _, _, true):
       parts.append(String(localized: "Own relay · \(OwnRelay.name(origin))"))
-    case .relay(let origin, let region, let regionNames, false):
-      if let label = app.account.regionStatus.regionLabel(
-        origin, main: main, fallbackRegion: region, fallbackNames: regionNames)
-      {
-        parts.append(String(localized: "Official relay · \(label)"))
-      } else {
-        parts.append(String(localized: "Official relay"))
-      }
+    case .relay(_, _, _, false):
+      parts.append(host.reachLabel ?? String(localized: "Official relay"))
     case .direct: parts.append(String(localized: "Local network"))
     case .missed, nil: break
     }

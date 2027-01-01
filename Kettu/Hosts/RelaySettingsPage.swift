@@ -150,8 +150,8 @@ struct RelaySettingsPage: View {
 
   private func name(_ entry: RelayUIModel.ChainEntry) -> String {
     switch entry.kind {
-    case .official: String(localized: "Official relay")
-    case .community: String(localized: "Community pool")
+    case .official: String(localized: "Quality Relay Pool")
+    case .community: String(localized: "Sponsor Relay Pool")
     case .own:
       [entry.ownConfig?.name, entry.ownReport?.name].compactMap(\.self).first { !$0.isEmpty }
         ?? entry.ownConfig.map { OwnRelay.name($0.url) } ?? String(localized: "Own relay")

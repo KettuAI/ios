@@ -467,7 +467,7 @@ struct RemoteDesktopView: View {
         .font(Typography.icon(26, .semibold))
         .foregroundStyle(Palette.limitWarn)
 
-      Text("The free relays don’t carry a screen")
+      Text("The Sponsor Relay Pool and main relay don’t carry a screen")
         .font(Typography.scaled(15.5, .semibold, relativeTo: .subheadline))
         .foregroundStyle(.white)
         .multilineTextAlignment(.center)
@@ -488,7 +488,7 @@ struct RemoteDesktopView: View {
           .font(Typography.scaled(12, .semibold, relativeTo: .caption))
           .foregroundStyle(.white.opacity(0.9))
         guidanceRow("Join the same Wi-Fi, or a VPN to it.")
-        guidanceRow("Turn on the official relay on the computer.")
+        guidanceRow("Turn on the Quality Relay Pool on the computer.")
         guidanceRow("Add a relay of your own.")
       }
       .frame(maxWidth: .infinity, alignment: .leading)
@@ -560,7 +560,7 @@ struct RemoteDesktopView: View {
     case .direct: String(localized: "Direct")
     case .p2p: String(localized: "Direct")
     case .ownRelay: String(localized: "Own relay")
-    case .officialRelay: String(localized: "Official relay")
+    case .officialRelay: String(localized: "Quality Relay Pool")
     case .ssh: "SSH"
     case .local: String(localized: "Local")
     case .relay: String(localized: "Relay")
