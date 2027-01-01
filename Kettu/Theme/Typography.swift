@@ -259,6 +259,7 @@ enum Typography {
         return scaledFont(size, .regular, like: style.uiStyle).font
       }
       if let custom = customUIFont(family: proseFamily, size: size, weight: .regular) {
+        _ = systemTextSize.changes
         return Font(scale(custom, like: style.uiStyle))
       }
     }
