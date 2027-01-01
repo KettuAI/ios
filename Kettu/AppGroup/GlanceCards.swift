@@ -258,7 +258,7 @@ extension AppModel {
     var lastDay: Double?
     var lastActiveIds: Set<String> = []
     var lastVisibleIds: Set<String> = []
-    var lastHostsUnreadable = false
+    var lastIssue: KnownHostStore.Issue?
     while !Task.isCancelled {
       let calendar = UsageCalendar()
       let today = calendar.day(of: Date.now.timeIntervalSince1970 * 1000)
@@ -289,7 +289,7 @@ extension AppModel {
       let visibleIds = Set(hosts.filter { !$0.wasRemoved }.map(\.id))
       let needsSync =
         !loadedFromDisk || !pending.isEmpty || fetched || snapshotDirty || lastDay != today
-        || activeIds != lastActiveIds || visibleIds != lastVisibleIds || hostsUnreadable != lastHostsUnreadable
+        || activeIds != lastActiveIds || visibleIds != lastVisibleIds || knownHostsIssue != lastIssue
       if !needsSync {
         try? await Task.sleep(for: .seconds(20))
         continue
@@ -333,7 +333,7 @@ extension AppModel {
         lastDay = today
         lastActiveIds = activeIds
         lastVisibleIds = visibleIds
-        lastHostsUnreadable = hostsUnreadable
+        lastIssue = knownHostsIssue
         if fetched || pruned || snapshotDirty || !store.hosts.isEmpty {
           if !hostsUnreadable, var snapshot = await Self.readFile(file) {
             let spend = store.spend(
