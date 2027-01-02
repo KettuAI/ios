@@ -44,6 +44,8 @@ struct MarkdownText: View {
   var sent: SentSessions?
   /// Active session backing native media cards such as `ui gallery`.
   var sessionModel: SessionModel?
+  /// Draws the pictures on the web that have a line to themselves; nil leaves them as links.
+  var webPictures: WebPictureScope?
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   @AppStorage(TextSizeChoice.replyKey) private var replyTextSize = TextSizeChoice.followsInterface
@@ -64,7 +66,8 @@ struct MarkdownText: View {
       enabled: references != nil)
     // Outside a thread nothing takes the sessions' or computers' places, so their titles do.
     let markdown = threadRefs == nil ? sent?.restored(markdown) ?? markdown : markdown
-    let written = Self.linked(blocks ?? MarkdownBlock.text(markdown, keep: !streaming, streaming: streaming), context)
+    let whole = blocks ?? MarkdownBlock.text(markdown, keep: !streaming, streaming: streaming)
+    let written = Self.linked(webPictures == nil ? whole : Self.cuttingPictures(whole), context)
     // Before the references, whose titles are not the reply's words and name no media.
     let media =
       mediaUnder == nil ? [:] : Self.mediaByBlock(written, after: mediaBefore, nativeGallery: sessionModel != nil)
@@ -311,6 +314,14 @@ struct MarkdownText: View {
           pr: pr,
           followsReply: self.font == nil
         )
+      case .pictures(let pictures, let quoted):
+        if let webPictures {
+          WebPicturesView(pictures: pictures, scope: webPictures)
+            .padding(.leading, quoted ? 12 : 0)
+            .overlay(alignment: .leading) {
+              if quoted { Rectangle().fill(Palette.lineStrong).frame(width: 2) }
+            }
+        }
       }
     }
     .padding(.leading, Self.listIndent(index, in: parsed, font: replyFont))
@@ -620,6 +631,62 @@ struct MarkdownText: View {
       }
     }
     return hasLocalImage
+  }
+
+  /// The blocks with the pictures on the web that have a line to themselves as blocks of their own,
+  /// each where the reply has it; a table's come under it. A heading's and an alert's stay links.
+  private static func cuttingPictures(_ blocks: [MarkdownBlock]) -> [MarkdownBlock] {
+    var out: [MarkdownBlock] = []
+    var cut = false
+    func add(_ kind: MarkdownBlock.Kind, _ text: AttributedString = AttributedString(), like block: MarkdownBlock) {
+      var made = MarkdownBlock(id: out.count, kind: kind, text: text)
+      made.listDepth = block.listDepth
+      out.append(made)
+    }
+    for block in blocks {
+      switch block.kind {
+      case .paragraph, .quote(alert: nil), .listItem:
+        guard let parts = WebPicture.parts(of: block.text) else { break }
+        cut = true
+        var kind = block.kind
+        let quoted = if case .quote = kind { true } else { false }
+        for (index, part) in parts.enumerated() {
+          switch part {
+          case .text(let text): add(kind, text, like: block)
+          case .pictures(var pictures):
+            // An item that begins with a picture says what it is beside its marker.
+            if index == 0, case .listItem = kind, let first = pictures.first {
+              add(kind, AttributedString(first.alt.isEmpty ? first.site : first.alt), like: block)
+              pictures[0] = WebPicture(address: first.address, alt: "")
+            }
+            add(.pictures(pictures, quoted: quoted), like: block)
+          }
+          if case .listItem(let marker, let depth, let task, _) = kind {
+            kind = .listItem(marker: marker, depth: depth, task: task, continued: true)
+          }
+        }
+        continue
+      case .table(let table):
+        let cells = table.header + table.rows.flatMap { $0 }
+        let pictures = cells.flatMap { WebPicture.parts(of: $0) ?? [] }.flatMap(\.pictures)
+        guard !pictures.isEmpty else { break }
+        cut = true
+        add(block.kind, block.text, like: block)
+        add(.pictures(pictures), like: block)
+        continue
+      default: break
+      }
+      add(block.kind, block.text, like: block)
+    }
+    return cut ? out : blocks
+  }
+
+  /// The pictures on the web that blocks show, in order.
+  static func webPictures(_ blocks: [MarkdownBlock]) -> [WebPicture] {
+    cuttingPictures(blocks).flatMap { block -> [WebPicture] in
+      guard case .pictures(let pictures, _) = block.kind else { return [] }
+      return pictures
+    }
   }
 
   /// The media files each block names that no block before it named, by block. Explicit Markdown
@@ -1314,6 +1381,8 @@ nonisolated struct MarkdownBlock: Identifiable, Sendable {
     case quote(alert: MarkdownAlertKind? = nil)
     case rule
     case table(DocumentTable)
+    /// Pictures on the web, which a reply draws where a line holds nothing else.
+    case pictures([WebPicture], quoted: Bool = false)
   }
 
   fileprivate(set) var id: Int

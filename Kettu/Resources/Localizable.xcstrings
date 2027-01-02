@@ -10382,6 +10382,16 @@
         }
       }
     },
+    "Always show": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以后都显示"
+          }
+        }
+      }
+    },
     "Archiving stops what this session is running, and archiving all stops the sub-sessions too. Undo does not bring it back.": {
       "localizations": {
         "zh-Hans": {
@@ -10570,12 +10580,100 @@
         }
       }
     },
+    "Copy picture address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制图片地址"
+          }
+        }
+      }
+    },
+    "From now on everything is shown without asking": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "以后都直接显示，不再提醒"
+          }
+        }
+      }
+    },
     "Full session": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "完整会话"
+          }
+        }
+      }
+    },
+    "It could not be saved on the computer": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "存不到电脑的磁盘上"
+          }
+        }
+      }
+    },
+    "It is not a picture Kettu can show": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这不是能显示的图片"
+          }
+        }
+      }
+    },
+    "Its address carries %lld characters of text. Showing it sends them to %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Its address carries %#@n@ of text. Showing it sends that to %2$@"
+          },
+          "substitutions": {
+            "n": {
+              "argNum": 1,
+              "formatSpecifier": "lld",
+              "variations": {
+                "plural": {
+                  "one": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg character"
+                    }
+                  },
+                  "other": {
+                    "stringUnit": {
+                      "state": "translated",
+                      "value": "%arg characters"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地址里带着 %1$lld 个字符的内容，显示时会发给 %2$@"
+          }
+        }
+      }
+    },
+    "Its address seems to carry a key. Showing it sends the key to %@": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "地址里像是有密钥，显示时会发给 %@"
           }
         }
       }
@@ -10960,12 +11058,52 @@
         }
       }
     },
+    "No answer after 15 seconds": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "等了 15 秒没有回应"
+          }
+        }
+      }
+    },
     "On step %lld of %lld: %@": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "正在做第 %1$lld 步，共 %2$lld 步：%3$@"
+          }
+        }
+      }
+    },
+    "Open link": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开链接"
+          }
+        }
+      }
+    },
+    "Picture address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片地址"
+          }
+        }
+      }
+    },
+    "Pictures in replies": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "回复里的图片"
           }
         }
       }
@@ -11050,6 +11188,36 @@
         }
       }
     },
+    "Show risky pictures too": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "有风险的图片也直接显示"
+          }
+        }
+      }
+    },
+    "Show the other %lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示剩下 %lld 张"
+          }
+        }
+      }
+    },
+    "Show this picture": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "显示这张"
+          }
+        }
+      }
+    },
     "Step %lld, “%@”, has stopped": {
       "localizations": {
         "zh-Hans": {
@@ -11090,12 +11258,140 @@
         }
       }
     },
+    "The address is not on the public web": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这个地址不在公网上"
+          }
+        }
+      }
+    },
+    "The picture did not load": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片没加载出来"
+          }
+        }
+      }
+    },
+    "The picture is gone (%@)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片已不存在（%@）"
+          }
+        }
+      }
+    },
+    "The picture is too large": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "图片太大"
+          }
+        }
+      }
+    },
     "The running step stops, and the steps after it are not done. The changed files and every step's session stay.": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "正在做的步骤会停下，后面的步骤不再做。改好的文件和每一步的会话都留着。"
+          }
+        }
+      }
+    },
+    "The site can't be reached": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连不上这个网站"
+          }
+        }
+      }
+    },
+    "The site does not allow it (%@)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网站不允许查看（%@）"
+          }
+        }
+      }
+    },
+    "The site had an error (%@)": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "网站出错了（%@）"
+          }
+        }
+      }
+    },
+    "This picture is not shown yet": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这张图先没显示"
+          }
+        }
+      }
+    },
+    "This reply has more than %lld pictures, so the rest wait": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This reply has more than %lld picture, so the rest wait"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "This reply has more than %lld pictures, so the rest wait"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "这条回复的图片超过 %lld 张，后面的先停下"
+          }
+        }
+      }
+    },
+    "View address": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "查看地址"
+          }
+        }
+      }
+    },
+    "When off, Kettu asks first if a picture's address seems to carry a key or a long piece of text. When on, every picture is shown without asking.": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭时，地址里像是带着密钥或大段内容的图片，会先问你。打开后全部直接显示，不再提醒。"
           }
         }
       }
