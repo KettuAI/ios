@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSLocalNetworkUsageDescription": "用来在同一个网络里直接连接你的电脑",
+    "NSCameraUsageDescription": "用来扫描电脑上的配对二维码，或拍照发给智能体",
+    "NSPhotoLibraryUsageDescription": "用来选择要发给智能体的图片"
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": { "modules": ["KettuNativeModule"] },
+  "android": { "modules": ["sh.kettu.mobile.KettuNativeModule"] }
+}

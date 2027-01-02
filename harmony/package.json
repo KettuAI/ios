@@ -1,0 +1,47 @@
+{
+  "name": "kettu-mobile-harmony",
+  "version": "0.1.0",
+  "private": true,
+  "packageManager": "pnpm@10.11.1",
+  "scripts": {
+    "bundle": "react-native bundle-harmony --dev false --entry-file index.js --bundle-output native/entry/src/main/resources/rawfile/bundle.harmony.js --assets-dest native/entry/src/main/resources/rawfile/assets && mkdir -p native/entry/src/main/resources/rawfile/fonts && cp ../assets/fonts/*.ttf native/entry/src/main/resources/rawfile/fonts/ && react-native link-harmony --harmony-project-path native"
+  },
+  "dependencies": {
+    "@legendapp/list": "^3.10.0",
+    "@noble/ciphers": "^2.4.0",
+    "@noble/curves": "^2.4.0",
+    "@noble/hashes": "^2.4.0",
+    "@react-native-oh/react-native-harmony": "0.88.1",
+    "@react-native-ohos/async-storage": "3.0.0",
+    "@react-native-ohos/react-native-gesture-handler": "2.31.0",
+    "@react-native-ohos/react-native-keyboard-controller": "1.18.0-beta.1",
+    "@react-native-ohos/react-native-reanimated": "4.1.0-beta.1",
+    "@react-native-ohos/react-native-safe-area-context": "5.6.5",
+    "@react-native-ohos/react-native-screens": "4.10.0-beta.4",
+    "@react-native-ohos/react-native-svg": "15.14.0-beta.4",
+    "@react-native-ohos/react-native-webview": "13.16.4",
+    "@react-native-ohos/react-native-worklets": "1.1.0-beta.1",
+    "@react-navigation/native": "^7.5.5",
+    "@react-navigation/native-stack": "^7.22.0",
+    "fflate": "^0.8.4",
+    "jsonc-parser": "^3.3.1",
+    "marked": "^18.4.5",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-gesture-handler": "2.33.0",
+    "react-native-keyboard-controller": "1.22.1",
+    "react-native-reanimated": "4.5.3",
+    "react-native-screens": "4.26.2",
+    "react-native-svg": "15.15.5",
+    "react-native-worklets": "0.11.4",
+    "zustand": "^5.1.1"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.28.0",
+    "@react-native-community/cli": "21.1.2",
+    "@react-native-oh/react-native-harmony-cli": "0.88.1",
+    "@react-native/babel-preset": "0.88.1",
+    "@react-native/metro-config": "0.88.1",
+    "typescript": "~6.0.3"
+  }
+}

@@ -1,0 +1,36 @@
+Kettu for phones and tablets
+Copyright (C) 2026-2027 Amigoer
+
+Kettu for phones and tablets is free software: you can redistribute it and/or
+modify it under the terms of the GNU Affero General Public License, version 3,
+as published by the Free Software Foundation (see LICENSE).
+
+Additional permission under GNU AGPL version 3 section 7
+
+1. App store distribution
+
+As a special exception, the copyright holders give you permission to distribute
+compiled and signed binary versions of this Program (or any covered work)
+through Apple's App Store and TestFlight, Google Play or other Android
+application stores, Huawei AppGallery, or other official distribution channels
+of these platforms, under the standard terms and technical measures (including
+code signing, store-managed app signing and DRM) required by those channels.
+
+2. Platform SDKs and proprietary platform services
+
+As a special exception, the copyright holders give you permission to link or
+combine this Program (or any covered work) with the platform SDKs, system
+frameworks and official platform services of Apple (including UIKit, SwiftUI,
+CryptoKit, WidgetKit, ActivityKit, App Groups, and Apple Push Notification
+service), of Android (including the Android SDK, Google Play Services, Firebase
+Cloud Messaging, and OEM push notification SDKs), and of HarmonyOS (including
+the HarmonyOS SDK, OpenHarmony SDK, ArkUI, ArkTS system kits, Push Kit, Scan
+Kit, Crypto Architecture Kit, Network Kit, and HMS Core services), and to
+convey the resulting work.
+
+This additional permission does not relieve you of any obligation under the GNU
+AGPL version 3 to make the Corresponding Source of the Program and any
+modifications available under the GNU AGPL version 3 (together with this
+additional permission). If you modify this Program, you may extend this
+exception to your version of the Program, but you are not obligated to do so.
+If you do not wish to do so, delete this exception statement from your version.

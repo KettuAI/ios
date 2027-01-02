@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSLocalNetworkUsageDescription": "Connects straight to your computer on the same network",
+    "NSCameraUsageDescription": "Scans the pairing code on your computer and takes photos to send",
+    "NSPhotoLibraryUsageDescription": "Picks photos to send to an agent"
+  }
+}

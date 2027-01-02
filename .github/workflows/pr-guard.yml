@@ -1,0 +1,18 @@
+name: PR Guard
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+  pull_request_review:
+    types: [submitted, dismissed]
+
+permissions:
+  actions: write
+  pull-requests: read
+
+jobs:
+  pr-guard:
+    uses: KettuAI/.github/.github/workflows/pr-guard.yml@main
+    with:
+      expected_base: dev
+      allow_release_promotion: true

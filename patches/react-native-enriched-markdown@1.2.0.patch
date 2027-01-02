@@ -1,0 +1,23 @@
+diff --git a/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt b/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt
+index 3139c3dda1c5c46fd24e91edca489e60d18b5e4b..95bc1a512b1f170174fd68d2aa6cbc6749343f5b 100644
+--- a/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt
++++ b/android/src/main/java/com/swmansion/enriched/markdown/segments/TableContainerView.kt
+@@ -130,7 +130,7 @@ class TableContainerView(
+             val isHeader = isSectionHead || cell.type == NodeType.TableHeaderCell
+             val align = textAlignmentFromString(cell.getAttribute("align"))
+             TableCellData(
+-              attributedText = renderCellNode(cell, isHeader, align),
++              attributedText = renderCellNode(cell, isHeader, align).also { text -> text.getSpans(0, text.length, com.swmansion.enriched.markdown.spans.CodeBackgroundSpan::class.java).forEach(text::removeSpan) },
+               plainText = extractPlainText(cell),
+               markdownText = MarkdownASTSerializer.serializeChildren(cell),
+               isHeader = isHeader,
+@@ -603,7 +603,8 @@ class TableContainerView(
+       canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), backgroundPaint)
+       if (borderPaint.strokeWidth > 0f) {
+         val halfStroke = borderPaint.strokeWidth / 2
+-        canvas.drawRect(halfStroke, halfStroke, width.toFloat() - halfStroke, height.toFloat() - halfStroke, borderPaint)
++        if (left > 0) canvas.drawLine(halfStroke, 0f, halfStroke, height.toFloat(), borderPaint)
++        if (top > 0) canvas.drawLine(0f, halfStroke, width.toFloat(), halfStroke, borderPaint)
+       }
+       super.dispatchDraw(canvas)
+     }

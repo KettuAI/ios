@@ -1,0 +1,32 @@
+node_modules/
+.expo/
+dist/
+*.log
+.DS_Store
+.env*
+# Made by `pnpm prebuild` from app.config.ts and the plugins.
+/ios/
+/android/
+# HarmonyOS build output
+/harmony/node_modules/
+/harmony/native/**/build/
+/harmony/native/**/oh_modules/
+/harmony/native/**/.cxx/
+/harmony/native/.hvigor/
+/harmony/native/local.properties
+/harmony/native/entry/src/main/resources/rawfile/
+/harmony/native/entry/src/main/cpp/generated/
+/harmony/native/entry/src/main/cpp/autolinking.cmake
+/harmony/native/entry/src/main/cpp/RNOHPackagesFactory.h
+/harmony/native/entry/src/main/ets/RNOHPackagesFactory.ets
+/harmony/native/entry/src/main/ets/codegen/
+/harmony/harmony/
+/harmony/.tmp/
+# Signing material never belongs here.
+*.keystore
+*.jks
+*.p8
+*.p12
+*.cer
+*.p7b
+*.mobileprovision

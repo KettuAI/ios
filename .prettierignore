@@ -1,0 +1,10 @@
+node_modules
+.expo
+ios
+android
+shared
+harmony
+pnpm-lock.yaml
+*.min.js
+src/design/icon-codes.ts
+tools/icons/icons.json
