@@ -308,6 +308,9 @@ struct BotChatView: View {
             }
           }
         }
+        // The chat makes its own room for the keyboard. Without this the header is laid out in what
+        // the keyboard leaves, and on a short screen, where the two do not fit, both move up.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
         .environment(\.botHeader, header)
         .onChange(of: resolvedSessionId) { header.startOver() }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
