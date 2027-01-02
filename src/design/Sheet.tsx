@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { BackHandler, Keyboard, Pressable, StyleSheet, View } from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
 import Animated, {
@@ -17,26 +17,51 @@ import { Press, T } from './parts'
 import { EASE, useTheme } from './theme'
 
 type Draw = (close: () => void) => ReactNode
-const useSheets = create<{ open: { id: number; draw: Draw }[] }>(() => ({ open: [] }))
+interface Kind {
+  /** What is in it scrolls, so only its head can be pulled down. */
+  scrolls?: boolean
+  /** It draws up to its own edges, and is this high above the system's strip at the bottom. */
+  bare?: number
+}
+interface Open extends Kind {
+  id: number
+  draw: Draw
+}
+const useSheets = create<{ open: Open[] }>(() => ({ open: [] }))
 let count = 0
 /** Brings a drawer up from the bottom, drawn by the app itself so it is the same on the three systems. */
-export function showSheet(draw: Draw): void {
+export function showSheet(draw: Draw, kind: Kind = {}): void {
   Keyboard.dismiss()
-  useSheets.setState(({ open }) => ({ open: [...open, { id: ++count, draw }] }))
+  useSheets.setState(({ open }) => ({ open: [...open, { ...kind, id: ++count, draw }] }))
 }
 const drop = (id: number) =>
   useSheets.setState(({ open }) => ({ open: open.filter((s) => s.id !== id) }))
 
+/** The pull that puts a drawer away; a gesture holds on to one view, so each asks for its own. */
+const Pull = createContext<(() => ReturnType<typeof Gesture.Pan>) | null>(null)
+/** The part of a drawer that can be pulled, where the rest of it scrolls. */
+export function Handle({ children }: { children: ReactNode }) {
+  const make = useContext(Pull)
+  return make ? (
+    <GestureDetector gesture={make()}>
+      <View>{children}</View>
+    </GestureDetector>
+  ) : (
+    children
+  )
+}
+
 const move = { duration: 380, easing: Easing.bezier(...EASE) }
-function One({ id, draw }: { id: number; draw: Draw }) {
+function One({ id, draw, scrolls, bare }: Open) {
   const t = useTheme()
   const { bottom } = useSafeAreaInsets()
-  const [tall, setTall] = useState(0)
+  /** Its height, which may change while it is open; nothing is drawn anew for that. */
+  const tall = useSharedValue(0)
   /** How much of it is below the screen: all at first. */
   const down = useSharedValue(10_000)
   const gone = () => drop(id)
   const close = () => {
-    down.value = withTiming(tall || 800, { ...move, duration: 260 }, (done) => {
+    down.value = withTiming(tall.value || 800, { ...move, duration: 260 }, (done) => {
       if (done) scheduleOnRN(gone)
     })
   }
@@ -47,21 +72,36 @@ function One({ id, draw }: { id: number; draw: Draw }) {
     })
     return () => back.remove()
   })
-  const drag = Gesture.Pan()
-    .activeOffsetY(8)
-    .failOffsetY(-8)
-    .failOffsetX([-16, 16])
-    .onUpdate((e) => {
-      down.value = Math.max(0, e.translationY)
-    })
-    .onEnd((e) => {
-      if (e.velocityY > 700 || e.translationY > tall * 0.35) scheduleOnRN(close)
-      else down.value = withTiming(0, move)
-    })
+  const drag = () =>
+    Gesture.Pan()
+      .activeOffsetY(8)
+      .failOffsetY(-8)
+      .failOffsetX([-16, 16])
+      .onUpdate((e) => {
+        down.value = Math.max(0, e.translationY)
+      })
+      .onEnd((e) => {
+        if (e.velocityY > 700 || e.translationY > tall.value * 0.35) scheduleOnRN(close)
+        else down.value = withTiming(0, move)
+      })
   const slides = useAnimatedStyle(() => ({ transform: [{ translateY: down.value }] }))
   const dims = useAnimatedStyle(() => ({
-    opacity: tall ? interpolate(down.value, [0, tall], [1, 0], 'clamp') : 0,
+    opacity: tall.value ? interpolate(down.value, [0, tall.value], [1, 0], 'clamp') : 0,
   }))
+  const body =
+    bare !== undefined ? (
+      <View style={{ height: bare + bottom }}>
+        {draw(close)}
+        <View pointerEvents="none" style={[styles.over, { backgroundColor: t.ink }]} />
+      </View>
+    ) : (
+      <>
+        <Handle>
+          <View style={[styles.grip, { backgroundColor: t.line2 }]} />
+        </Handle>
+        {draw(close)}
+      </>
+    )
   return (
     <View style={StyleSheet.absoluteFill}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.dim }, dims]}>
@@ -75,24 +115,28 @@ function One({ id, draw }: { id: number; draw: Draw }) {
         accessibilityViewIsModal
         onLayout={(e) => {
           const { height } = e.nativeEvent.layout
-          if (!tall) {
+          if (!tall.value) {
             down.value = height
             down.value = withTiming(0, move)
           }
-          setTall(height)
+          tall.value = height
         }}
         style={[
           styles.sheet,
-          { backgroundColor: t.sheet, paddingBottom: Math.max(bottom + 6, 20) },
+          { backgroundColor: t.sheet },
+          bare === undefined
+            ? { paddingTop: 10, paddingBottom: scrolls ? 0 : Math.max(bottom + 6, 20) }
+            : styles.bare,
           slides,
         ]}
       >
-        <GestureDetector gesture={drag}>
-          <View>
-            <View style={[styles.grip, { backgroundColor: t.line2 }]} />
-            {draw(close)}
-          </View>
-        </GestureDetector>
+        {scrolls || bare !== undefined ? (
+          <Pull value={drag}>{body}</Pull>
+        ) : (
+          <GestureDetector gesture={drag()}>
+            <View>{body}</View>
+          </GestureDetector>
+        )}
       </Animated.View>
     </View>
   )
@@ -104,24 +148,35 @@ export function Sheets() {
   return open.map((s) => <One key={s.id} {...s} />)
 }
 
-export function SheetHead({ title, close }: { title: string; close: () => void }) {
+export function SheetHead({
+  title,
+  beside,
+  close,
+}: {
+  title: string
+  beside?: ReactNode
+  close: () => void
+}) {
   const t = useTheme()
   return (
-    <View style={styles.head}>
-      <T
-        lines={1}
-        style={{ flex: 1, fontSize: 17, lineHeight: 24, fontWeight: '600', color: t.ink }}
-      >
-        {title}
-      </T>
-      <Press
-        accessibilityLabel={say('Close')}
-        onPress={close}
-        style={[styles.close, { backgroundColor: t.sub }]}
-      >
-        <Icon name="close" size={20} color={t.ink} />
-      </Press>
-    </View>
+    <Handle>
+      <View style={styles.head}>
+        <T
+          lines={1}
+          style={{ flexShrink: 1, fontSize: 17, lineHeight: 24, fontWeight: '600', color: t.ink }}
+        >
+          {title}
+        </T>
+        <View style={{ flex: 1 }}>{beside}</View>
+        <Press
+          accessibilityLabel={say('Close')}
+          onPress={close}
+          style={[styles.close, { backgroundColor: t.sub }]}
+        >
+          <Icon name="close" size={20} color={t.ink} />
+        </Press>
+      </View>
+    </Handle>
   )
 }
 
@@ -131,14 +186,24 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    maxHeight: '88%',
-    paddingTop: 10,
+    maxHeight: '90%',
     borderTopLeftRadius: 34,
     borderTopRightRadius: 34,
     borderCurve: 'continuous',
   },
+  bare: { borderTopLeftRadius: 38, borderTopRightRadius: 38, overflow: 'hidden' },
+  over: {
+    position: 'absolute',
+    top: 5,
+    alignSelf: 'center',
+    width: 36,
+    height: 5,
+    borderRadius: 3,
+    opacity: 0.22,
+  },
   grip: { alignSelf: 'center', width: 38, height: 5, borderRadius: 3, marginBottom: 8 },
   head: {
+    gap: 10,
     paddingLeft: 22,
     paddingRight: 16,
     paddingBottom: 10,

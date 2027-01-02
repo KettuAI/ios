@@ -25,11 +25,14 @@ import {
 import { KeyboardStickyView } from 'react-native-keyboard-controller'
 import Animated, { ZoomIn, ZoomOut } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { limitsHoldingModel, showsPlanLimitsForAccount } from '@shared/plan-limits'
 import { threadEntries, type ThreadState, type ToolEntry, type UserContent } from '@shared/thread'
 import { turnPhase } from '@shared/turn-phase'
 import { archive, pin, remove, rename } from '@/core/actions'
 import { useBranch } from '@/core/branch'
+import { agentName, handOver, sendOver, setOption, useHandover, useSeat } from '@/core/handover'
 import { homeOf } from '@/core/home'
+import { tightest } from '@/core/limits'
 import { isWaiting, respond } from '@/core/net/asks'
 import { nameOf, request, useHosts, wake } from '@/core/net/hosts'
 import { useHostLists, useLists, useSummary } from '@/core/net/lists'
@@ -45,7 +48,7 @@ import { rowsOf, textOf, type Row } from '@/core/rows'
 import { baseName } from '@/core/tools'
 import { Glass, GlassSource } from '@/design/Glass'
 import { Icon } from '@/design/Icon'
-import { Folder, Pie } from '@/design/Meters'
+import { Folder, Pie, Ring } from '@/design/Meters'
 import { Press, SystemMark, T, tick } from '@/design/parts'
 import { Shade } from '@/design/Shade'
 import { useTheme } from '@/design/theme'
@@ -55,9 +58,11 @@ import { navigation as root, type Pages } from '../nav'
 import { useEdges } from '../place'
 import { Head, Top } from '../Top'
 import { AroundContext, beforeToggle, type Around } from './around'
+import { showAgentPanel } from './AgentPanel'
 import { AskDock } from './AskDock'
 import { Box, type BoxHandle } from './Box'
-import { askText, confirm, pickMode, pickModel, pickMore, showMenu } from './pickers'
+import { showContext } from './Context'
+import { askText, confirm, pickMode, pickMore, showMenu } from './pickers'
 import { PlanList, Title } from './Plan'
 import { Queue } from './Queue'
 import { RowView } from './Rows'
@@ -106,7 +111,7 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
   const { bottom } = useSafeAreaInsets()
   const replica = useReplica(hostId, sessionId)
   const summary = useSummary(hostId, sessionId)
-  const { bots } = useHostLists(hostId)
+  const { agents, bots } = useHostLists(hostId)
   const host = useHosts((s) => s.hosts.find((h) => h.id === hostId))
   const connection = useHosts((s) => s.connections[hostId])
   const others = useLists(
@@ -238,9 +243,10 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
   const ask = (method: string, more: object = {}) =>
     void request(hostId, method, { sessionId, ...more }).catch(failed(say('That did not work')))
   const set = (optionId: string, value: string | boolean) =>
-    ask('sessions.setConfigOption', { optionId, value })
+    void setOption(hostId, sessionId, optionId, value).catch(failed(say('That did not work')))
   const send = async (content: UserContent[]) => {
     requestAnimationFrame(() => void scrollMessageToEnd({ animated: true, closeKeyboard: false }))
+    if (!running && (await sendOver(hostId, sessionId, content))) return
     if (!asked || worded !== asked.id) return sendMessage(hostId, sessionId, content)
     // Words in place of a yes or no: the agent reads them with the no where it can, or right after it.
     const { requestId, options } = asked.permission
@@ -301,16 +307,47 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
         },
       ],
     ])
-  const options = view?.config ?? []
+  const { agentId, options } = useSeat(hostId, sessionId)
+  const next = useHandover(hostId, sessionId)
   const mode = options.find((o) => o.category === 'mode')
-  const agentId = view?.agentId ?? summary?.agentId ?? 'claude-code'
   const around = useMemo<Around>(
     () => ({ hostId, sessionId, project, live: true }),
     [hostId, sessionId, project],
   )
   const shown = asked && worded !== asked.id ? asked : undefined
   const readOnly = view?.origin === 'subagent'
-  const context = view?.usage?.size ? Math.round((view.usage.used / view.usage.size) * 100) : null
+  // What is used of the plan, and of the context.
+  const seated = agents.find((a) => a.id === agentId)
+  const allowed = showsPlanLimitsForAccount(seated?.account ?? null, seated?.limits ?? [])
+    ? tightest(
+        limitsHoldingModel(
+          seated?.limits ?? [],
+          options.find((o) => o.category === 'model'),
+        ),
+      )
+    : undefined
+  const { usage } = view ?? {}
+  const context = usage?.size ? Math.round((usage.used / usage.size) * 100) : null
+  const meters = [
+    ...(allowed
+      ? [
+          {
+            Meter: Ring,
+            percent: allowed.percent,
+            name: say('{n}% of the allowance used', { n: allowed.percent }),
+          },
+        ]
+      : []),
+    ...(context !== null
+      ? [
+          {
+            Meter: Pie,
+            percent: context,
+            name: say('{n}% of the context used', { n: context }),
+          },
+        ]
+      : []),
+  ]
 
   return (
     <AroundContext.Provider value={around}>
@@ -456,6 +493,21 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
                     </T>
                   </Press>
                 )}
+                {next && !asked && (
+                  <Press
+                    accessibilityHint={say('Cancel')}
+                    onPress={() => handOver(hostId, sessionId)}
+                    hold={{ alignSelf: 'center' }}
+                    style={[styles.back, { backgroundColor: t.blueBg }]}
+                  >
+                    <T style={{ fontSize: 14, fontWeight: '500', color: t.blue }}>
+                      {say('{name} takes over from your next message', {
+                        name: agentName(hostId, next.agentId),
+                      })}
+                    </T>
+                    <Icon name="close" size={14} color={t.blue} />
+                  </Press>
+                )}
                 <Queue
                   items={view?.queue ?? []}
                   paused={view?.queuePaused ?? false}
@@ -481,7 +533,16 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
                   onStop={() => ask('sessions.cancel')}
                   onPlus={pickMore}
                   onMode={() => mode && pickMode(mode, set)}
-                  onModel={() => pickModel(agentId, options, set)}
+                  onModel={() =>
+                    showAgentPanel(() => useSeat(hostId, sessionId), {
+                      set,
+                      // A Bot keeps the agent it was made with.
+                      choose: bot
+                        ? undefined
+                        : (id, picks) => handOver(hostId, sessionId, { agentId: id, picks }),
+                      takeover: say('Takes over from your next message'),
+                    })
+                  }
                   onTyping={setTyping}
                   row={
                     <View style={styles.info}>
@@ -515,15 +576,24 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
                           {say(connection.state === 'connecting' ? 'Connecting' : 'Offline')}
                         </T>
                       )}
-                      {online && context !== null && (
-                        <View
-                          accessibilityLabel={say('{n}% of the context used', { n: context })}
-                          style={styles.used}
-                        >
-                          <Pie percent={context} />
-                          <T style={[styles.small, { color: t.ink2 }]}>{context}%</T>
-                        </View>
-                      )}
+                      {online &&
+                        meters.map(({ Meter, percent, name }) => (
+                          <Press
+                            key={name}
+                            hitSlop={{ top: 8, bottom: 8, left: 6, right: 6 }}
+                            accessibilityLabel={name}
+                            onPress={() => {
+                              tick()
+                              showContext(hostId, sessionId, () =>
+                                navigation.navigate('Requests', { hostId, sessionId }),
+                              )
+                            }}
+                            style={styles.used}
+                          >
+                            <Meter percent={percent} />
+                            <T style={[styles.small, { color: t.ink2 }]}>{percent}%</T>
+                          </Press>
+                        ))}
                     </View>
                   }
                 />

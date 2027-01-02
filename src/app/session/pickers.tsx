@@ -112,112 +112,18 @@ function Rule() {
   return <View style={[styles.rule, { backgroundColor: t.line2 }]} />
 }
 
-/** Which model, how hard it thinks, and what else the agent lets one set. */
-export function pickModel(agentId: string, options: ConfigOption[], set: Set): void {
-  showSheet((close) => <Models agentId={agentId} options={options} set={set} close={close} />)
-}
-function Models({
-  agentId,
-  options,
-  set,
-  close,
-}: {
-  agentId: string
-  options: ConfigOption[]
-  set: Set
-  close: () => void
-}) {
-  const t = useTheme()
-  const [values, setValues] = useState<Record<string, string | boolean>>({})
-  const [more, setMore] = useState(false)
-  const valueOf = (o: ConfigOption) => values[o.id] ?? o.value
-  const put = (o: ConfigOption, value: string | boolean) => {
-    setValues((now) => ({ ...now, [o.id]: value }))
-    set(o.id, value)
-  }
-  const model = options.find((o) => o.category === 'model')
-  const rest = options.filter(
-    (o) =>
-      o !== model &&
-      o.category !== 'mode' &&
-      (o.type === 'boolean' || (o.choices?.length ?? 0) > 1),
-  )
-  const all = model?.choices ?? []
-  const main = all.filter((c) => !c.older || c.value === model?.value)
-  const older = all.filter((c) => !main.includes(c))
-  return (
-    <>
-      <SheetHead title={model?.name ?? say('Model')} close={close} />
-      <ScrollView style={{ maxHeight: 420 }} contentContainerStyle={styles.list}>
-        {(more ? [...main, ...older] : main).map((c) => (
-          <PickRow
-            key={c.value}
-            icon={<AgentMark agentId={agentId} size={20} />}
-            name={c.name}
-            on={c.value === valueOf(model!)}
-            onPress={() => put(model!, c.value)}
-          />
-        ))}
-        {!more && older.length > 0 && (
-          <PickRow
-            name={say('More models')}
-            end={<T style={{ fontSize: 14, color: t.ink3 }}>{older.length}</T>}
-            onPress={() => setMore(true)}
-          />
-        )}
-      </ScrollView>
-      {rest.length > 0 && <Rule />}
-      <View style={styles.list}>
-        {rest.map((o) =>
-          o.type === 'boolean' ? (
-            <View key={o.id} style={styles.row}>
-              <T style={{ flex: 1, fontSize: 16, color: t.ink }}>{o.name}</T>
-              <Switch on={valueOf(o) === true} onChange={(on) => put(o, on)} label={o.name} />
-            </View>
-          ) : (
-            <View key={o.id} style={{ paddingVertical: 6, gap: 7 }}>
-              <T style={{ paddingHorizontal: 10, fontSize: 14, color: t.ink2 }}>{o.name}</T>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 7, paddingHorizontal: 8 }}
-              >
-                {o.choices!.map((c) => {
-                  const on = c.value === valueOf(o)
-                  return (
-                    <Press
-                      key={c.value}
-                      accessibilityState={{ selected: on }}
-                      onPress={() => {
-                        tick()
-                        put(o, c.value)
-                      }}
-                      style={[styles.chip, { backgroundColor: on ? t.blueBg : t.sub }]}
-                    >
-                      <T style={{ fontSize: 14.5, fontWeight: '500', color: on ? t.blue : t.ink }}>
-                        {c.name}
-                      </T>
-                    </Press>
-                  )
-                })}
-              </ScrollView>
-            </View>
-          ),
-        )}
-      </View>
-    </>
-  )
-}
-
 /** The app's own switch, the same on the three systems. */
 export function Switch({
   on,
   onChange,
   label,
+  small,
 }: {
   on: boolean
   onChange: (on: boolean) => void
   label: string
+  /** For a line among others, such as in the model panel. */
+  small?: boolean
 }) {
   const t = useTheme()
   return (
@@ -233,10 +139,11 @@ export function Switch({
       }}
       style={[
         styles.switch,
-        { backgroundColor: on ? t.on : t.sub2, alignItems: on ? 'flex-end' : 'flex-start' },
+        small && styles.small,
+        { backgroundColor: on ? t.on : t.track, alignItems: on ? 'flex-end' : 'flex-start' },
       ]}
     >
-      <View style={styles.knob} />
+      <View style={[styles.knob, small && styles.smallKnob]} />
     </Press>
   )
 }
@@ -404,8 +311,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   rule: { height: StyleSheet.hairlineWidth, marginVertical: 6, marginHorizontal: 20 },
-  chip: { height: 36, paddingHorizontal: 14, borderRadius: 18, justifyContent: 'center' },
   switch: { width: 50, height: 30, padding: 3, borderRadius: 15 },
+  small: { width: 36, height: 22, padding: 2, borderRadius: 7.5 },
+  smallKnob: { width: 18, height: 18, borderRadius: 5.5 },
   knob: {
     width: 24,
     height: 24,

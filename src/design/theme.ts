@@ -67,6 +67,30 @@ const light = {
   full: '#dc3f3a',
   meter: { blue: '#2a78d6', amber: '#e5a000', red: '#dc3f3a', orange: '#d46a00', green: '#2b9a3f' },
   dim: 'rgba(0,0,0,0.34)',
+  /** What fills the context: messages, memory files, the system's tools, MCP tools, then the small ones. */
+  parts: ['#2a78d6', '#eb6834', '#1baf7a', '#eda100', '#7e8792', '#a3aab3', '#c5cad1'],
+  /** How much of an allowance is used, as water in its card. */
+  water: {
+    ground: '#f4f4f5',
+    mid: '#4069d8',
+    from: 0.09,
+    to: 0.21,
+    behind: 0.11,
+    edge: 0.36,
+    ring: 0.26,
+  },
+  /** A model's small bars, and the thumb and track of what slides. */
+  pip: 'rgba(0,0,0,0.27)',
+  thumb: '#ffffff',
+  track: '#d5dae1',
+  accounts: {
+    teal: '#2f8f83',
+    violet: '#7a5cc0',
+    amber: '#b07a12',
+    rose: '#c0466c',
+    green: '#4b8a39',
+    slate: '#66707e',
+  },
   syntax: {
     keyword: '#b6296b',
     string: '#2a7a3b',
@@ -138,6 +162,27 @@ const dark: Theme = {
   full: '#e5605a',
   meter: { blue: '#3987e5', amber: '#d4a017', red: '#e5605a', orange: '#f2a03d', green: '#4cc15a' },
   dim: 'rgba(0,0,0,0.55)',
+  parts: ['#3987e5', '#d95926', '#199e70', '#c98500', '#8a939e', '#69727d', '#4f5761'],
+  water: {
+    ground: 'rgba(255,255,255,0.044)',
+    mid: '#748ff0',
+    from: 0.14,
+    to: 0.3,
+    behind: 0.16,
+    edge: 0.52,
+    ring: 0.36,
+  },
+  pip: 'rgba(255,255,255,0.27)',
+  thumb: '#3a3a3f',
+  track: '#3a424d',
+  accounts: {
+    teal: '#45a99a',
+    violet: '#9a80dc',
+    amber: '#d29a32',
+    rose: '#da6489',
+    green: '#6aac55',
+    slate: '#8d96a4',
+  },
   syntax: {
     keyword: '#ff7b9c',
     string: '#8fd18b',

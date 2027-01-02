@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { currentLanguage, t } from '.'
 
 // Written out here, since HarmonyOS has no Intl.
@@ -24,6 +25,12 @@ export function when(at: number, now = Date.now()): string {
   return english ? `${day}, ${d.getFullYear()}` : `${d.getFullYear()}年${day}`
 }
 
+/** The hour to the second. */
+export function clockOf(at: number): string {
+  const d = new Date(at)
+  return `${d.getHours()}:${two(d.getMinutes())}:${two(d.getSeconds())}`
+}
+
 /** How long something took or has taken. */
 export function lasting(ms: number): string {
   const s = Math.max(1, Math.round(ms / 1000))
@@ -31,4 +38,27 @@ export function lasting(ms: number): string {
   const m = Math.floor(s / 60)
   if (m < 60) return t('{n} min', { n: m })
   return t('{h} h {m} min', { h: Math.floor(m / 60), m: m % 60 })
+}
+
+/** When something will happen, such as an allowance that starts anew: the hour today, the day and hour this week, then the date. */
+export function until(at: number, now = Date.now()): string {
+  const d = new Date(at)
+  const clock = `${d.getHours()}:${two(d.getMinutes())}`
+  const ahead = Math.round((midnight(d) - midnight(new Date(now))) / DAY)
+  if (ahead <= 0) return clock
+  const english = currentLanguage() === 'en'
+  if (ahead < 7) return `${(english ? days : jours)[d.getDay()]} ${clock}`
+  return english
+    ? `${months[d.getMonth()]} ${d.getDate()}`
+    : `${d.getMonth() + 1}月${d.getDate()}日`
+}
+
+/** The time, kept up every `ms` while it is on the screen. */
+export function useNow(ms: number): number {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), ms)
+    return () => clearInterval(timer)
+  }, [ms])
+  return now
 }

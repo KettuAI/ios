@@ -13,14 +13,15 @@ import { Sheets } from '@/design/Sheet'
 import { useTheme } from '@/design/theme'
 import { Toast } from '@/design/Toast'
 import { showDemo } from '@/dev/home'
-import { navigation, openOver, reaches, type PageName, type Pages } from './nav'
+import { look } from '@/dev/look'
+import { navigation, reaches, type PageName, type Pages } from './nav'
 import { Guard } from './Guard'
 import { Panel } from './Panel'
-import { setTab, TABS, type Tab } from './place'
-import { pull, Pulled } from './pull'
+import { Pulled } from './pull'
 import { SelfCheck } from './SelfCheck'
 import { Soon } from './pages/Soon'
 import { Painter } from './session/Picture'
+import { Requests } from './session/Requests'
 import { Session } from './session/Session'
 import { Shell } from './Shell'
 
@@ -36,12 +37,8 @@ export function App(props: Launch) {
       if (demo) showDemo()
       else void start()
       setReady(true)
-      // Which page a test run looks at.
-      const show = launched('show', props)
-      if (show === 'panel') setTimeout(() => pull(true), 800)
-      else if (TABS.includes(show as Tab)) setTab(show as Tab)
-      else if (show)
-        setTimeout(() => openOver('Session', { hostId: 'demo-mac', sessionId: show }), 300)
+      const at = launched('show', props)
+      if (at) setTimeout(() => look(at), 500)
     })
   }, [props])
   const colors = useMemo(() => {
@@ -78,6 +75,7 @@ export function App(props: Launch) {
                           animation: route.params.still ? 'none' : 'default',
                         })}
                       />
+                      <Stack.Screen name="Requests" component={Requests} />
                       <Stack.Screen name="Search" component={Soon} />
                       <Stack.Screen name="New" component={Soon} />
                       <Stack.Screen name="Pair" component={Soon} />

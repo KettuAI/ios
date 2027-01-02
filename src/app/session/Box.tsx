@@ -13,6 +13,7 @@ import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import type { ConfigOption } from '@shared/config-option'
 import type { SlashCommand, UserContent } from '@shared/thread'
 import { upload, type Picked } from '@/core/pictures'
+import { levelOf } from '@/core/models'
 import { chosen } from '@/core/options'
 import { refsOf, textOf } from '@/core/rows'
 import { Glass } from '@/design/Glass'
@@ -76,7 +77,7 @@ export function Box({
   const written = text.trim().length > 0 || pictures.length > 0 || kept.length > 0
   const mode = options.find((o) => o.category === 'mode')
   const model = options.find((o) => o.category === 'model')
-  const level = options.find((o) => o.category === 'thought_level')
+  const level = levelOf(options)
   const { progress } = useReanimatedKeyboardAnimation()
   const folds = useAnimatedStyle(() => ({
     height: 34 - progress.value * 29,
@@ -230,7 +231,6 @@ export function Box({
                   tick()
                   onMode()
                 }}
-                hold={[styles.gives, { flexShrink: 3 }]}
                 style={styles.mode}
               >
                 <Icon name="shield" size={17} color={t.ink} />
@@ -249,16 +249,15 @@ export function Box({
                 hold={styles.gives}
                 style={styles.model}
               >
-                <AgentMark agentId={agentId} size={16} />
-                <T
-                  lines={1}
-                  style={{ flexShrink: 1, fontSize: 14, fontWeight: '500', color: t.ink }}
-                >
-                  {chosen(model) ?? model.name}
-                </T>
-                {level && (
-                  <T style={{ marginLeft: -2, fontSize: 14, color: t.muted }}>{chosen(level)}</T>
-                )}
+                <View style={styles.names}>
+                  <View style={styles.name}>
+                    <AgentMark agentId={agentId} size={16} />
+                    <T lines={1} style={[styles.word, { fontWeight: '500', color: t.ink }]}>
+                      {chosen(model) ?? model.name}
+                    </T>
+                  </View>
+                  {level && <T style={[styles.word, { color: t.muted }]}>{level}</T>}
+                </View>
                 <Icon name="chevron-down" size={14} color={t.quiet} />
               </Press>
             )}
@@ -355,7 +354,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  /** The two names share what room there is. */
   gives: { flexShrink: 1, minWidth: 0 },
   mode: {
     height: 34,
@@ -373,6 +371,18 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  /** Too narrow for both, the level wraps under the name and out of sight. */
+  names: {
+    flexShrink: 1,
+    height: 34,
+    columnGap: 4,
+    overflow: 'hidden',
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+  },
+  name: { maxWidth: '100%', height: 34, gap: 6, flexDirection: 'row', alignItems: 'center' },
+  word: { flexShrink: 1, fontSize: 14, lineHeight: 34 },
   square: { width: 11, height: 11, borderRadius: 3 },
   row: { overflow: 'hidden' },
   commands: {

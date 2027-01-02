@@ -26,18 +26,21 @@ export const thump = () =>
 export const T = ({
   style,
   lines,
+  cut,
   selectable,
   children,
 }: {
   style?: StyleProp<TextStyle>
   lines?: number
+  /** Where it is cut when it is too long, if not at its end. */
+  cut?: 'middle'
   selectable?: boolean
   children: ReactNode
 }) => (
   <Text
     selectable={selectable}
     style={[plain, style, heavy(StyleSheet.flatten(style))]}
-    {...(lines ? { numberOfLines: lines } : {})}
+    {...(lines ? { numberOfLines: lines, ellipsizeMode: cut ?? 'tail' } : {})}
   >
     {children}
   </Text>

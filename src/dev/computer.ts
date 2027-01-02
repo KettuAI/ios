@@ -17,6 +17,7 @@ import { useAsks } from '@/core/net/asks'
 import { listsOf, onListEvent, putSummary } from '@/core/net/lists'
 import { onPatches } from '@/core/net/threads'
 import { turn, TURNS, type Entry } from './thread'
+import { breakdown, requestsOverview, requestsPage, servers, used } from './usage'
 
 /** A page of a long conversation, as a computer cuts it. */
 const PAGE = 120
@@ -155,7 +156,7 @@ const option = (
     ...(category === 'model' && i > 3 ? { older: true as const } : {}),
   })),
 })
-const settings = (agentId: string): ConfigOption[] => [
+export const settings = (agentId: string): ConfigOption[] => [
   option(
     'mode',
     'Permissions',
@@ -165,18 +166,41 @@ const settings = (agentId: string): ConfigOption[] => [
   ),
   ...(agentId === 'codex'
     ? [
-        option('model', 'Model', 'model', ['GPT-5.6', 'GPT-5.6 mini'], 'GPT-5.6'),
+        option(
+          'model',
+          'Model',
+          'model',
+          ['GPT-5.6 Sol', 'GPT-5.6 Terra', 'GPT-5.6 Luna', 'GPT-5.5'],
+          'GPT-5.6 Sol',
+        ),
         option('effort', 'Effort', 'thought_level', ['Low', 'Medium', 'High'], 'Medium'),
+        option('service-tier', 'Speed', 'model_config', ['Standard', 'Fast'], 'Standard'),
       ]
     : [
         option(
           'model',
           'Model',
           'model',
-          ['Opus 5.6', 'Fable 5.2', 'Sonnet 5.6', 'Haiku 5.5', 'Opus 5', 'Sonnet 5'],
+          [
+            'Fable 5.2',
+            'Opus 5.6',
+            'Sonnet 5.6',
+            'Haiku 5.5',
+            'Fable 5.1',
+            'Opus 5.5',
+            'Sonnet 5.5',
+          ],
           'Fable 5.2',
         ),
         option('effort', 'Effort', 'thought_level', ['Low', 'Medium', 'High', 'Max'], 'High'),
+        {
+          id: 'ultracode',
+          name: 'Ultracode',
+          description: 'Plans, splits the work and checks it',
+          category: 'other',
+          type: 'boolean',
+          value: false,
+        } satisfies ConfigOption,
       ]),
 ]
 
@@ -196,6 +220,7 @@ export interface Start {
 /** Answers like a computer does, from what is kept here: every page works as it would with a real one. */
 export function computer(hostId: string, starts: Record<string, Start>) {
   const talks = new Map<string, Talk>()
+  let given = servers()
   const summaryOf = (sessionId: string) => listsOf(hostId).sessions[sessionId]
   const talkOf = (sessionId: string): Talk => {
     const known = talks.get(sessionId)
@@ -215,7 +240,7 @@ export function computer(hostId: string, starts: Record<string, Start>) {
         { name: 'review', description: 'Review the changes' },
         { name: 'compact', description: 'Make room in the context' },
       ],
-      usage: { used: 124_000, size: 200_000, cost: null, tokens: null },
+      ...used(124_000),
       error: null,
       turnStartedAt: summary?.turnStartedAt ?? null,
       queue: [],
@@ -387,6 +412,40 @@ export function computer(hostId: string, starts: Record<string, Start>) {
             o.id === params.optionId ? { ...o, value: params.value } : o,
           ),
         })
+      case 'sessions.switchAgent': {
+        const agentId: string = params.agentId
+        change(sessionId, { agentId } as Partial<SessionSummary>)
+        update(sessionId, {
+          agentId,
+          config: settings(agentId).map((o) => ({ ...o, value: params.options[o.id] ?? o.value })),
+        } as Partial<SessionView>)
+        return say(sessionId, params.content)
+      }
+      case 'sessions.context': {
+        const usage = talkOf(sessionId).state.session.usage!
+        return breakdown(usage.used, usage.size)
+      }
+      case 'sessions.contextEstimates':
+        return {
+          skills: [
+            { name: 'test-fixer', tokens: 820 },
+            { name: 'release-notes', tokens: 640 },
+          ],
+          mcpServers: [{ name: 'github', tokens: 3200 }],
+        }
+      case 'sessions.modelRequests':
+        return requestsPage
+      case 'sessions.modelRequestsOverview':
+        return requestsOverview
+      case 'sessions.modelRequestRaw':
+        return { records: [{ id: params.raw }], folded: false }
+      case 'sessions.mcpServers':
+        return given
+      case 'sessions.mcpServer':
+        given = given.map((s) =>
+          s.serverId === params.serverId ? { ...s, off: params.action === 'off' } : s,
+        )
+        return
       case 'permissions.respond':
         return settle(sessionId, params.requestId, !/no|reject/.test(params.optionId), params.note)
       case 'sessions.rename':

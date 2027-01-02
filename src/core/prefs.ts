@@ -6,10 +6,17 @@ import type { Appearance } from '@/design/theme'
 interface Prefs {
   appearance: Appearance
   meter: boolean
+  /** Allowances show what is left of them, not what is used. */
+  left: boolean
   folded: Record<string, boolean>
 }
 const KEY = 'kettu.prefs'
-export const usePrefs = create<Prefs>(() => ({ appearance: 'system', meter: false, folded: {} }))
+export const usePrefs = create<Prefs>(() => ({
+  appearance: 'system',
+  meter: false,
+  left: false,
+  folded: {},
+}))
 const apply = (a: Appearance) => System.setColorScheme(a === 'system' ? 'unspecified' : a)
 export function setPrefs(next: Partial<Prefs>): void {
   usePrefs.setState(next)
@@ -19,6 +26,6 @@ export function setPrefs(next: Partial<Prefs>): void {
 export async function loadPrefs(): Promise<void> {
   const text = await AsyncStorage.getItem(KEY).catch(() => null)
   if (!text) return
-  usePrefs.setState(JSON.parse(text) as Prefs)
+  usePrefs.setState(JSON.parse(text) as Partial<Prefs>)
   apply(usePrefs.getState().appearance)
 }

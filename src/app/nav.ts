@@ -4,6 +4,7 @@ import { createNavigationContainerRef, type NavigationState } from '@react-navig
 export type Pages = {
   Root: undefined
   Session: { hostId: string; sessionId: string; still?: boolean }
+  Requests: { hostId: string; sessionId: string }
   Search: undefined
   New: undefined
   Pair: { link?: string } | undefined

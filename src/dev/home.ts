@@ -1,4 +1,4 @@
-import type { Project, SessionSummary } from '@shared/agent-host'
+import type { AgentOptions, AgentStatus, Project, SessionSummary } from '@shared/agent-host'
 import type { BotView } from '@shared/bots'
 import type { ProjectGroup } from '@shared/project-groups'
 import type { ThreadEntry } from '@shared/thread'
@@ -6,7 +6,8 @@ import { useAccount } from '@/core/net/account'
 import { useAsks } from '@/core/net/asks'
 import { standIns, useHosts, type Host } from '@/core/net/hosts'
 import { useLists, type Lists } from '@/core/net/lists'
-import { computer, did, ended, planned, says, you, type Start } from './computer'
+import { computer, settings, did, ended, planned, says, you, type Start } from './computer'
+import { used } from './usage'
 
 /** Two computers with something of everything on them, to look at the pages without one. */
 const MAC = 'demo-mac'
@@ -106,6 +107,51 @@ const ask = (title: string, permission: object, more: object = {}): ThreadEntry[
     ...more,
   } as unknown as ThreadEntry,
 ]
+const agent = (
+  id: string,
+  name: string,
+  plan: string | null,
+  used: [window: string, label: string, percent: number, minutes: number][],
+  more: Partial<AgentStatus> = {},
+): AgentStatus =>
+  ({
+    id,
+    name,
+    harnessId: id,
+    harnessName: name,
+    isDefault: true,
+    hidden: false,
+    state: 'ready',
+    signIn: plan ? 'signed-in' : 'required',
+    capabilities: { context: true, liveContext: true },
+    account: plan && { kind: 'account', label: plan, email: 'alex@example.com' },
+    limits: used.map(([window, label, usedPercent, minutes]) => ({
+      window,
+      label,
+      usedPercent,
+      resetsAt: ago(-minutes),
+      state: 'ok',
+      observedAt: Date.now(),
+    })),
+    ...more,
+  }) as unknown as AgentStatus
+const agents = () => [
+  agent('claude-code', 'Claude Code', 'Claude Max', [
+    ['five_hour', '5-hour', 72, 121],
+    ['seven_day', 'Weekly', 41, 3 * DAY],
+    ['seven_day_fable', 'Weekly · Fable', 18, 3 * DAY],
+  ]),
+  agent('codex', 'Codex', 'ChatGPT Plus', [['seven_day', 'Weekly', 64, 5 * DAY]], {
+    capabilities: { contextEstimates: true } as AgentStatus['capabilities'],
+  }),
+  agent('antigravity', 'Antigravity', null, []),
+]
+const options = Object.fromEntries(
+  ['claude-code', 'codex'].map((agentId) => [
+    agentId,
+    { agentId, config: settings(agentId), levels: {}, remembered: {} } as AgentOptions,
+  ]),
+)
 const plain = [
   { id: 'yes', kind: 'allow_once', name: 'Allow' },
   { id: 'no', kind: 'reject_once', name: 'Reject' },
@@ -116,7 +162,6 @@ const json = `{"day":"2027-01-02","habit":"Read","streak":12}
 const talks = (asks: Record<string, ThreadEntry[]>): Record<string, Start> => ({
   json: {
     goes: true,
-    view: { usage: { used: 124_000, size: 200_000, cost: null, tokens: null } },
     entries: [
       you('Add a --json flag to the report command, with the same rows and columns as the table.'),
       planned([
@@ -150,7 +195,7 @@ const talks = (asks: Record<string, ThreadEntry[]>): Record<string, Start> => ({
     ],
   },
   midnight: {
-    view: { usage: { used: 82_000, size: 200_000, cost: null, tokens: null } },
+    view: used(82_000),
     entries: [
       you(
         'The streak resets at midnight UTC. It should use the time zone of the user. Open a PR when it works.',
@@ -232,8 +277,8 @@ export function showDemo(): void {
     groups: [],
     sessions: {},
     bots: [],
-    agents: [],
-    options: {},
+    agents: agents(),
+    options,
     ...more,
   })
   const byId = (all: SessionSummary[]) => Object.fromEntries(all.map((s) => [s.id, s]))
