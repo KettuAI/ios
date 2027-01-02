@@ -1,6 +1,8 @@
-import { importedKeyPair } from './keys'
 import * as SecureStore from 'expo-secure-store'
+import { useEffect, useState } from 'react'
+import { deviceId } from '@shared/remote/device'
 import type { KeyPair } from '@shared/remote/noise'
+import { importedKeyPair } from './keys'
 
 const KEY = 'kettu.device-key'
 let held: Promise<KeyPair> | null = null
@@ -17,4 +19,12 @@ export function deviceKey(): Promise<KeyPair> {
     })
     return importedKeyPair(text)
   })())
+}
+
+/** What computers call this phone among their devices. */
+export const myDevice = () => deviceKey().then(({ publicKey }) => deviceId(publicKey))
+export function useMine(): string | undefined {
+  const [mine, setMine] = useState<string>()
+  useEffect(() => void myDevice().then(setMine), [])
+  return mine
 }

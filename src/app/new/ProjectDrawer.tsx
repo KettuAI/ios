@@ -13,7 +13,7 @@ import { Handle, showSheet } from '@/design/Sheet'
 import { plain, useTheme } from '@/design/theme'
 import { t as say } from '@/i18n'
 import { navigation } from '../nav'
-import { connectionWords } from '../pages/Computers'
+import { connectionWords } from '../computer/parts'
 import { setTab } from '../place'
 import { railed, Railed, Slot } from '../session/rail'
 

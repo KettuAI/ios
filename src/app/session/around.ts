@@ -8,6 +8,8 @@ export interface Around {
   project?: string
   /** Something answers what the user does here; not in a copy to look at. */
   live: boolean
+  /** The color of the Bot whose chat it is, which its replies are drawn in. */
+  hue?: string
 }
 export const AroundContext = createContext<Around>({ hostId: '', sessionId: '', live: false })
 export const useAround = () => useContext(AroundContext)

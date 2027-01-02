@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { Component, createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import {
   BackHandler,
   Keyboard,
@@ -23,6 +23,7 @@ import { t as say } from '@/i18n'
 import { Icon } from './Icon'
 import { Press, T } from './parts'
 import { EASE, useTheme } from './theme'
+import { failed } from './Toast'
 
 type Draw = (close: () => void) => ReactNode
 interface Kind {
@@ -57,6 +58,17 @@ export function Handle({ children }: { children: ReactNode }) {
   ) : (
     children
   )
+}
+
+/** A drawer that breaks goes, and says why. */
+class Safe extends Component<{ gone: () => void; children: ReactNode }, { broken: boolean }> {
+  override state = { broken: false }
+  static getDerivedStateFromError = () => ({ broken: true })
+  override componentDidCatch(error: Error) {
+    failed(say('This did not open'))(error)
+    this.props.gone()
+  }
+  override render = () => !this.state.broken && this.props.children
 }
 
 const move = { duration: 380, easing: Easing.bezier(...EASE) }
@@ -162,22 +174,39 @@ function One({ id, draw, scrolls, bare }: Open) {
 /** Where drawers are drawn: once, over everything else. */
 export function Sheets() {
   const open = useSheets((s) => s.open)
-  return open.map((s) => <One key={s.id} {...s} />)
+  return open.map((s) => (
+    <Safe key={s.id} gone={() => drop(s.id)}>
+      <One {...s} />
+    </Safe>
+  ))
 }
 
 export function SheetHead({
   title,
   beside,
+  back,
   close,
 }: {
   title: string
   beside?: ReactNode
+  /** To what the drawer showed before. */
+  back?: () => void
   close: () => void
 }) {
   const t = useTheme()
   return (
     <Handle>
       <View style={styles.head}>
+        {back && (
+          <Press
+            hitSlop={12}
+            accessibilityLabel={say('Back')}
+            onPress={back}
+            style={{ marginLeft: -6, marginRight: 4 }}
+          >
+            <Icon name="chevron-left" size={21} color={t.ink2} />
+          </Press>
+        )}
         <T
           lines={1}
           style={{ flexShrink: 1, fontSize: 17, lineHeight: 24, fontWeight: '600', color: t.ink }}

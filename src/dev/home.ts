@@ -6,6 +6,7 @@ import { useAccount } from '@/core/net/account'
 import { useAsks } from '@/core/net/asks'
 import { standIns, useHosts, type Host } from '@/core/net/hosts'
 import { useLists, type Lists } from '@/core/net/lists'
+import { dev, devTalk, devWork } from './bots'
 import { computer, settings, did, ended, planned, says, you, type Start } from './computer'
 import { showSaid } from './fresh'
 import { used } from './usage'
@@ -83,6 +84,8 @@ const bot = (
     avatar: { kind: 'preset', preset, palette },
     agentId: 'claude-code',
     status,
+    grants: [],
+    memoryCount: 0,
     paused: false,
     unread: false,
     mainSessionId: `chat-${id}`,
@@ -146,7 +149,9 @@ const agents = () => [
   agent('codex', 'Codex', 'ChatGPT Plus', [['seven_day', 'Weekly', 64, 5 * DAY]], {
     capabilities: { contextEstimates: true } as AgentStatus['capabilities'],
   }),
-  agent('antigravity', 'Antigravity', null, []),
+  agent('antigravity', 'Antigravity', null, [], {
+    apiKey: { set: false, providers: false },
+  }),
 ]
 const options = Object.fromEntries(
   ['claude-code', 'codex'].map((agentId) => [
@@ -263,6 +268,7 @@ const talks = (asks: Record<string, ThreadEntry[]>): Record<string, Start> => ({
       ended(6.2),
     ],
   },
+  'chat-dev': devTalk(asks.dev!),
   plan: {
     entries: [
       you('Write a plan for the export to CSV first.'),
@@ -279,6 +285,7 @@ export function showDemo(): void {
     groups: [],
     sessions: {},
     bots: [],
+    work: [],
     agents: agents(),
     options,
     ...more,
@@ -336,6 +343,8 @@ export function showDemo(): void {
     session('claude-code', 'Notes of the meeting', 'notes', ago(5 * DAY)),
     session('claude-code', 'Explain a pattern', '', ago(4 * DAY)),
     chat('dev', waiting),
+    chat('notes', done('A first version is written', ago(40))),
+    chat('telegram', {}),
     chat('argus', done('The night watch found nothing', today(0, 5))),
   ]
   const box = [
@@ -369,13 +378,14 @@ export function showDemo(): void {
       ] satisfies ProjectGroup[],
       sessions: byId(mac),
       bots: [
-        bot('dev', 'Dev', 'rabbit', 'plum', 'needs_you'),
+        bot('dev', 'Dev', 'rabbit', 'plum', 'needs_you', dev),
         bot('argus', 'Argus', 'whale', 'indigo', 'idle', {
           unread: true,
           lastActivityAt: today(0, 5),
         }),
-        bot('scout', 'Scout', 'fox', 'fox', 'idle'),
+        bot('scout', 'Scout', 'fox', 'fox', 'idle', { mainSessionId: null }),
       ],
+      work: devWork,
     }),
     [BOX]: lists({
       projects: [project('home-server')],
@@ -391,6 +401,22 @@ export function showDemo(): void {
         risk: 'risky',
       },
       { toolKind: 'execute', description: 'Push the branch to GitHub' },
+    ),
+    dev: ask(
+      '',
+      { options: plain },
+      {
+        toolKind: 'edit',
+        locations: [{ path: 'vite.config.ts' }],
+        content: [
+          {
+            type: 'diff',
+            path: 'vite.config.ts',
+            oldText: '  server: { port: 5173 },\n',
+            newText: '  server: { port: 5180, strictPort: true },\n',
+          },
+        ],
+      },
     ),
     sync: ask('', {
       questions: [
@@ -437,10 +463,6 @@ export function showDemo(): void {
   useAsks.setState({
     [`${MAC}/midnight`]: asks.midnight!,
     [`${MAC}/sync`]: asks.sync!,
-    [`${MAC}/chat-dev`]: ask(
-      '',
-      { options: plain },
-      { toolKind: 'edit', locations: [{ path: 'vite.config.ts' }] },
-    ),
+    [`${MAC}/chat-dev`]: asks.dev!,
   })
 }

@@ -9,7 +9,7 @@ import { Icon } from '@/design/Icon'
 import { AgentMark, Dots, Drawing, Press, RowPress, T } from '@/design/parts'
 import { plain, useTheme } from '@/design/theme'
 import { t as say } from '@/i18n'
-import { openSession, type Pages } from '../nav'
+import { openBot, openSession, type Pages } from '../nav'
 import { useEdges } from '../place'
 import { GlassButtons, Head } from '../Top'
 
@@ -86,7 +86,7 @@ export function Search({ navigation }: NativeStackScreenProps<Pages, 'Search'>) 
                   mark={<BotFace hostId={hostId} bot={bot} size={24} />}
                   title={<Marked text={bot.name} words={words} />}
                   beside={`@${bot.handle}`}
-                  onPress={() => bot.mainSessionId && openSession(hostId, bot.mainSessionId)}
+                  onPress={() => openBot(hostId, bot)}
                 />
               ))}
             />

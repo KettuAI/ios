@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage'
 import { AppState } from 'react-native'
 import { create } from 'zustand'
 import type { HostEvent } from '@shared/agent-host'
+import type { HostAdminEvent } from '@shared/remote/host-admin'
 import { addressText } from '@shared/remote/address'
 import { deviceId } from '@shared/remote/device'
 import { hello, HostLink, type Dial, type LinkRoute } from '@shared/remote/link'
@@ -14,7 +15,7 @@ import { webSocketTransport } from '@shared/remote/websocket-transport'
 import { t } from '@/i18n'
 import { accountId, onAccount, relayToken } from './account'
 import { client, deviceName, model } from './device'
-import { deviceKey } from './identity'
+import { deviceKey, myDevice } from './identity'
 import { fromBase64, toBase64 } from './keys'
 import { dialTcp } from './tcp'
 
@@ -65,6 +66,8 @@ const hostOf = (id: string) => useHosts.getState().hosts.find((h) => h.id === id
 type Listener = {
   open(hostId: string): void
   event(hostId: string, event: HostEvent): void
+  /** What the app around the agents says, such as that its settings changed. */
+  admin(hostId: string, event: HostAdminEvent): void
   resync(hostId: string): void
   gone(hostId: string): void
 }
@@ -216,6 +219,7 @@ async function connect(host: Host, paired?: Paired): Promise<void> {
     }
   })
   link.onHostEvent((event) => current() && listener?.event(id, event as HostEvent))
+  link.onAdminEvent((event) => current() && listener?.admin(id, event))
   link.onMessage((message) => {
     if (!current()) return
     if (message.type === 'resync') listener?.resync(id)
@@ -242,6 +246,12 @@ export const wake = (id?: string) => {
   for (const [key, link] of links) if (!id || key === id) link.wake()
 }
 
+/** Takes a computer off this phone, and this phone off the computer when that is there to hear it. */
+export async function unpair(id: string): Promise<void> {
+  if (links.has(id) && useHosts.getState().connections[id]?.state === 'online')
+    await request(id, 'remote.removeDevice', { id: await myDevice() }).catch(() => undefined)
+  forget(id)
+}
 export function forget(id: string): void {
   links.get(id)?.stop()
   links.delete(id)

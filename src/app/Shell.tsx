@@ -9,7 +9,7 @@ import { useTheme } from '@/design/theme'
 import { t as say } from '@/i18n'
 import { Dock } from './Dock'
 import { navigation } from './nav'
-import { Computers } from './pages/Computers'
+import { Computers, ComputerTitle } from './pages/Computers'
 import { Home } from './pages/Home'
 import { Library } from './pages/Library'
 import { TABS, usePlace, type Tab } from './place'
@@ -31,7 +31,7 @@ export function Shell() {
   const title = {
     home: host ? nameOf(host) : undefined,
     library: say('Library'),
-    computers: say('Computers'),
+    computers: <ComputerTitle />,
   }[tab]
   return (
     <View style={{ flex: 1, backgroundColor: t[ground] }}>

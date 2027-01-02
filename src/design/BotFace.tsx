@@ -18,6 +18,9 @@ const papers: Record<BotAvatarPalette, string> = {
   cyan: '#169cb8',
   plum: '#9455d0',
 }
+/** The color a Bot is known by. */
+export const hueOf = (avatar: BotAvatar): string =>
+  papers[('palette' in avatar && avatar.palette) || 'indigo'] ?? papers.indigo
 const channels = (hex: string) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16))
 /** `share` of the first color, the rest of the second. */
 export function mix(a: string, share: number, b: string): string {

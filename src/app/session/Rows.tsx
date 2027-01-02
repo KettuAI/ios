@@ -7,7 +7,7 @@ import { isToolContentDigest, toolContentItems, type ToolEntry } from '@shared/t
 import { active, outcome, waits } from '@/core/home'
 import { useSummary } from '@/core/net/lists'
 import { readWhole } from '@/core/net/threads'
-import { refsOf, textOf, type Row } from '@/core/rows'
+import { refsOf, textOf, type Place, type Row } from '@/core/rows'
 import {
   baseName,
   diffLines,
@@ -19,6 +19,7 @@ import {
   type DiffContent,
   type Step,
 } from '@/core/tools'
+import { mix } from '@/design/BotFace'
 import { Fold } from '@/design/Fold'
 import { Icon } from '@/design/Icon'
 import { AgentPlate, Dot, Dots, RowPress, T, tick } from '@/design/parts'
@@ -279,7 +280,7 @@ function Changes({ row }: { row: Extract<Row, { type: 'changes' }> }) {
 
 function Bubble({ row }: { row: Extract<Row, { type: 'user' | 'from' }> }) {
   const t = useTheme()
-  const { hostId } = useAround()
+  const { hostId, hue } = useAround()
   const sender = useSummary(hostId, row.type === 'from' ? (row.senderId ?? '') : '')
   const label =
     row.type === 'from'
@@ -299,7 +300,13 @@ function Bubble({ row }: { row: Extract<Row, { type: 'user' | 'from' }> }) {
       )}
       <Refs refs={refsOf(row.content)} right />
       {!!text && (
-        <View style={[styles.bubble, { backgroundColor: t.bubble }]}>
+        <View
+          style={[
+            styles.bubble,
+            { backgroundColor: t.bubble },
+            !!hue && { borderBottomRightRadius: 7 },
+          ]}
+        >
           <T selectable style={{ fontSize: 16, lineHeight: 23, color: t.ink }}>
             {long && !open ? `${text.slice(0, 600)}…` : text}
           </T>
@@ -544,11 +551,37 @@ export function Reply({ markdown, live }: { markdown: string; live?: boolean }) 
   )
 }
 
+/** Part of what a Bot says, in the bubble all its parts make up. */
+function Spoken({ at: { first, last }, children }: { at: Place; children: ReactNode }) {
+  const t = useTheme()
+  const { hue = t.blue } = useAround()
+  return (
+    <View
+      style={[
+        styles.spoken,
+        { backgroundColor: mix(hue, t.dark ? 0.2 : 0.1, t.dark ? t.bg : '#ffffff') },
+        // One of several parts is as wide as the others.
+        !(first && last) && { alignSelf: 'stretch' },
+        first && styles.spokenFirst,
+        last && styles.spokenLast,
+      ]}
+    >
+      {children}
+    </View>
+  )
+}
+
 export const RowView = memo(function RowView({ row }: { row: Row }) {
   const t = useTheme()
   switch (row.type) {
     case 'md':
-      return <Reply markdown={row.markdown} live={row.streaming} />
+      return row.at ? (
+        <Spoken at={row.at}>
+          <Reply markdown={row.markdown} live={row.streaming} />
+        </Spoken>
+      ) : (
+        <Reply markdown={row.markdown} live={row.streaming} />
+      )
     case 'card':
       return <Reply markdown={row.markdown} />
     case 'picture':
@@ -644,6 +677,15 @@ const styles = StyleSheet.create({
   },
   file: { height: 40, gap: 9, flexDirection: 'row', alignItems: 'center' },
   label: { alignSelf: 'flex-end', maxWidth: '86%', fontSize: 12.5 },
+  spoken: {
+    maxWidth: 330,
+    alignSelf: 'flex-start',
+    borderCurve: 'continuous',
+    paddingHorizontal: 15,
+    paddingBottom: 12,
+  },
+  spokenFirst: { paddingTop: 10, borderTopLeftRadius: 20, borderTopRightRadius: 20 },
+  spokenLast: { paddingBottom: 10, borderBottomRightRadius: 20, borderBottomLeftRadius: 7 },
   bubble: {
     alignSelf: 'flex-end',
     maxWidth: '85%',

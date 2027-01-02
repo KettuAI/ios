@@ -30,6 +30,7 @@ const lists = (...all: SessionSummary[]): Lists => ({
   groups: [],
   sessions: Object.fromEntries(all.map((s) => [s.id, s])),
   bots: [],
+  work: [],
   agents: [],
   options: {},
 })

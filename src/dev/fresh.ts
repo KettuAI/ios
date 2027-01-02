@@ -99,21 +99,6 @@ export function setsUp(hostId: string, method: string, params: any): unknown {
             : [],
       }
     }
-    case 'host.load.watch': {
-      const gb = 2 ** 30
-      const busy = hostId.includes('box')
-      return {
-        load: {
-          at: Date.now(),
-          cpu: { percent: busy ? 81 : 34, cores: 12 },
-          memory: {
-            used: (busy ? 29 : 22) * gb,
-            total: 32 * gb,
-            state: busy ? 'tight' : 'plenty',
-          },
-        },
-      }
-    }
     default:
       return undefined
   }

@@ -7,7 +7,7 @@ import type {
   Project,
   SessionSummary,
 } from '@shared/agent-host'
-import type { BotView } from '@shared/bots'
+import type { BotList, BotRequest, BotView } from '@shared/bots'
 import type { ProjectGroup } from '@shared/project-groups'
 import { putLoad } from '../load'
 import { request } from './hosts'
@@ -19,6 +19,8 @@ export interface Lists {
   groups: ProjectGroup[]
   sessions: Record<string, SessionSummary>
   bots: BotView[]
+  /** The work those Bots gave out, the open and the newest. */
+  work: BotRequest[]
   agents: AgentStatus[]
   options: Record<string, AgentOptions>
   /** A session this phone had made ready, outside of the list until its first message. */
@@ -30,6 +32,7 @@ const empty: Lists = {
   groups: [],
   sessions: {},
   bots: [],
+  work: [],
   agents: [],
   options: {},
 }
@@ -101,7 +104,10 @@ export async function readLists(hostId: string): Promise<void> {
         sessions: byId(Array.isArray(result) ? result : result.changed),
       }),
     ),
-    read<{ bots: BotView[] }>('bots.list', undefined, ({ bots }) => ({ bots })),
+    read<BotList>('bots.list', undefined, ({ bots, requests }) => ({
+      bots,
+      work: requests ?? [],
+    })),
     read<AgentStatus[]>('agents.list', undefined, (agents) => ({ agents })),
     read<AgentOptions[]>('agents.options', undefined, (all) => ({
       options: Object.fromEntries(all.map((o) => [o.agentId, o])),
@@ -161,6 +167,14 @@ export function onListEvent(hostId: string, event: HostEvent): void {
         bots: bots.some((b) => b.id === event.bot.id)
           ? bots.map((b) => (b.id === event.bot.id ? event.bot : b))
           : [...bots, event.bot],
+      }))
+    case 'bot.request':
+      return change(hostId, ({ work }) => ({
+        work: [event.request, ...work.filter((w) => w.id !== event.request.id)],
+      }))
+    case 'bot.requestsRemoved':
+      return change(hostId, ({ work }) => ({
+        work: work.filter((w) => !event.requestIds.includes(w.id)),
       }))
     case 'bot.removed':
       return change(hostId, ({ bots }) => ({ bots: bots.filter((b) => b.id !== event.botId) }))

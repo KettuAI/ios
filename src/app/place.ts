@@ -4,13 +4,15 @@ import { create } from 'zustand'
 export const TABS = ['home', 'library', 'computers'] as const
 export type Tab = (typeof TABS)[number]
 
-/** Which of the three pages is open, and which computer they show; null shows all. */
-export const usePlace = create<{ tab: Tab; only: string | null }>(() => ({
+/** Which of the three pages is open, and which computer they show; null shows all. `computer` is the one its own tab shows. */
+export const usePlace = create<{ tab: Tab; only: string | null; computer: string | null }>(() => ({
   tab: 'home',
   only: null,
+  computer: null,
 }))
 export const setTab = (tab: Tab) => usePlace.setState({ tab })
-export const setOnly = (only: string | null) => usePlace.setState({ only })
+export const setOnly = (only: string | null) => usePlace.setState({ only, computer: only })
+export const setComputer = (computer: string) => usePlace.setState({ computer })
 
 /** Where the bars stand: close to the system's own where those leave room, clear of them where not. */
 export function useEdges() {

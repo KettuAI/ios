@@ -22,17 +22,19 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from 'react-native'
-import { KeyboardStickyView } from 'react-native-keyboard-controller'
+import { KeyboardStickyView, useKeyboardState } from 'react-native-keyboard-controller'
 import Animated, { ZoomIn, ZoomOut } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { limitsHoldingModel, showsPlanLimitsForAccount } from '@shared/plan-limits'
 import { threadEntries, type ThreadState, type ToolEntry, type UserContent } from '@shared/thread'
 import { turnPhase } from '@shared/turn-phase'
 import { archive, pin, remove, rename } from '@/core/actions'
+import { chatOf, openChats } from '@/core/bots'
 import { useBranch } from '@/core/branch'
 import { agentName, handOver, sendOver, setOption, useHandover, useSeat } from '@/core/handover'
-import { folderOf, homeOf } from '@/core/home'
+import { folderOf, homeOf, unread, waits } from '@/core/home'
 import { tightest } from '@/core/limits'
+import { ask } from '@/core/net/ask'
 import { isWaiting, respond } from '@/core/net/asks'
 import { nameOf, request, useHosts, wake } from '@/core/net/hosts'
 import { useHostLists, useLists, useSummary } from '@/core/net/lists'
@@ -44,9 +46,10 @@ import {
   useReplica,
   watchThread,
 } from '@/core/net/threads'
-import { rowsOf, textOf, type Row } from '@/core/rows'
+import { inBubbles, rowsOf, textOf, type Row } from '@/core/rows'
 import { keepOpened } from '@/core/search'
 import { baseName } from '@/core/tools'
+import { hueOf } from '@/design/BotFace'
 import { Glass, GlassSource } from '@/design/Glass'
 import { Icon } from '@/design/Icon'
 import { Folder, Pie, Ring } from '@/design/Meters'
@@ -55,6 +58,9 @@ import { Shade } from '@/design/Shade'
 import { useTheme } from '@/design/theme'
 import { failed, toast } from '@/design/Toast'
 import { t as say, type Text } from '@/i18n'
+import { showChats } from '../bot/Chats'
+import { Hands } from '../bot/Hands'
+import { BOT_HEAD, BotHead } from '../bot/Head'
 import { navigation as root, type Pages } from '../nav'
 import { useEdges } from '../place'
 import { Head, Top } from '../Top'
@@ -74,7 +80,7 @@ const follow = { animated: true } as const
 const keyOf = (row: Row) => row.key
 const typeOf = (row: Row) => (row.type === 'md' ? `md-${row.block}` : row.type)
 const draw = ({ item }: { item: Row }) => (
-  <View style={styles.item}>
+  <View style={[styles.item, item.type === 'md' && item.at?.last === false && styles.joined]}>
     <RowView row={item} />
   </View>
 )
@@ -112,7 +118,7 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
   const { bottom } = useSafeAreaInsets()
   const replica = useReplica(hostId, sessionId)
   const summary = useSummary(hostId, sessionId)
-  const { agents, bots } = useHostLists(hostId)
+  const { agents, bots, sessions } = useHostLists(hostId)
   const host = useHosts((s) => s.hosts.find((h) => h.id === hostId))
   const connection = useHosts((s) => s.connections[hostId])
   const others = useLists(
@@ -122,13 +128,16 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
   const { state } = replica
   const view = state?.session
   const running = isRunning(view)
-  const bot = bots.find((b) => b.mainSessionId === sessionId)
+  const { bot, chat } = useMemo(() => chatOf(bots, sessionId), [bots, sessionId]) ?? {}
   const project = view?.projectPath ?? summary?.projectPath
   const folder = (summary && folderOf(summary)) || project
   const scratch = summary?.scratch || !project
   const online = connection?.state === 'online'
   const branch = useBranch(hostId, bot || scratch || !online ? undefined : folder, running)
 
+  const bubbles = !!bot
+  const botId = bot?.id
+  const hue = bot && hueOf(bot.avatar)
   const rows = useMemo(() => {
     if (!state) return []
     // What waits for an answer is at the foot of the page; only a plan is read up here.
@@ -148,8 +157,8 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
         text: say(phases[phase] ?? 'Working'),
         since: since ? since - replica.clock : null,
       })
-    return all
-  }, [state, replica.sending, replica.clock, hostId, sessionId, running])
+    return bubbles ? inBubbles(all) : all
+  }, [state, replica.sending, replica.clock, hostId, sessionId, running, bubbles])
   const plan = useMemo(() => {
     const id = state?.order.findLast((e) => state.byId[e]?.kind === 'plan')
     const entry = id ? state!.byId[id] : replica.plan
@@ -163,7 +172,10 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
   const box = useRef<BoxHandle>(null)
   const touched = useRef(false)
   const [away, setAway] = useState(false)
+  /** What is above the first look has been scrolled under the bar. */
+  const [under, setUnder] = useState(false)
   const [typing, setTyping] = useState(false)
+  const keys = useKeyboardState((s) => s.isVisible)
   const [planned, setPlanned] = useState(false)
   /** The request the user answers in words, so the message box is back in its place. */
   const [worded, setWorded] = useState<string | null>(null)
@@ -180,12 +192,19 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
   // The computer knows what is in front, so a turn that ends here is not unread.
   useEffect(() => {
     if (!online) return
-    const show = (sessionIds: string[], opened?: string[]) =>
+    const show = (sessionIds: string[], opened?: string[]) => {
       void request(hostId, 'sessions.show', {
         sessionIds,
         focused: true,
         ...(opened ? { opened } : {}),
       }).catch(() => undefined)
+      if (botId)
+        void ask(hostId, 'bots.show', {
+          botId: sessionIds.length ? botId : null,
+          chatSessionId: sessionIds[0] ?? null,
+          ...(opened ? { opened: true } : {}),
+        }).catch(() => undefined)
+    }
     show([sessionId], [sessionId])
     const watch = AppState.addEventListener(
       'change',
@@ -195,7 +214,7 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
       watch.remove()
       show([])
     }
-  }, [hostId, sessionId, online])
+  }, [hostId, sessionId, online, botId])
   useEffect(() => {
     const hold = () => {
       touched.current = true
@@ -239,11 +258,12 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
     const { contentOffset, contentSize, layoutMeasurement, contentInset } = e.nativeEvent
     const end = contentSize.height + contentInset.bottom - layoutMeasurement.height
     setAway(end - contentOffset.y > 500)
+    setUnder(contentOffset.y > 40)
   }, [])
   const older = useCallback(() => void loadOlder(hostId, sessionId), [hostId, sessionId])
 
   // ---- what the user does
-  const ask = (method: string, more: object = {}) =>
+  const tell = (method: string, more: object = {}) =>
     void request(hostId, method, { sessionId, ...more }).catch(failed(say('That did not work')))
   const set = (optionId: string, value: string | boolean) =>
     void setOption(hostId, sessionId, optionId, value).catch(failed(say('That did not work')))
@@ -262,6 +282,10 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
       content,
     })
     if (itemId) await request(hostId, 'sessions.sendNow', { sessionId, itemId })
+  }
+  const news = (id: string | null) => {
+    const other = id ? sessions[id] : undefined
+    return !!other && (waits(other) || unread(other))
   }
   const title = bot?.name ?? summary?.title ?? view?.title ?? say('New session')
   const pinned = !!summary?.pinnedAt
@@ -314,8 +338,8 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
   const next = useHandover(hostId, sessionId)
   const mode = options.find((o) => o.category === 'mode')
   const around = useMemo<Around>(
-    () => ({ hostId, sessionId, project: folder, live: true }),
-    [hostId, sessionId, folder],
+    () => ({ hostId, sessionId, project: folder, live: true, hue }),
+    [hostId, sessionId, folder, hue],
   )
   const shown = asked && worded !== asked.id ? asked : undefined
   const readOnly = view?.origin === 'subagent'
@@ -385,13 +409,22 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
               onTouchStart={() => void (touched.current = true)}
               scrollEventThrottle={32}
               ListHeaderComponent={
-                <View style={{ height: edges.top + 4 + (replica.older !== null ? 30 : 0) }}>
-                  {replica.older !== null && (
-                    <ActivityIndicator
-                      style={{ position: 'absolute', bottom: 8, left: 0, right: 0 }}
-                    />
-                  )}
-                </View>
+                <>
+                  <View
+                    style={{
+                      height:
+                        (bot ? edges.bar + BOT_HEAD : edges.top + 4) +
+                        (replica.older !== null ? 30 : 0),
+                    }}
+                  >
+                    {replica.older !== null && (
+                      <ActivityIndicator
+                        style={{ position: 'absolute', bottom: 8, left: 0, right: 0 }}
+                      />
+                    )}
+                  </View>
+                  {bot && <Hands hostId={hostId} botId={bot.id} />}
+                </>
               }
               ListEmptyComponent={
                 <Word title={say('Nothing here yet')} text={say('Write what it should do.')} />
@@ -408,26 +441,44 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
               }}
             />
           )}
-          <Head />
+          {!bot && <Head />}
         </GlassSource>
+        {bot && <BotHead hostId={hostId} bot={bot} small={under || keys} />}
         {planned && (
           <PlanList items={plan} top={edges.bar + 48} onClose={() => setPlanned(false)} />
         )}
         <Top
           left={[{ icon: 'back', name: 'Back', count: others, onPress: () => root.goBack() }]}
-          right={readOnly ? undefined : [{ icon: 'more', name: 'More', onPress: menu }]}
+          right={
+            readOnly
+              ? undefined
+              : bot
+                ? [
+                    {
+                      icon: 'bubble-chat',
+                      name: 'Chats',
+                      dot: openChats(bot).some(
+                        (c) => c.sessionId !== sessionId && news(c.sessionId),
+                      ),
+                      onPress: () => showChats(hostId, bot.id, sessionId),
+                    },
+                  ]
+                : [{ icon: 'more', name: 'More', onPress: menu }]
+          }
           title={
-            <Title
-              title={title}
-              plan={running ? plan : []}
-              open={planned}
-              onPlan={() => {
-                tick()
-                setPlanned(!planned)
-              }}
-              branch={branch}
-              note={bot ? 'Bot' : scratch ? '' : baseName(project!)}
-            />
+            bot ? undefined : (
+              <Title
+                title={title}
+                plan={running ? plan : []}
+                open={planned}
+                onPlan={() => {
+                  tick()
+                  setPlanned(!planned)
+                }}
+                branch={branch}
+                note={scratch ? '' : baseName(project!)}
+              />
+            )
           }
         />
         <KeyboardStickyView
@@ -516,13 +567,13 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
                   paused={view?.queuePaused ?? false}
                   running={running}
                   typing={typing}
-                  onNow={(itemId) => ask('sessions.sendNow', { itemId })}
-                  onRemove={(itemId) => ask('sessions.unqueue', { itemId })}
+                  onNow={(itemId) => tell('sessions.sendNow', { itemId })}
+                  onRemove={(itemId) => tell('sessions.unqueue', { itemId })}
                   onEdit={(item) => {
-                    ask('sessions.unqueue', { itemId: item.id })
+                    tell('sessions.unqueue', { itemId: item.id })
                     box.current?.write(item.content)
                   }}
-                  onResume={() => ask('sessions.resumeQueue')}
+                  onResume={() => tell('sessions.resumeQueue')}
                 />
                 <Box
                   ref={box}
@@ -532,9 +583,10 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
                   running={running && !asked}
                   options={options}
                   commands={view?.commands}
+                  hint={bot && say('Give {name} something to do', { name: bot.name })}
                   autoFocus={!!asked}
                   onSend={send}
-                  onStop={() => ask('sessions.cancel')}
+                  onStop={() => tell('sessions.cancel')}
                   onPlus={pickMore}
                   onMode={() => mode && pickMode(mode, set)}
                   onModel={() =>
@@ -663,6 +715,7 @@ function Word({ title, text, children }: { title: string; text: string; children
 
 const styles = StyleSheet.create({
   item: { paddingHorizontal: 18, paddingBottom: 14 },
+  joined: { paddingBottom: 0 },
   dock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   jump: { position: 'absolute', alignSelf: 'center', top: -46, zIndex: 2 },
   round: {

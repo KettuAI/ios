@@ -1,4 +1,5 @@
 import type { ExpoConfig } from 'expo/config'
+import { AndroidConfig, withAndroidStyles, type ConfigPlugin } from 'expo/config-plugins'
 import { version } from './package.json'
 
 /**
@@ -10,6 +11,18 @@ const id = release
   ? { ios: 'sh.kettu.ios', android: 'sh.kettu.android' }
   : { ios: 'sh.kettu.next', android: 'sh.kettu.next' }
 const build = Number(process.env.KETTU_BUILD ?? 1)
+
+/** The color of Android's own cursor and handles in a text field. */
+const accent: ConfigPlugin = (app) =>
+  withAndroidStyles(app, (styles) => {
+    styles.modResults = AndroidConfig.Styles.assignStylesValue(styles.modResults, {
+      add: true,
+      name: 'colorAccent',
+      value: '#3c85e9',
+      parent: AndroidConfig.Styles.getAppThemeGroup(),
+    })
+    return styles
+  })
 
 const config: ExpoConfig = {
   name: release ? 'Kettu' : 'Kettu Next',
@@ -67,6 +80,7 @@ const config: ExpoConfig = {
       'expo-build-properties',
       { ios: { deploymentTarget: '16.4' }, android: { minSdkVersion: 26 } },
     ],
+    accent as never,
   ],
 }
 export default config

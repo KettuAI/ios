@@ -20,3 +20,13 @@ export function countdown(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 }
+/** Room on a disk, in the decimal units its maker and the system count in; memory in `1024`s. */
+export function bytes(n: number, step = 1000): string {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let i = 0
+  while (n >= step && i < units.length - 1) {
+    n /= step
+    i++
+  }
+  return `${trimmed(n, n >= 100 || i < 2 ? 0 : 1)} ${units[i]}`
+}

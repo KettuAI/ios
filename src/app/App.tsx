@@ -23,6 +23,21 @@ import { Guard } from './Guard'
 import { Panel } from './Panel'
 import { Pulled } from './pull'
 import { SelfCheck } from './SelfCheck'
+import { Agent } from './computer/Agent'
+import { Agents } from './computer/Agents'
+import { AtLimit } from './computer/AtLimit'
+import { Entry } from './computer/Entry'
+import { Load } from './computer/Load'
+import { Layer, Memory } from './computer/Memory'
+import { Allowed, Permissions } from './computer/Permissions'
+import { ComputerSettings, Devices, Storage } from './computer/Settings'
+import { Bot } from './bot/Bot'
+import { BotChat } from './bot/BotChat'
+import { BotFiles } from './bot/Files'
+import { BotHooks } from './bot/Hooks'
+import { BotMemory } from './bot/Memory'
+import { NewBot } from './bot/NewBot'
+import { BotWork } from './bot/Work'
 import { New } from './new/New'
 import { Search } from './pages/Search'
 import { Pair } from './pair/Pair'
@@ -44,10 +59,11 @@ export function App(props: Launch) {
   const [page, setPage] = useState<PageName>('Root')
   useEffect(() => {
     const demo = launched('demo', props)
-    void Promise.all([loadPrefs(), loadDrafts(), loadOpened()]).then(() => {
+    // Whatever of this cannot be read, the app opens.
+    void Promise.allSettled([loadPrefs(), loadDrafts(), loadOpened()]).then(() => {
+      setReady(true)
       if (demo) showDemo()
       else void start()
-      setReady(true)
       const at = launched('show', props)
       if (at) setTimeout(() => look(at), 500)
     })
@@ -99,6 +115,31 @@ export function App(props: Launch) {
                       <Stack.Screen name="Search" component={Search} />
                       <Stack.Screen name="New" component={New} />
                       <Stack.Screen name="Pair" component={Pair} />
+                      <Stack.Screen name="Load" component={Load} />
+                      <Stack.Screen name="Agents" component={Agents} />
+                      <Stack.Screen name="Agent" component={Agent} />
+                      <Stack.Screen name="AtLimit" component={AtLimit} />
+                      <Stack.Screen name="Memory" component={Memory} />
+                      <Stack.Screen name="Layer" component={Layer} />
+                      <Stack.Screen name="Entry" component={Entry} />
+                      <Stack.Screen name="Permissions" component={Permissions} />
+                      <Stack.Screen name="Allowed" component={Allowed} />
+                      <Stack.Screen name="ComputerSettings" component={ComputerSettings} />
+                      <Stack.Screen name="Devices" component={Devices} />
+                      <Stack.Screen name="Storage" component={Storage} />
+                      <Stack.Screen
+                        name="BotChat"
+                        component={BotChat}
+                        options={({ route }) => ({
+                          animation: route.params.still ? 'none' : 'default',
+                        })}
+                      />
+                      <Stack.Screen name="Bot" component={Bot} />
+                      <Stack.Screen name="BotMemory" component={BotMemory} />
+                      <Stack.Screen name="BotFiles" component={BotFiles} />
+                      <Stack.Screen name="BotWork" component={BotWork} />
+                      <Stack.Screen name="BotHooks" component={BotHooks} />
+                      <Stack.Screen name="NewBot" component={NewBot} />
                       <Stack.Screen name="Check" component={SelfCheck} />
                     </Stack.Navigator>
                   </NavigationContainer>

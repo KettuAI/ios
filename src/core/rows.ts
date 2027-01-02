@@ -9,7 +9,15 @@ export type Row =
   | { type: 'work'; key: string; steps: Step[] }
   | { type: 'ask'; key: string; entry: ToolEntry }
   | { type: 'answered'; key: string; entry: ToolEntry; end?: QuestionEnd | null }
-  | { type: 'md'; key: string; markdown: string; streaming: boolean; block: Block }
+  | {
+      type: 'md'
+      key: string
+      markdown: string
+      streaming: boolean
+      block: Block
+      /** Where it is in a bubble that several of these make up, in a chat drawn with bubbles. */
+      at?: Place
+    }
   | { type: 'card'; key: string; markdown: string; done: boolean; said: string | null }
   | { type: 'picture'; key: string; markdown: string }
   | { type: 'images'; key: string; refs: ContentRef[] }
@@ -28,6 +36,27 @@ export type Row =
   | { type: 'other'; key: string; title: string; note: string; waiting: boolean }
   | { type: 'status'; key: string; text: string; since: number | null }
   | { type: 'end'; key: string; ms: number; markdown: string; stopped: string | null }
+
+export interface Place {
+  first: boolean
+  last: boolean
+}
+const placed = new WeakMap<Row, Row>()
+const entryKey = ({ key }: Row) => key.slice(0, key.lastIndexOf('/'))
+/** The same rows, each part of a reply knowing its place in the reply's bubble. */
+export function inBubbles(rows: Row[]): Row[] {
+  const joins = (a: Row | undefined, b: Row) => a?.type === 'md' && entryKey(a) === entryKey(b)
+  return rows.map((row, i) => {
+    if (row.type !== 'md') return row
+    const first = !joins(rows[i - 1], row)
+    const last = !joins(rows[i + 1], row)
+    const known = placed.get(row)
+    if (known?.type === 'md' && known.at!.first === first && known.at!.last === last) return known
+    const next: Row = { ...row, at: { first, last } }
+    placed.set(row, next)
+    return next
+  })
+}
 
 /** Rows made from one entry alone are kept with it, so a row that did not change is the same one. */
 const made = new WeakMap<ThreadEntry, Row[]>()

@@ -24,7 +24,7 @@ import { AgentMark, Dot, Dots, Drawing, RowPress, SystemMark, T, tick } from '@/
 import { useTheme } from '@/design/theme'
 import { t as say, type Text } from '@/i18n'
 import { when } from '@/i18n/time'
-import { openOver } from './nav'
+import { navigation, openBot, openOver } from './nav'
 import { setOnly, setTab, useEdges, usePlace, type Tab } from './place'
 import { out, pull, Push, usePull } from './pull'
 
@@ -113,7 +113,7 @@ const Content = memo(function Content({ live }: { live: boolean }) {
           </Go>
           <Go tab="library" icon="library" name="Library" on={tab === 'library'} />
           <Go tab="computers" icon="laptop" name="Computers" on={tab === 'computers'} />
-          {bots.length > 0 && <Bots bots={bots} />}
+          {hosts.length > 0 && <Bots bots={bots} />}
           {(pinned.sessions.length > 0 || pinned.folders.length > 0) && (
             <>
               <Caption>{say('Pinned')}</Caption>
@@ -265,6 +265,20 @@ function Bots({ bots }: { bots: BotAt[] }) {
         {bots.map((at) => (
           <BotRow key={`${at.host.id}/${at.bot.id}`} {...at} />
         ))}
+        <RowPress
+          onPress={() => {
+            pull(false)
+            navigation.navigate('NewBot')
+          }}
+          style={styles.bot}
+        >
+          <View style={styles.newBot}>
+            <Icon name="plus" size={20} color={t.ink2} />
+          </View>
+          <T lines={1} style={{ flex: 1, fontSize: 15, lineHeight: 20, color: t.ink2 }}>
+            {say('New Bot')}
+          </T>
+        </RowPress>
       </Fold>
     </>
   )
@@ -272,9 +286,14 @@ function Bots({ bots }: { bots: BotAt[] }) {
 function BotRow({ host, lists, bot }: BotAt) {
   const t = useTheme()
   const line = botLine(host.id, bot, lists)
-  const session = bot.mainSessionId
   return (
-    <RowPress onPress={() => session && go(host.id, session)} style={styles.bot}>
+    <RowPress
+      onPress={() => {
+        openBot(host.id, bot, { over: true })
+        pull(false)
+      }}
+      style={styles.bot}
+    >
       <BotFace hostId={host.id} bot={bot} size={34} />
       <View style={styles.grow}>
         <T lines={1} style={[styles.botName, { color: t.ink }]}>
@@ -581,6 +600,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     borderWidth: 2,
   },
+  newBot: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   bot: {
     height: 47,
     paddingLeft: 5,

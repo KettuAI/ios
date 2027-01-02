@@ -17,6 +17,7 @@ import { useAsks } from '@/core/net/asks'
 import { listsOf, onListEvent, putSummary } from '@/core/net/lists'
 import { onPatches } from '@/core/net/threads'
 import { setsUp, started } from './fresh'
+import { machine } from './machine'
 import { turn, TURNS, type Entry } from './thread'
 import { breakdown, requestsOverview, requestsPage, servers, used } from './usage'
 
@@ -222,6 +223,7 @@ export interface Start {
 export function computer(hostId: string, starts: Record<string, Start>) {
   const talks = new Map<string, Talk>()
   let given = servers()
+  const itself = machine(hostId)
   const summaryOf = (sessionId: string) => listsOf(hostId).sessions[sessionId]
   const talkOf = (sessionId: string): Talk => {
     const known = talks.get(sessionId)
@@ -463,7 +465,7 @@ export function computer(hostId: string, starts: Record<string, Start>) {
         return summary
       }
       default:
-        return setsUp(hostId, method, params)
+        return setsUp(hostId, method, params) ?? itself(method, params)
     }
   }
 }

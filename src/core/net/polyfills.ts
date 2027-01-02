@@ -32,3 +32,7 @@ if (!g.URL.parse) {
   }
 }
 if (!g.performance?.now) g.performance = { ...g.performance, now: () => Date.now() }
+// HarmonyOS has none; what goes through it here is plain data.
+if (!g.structuredClone)
+  g.structuredClone = (value: unknown) =>
+    value === undefined ? value : JSON.parse(JSON.stringify(value))
