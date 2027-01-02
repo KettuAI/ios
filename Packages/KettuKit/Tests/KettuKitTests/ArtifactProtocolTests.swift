@@ -156,6 +156,38 @@ private func json(_ text: String) throws -> JSONValue {
     }
   }
 
+  @Test func answersAPlayerWithThePartItAsksFor() {
+    func answer(_ range: String?, ifRange: String? = nil, file: Data = Data("0123456789".utf8)) -> String {
+      let (status, headers, body) = ArtifactPaths.answer(file, range: range, ifRange: ifRange)
+      #expect(headers["Accept-Ranges"] == "bytes")
+      #expect(headers["Content-Length"] == "\(body.count)")
+      return "\(status) \(headers["Content-Range"] ?? "whole") \(String(decoding: body, as: UTF8.self))"
+    }
+    #expect(answer("bytes=0-1") == "206 bytes 0-1/10 01")
+    #expect(answer("bytes=4-") == "206 bytes 4-9/10 456789")
+    #expect(answer("bytes=4-99") == "206 bytes 4-9/10 456789")
+    #expect(answer("bytes=-3") == "206 bytes 7-9/10 789")
+    for range in ["bytes=10-", "bytes=-0"] { #expect(answer(range) == "416 bytes */10 ") }
+    for range in [nil, "bytes=-", "bytes=5-3", "bytes=0-1,4-5"] { #expect(answer(range) == "200 whole 0123456789") }
+    // Numbers past `Int` compare as written: a part that ends before it starts names none.
+    #expect(answer("bytes=1-20000000000000000000") == "206 bytes 1-9/10 123456789")
+    #expect(answer("bytes=20000000000000000000-10000000000000000000") == "200 whole 0123456789")
+    #expect(answer("bytes=20000000000000000000-") == "416 bytes */10 ")
+    // An If-Range names a validator this origin never sends, so the whole file is the answer.
+    #expect(answer("bytes=0-1", ifRange: "\"v1\"") == "200 whole 0123456789")
+    #expect(answer("bytes=10-", ifRange: "\"v1\"") == "200 whole 0123456789")
+    // A long whitespace run in a malformed header is read once, not backtracked over.
+    let crafted =
+      "bytes=" + String(repeating: " ", count: 8_000) + "-" + String(repeating: " ", count: 8_000)
+      + "!"
+    #expect(answer(crafted) == "200 whole 0123456789")
+    // A part cut from a slice that does not start at zero keeps the same bytes.
+    #expect(answer("bytes=-3", file: Data("xx0123456789".utf8).dropFirst(2)) == "206 bytes 7-9/10 789")
+    // An empty file has no part to give.
+    #expect(answer("bytes=0-", file: Data()) == "416 bytes */0 ")
+    #expect(answer(nil, file: Data()) == "200 whole ")
+  }
+
   @Test func takesAnOlderCanvasPageOnItsEntryAlone() {
     let page = [URLQueryItem(name: "page", value: "2.3")]
     #expect(served("/_kettu/v/1/index.html", page)?.page == ArtifactPaths.Served.Page(group: 2, index: 3))

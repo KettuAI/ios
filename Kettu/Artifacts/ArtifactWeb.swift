@@ -650,7 +650,7 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
   }
 
   private func respond(_ task: any WKURLSchemeTask, _ answer: Answer) {
-    let (status, body, type): (Int, Data, String) =
+    var (status, body, type): (Int, Data, String) =
       switch answer {
       case .html(let text): (200, Data(text.utf8), "text/html; charset=utf-8")
       case .file(let data, let type): (200, data, type)
@@ -658,6 +658,15 @@ final class ArtifactSchemeHandler: NSObject, WKURLSchemeHandler {
       }
     var headers = Self.headers(strict: isStrict)
     headers["Content-Type"] = type
+    if case .file(let data, _) = answer {
+      let request = task.request
+      let isGet = (request.httpMethod ?? "GET").caseInsensitiveCompare("GET") == .orderedSame
+      let part = ArtifactPaths.answer(
+        data, range: isGet ? request.value(forHTTPHeaderField: "Range") : nil,
+        ifRange: isGet ? request.value(forHTTPHeaderField: "If-Range") : nil)
+      (status, body) = (part.status, part.body)
+      headers.merge(part.headers) { $1 }
+    }
     guard let url = task.request.url,
       let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)
     else { return }

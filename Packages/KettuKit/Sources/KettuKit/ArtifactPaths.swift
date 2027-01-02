@@ -84,6 +84,89 @@ public enum ArtifactPaths {
 
   public static func isHTML(_ path: String) -> Bool { contentType(path).hasPrefix("text/html") }
 
+  /// The answer to a request for `file`, by the desktop's rules in `byte-range.ts`: the part its `Range` header names,
+  /// or all of it for no header, a malformed one, several parts, or a request with `If-Range` (this origin sends no
+  /// validator that could match, RFC 9110 §13.1.5). The system's player asks for an MP4 or a sound by parts, and plays
+  /// nothing unless the answer tells the file's size.
+  public static func answer(
+    _ file: Data, range: String?, ifRange: String? = nil
+  ) -> (status: Int, headers: [String: String], body: Data) {
+    let size = file.count
+    func answer(_ status: Int, _ bytes: Range<Int>, _ place: String? = nil) -> (Int, [String: String], Data) {
+      var headers = ["Accept-Ranges": "bytes", "Content-Length": "\(bytes.count)"]
+      headers["Content-Range"] = place.map { "bytes \($0)/\(size)" }
+      return (status, headers, file.dropFirst(bytes.lowerBound).prefix(bytes.count))
+    }
+    guard ifRange == nil, let range, let asked = rangePart(range) else { return answer(200, 0..<size) }
+    // Digits compare as written, so any length compares exactly; a part that ends before it starts names none.
+    let (from, to, whole) = (plain(asked.from), plain(asked.to), plain(String(size)))
+    if !asked.to.isEmpty, less(to, from) { return answer(200, 0..<size) }
+    if asked.from.isEmpty {
+      // A suffix: the last `to` bytes, or all of them when `to` reaches past the start; `-0` has none.
+      let suffix = Int(asked.to) ?? .max
+      let start = suffix < size ? size - suffix : 0
+      guard start < size else { return answer(416, 0..<0, "*") }
+      return answer(206, start..<size, "\(start)-\(size - 1)")
+    }
+    // A start at or past the end has nothing to give; a missing or unreadable end reaches past it.
+    guard less(from, whole) else { return answer(416, 0..<0, "*") }
+    let start = Int(asked.from) ?? 0
+    let end = min(Int(asked.to) ?? .max, size - 1)
+    return answer(206, start..<end + 1, "\(start)-\(end)")
+  }
+
+  /// The two sides of a single-part `bytes=` range header, trimmed of ASCII whitespace: `bytes=from-to`, `bytes=from-`
+  /// or `bytes=-to`, each side ASCII digits and at least one side given. Anything else is nil, so another unit,
+  /// several parts or stray characters get the whole file. The header is walked once from left to right and never
+  /// backtracks, so even a long crafted header costs only its own length.
+  private static func rangePart(_ header: String) -> (from: String, to: String)? {
+    let bytes = Array(header.utf8)
+    func isSpace(_ byte: UInt8) -> Bool { byte == 0x20 || byte == 0x09 || (byte >= 0x0A && byte <= 0x0D) }
+    func isDigit(_ byte: UInt8) -> Bool { byte >= 0x30 && byte <= 0x39 }
+    var low = 0
+    var high = bytes.count
+    while low < high, isSpace(bytes[low]) { low += 1 }
+    while high > low, isSpace(bytes[high - 1]) { high -= 1 }
+    let prefix = Array("bytes=".utf8)
+    guard high - low > prefix.count else { return nil }
+    for (offset, expected) in prefix.enumerated() {
+      let byte = bytes[low + offset]
+      // ASCII case-insensitive: letters fold to lower case, `=` stays as it is.
+      let folded = byte >= 0x41 && byte <= 0x5A ? byte + 0x20 : byte
+      guard folded == expected else { return nil }
+    }
+    let after = low + prefix.count
+    var dash = -1
+    for index in after..<high where bytes[index] == 0x2D {
+      guard dash < 0 else { return nil }
+      dash = index
+    }
+    guard dash >= 0 else { return nil }
+    func digits(_ range: Range<Int>) -> String? {
+      var start = range.lowerBound
+      var end = range.upperBound
+      while start < end, isSpace(bytes[start]) { start += 1 }
+      while end > start, isSpace(bytes[end - 1]) { end -= 1 }
+      guard bytes[start..<end].allSatisfy({ isDigit($0) }) else { return nil }
+      return String(decoding: bytes[start..<end], as: UTF8.self)
+    }
+    guard let from = digits(after..<dash), let to = digits((dash + 1)..<high),
+      !(from.isEmpty && to.isEmpty)
+    else { return nil }
+    return (from, to)
+  }
+
+  /// Decimal digits as written without leading zeros, so numbers too long for `Int` still compare exactly.
+  private static func plain(_ digits: String) -> ArraySlice<UInt8> {
+    let bytes = Array(digits.utf8)
+    return bytes[(bytes.firstIndex { $0 != 0x30 } ?? bytes.endIndex)...]
+  }
+
+  /// Whether `a` is less than `b`, both as `plain(_:)` gives them.
+  private static func less(_ a: ArraySlice<UInt8>, _ b: ArraySlice<UInt8>) -> Bool {
+    a.count == b.count ? a.lexicographicallyPrecedes(b) : a.count < b.count
+  }
+
   private static let segment = CharacterSet.urlPathAllowed.subtracting(CharacterSet(charactersIn: "/?#"))
 
   private static let types: [String: String] = [
