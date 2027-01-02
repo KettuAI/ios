@@ -6,7 +6,7 @@ import { WebView } from 'react-native-webview'
 import { create } from 'zustand'
 import { replySvgPaletteVars, resolveReplyDiagramTheme } from '@shared/diagram/reply-palette'
 import { fenced } from '@/core/markdown'
-import { native } from '@/core/net/native'
+import { painter } from '@/core/net/native'
 import { Icon } from '@/design/Icon'
 import { Press, T } from '@/design/parts'
 import { useTheme } from '@/design/theme'
@@ -104,7 +104,7 @@ export function Painter() {
   const wanted = usePictures((s) => s.wanted)
   const web = useRef<WebView<object>>(null)
   const [run, setRun] = useState(0)
-  const [uri] = useState(() => native?.painter() ?? null)
+  const [uri] = useState(painter)
   useEffect(() => () => void (page = null), [])
   if (!wanted || !uri) return null
   const again = () => {
@@ -121,7 +121,7 @@ export function Painter() {
         key={run}
         ref={web}
         source={{ uri }}
-        originWhitelist={['file://*']}
+        originWhitelist={['file://*', 'resource://*']}
         allowingReadAccessToURL={uri.slice(0, uri.lastIndexOf('/') + 1)}
         onContentProcessDidTerminate={again}
         onRenderProcessGone={again}
@@ -146,6 +146,54 @@ export function Painter() {
   )
 }
 
+/** A picture drawn from its source, once it is. */
+export function useDrawn(kind: Job['kind'], source: string | null | undefined): Drawn | undefined {
+  const t = useTheme()
+  const made = usePictures((s) => (source ? s.drawn[keyOf(kind, source, t.dark)] : undefined))
+  useEffect(() => {
+    if (source) ask(kind, source, t.dark)
+  }, [kind, source, t.dark])
+  return made
+}
+
+/** A picture over the whole screen, zoomed with two fingers. */
+export function Large({
+  uri,
+  width,
+  height,
+  close,
+}: {
+  uri: string
+  width: number
+  height: number
+  close: () => void
+}) {
+  const t = useTheme()
+  const { top } = useSafeAreaInsets()
+  const size = useWindowDimensions()
+  const fit = Math.min((size.width - 24) / width, (size.height - 200) / height)
+  return (
+    <Modal visible animationType="fade" onRequestClose={close}>
+      <View style={{ flex: 1, paddingTop: top, backgroundColor: t.bg }}>
+        <Zoomed>
+          <Image
+            source={{ uri }}
+            style={{ width: width * fit, height: height * fit }}
+            contentFit="contain"
+          />
+        </Zoomed>
+        <Press
+          accessibilityLabel={say('Close')}
+          onPress={close}
+          style={[styles.close, { backgroundColor: t.sub }]}
+        >
+          <Icon name="close" size={20} color={t.ink} />
+        </Press>
+      </View>
+    </Modal>
+  )
+}
+
 export const Picture = memo(function Picture({
   markdown,
   fallback,
@@ -154,30 +202,19 @@ export const Picture = memo(function Picture({
   fallback: ReactNode
 }) {
   const t = useTheme()
-  const { top } = useSafeAreaInsets()
   const size = useWindowDimensions()
   const { word, source } = fenced(markdown)
-  const kind = /^svg/i.test(word) ? 'svg' : 'mermaid'
-  const made = usePictures((s) => s.drawn[keyOf(kind, source, t.dark)])
+  const made = useDrawn(/^svg/i.test(word) ? 'svg' : 'mermaid', source)
   const [open, setOpen] = useState(false)
-  useEffect(() => ask(kind, source, t.dark), [kind, source, t.dark])
-  if (made?.error || !native?.painter()) return fallback
-  if (!made)
+  if (made?.error || !painter()) return fallback
+  if (!made?.uri)
     return (
       <View style={[styles.wait, { backgroundColor: t.sub }]}>
         <T style={{ fontSize: 13, color: t.ink3 }}>{say('Drawing')}</T>
       </View>
     )
-  const room = Math.min(1, (size.width - 36) / made.width)
-  const fit = Math.min((size.width - 24) / made.width, (size.height - 200) / made.height)
-  const close = () => setOpen(false)
-  const image = (scale: number) => (
-    <Image
-      source={{ uri: made.uri }}
-      style={{ width: made.width * scale, height: made.height * scale }}
-      contentFit="contain"
-    />
-  )
+  const { uri, width, height } = made
+  const room = Math.min(1, (size.width - 36) / width)
   return (
     <>
       <Pressable
@@ -186,20 +223,13 @@ export const Picture = memo(function Picture({
         onPress={() => setOpen(true)}
         style={{ alignItems: 'center' }}
       >
-        {image(room)}
+        <Image
+          source={{ uri }}
+          style={{ width: width * room, height: height * room }}
+          contentFit="contain"
+        />
       </Pressable>
-      <Modal visible={open} animationType="fade" onRequestClose={close}>
-        <View style={{ flex: 1, paddingTop: top, backgroundColor: t.bg }}>
-          <Zoomed>{image(fit)}</Zoomed>
-          <Press
-            accessibilityLabel={say('Close')}
-            onPress={close}
-            style={[styles.close, { backgroundColor: t.sub }]}
-          >
-            <Icon name="close" size={20} color={t.ink} />
-          </Press>
-        </View>
-      </Modal>
+      {open && <Large uri={uri} width={width} height={height} close={() => setOpen(false)} />}
     </>
   )
 })

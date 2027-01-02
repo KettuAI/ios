@@ -30,6 +30,8 @@ import { Entry } from './computer/Entry'
 import { Load } from './computer/Load'
 import { Layer, Memory } from './computer/Memory'
 import { Allowed, Permissions } from './computer/Permissions'
+import { Artifact } from './artifact/Artifact'
+import { Artifacts, DeletedArtifacts } from './artifact/Gallery'
 import { ComputerSettings, Devices, Storage } from './computer/Settings'
 import { Bot } from './bot/Bot'
 import { BotChat } from './bot/BotChat'
@@ -127,6 +129,9 @@ export function App(props: Launch) {
                       <Stack.Screen name="ComputerSettings" component={ComputerSettings} />
                       <Stack.Screen name="Devices" component={Devices} />
                       <Stack.Screen name="Storage" component={Storage} />
+                      <Stack.Screen name="Artifacts" component={Artifacts} />
+                      <Stack.Screen name="DeletedArtifacts" component={DeletedArtifacts} />
+                      <Stack.Screen name="Artifact" component={Artifact} />
                       <Stack.Screen
                         name="BotChat"
                         component={BotChat}

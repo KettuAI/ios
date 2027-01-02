@@ -2,6 +2,7 @@ import type { HostLoad } from '@shared/host-load'
 import type { MemoryEntry, MemoryScope } from '@shared/memory'
 import { DEFAULT_SETTINGS } from '@shared/settings'
 import { putLoad } from '@/core/load'
+import { artifactAnswers } from './artifacts'
 import { botAnswers } from './bots'
 
 const GB = 2 ** 30
@@ -205,7 +206,7 @@ export function machine(hostId: string) {
               file: null,
             }
       default:
-        return botAnswers(hostId, method, params)
+        return artifactAnswers(hostId, method, params) ?? botAnswers(hostId, method, params)
     }
   }
 }

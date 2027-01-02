@@ -24,6 +24,11 @@ interface Native {
   ): { remove(): void }
 }
 export const native = requireOptionalNativeModule<Native>('KettuNative')
+/** The page that draws diagrams as pictures, which each platform keeps among its own files. */
+export const painter = (): string | null =>
+  (Platform.OS as string) === 'harmony'
+    ? 'resource://rawfile/Render/paint.html'
+    : (native?.painter() ?? null)
 export const cryptoKind = !native
   ? 'JavaScript'
   : Platform.OS === 'ios'

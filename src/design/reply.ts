@@ -72,6 +72,26 @@ function make(t: Theme): MarkdownStyle {
   }
 }
 
+const read = (t: Theme): MarkdownStyle => {
+  const reply = make(t)
+  const text = { fontSize: 16.5, lineHeight: 27 }
+  return {
+    ...reply,
+    paragraph: { ...reply.paragraph, ...text },
+    list: { ...reply.list, ...text, itemSpacing: 7 },
+    h1: { ...reply.h1, fontSize: 24, lineHeight: 32 },
+    h2: { ...reply.h2, fontSize: 20, lineHeight: 28 },
+    h3: { ...reply.h3, fontSize: 18, lineHeight: 25 },
+  }
+}
+const documents = new Map<Theme, MarkdownStyle>()
+/** The same for a document, which is read at length. */
+export function documentStyle(t: Theme): MarkdownStyle {
+  let style = documents.get(t)
+  if (!style) documents.set(t, (style = read(t)))
+  return style
+}
+
 const made = new Map<Theme, MarkdownStyle>()
 /** How a reply's Markdown looks. One object per theme, so a reply is not laid out again for the same one. */
 export function replyStyle(t: Theme): MarkdownStyle {

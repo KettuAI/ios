@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { create } from 'zustand'
+import { useShallow } from 'zustand/react/shallow'
 import type { HostContract, HostEvent, HostMethod } from '@shared/agent-host'
 import type { DeviceContract } from '@shared/device-host'
-import type { HostAdminContract } from '@shared/remote/host-admin'
+import type { HostAdminContract, HostAdminEvent } from '@shared/remote/host-admin'
 import { request, useHosts } from './hosts'
 
 /** What a computer answers, those of its parts that run the agents and those of the app around them. */
@@ -19,6 +20,10 @@ export type Result<M extends Method> = Contract[M] extends { deviceResult: infer
   ? R
   : Contract[M]['result']
 
+/** What it says on its own, its agents' part and that of the app around them. */
+type Said = HostEvent | HostAdminEvent
+type Names = readonly Said['type'][]
+
 export const ask = <M extends Method>(
   hostId: string,
   method: M,
@@ -34,8 +39,8 @@ const keyOf = (hostId: string, method: string, params: unknown) =>
   `${hostId} ${method} ${JSON.stringify(params ?? null)}`
 
 /** Who reads again once the computer says that something changed. */
-const readers = new Set<{ hostId: string; on: readonly HostEvent['type'][]; read: () => void }>()
-export function onReadEvent(hostId: string, event: HostEvent): void {
+const readers = new Set<{ hostId: string; on: Names; read: () => void }>()
+export function onReadEvent(hostId: string, event: Said): void {
   for (const r of readers) if (r.hostId === hostId && r.on.includes(event.type)) r.read()
   for (const w of waits) if (w.hostId === hostId && w.type === event.type) w.tell(event)
 }
@@ -71,7 +76,7 @@ export function useRead<M extends Method>(
   hostId: string | undefined,
   method: M,
   params: Params<M>,
-  on: readonly HostEvent['type'][] = [],
+  on: Names = [],
 ): Read<Result<M>> & { again: () => void } {
   const online = useHosts((s) => !!hostId && s.connections[hostId]?.state === 'online')
   const key = keyOf(hostId ?? '', method, params)
@@ -82,7 +87,7 @@ export function useRead<M extends Method>(
     void read(hostId, method, params)
     const reader = {
       hostId,
-      on: events.split(',') as HostEvent['type'][],
+      on: events.split(',') as Said['type'][],
       read: () => void read(hostId, method, params),
     }
     readers.add(reader)
@@ -90,6 +95,47 @@ export function useRead<M extends Method>(
     // The key says all that the parameters do.
   }, [online, key, events])
   return { ...(useReads((s) => s[key]) as Read<Result<M>> | undefined), again }
+}
+/** The same of several computers at once, in their order. */
+export function useReadAll<M extends Method>(
+  hostIds: string[],
+  method: M,
+  params: Params<M>,
+  on: Names = [],
+): (Read<Result<M>> & { hostId: string })[] {
+  const ids = hostIds.join(' ')
+  const online = useHosts((s) =>
+    hostIds.filter((id) => s.connections[id]?.state === 'online').join(' '),
+  )
+  const events = on.join()
+  const given = JSON.stringify(params ?? null)
+  useEffect(() => {
+    const own = online
+      .split(' ')
+      .filter(Boolean)
+      .map((hostId) => {
+        void read(hostId, method, params)
+        const reader = {
+          hostId,
+          on: events.split(',') as Said['type'][],
+          read: () => void read(hostId, method, params),
+        }
+        readers.add(reader)
+        return reader
+      })
+    return () => own.forEach((reader) => readers.delete(reader))
+  }, [online, method, given, events])
+  const all = useReads(
+    useShallow((s) => ids.split(' ').map((id) => s[keyOf(id, method, params)])),
+  ) as (Read<Result<M>> | undefined)[]
+  return useMemo(
+    () =>
+      ids
+        .split(' ')
+        .filter(Boolean)
+        .map((hostId, i) => ({ hostId, ...all[i] })),
+    [ids, all],
+  )
 }
 /** What a computer was read for, gone with it. */
 export const dropReads = (hostId: string) =>
@@ -99,13 +145,13 @@ export const dropReads = (hostId: string) =>
   )
 
 /** For something a computer says once to whoever waits for it. */
-const waits = new Set<{ hostId: string; type: string; tell: (event: HostEvent) => void }>()
-export function onSaid<T extends HostEvent['type']>(
+const waits = new Set<{ hostId: string; type: string; tell: (event: Said) => void }>()
+export function onSaid<T extends Said['type']>(
   hostId: string,
   type: T,
-  tell: (event: Extract<HostEvent, { type: T }>) => void,
+  tell: (event: Extract<Said, { type: T }>) => void,
 ): () => void {
-  const wait = { hostId, type, tell: tell as (event: HostEvent) => void }
+  const wait = { hostId, type, tell: tell as (event: Said) => void }
   waits.add(wait)
   return () => void waits.delete(wait)
 }

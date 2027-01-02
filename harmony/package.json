@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@10.11.1",
   "scripts": {
-    "bundle": "react-native bundle-harmony --dev false --entry-file index.js --bundle-output native/entry/src/main/resources/rawfile/bundle.harmony.js --assets-dest native/entry/src/main/resources/rawfile/assets && mkdir -p native/entry/src/main/resources/rawfile/fonts && cp ../assets/fonts/*.ttf native/entry/src/main/resources/rawfile/fonts/ && react-native link-harmony --harmony-project-path native"
+    "bundle": "react-native bundle-harmony --dev false --entry-file index.js --bundle-output native/entry/src/main/resources/rawfile/bundle.harmony.js --assets-dest native/entry/src/main/resources/rawfile/assets && mkdir -p native/entry/src/main/resources/rawfile/fonts && cp ../assets/fonts/*.ttf native/entry/src/main/resources/rawfile/fonts/ && mkdir -p native/entry/src/main/resources/rawfile/Render && cp ../modules/kettu-native/ios/Render.bundle/* native/entry/src/main/resources/rawfile/Render/ && react-native link-harmony --harmony-project-path native"
   },
   "dependencies": {
     "@legendapp/list": "^3.10.0",

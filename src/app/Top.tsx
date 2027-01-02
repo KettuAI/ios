@@ -25,8 +25,8 @@ export interface TopAction {
   icon: IconName
   name: Text
   onPress: () => void
-  /** A dot for something that waits behind it. */
-  dot?: boolean
+  /** A dot for something that waits behind it; blue where nobody has to hurry. */
+  dot?: boolean | 'blue'
   /** How much waits behind it, beside the picture of a single button. */
   count?: number
 }
@@ -56,7 +56,12 @@ export function GlassButtons({ actions }: { actions: TopAction[] }) {
           )}
           {dot && (
             <View
-              style={[styles.dot, { backgroundColor: t.fox, boxShadow: `0 0 0 3px ${t.foxRing}` }]}
+              style={[
+                styles.dot,
+                dot === 'blue'
+                  ? { backgroundColor: t.on }
+                  : { backgroundColor: t.fox, boxShadow: `0 0 0 3px ${t.foxRing}` },
+              ]}
             />
           )}
         </Pressable>

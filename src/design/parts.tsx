@@ -115,12 +115,15 @@ export function Big({
   icon,
   main,
   off,
+  fill,
   onPress,
 }: {
   name: string
   icon?: IconName
   main?: boolean
   off?: boolean
+  /** It takes its share of the row it stands in. */
+  fill?: boolean
   onPress: () => void
 }) {
   const t = useTheme()
@@ -128,6 +131,7 @@ export function Big({
   return (
     <Press
       dip={0.98}
+      hold={fill && { flex: 1 }}
       disabled={off}
       accessibilityState={{ disabled: !!off }}
       onPress={onPress}

@@ -38,6 +38,11 @@ export type Pages = {
   BotWork: OfBot
   BotHooks: OfBot
   NewBot: { hostId?: string } | undefined
+  /** Everything that was made, on the computers that are shown. */
+  Artifacts: undefined
+  DeletedArtifacts: undefined
+  /** One of them, the newest version without one. */
+  Artifact: At & { id: string; version?: number }
   Check: undefined
 }
 export type PageName = keyof Pages

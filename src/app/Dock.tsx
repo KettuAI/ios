@@ -75,6 +75,12 @@ export function Dock({ ground, asked }: { ground: 'bg' | 'page'; asked: boolean 
       at.value = withTiming(over.value, settle)
       if (good) scheduleOnRN(open, over.value)
     })
+  // A finger that does not move at all is no drag to Android.
+  const tap = Gesture.Tap()
+    .maxDuration(60_000)
+    .onEnd((_, good) => {
+      if (good) scheduleOnRN(open, over.value)
+    })
 
   const moves = useAnimatedStyle(() => ({
     width: wide.value ? (wide.value - 2 * PAD) / TABS.length : 0,
@@ -94,7 +100,7 @@ export function Dock({ ground, asked }: { ground: 'bg' | 'page'; asked: boolean 
         image={`linear-gradient(${t[ground]}00, ${t[ground]} 26%)`}
         style={[styles.fade, { height: dock + 69 }]}
       />
-      <GestureDetector gesture={drag}>
+      <GestureDetector gesture={Gesture.Simultaneous(drag, tap)}>
         <View
           accessibilityRole="tablist"
           onLayout={(e: LayoutChangeEvent) => {

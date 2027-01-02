@@ -1,6 +1,6 @@
 import * as Clipboard from 'expo-clipboard'
 import { memo, useEffect, useState, type ReactNode } from 'react'
-import { ActivityIndicator, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { EnrichedMarkdownText } from 'react-native-enriched-markdown'
 import Animated, { useAnimatedStyle, withTiming } from 'react-native-reanimated'
 import { isToolContentDigest, toolContentItems, type ToolEntry } from '@shared/thread'
@@ -22,12 +22,13 @@ import {
 import { mix } from '@/design/BotFace'
 import { Fold } from '@/design/Fold'
 import { Icon } from '@/design/Icon'
-import { AgentPlate, Dot, Dots, RowPress, T, tick } from '@/design/parts'
+import { AgentPlate, Dot, Dots, Press, RowPress, T, tick } from '@/design/parts'
 import { replyStyle } from '@/design/reply'
 import { MONO, plain, useTheme } from '@/design/theme'
 import { t as say } from '@/i18n'
 import { lasting } from '@/i18n/time'
-import { openSession } from '../nav'
+import { openLink } from '../links'
+import { navigation, openSession } from '../nav'
 import { useAround, useOpen } from './around'
 import { Diff } from './Diff'
 import { Picture } from './Picture'
@@ -496,21 +497,17 @@ function Named({
   title,
   note,
   waiting,
+  onPress,
 }: {
   icon: ReactNode
   title: string
   note: string
   waiting?: boolean
+  onPress?: () => void
 }) {
   const t = useTheme()
-  return (
-    <View
-      style={[
-        styles.card,
-        styles.across,
-        { backgroundColor: t.card, borderColor: waiting ? t.fox : t.line2 },
-      ]}
-    >
+  const inside = (
+    <>
       <View style={[styles.box, { backgroundColor: t.sub }]}>{icon}</View>
       <View style={{ flex: 1 }}>
         <T lines={2} style={{ fontSize: 15, lineHeight: 20, fontWeight: '500', color: t.ink }}>
@@ -527,26 +524,45 @@ function Named({
           </T>
         )}
       </View>
-    </View>
+      {onPress && <Icon name="chevron-right" size={15} color={t.ink3} />}
+    </>
+  )
+  const look = [
+    styles.card,
+    styles.across,
+    { backgroundColor: t.card, borderColor: waiting ? t.fox : t.line2 },
+  ]
+  return onPress ? (
+    <Press dip={0.98} onPress={onPress} style={look}>
+      {inside}
+    </Press>
+  ) : (
+    <View style={look}>{inside}</View>
   )
 }
 
 const streaming = { tableMode: 'progressive', codeBlockMode: 'progressive' } as const
-const openLink = (e: { url: string }) => {
-  if (/^(https?|mailto):/.test(e.url)) void Linking.openURL(e.url)
-}
-export function Reply({ markdown, live }: { markdown: string; live?: boolean }) {
+export function Reply({
+  markdown,
+  live,
+  style = replyStyle,
+}: {
+  markdown: string
+  live?: boolean
+  style?: typeof replyStyle
+}) {
   const t = useTheme()
+  const { hostId } = useAround()
   return (
     <EnrichedMarkdownText
       markdown={markdown}
-      markdownStyle={replyStyle(t)}
+      markdownStyle={style(t)}
       flavor="github"
       selectable
       allowTrailingMargin={false}
       streamingAnimation={live}
       streamingConfig={streaming}
-      onLinkPress={openLink}
+      onLinkPress={({ url }) => openLink(url, hostId)}
     />
   )
 }
@@ -573,6 +589,7 @@ function Spoken({ at: { first, last }, children }: { at: Place; children: ReactN
 
 export const RowView = memo(function RowView({ row }: { row: Row }) {
   const t = useTheme()
+  const { hostId } = useAround()
   switch (row.type) {
     case 'md':
       return row.at ? (
@@ -615,6 +632,7 @@ export const RowView = memo(function RowView({ row }: { row: Row }) {
           icon={<Icon name="file-01" size={18} color={t.ink2} />}
           title={row.title}
           note={row.note}
+          onPress={() => navigation.navigate('Artifact', { hostId, id: row.artifactId })}
         />
       )
     case 'other':

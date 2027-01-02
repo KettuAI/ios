@@ -11,6 +11,11 @@ interface Prefs {
   folded: Record<string, boolean>
   /** Projects whose next session starts in a worktree of its own, or not, by computer and folder. */
   apart: Record<string, boolean | undefined>
+  artifacts: { sort: 'opened' | 'updated' | 'name'; byProject: boolean }
+  /** When an artifact was last opened here, by computer and id. */
+  opened: Record<string, number>
+  /** The pages that are laid out as on a computer, by computer and id. */
+  wide: Record<string, boolean | undefined>
 }
 const KEY = 'kettu.prefs'
 export const usePrefs = create<Prefs>(() => ({
@@ -19,6 +24,9 @@ export const usePrefs = create<Prefs>(() => ({
   left: false,
   folded: {},
   apart: {},
+  artifacts: { sort: 'opened', byProject: false },
+  opened: {},
+  wide: {},
 }))
 const apply = (a: Appearance) => System.setColorScheme(a === 'system' ? 'unspecified' : a)
 export function setPrefs(next: Partial<Prefs>): void {

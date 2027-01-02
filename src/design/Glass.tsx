@@ -15,13 +15,22 @@ export const GlassSource = ({
 }) => <View style={[{ flex: 1 }, style]}>{children}</View>
 
 /** The system's Liquid Glass from iOS 26; before it, a nearly solid surface with the same edge and shadow. */
-export function Glass({ style, children, ...rest }: ViewProps) {
+export function Glass({
+  style,
+  over,
+  children,
+  ...rest
+}: ViewProps & {
+  /** It lies on something with colors of its own, such as a page, and has to be read there too. */
+  over?: boolean
+}) {
   const t = useTheme()
   if (liquid)
     return (
       <GlassView
         glassEffectStyle="regular"
         colorScheme={t.dark ? 'dark' : 'light'}
+        tintColor={over ? (t.dark ? 'rgba(28,28,32,0.78)' : 'rgba(255,255,255,0.72)') : undefined}
         style={style}
         {...rest}
       >

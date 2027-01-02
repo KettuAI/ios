@@ -210,6 +210,12 @@ const running = (view?: SessionView) =>
   view?.status === 'starting'
 export const isRunning = running
 
+const newRequest = () =>
+  `mobile-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+/** A message from elsewhere than the session's own page: it goes at once, or after the turn that runs. */
+export const queueMessage = (hostId: string, sessionId: string, content: UserContent[]) =>
+  request(hostId, 'sessions.queue', { sessionId, content, requestId: newRequest() })
+
 export async function sendMessage(
   hostId: string,
   sessionId: string,
@@ -217,7 +223,7 @@ export async function sendMessage(
 ): Promise<void> {
   const key = keyOf(hostId, sessionId)
   const replica = get(key)
-  const requestId = `mobile-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+  const requestId = newRequest()
   if (running(replica?.state?.session))
     return request(hostId, 'sessions.queue', { sessionId, content, requestId })
   const mine: Sending = {

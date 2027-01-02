@@ -1,3 +1,7 @@
+import type { ArtifactSummary } from '@shared/artifacts'
+import { showComments } from '@/app/artifact/Comments'
+import { showShare, showVersions } from '@/app/artifact/drawers'
+import { showOrder } from '@/app/artifact/Gallery'
 import { showChats } from '@/app/bot/Chats'
 import { pickLevel } from '@/app/bot/parts'
 import { addPlaces } from '@/app/bot/Places'
@@ -12,6 +16,7 @@ import { showContext } from '@/app/session/Context'
 import { handOver, setOption, useSeat } from '@/core/handover'
 import { useHosts } from '@/core/net/hosts'
 import { useLists } from '@/core/net/lists'
+import { artifactAnswers } from './artifacts'
 import { usePairing, type Pairing, type Why } from '@/core/pairing'
 
 /** The demo's computer, or the first that is paired where the app is looked at without the demo. */
@@ -23,6 +28,14 @@ const pairings: Record<string, Pairing> = {
   done: { at: 'done', hostId },
 }
 const go = navigation.navigate
+const over = (show: () => void) => {
+  go('Artifact', { hostId, id: 'report' })
+  setTimeout(show, 2500)
+}
+const listed = () =>
+  (artifactAnswers(hostId, 'artifacts.list', {}) as ArtifactSummary[]).find(
+    (a) => a.id === 'report',
+  )!
 const pages = (): Record<string, () => void> => {
   const of = { hostId, agentId: useLists.getState()[hostId]?.agents[0]?.id ?? 'claude-code' }
   const dev = { hostId, botId }
@@ -72,6 +85,20 @@ const pages = (): Record<string, () => void> => {
     'bot-work': () => go('BotWork', dev),
     'bot-hooks': () => go('BotHooks', dev),
     'new-bot': () => go('NewBot'),
+    artifacts: () => go('Artifacts'),
+    order: () => (go('Artifacts'), setTimeout(showOrder, 900)),
+    deleted: () => go('DeletedArtifacts'),
+    ...Object.fromEntries(
+      ['report', 'grid', 'ways', 'deck', 'book', 'flow'].map((id) => [
+        `art-${id}`,
+        () => go('Artifact', { hostId, id }),
+      ]),
+    ),
+    'art-comments': () => over(() => showComments({ ...listed(), hostId }, () => undefined)),
+    'art-versions': () =>
+      over(() => showVersions({ hostId, id: 'report', picked: null, pick: () => undefined })),
+    'art-share': () => over(() => showShare(hostId, 'report', 4, 'Week 51 report')),
+    'art-shared': () => over(() => showShare(hostId, 'deck', 1, 'What is new in 0.3')),
   }
 }
 /**
