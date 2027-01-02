@@ -312,7 +312,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 没有回应，请过一会儿再试；还是不行，再检查 %2$@ 的网络。"
+            "value": "%1$@ 未响应，请稍后重试。如仍无响应，请检查 %2$@ 的网络。"
           }
         }
       }
@@ -352,7 +352,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 在问你"
+            "value": "%@ 有问题待回答"
           }
         }
       }
@@ -472,7 +472,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 只回复交给它的活，不会主动找 Kettu 里的 Bot。"
+            "value": "%@ 仅响应收到的任务，不会主动联系 Kettu 中的 Bot。"
           }
         }
       }
@@ -492,7 +492,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 只在 %2$@ 里接受批准，这里不能替你答。"
+            "value": "%1$@ 仅接受在 %2$@ 中审批，无法在此代为批准。"
           }
         }
       }
@@ -1240,7 +1240,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 两次结束本轮对话都没给下一步选人，其中一次是在 Kettu 提醒之后。"
+            "value": "%@ 已两次在未指定下一步执行者的情况下结束回合，其中一次发生在 Kettu 提醒后。"
           }
         }
       }
@@ -1566,7 +1566,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%2$@ 的 %1$@ 在问你"
+            "value": "%2$@ 上的 %1$@ 有问题待回答"
           }
         }
       }
@@ -1676,7 +1676,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "共 %1$@。发送用的是 %2$@ 的 Kettu 账号；分享会把文件交给你。"
+            "value": "共 %1$@。发送时使用 %2$@ 的 Kettu 账号，选择分享则由你自行处理文件。"
           }
         }
       }
@@ -1896,7 +1896,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 正在先把它改得更通用；发布会在它的卡片里等你确认。"
+            "value": "%@ 正在生成通用版本，发布前需在卡片中确认。"
           }
         }
       }
@@ -2300,7 +2300,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 卡住了"
+            "value": "%@ 执行受阻"
           }
         }
       }
@@ -2440,7 +2440,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 在下面等你"
+            "value": "请在下方处理 %@"
           }
         }
       }
@@ -2460,7 +2460,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 在等你"
+            "value": "%@ 待处理"
           }
         }
       }
@@ -2470,7 +2470,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 在等你回答"
+            "value": "%@ 待回答"
           }
         }
       }
@@ -2480,7 +2480,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 在等你审阅"
+            "value": "%@ 待审阅"
           }
         }
       }
@@ -2490,7 +2490,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@等着继续"
+            "value": "%@ 待继续"
           }
         }
       }
@@ -2600,7 +2600,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 没有登录 Kettu 账号，发不了通知。在 %2$@ 的设置 › 账号里登录。"
+            "value": "%1$@ 未登录 Kettu 账号，无法发送通知。请在 %2$@ 的设置 › 账号中登录。"
           }
         }
       }
@@ -2960,7 +2960,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@现在等你审。"
+            "value": "%@ 待审阅。"
           }
         }
       }
@@ -3566,7 +3566,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 在 %2$@ 上运行，所以只有电脑的主人能添加。运行之前 Kettu 会先给你看这条命令。"
+            "value": "%1$@ 在 %2$@ 上运行，仅电脑所有者可添加。Kettu 会在运行前显示命令内容。"
           }
         }
       }
@@ -3586,7 +3586,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 没有屏幕，看不出你在不在它前面，所以你选的通知会即时发送。"
+            "value": "%@ 无屏幕，无法判断你是否已离开。所选通知将即时发送。"
           }
         }
       }
@@ -3654,7 +3654,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "仅在你离开 %1$@（锁屏或无操作）时，才向这台 %2$@ 发送通知和灵动岛更新；关闭则随时实时推送。"
+            "value": "仅在离开 %1$@（锁屏或无操作）时向这台 %2$@ 推送通知和实时活动更新。关闭后始终实时推送。"
           }
         }
       }
@@ -3812,7 +3812,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 没选人就停了"
+            "value": "%@ 已停止，未指定下一步执行者"
           }
         }
       }
@@ -4150,7 +4150,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@在等你。"
+            "value": "%@ 待处理。"
           }
         }
       }
@@ -4170,7 +4170,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@在等这个选择"
+            "value": "%@ 等待选择"
           }
         }
       }
@@ -4180,7 +4180,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@在等你。"
+            "value": "%@ 待处理。"
           }
         }
       }
@@ -4190,7 +4190,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想要%2$@"
+            "value": "%1$@ 请求%2$@"
           }
         }
       }
@@ -4200,7 +4200,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想在 %2$@ 上添加一个 MCP 服务器"
+            "value": "%1$@ 请求在 %2$@ 上添加一个 MCP 服务器"
           }
         }
       }
@@ -4210,7 +4210,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想在 %2$@ 上更改扩展"
+            "value": "%1$@ 请求在 %2$@ 上更改扩展"
           }
         }
       }
@@ -4220,7 +4220,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想修改 %2$@ 上 Kettu 的设置"
+            "value": "%1$@ 请求修改 %2$@ 上 Kettu 的设置"
           }
         }
       }
@@ -4230,7 +4230,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想修改 %2$@ 上的 MCP 服务器"
+            "value": "%1$@ 请求修改 %2$@ 上的 MCP 服务器"
           }
         }
       }
@@ -4240,7 +4240,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想修改 %2$@ 上的一个定时任务"
+            "value": "%1$@ 请求修改 %2$@ 上的一个定时任务"
           }
         }
       }
@@ -4260,7 +4260,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想连接 %2$@"
+            "value": "%1$@ 请求连接 %2$@"
           }
         }
       }
@@ -4270,7 +4270,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想在 %2$@ 上新建一个定时任务"
+            "value": "%1$@ 请求在 %2$@ 上新建一个定时任务"
           }
         }
       }
@@ -4280,7 +4280,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想删除 %2$@ 上的一个定时任务"
+            "value": "%1$@ 请求删除 %2$@ 上的一个定时任务"
           }
         }
       }
@@ -4290,7 +4290,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想把活交给 %2$@"
+            "value": "%1$@ 请求将任务转交给 %2$@"
           }
         }
       }
@@ -4300,7 +4300,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想在 %2$@ 上安装扩展"
+            "value": "%1$@ 请求在 %2$@ 上安装扩展"
           }
         }
       }
@@ -4310,7 +4310,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想要运行 %2$@"
+            "value": "%1$@ 请求运行 %2$@"
           }
         }
       }
@@ -4320,7 +4320,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想立即运行 %2$@ 上的一个定时任务"
+            "value": "%1$@ 请求立即运行 %2$@ 上的一个定时任务"
           }
         }
       }
@@ -4330,7 +4330,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 想使用 %2$@"
+            "value": "%1$@ 请求使用 %2$@"
           }
         }
       }
@@ -4490,7 +4490,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当智能体等待你回答、完成或失败时，%1$@ 会通知这台 %2$@。详细内容全程端到端加密。"
+            "value": "智能体需要回答、完成任务或运行失败时，%1$@ 会向这台 %2$@ 发送通知。详情采用端到端加密。"
           }
         }
       }
@@ -4976,7 +4976,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · 等你审阅"
+            "value": "%@ · 待审阅"
           }
         }
       }
@@ -4986,7 +4986,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ · 轮到你"
+            "value": "%@ · 待操作"
           }
         }
       }
@@ -5066,7 +5066,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 的选人都不成立"
+            "value": "%@ 选择的智能体均无效"
           }
         }
       }
@@ -5412,7 +5412,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在你交还之前，%@ 的操作已暂停。"
+            "value": "%@ 已暂停操作，交还后继续。"
           }
         }
       }
@@ -6087,7 +6087,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退回时，%1$lld 条评论会一起交回给 %2$@"
+            "value": "退回时，%1$lld 条评论将一并发送给 %2$@"
           }
         }
       }
@@ -6749,7 +6749,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 步等你"
+            "value": "%lld 步待处理"
           }
         }
       }
@@ -7387,7 +7387,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 个等你"
+            "value": "%lld 个待处理"
           }
         }
       }
@@ -7445,7 +7445,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 个等你 · %2$lld 条消息"
+            "value": "%1$lld 个待处理 · %2$lld 条消息"
           }
         }
       }
@@ -7455,7 +7455,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 个等你处理"
+            "value": "%lld 个待处理"
           }
         }
       }
@@ -7503,7 +7503,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 件没做成"
+            "value": "%lld 项失败"
           }
         }
       }
@@ -7513,7 +7513,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "底部有 %lld 件没做成"
+            "value": "底部列出 %lld 项失败任务"
           }
         }
       }
@@ -8212,7 +8212,7 @@
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%lld 个请求在等你回答"
+                  "value": "%lld 个请求待回答"
                 }
               }
             }
@@ -8391,7 +8391,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 个在跑 · %2$lld 个等你"
+            "value": "%1$lld 个运行中 · %2$lld 个待处理"
           }
         }
       }
@@ -9401,7 +9401,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 步等你处理"
+            "value": "%lld 步待处理"
           }
         }
       }
@@ -9441,7 +9441,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 项等你批准 · %2$lld 项进行中"
+            "value": "%1$lld 项待批准 · %2$lld 项进行中"
           }
         }
       }
@@ -9451,7 +9451,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 个在等你"
+            "value": "%lld 个待处理"
           }
         }
       }
@@ -9477,7 +9477,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 个等你 · %2$@"
+            "value": "%1$lld 个待处理 · %2$@"
           }
         }
       }
@@ -9487,7 +9487,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 等你 · %2$lld 在做"
+            "value": "%1$lld 项待处理 · %2$lld 项进行中"
           }
         }
       }
@@ -10037,7 +10037,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 个等你"
+            "value": "1 个待处理"
           }
         }
       }
@@ -10575,7 +10575,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你点过「始终允许」的 Bot，交活时不再问你。"
+            "value": "已选择「始终允许」的 Bot 转交任务时无需再次确认。"
           }
         }
       }
@@ -10693,7 +10693,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它的设置在那边改"
+            "value": "请在原服务中修改设置"
           }
         }
       }
@@ -10943,7 +10943,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已经交回"
+            "value": "已返回结果"
           }
         }
       }
@@ -10973,7 +10973,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "交给它的活"
+            "value": "收到的任务"
           }
         }
       }
@@ -10983,7 +10983,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它回复了你，或者主动找你"
+            "value": "收到回复或主动消息"
           }
         }
       }
@@ -11013,7 +11013,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连上就直接进它的主对话。跟它说话，就是跟你在那边的账号说话。"
+            "value": "连接后直接打开主对话，消息会发往对应服务的账号。"
           }
         }
       }
@@ -11561,7 +11561,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "还没有交给它的活"
+            "value": "暂无收到的任务"
           }
         }
       }
@@ -11631,7 +11631,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你在场时，别的 Bot 能交活过来"
+            "value": "允许其他 Bot 在你直接指示时转交任务"
           }
         }
       }
@@ -11701,7 +11701,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在这里回复后，这一步会接着做。"
+            "value": "在此回复后，此步骤将继续执行。"
           }
         }
       }
@@ -11731,7 +11731,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它的 Bot 有空闲名额后补跑一次。"
+            "value": "Bot 有可用名额后补跑一次。"
           }
         }
       }
@@ -11741,7 +11741,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它的 Bot 每日上限重新计算后补跑一次。"
+            "value": "Bot 每日限额重置后补跑一次。"
           }
         }
       }
@@ -11871,7 +11871,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "子任务没做成"
+            "value": "子任务失败"
           }
         }
       }
@@ -11881,7 +11881,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "子任务做完了"
+            "value": "子任务已完成"
           }
         }
       }
@@ -11911,7 +11911,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "跟它说话，就是跟你在那边的账号说话。"
+            "value": "对话消息会发送到对应服务中的账号。"
           }
         }
       }
@@ -12027,7 +12027,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "交活的内容会发到你的 %@ 账号，结果只回到交活的那个 Bot"
+            "value": "任务内容将发送至你的 %@ 账号，结果仅返回给发起任务的 Bot"
           }
         }
       }
@@ -12097,7 +12097,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个会话只看得到这件活的回复，看不到你和 %@ 的其他对话"
+            "value": "当前会话仅可查看本次任务的回复，无法查看你与 %@ 的其他对话"
           }
         }
       }
@@ -12117,7 +12117,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "马上就好。"
+            "value": "正在处理，请稍候。"
           }
         }
       }
@@ -12897,7 +12897,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已经有一次运行在进行。期间到点的运行会跳过，它等你的时间不算进时限。"
+            "value": "当前已有任务在运行，期间到期的运行计划会跳过。等待用户处理的时间不计入运行时限。"
           }
         }
       }
@@ -12927,7 +12927,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一次运行在等你"
+            "value": "有一次运行待处理"
           }
         }
       }
@@ -12957,7 +12957,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "脚本不能读取你的文件、运行命令，也不能访问列出之外的网站。要求更多权限的更新会等你决定。"
+            "value": "脚本无法读取文件、运行命令或访问列表以外的网站。更新如需新增权限，须先获得批准。"
           }
         }
       }
@@ -13067,7 +13067,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 GitHub 上点一颗 Star，能帮更多人找到它。"
+            "value": "在 GitHub 上为 Kettu 点 Star，有助于更多人发现这个项目。"
           }
         }
       }
@@ -13097,7 +13097,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需求等你处理某一步，或已完成"
+            "value": "需求中有步骤待处理，或需求已完成"
           }
         }
       }
@@ -13117,7 +13117,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "终端在电脑上以你的身份运行，所以由电脑的主人在那里的「远程访问」中打开。"
+            "value": "终端以你的身份在电脑上运行，需由电脑所有者在该电脑的「远程访问」中启用。"
           }
         }
       }
@@ -13177,7 +13177,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "工作流是一张流程图，让几个智能体合作完成一件事。琥珀色的步骤等你处理。"
+            "value": "工作流以流程图展示多个智能体协作的步骤。琥珀色表示需要手动处理。"
           }
         }
       }
@@ -14683,7 +14683,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "往 Kettu 的工具服务里加工具。智能体调用前会像用其他工具一样先问你。"
+            "value": "向 Kettu 的工具服务添加工具。与其他工具一样，智能体调用前需请求确认。"
           }
         }
       }
@@ -15269,7 +15269,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "智能体会在工作中记下关于你的事，记之前会先问你。你也可以自己添加。"
+            "value": "智能体可在工作中记录用户信息，保存前需经确认。也可手动添加。"
           }
         }
       }
@@ -15289,7 +15289,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "智能体用 Kettu 内置服务器上的市场工具发布，每次都会在会话里等你确认。%@"
+            "value": "智能体通过 Kettu 内置服务器的市场工具发布，每次发布前都需在会话中确认。%@"
           }
         }
       }
@@ -15645,7 +15645,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kettu 一切就绪，现在没有需要你处理的，有 %lld 个正在运行。"
+            "value": "Kettu 暂无待处理事项，%lld 个任务正在运行。"
           }
         }
       }
@@ -15655,7 +15655,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kettu 一切就绪，现在没有需要你处理的。"
+            "value": "Kettu 暂无待处理事项。"
           }
         }
       }
@@ -15715,7 +15715,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "默认全部无限制，仅作为可选防跑飞开关。每日上限仅约束外部渠道、定时任务与 Webhook 等无人值守触发，你当面交代不受限。"
+            "value": "默认不限，可按需设置运行限制。每日上限仅适用于外部渠道、定时任务和 Webhook 等无人值守任务，直接下达的任务不受限。"
           }
         }
       }
@@ -15785,7 +15785,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一切安静"
+            "value": "暂无动态"
           }
         }
       }
@@ -17839,7 +17839,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "请你帮忙"
+            "value": "请求手动操作"
           }
         }
       }
@@ -17899,7 +17899,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已要求它先总结前面的对话再接着做"
+            "value": "已请求智能体先总结之前的对话，再继续执行"
           }
         }
       }
@@ -18291,7 +18291,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Auto 由交棒给这一步的智能体来选。"
+            "value": "Auto 模式下由上一步的智能体选择。"
           }
         }
       }
@@ -19887,7 +19887,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "周末也在忙？"
+            "value": "要开始哪项任务？"
           }
         }
       }
@@ -21253,7 +21253,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有改动 · 等你批准"
+            "value": "有改动 · 待批准"
           }
         }
       }
@@ -22255,7 +22255,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择 Kettu 在何时通知你此 Bot 的后台工作。"
+            "value": "设置此 Bot 的后台任务通知条件。"
           }
         }
       }
@@ -29913,7 +29913,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已忽略 %lld 件没做成 · 工作记录仍保留"
+            "value": "已忽略 %lld 项失败任务 · 工作记录仍保留"
           }
         }
       }
@@ -30977,7 +30977,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "周一，慢慢进入状态"
+            "value": "本周要处理什么？"
           }
         }
       }
@@ -34309,7 +34309,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "周五了，收个尾"
+            "value": "本周还有哪些任务要完成？"
           }
         }
       }
@@ -34589,7 +34589,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从你的下一条消息起，由 %@ 带着之前的对话接手。"
+            "value": "从下一条消息起由 %@ 接手，保留此前的对话。"
           }
         }
       }
@@ -34919,7 +34919,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给你某台电脑上的智能体一件事做。你不在时它在那里工作，需要你时 Kettu 会通知你。"
+            "value": "向电脑上的智能体分配任务。离开后任务仍会在该电脑上运行，需要处理时 Kettu 会发送通知。"
           }
         }
       }
@@ -35119,7 +35119,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这周辛苦了"
+            "value": "要处理哪项任务？"
           }
         }
       }
@@ -35687,7 +35687,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你好，我是 Kettu"
+            "value": "欢迎使用 Kettu"
           }
         }
       }
@@ -35697,7 +35697,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你好，我是 Kettu"
+            "value": "欢迎使用 Kettu"
           }
         }
       }
@@ -35927,7 +35927,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "越高想得越久，用掉的套餐越多"
+            "value": "推理强度越高，耗时越长，消耗的套餐额度越多"
           }
         }
       }
@@ -36573,7 +36573,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "喜欢 Kettu 的话，"
+            "value": "如需支持 Kettu，"
           }
         }
       }
@@ -36949,7 +36949,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "本地模式下，你的电脑没法发通知，因为通知要经过 Kettu 的推送服务。在“你 › 账号”里登录 Kettu 才能收到。"
+            "value": "本地模式不支持 Kettu 推送服务。请在“你 › 账号”中登录 Kettu 以接收通知。"
           }
         }
       }
@@ -37007,7 +37007,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在新终端里运行，%@ 看着输出接着做"
+            "value": "在新终端中运行，%@ 将根据输出继续执行"
           }
         }
       }
@@ -37281,7 +37281,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你才能继续"
+            "value": "待处理"
           }
         }
       }
@@ -37297,7 +37297,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "做完了"
+            "value": "已完成"
           }
         }
       }
@@ -37345,7 +37345,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "交给你"
+            "value": "待操作"
           }
         }
       }
@@ -37361,7 +37361,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你"
+            "value": "待处理"
           }
         }
       }
@@ -38599,7 +38599,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它不审查自己做的事"
+            "value": "不审查自身完成的工作"
           }
         }
       }
@@ -38965,7 +38965,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它会继续连着"
+            "value": "将保持连接"
           }
         }
       }
@@ -39015,7 +39015,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它会继续开着"
+            "value": "将保持开机"
           }
         }
       }
@@ -39063,7 +39063,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不再接手新工作；手头的 %lld 项任务会照常完成。"
+            "value": "暂停接收新任务，进行中的 %lld 项任务将继续执行。"
           }
         }
       }
@@ -39103,7 +39103,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它在等前一步选人。"
+            "value": "等待上一步指定智能体。"
           }
         }
       }
@@ -39113,7 +39113,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它在等你重试。"
+            "value": "等待重试。"
           }
         }
       }
@@ -39123,7 +39123,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它没有合并就被关闭了。"
+            "value": "已关闭，未合并。"
           }
         }
       }
@@ -39467,7 +39467,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "安装前会列出它要的权限，要求更多权限的更新会等你决定。"
+            "value": "安装前会列出所需权限。更新如需新增权限，须先获得批准。"
           }
         }
       }
@@ -40205,7 +40205,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kettu 会问你，等你回答"
+            "value": "Kettu 提问后暂停，等待回答"
           }
         }
       }
@@ -40373,7 +40373,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kettu 把这个文件夹拷一份到它在 %@ 上的数据里，交给你选的智能体。文件夹改了以后，到这个 Skill 的页上更新。"
+            "value": "Kettu 将此文件夹复制到 %@ 上的 Kettu 数据目录，供所选智能体使用。源文件夹更改后，请在该 Skill 页面更新副本。"
           }
         }
       }
@@ -40993,7 +40993,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它是 Kettu 启动的，会一起关机"
+            "value": "由 Kettu 启动，将一并关机"
           }
         }
       }
@@ -41321,7 +41321,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在需要你时及时知道"
+            "value": "接收待处理事项通知"
           }
         }
       }
@@ -42995,7 +42995,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "今天辛苦了"
+            "value": "输入任务说明"
           }
         }
       }
@@ -43025,7 +43025,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先看一遍智能体的授权请求，可以拒绝或交给你，不能批准。"
+            "value": "可预先检查智能体的授权请求，并拒绝请求或转交用户处理，无权批准。"
           }
         }
       }
@@ -45251,7 +45251,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理"
+            "value": "待处理"
           }
         }
       }
@@ -45271,7 +45271,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你回答"
+            "value": "待回答"
           }
         }
       }
@@ -45281,7 +45281,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理"
+            "value": "待处理"
           }
         }
       }
@@ -46151,7 +46151,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不要账号"
+            "value": "无需账号"
           }
         }
       }
@@ -47681,7 +47681,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有步骤交棒给它，需要你选一个智能体。"
+            "value": "没有可指定执行者的前置步骤，请手动选择智能体。"
           }
         }
       }
@@ -48153,7 +48153,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个智能体暂时看不了"
+            "value": "暂不支持查看此智能体的请求"
           }
         }
       }
@@ -48269,7 +48269,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没做成 · %@"
+            "value": "执行失败 · %@"
           }
         }
       }
@@ -49059,7 +49059,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这里没有需要你处理的"
+            "value": "暂无待处理事项"
           }
         }
       }
@@ -49069,7 +49069,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "现在没有需要你处理的。"
+            "value": "暂无待处理事项。"
           }
         }
       }
@@ -49119,7 +49119,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "现在没有在跑的"
+            "value": "暂无运行中的任务"
           }
         }
       }
@@ -49209,7 +49209,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点发布之前什么都不会上传。以后的版本还会再问你。"
+            "value": "点击发布前不会上传任何内容。后续版本仍需确认。"
           }
         }
       }
@@ -49465,7 +49465,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "关闭时，通知只说是哪台电脑需要你"
+            "value": "关闭后，通知仅显示有待处理事项的电脑名称"
           }
         }
       }
@@ -49825,7 +49825,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 %@ 上，交给你选的智能体，从下一个会话起生效。"
+            "value": "在 %@ 上，所选智能体将从下次会话起使用此项配置。"
           }
         }
       }
@@ -50137,7 +50137,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "做完这件就休息"
+            "value": "要处理什么任务？"
           }
         }
       }
@@ -50187,7 +50187,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每一步一个会话，在自己的工作树里进行；%@等你审。"
+            "value": "每个步骤使用独立的会话和工作树。%@ 待审阅。"
           }
         }
       }
@@ -50197,7 +50197,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每一步一个会话，在自己的工作树里进行；%@等你审。"
+            "value": "每个步骤使用独立的会话和工作树。%@ 待审阅。"
           }
         }
       }
@@ -51335,7 +51335,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在 GitHub 上打开，看是什么挡住了它。"
+            "value": "在 GitHub 上查看阻止合并的原因。"
           }
         }
       }
@@ -52563,7 +52563,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "外部群聊渠道、Webhook 与其他 Bot 的交活已暂停，仅保留你的直达对话与下方例外 Bot。"
+            "value": "已暂停来自外部群聊、Webhook 和其他 Bot 的任务，仅允许直接对话和下方列为例外的 Bot。"
           }
         }
       }
@@ -53847,7 +53847,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "开始时由交棒给它的智能体来选"
+            "value": "开始时由上一步的智能体选择"
           }
         }
       }
@@ -56585,7 +56585,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从任何网络连到你的电脑，智能体需要你时也能收到通知。"
+            "value": "可跨网络连接电脑，并在智能体需要处理时接收通知。"
           }
         }
       }
@@ -57839,7 +57839,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "被拒绝的次数太多：需求在等你。"
+            "value": "退回次数过多，需求待处理。"
           }
         }
       }
@@ -59373,7 +59373,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理的请求"
+            "value": "待处理请求"
           }
         }
       }
@@ -59581,7 +59581,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "解决冲突后继续；Kettu 不替你合并更改。"
+            "value": "请手动合并更改，解决冲突后继续。"
           }
         }
       }
@@ -61777,7 +61777,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你回复"
+            "value": "待回复"
           }
         }
       }
@@ -62257,7 +62257,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已保存“%@”，等你批准"
+            "value": "已保存“%@”，待批准"
           }
         }
       }
@@ -63139,7 +63139,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看 Kettu 中正在等待你处理的智能体请求。"
+            "value": "查看 Kettu 中待处理的智能体请求。"
           }
         }
       }
@@ -65465,7 +65465,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示的是它上次同步的内容。它重新上线后，新的会话和请求会出现在这里。"
+            "value": "当前显示上次同步的内容。电脑重新上线后，将显示新的会话和请求。"
           }
         }
       }
@@ -65575,7 +65575,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "显示等你处理的请求"
+            "value": "显示待处理请求"
           }
         }
       }
@@ -66741,7 +66741,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "周末，做点轻松的"
+            "value": "输入任务描述"
           }
         }
       }
@@ -66941,7 +66941,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "卡住"
+            "value": "停滞"
           }
         }
       }
@@ -67795,7 +67795,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你来做"
+            "value": "人工执行"
           }
         }
       }
@@ -67805,7 +67805,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "要你做的一步"
+            "value": "需手动执行的步骤"
           }
         }
       }
@@ -68085,7 +68085,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在请求上限处停止"
+            "value": "已达到请求上限，运行停止"
           }
         }
       }
@@ -68095,7 +68095,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已在 token 上限处停止"
+            "value": "已达到 token 上限，运行停止"
           }
         }
       }
@@ -68183,7 +68183,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "会停掉正在跑的一轮"
+            "value": "将停止当前回合"
           }
         }
       }
@@ -68263,7 +68263,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "卡住了"
+            "value": "暂无进展"
           }
         }
       }
@@ -68553,7 +68553,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 的建议  ·  等你回答"
+            "value": "%@ 的建议  ·  待回答"
           }
         }
       }
@@ -68569,7 +68569,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理"
+            "value": "待处理"
           }
         }
       }
@@ -69379,7 +69379,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "慢慢来"
+            "value": "输入问题或任务说明"
           }
         }
       }
@@ -69899,7 +69899,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需求和会话在运行、等你、停下，或完成后有你没看过的内容时，会出现在这里。"
+            "value": "这里显示运行中、待处理、已停止的需求和会话，以及已完成但仍有未读内容的需求和会话。"
           }
         }
       }
@@ -69949,7 +69949,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "告诉 Kettu 市场它有什么问题。只发你写的这段话，和你的账号一起。"
+            "value": "向 Kettu 市场报告问题。仅提交你填写的说明和账号信息。"
           }
         }
       }
@@ -70479,7 +70479,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 正在运行屏幕保护程序，退出它需要在那边登录，所以 Kettu 关不掉它。有人登录后，画面会自动出现。"
+            "value": "%@ 正在运行屏幕保护程序，需在该电脑上登录才能退出。登录后将自动显示画面。"
           }
         }
       }
@@ -70489,7 +70489,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 正在运行屏幕保护程序，Kettu 没能关掉它。它结束后，画面会自动出现。"
+            "value": "%@ 正在运行屏幕保护程序，Kettu 无法将其关闭。屏幕保护结束后将自动显示画面。"
           }
         }
       }
@@ -70499,7 +70499,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 正在运行屏幕保护程序。这台设备只是观看，所以 Kettu 不会关掉它。关闭“仅观看”即可让它退出，也可以等它结束，画面会自动出现。"
+            "value": "%@ 正在运行屏幕保护程序。“仅观看”模式下 Kettu 不会关闭屏幕保护程序。可关闭“仅观看”以退出屏幕保护，或等待屏幕保护结束后自动显示画面。"
           }
         }
       }
@@ -70579,7 +70579,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 开始时由交棒给它的智能体选"
+            "value": "%@ 开始时由上一步的智能体选择"
           }
         }
       }
@@ -70669,7 +70669,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个分支跟踪的 %@ 名字不同，git 不会推送它；请在终端里推送，写明推到哪里。"
+            "value": "当前分支与跟踪的 %@ 名称不同，Git 未执行推送。请在终端中指定目标后推送。"
           }
         }
       }
@@ -71019,7 +71019,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它的标志上的小圆点，在它的会话出现的地方都会显示。"
+            "value": "智能体图标上的圆点会随会话一同显示。"
           }
         }
       }
@@ -71905,7 +71905,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "初始化命令没跑完就被结束了。"
+            "value": "初始化命令在完成前被终止。"
           }
         }
       }
@@ -71985,7 +71985,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在做的步骤会停下。它们的会话留着，做过什么还能看。"
+            "value": "将停止运行中的步骤。相关会话会保留，仍可查看执行记录。"
           }
         }
       }
@@ -71995,7 +71995,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在做的步骤会停下。它们的会话、需求的工作树和分支都留着。"
+            "value": "将停止运行中的步骤。相关会话、需求的工作树和分支均会保留。"
           }
         }
       }
@@ -72145,7 +72145,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "工具报告了错误，它说了什么在会话里。"
+            "value": "工具报错，请在会话中查看错误详情。"
           }
         }
       }
@@ -72445,7 +72445,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这些电脑属于另一个账号，用它登录后就会回来。"
+            "value": "这些电脑属于另一个账号，切换到对应账号后即可查看。"
           }
         }
       }
@@ -72485,7 +72485,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它们属于另一个 Kettu 账号，不是这里登录的这个。用那个账号登录后就会回来。"
+            "value": "这些电脑属于另一个 Kettu 账号，切换到对应账号后即可查看。"
           }
         }
       }
@@ -72731,7 +72731,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这台 %@ 是直连的，改端口会让它断开一下。Kettu 会先问你。"
+            "value": "这台 %@ 当前使用直连。更改端口将导致连接短暂中断，Kettu 会事先请求确认。"
           }
         }
       }
@@ -73767,7 +73767,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这条消息和它之后的对话都会拿掉，一共 %lld 轮。消息回到输入框。"
+            "value": "将移除此消息及后续对话，共 %lld 轮。此消息将返回输入框。"
           }
         }
       }
@@ -73777,7 +73777,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这条消息和它之后的对话都会拿掉，一共 1 轮。消息回到输入框。"
+            "value": "将移除此消息及后续对话，共 1 轮。此消息将返回输入框。"
           }
         }
       }
@@ -74107,7 +74107,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个项目的 .claude 设置会在特定时刻自动执行这些命令，比如会话开始时，以你的权限在 %@ 上运行。允许之前，这个会话不会自动执行任何命令，包括你自己设置的。"
+            "value": "项目的 .claude 配置会在会话开始等特定时点，以你的权限在 %@ 上自动运行以下命令。授权前，本会话不会自动执行任何命令，包括你自行设置的命令。"
           }
         }
       }
@@ -74677,7 +74677,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "连续三次选人都不成立。"
+            "value": "连续三次选择的智能体均无效。"
           }
         }
       }
@@ -74737,7 +74737,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "适合啃块硬骨头"
+            "value": "输入任务或问题"
           }
         }
       }
@@ -75989,7 +75989,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "输入 %@ 上的路径；边打边从它那里补全文件夹。"
+            "value": "输入 %@ 上的路径时，将自动补全该电脑上的文件夹。"
           }
         }
       }
@@ -76837,7 +76837,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "夜深了"
+            "value": "晚上好"
           }
         }
       }
@@ -77083,7 +77083,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更新 %@ 上的 Kettu 后，就可以在这里查看它的 Computer use 状态、权限和始终允许的应用。"
+            "value": "更新 %@ 上的 Kettu 后，可在此查看 Computer use 状态、权限和始终允许的应用。"
           }
         }
       }
@@ -78169,7 +78169,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用于会话标题、新工作树的分支名、大纲标题、提交信息和问题报告草稿，由它的套餐支付。这个模型不能回答时，请求失败，不换用别的。"
+            "value": "用于生成会话标题、新工作树的分支名、大纲标题、提交信息和问题报告草稿。用量计入该模型的套餐。模型无法响应时，请求会失败，不会切换模型。"
           }
         }
       }
@@ -78529,7 +78529,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "第 %lld 版 · 等你审阅"
+            "value": "第 %lld 版 · 待审阅"
           }
         }
       }
@@ -79135,7 +79135,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在等待在 %1$@ 或 %2$@ 上确认更新时机。"
+            "value": "等待在 %1$@ 或 %2$@ 上确认更新时机。"
           }
         }
       }
@@ -79235,7 +79235,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在等待在 %@ 上选择更新时机。"
+            "value": "等待在 %@ 上选择更新时机。"
           }
         }
       }
@@ -79295,7 +79295,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你授权"
+            "value": "待授权"
           }
         }
       }
@@ -79311,7 +79311,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理"
+            "value": "待处理"
           }
         }
       }
@@ -79321,7 +79321,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你做完这一步"
+            "value": "等待手动完成此步骤"
           }
         }
       }
@@ -79331,7 +79331,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你输入验证码"
+            "value": "等待输入验证码"
           }
         }
       }
@@ -79341,7 +79341,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你通过验证"
+            "value": "等待完成验证"
           }
         }
       }
@@ -79351,7 +79351,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你登录"
+            "value": "待登录"
           }
         }
       }
@@ -79361,7 +79361,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你回复 · %@"
+            "value": "待回复 · %@"
           }
         }
       }
@@ -79381,7 +79381,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理 · 正在处理 %1$lld 项 · %2$@"
+            "value": "待处理 · %1$lld 项进行中 · %2$@"
           }
         }
       }
@@ -79391,7 +79391,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你确认"
+            "value": "待确认"
           }
         }
       }
@@ -79401,7 +79401,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等待你的回答"
+            "value": "待回答"
           }
         }
       }
@@ -79411,7 +79411,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等待你的批准"
+            "value": "待批准"
           }
         }
       }
@@ -79421,7 +79421,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等待你的选择"
+            "value": "待选择"
           }
         }
       }
@@ -79431,7 +79431,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在等你的电脑"
+            "value": "等待电脑响应"
           }
         }
       }
@@ -79441,7 +79441,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你输入密码"
+            "value": "等待输入密码"
           }
         }
       }
@@ -79461,7 +79461,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 上在等你的"
+            "value": "%@ 上的待处理事项"
           }
         }
       }
@@ -79471,7 +79471,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理"
+            "value": "待处理"
           }
         }
       }
@@ -79481,7 +79481,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 起在等你"
+            "value": "自 %@ 起待处理"
           }
         }
       }
@@ -79557,7 +79557,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你 · %@"
+            "value": "待处理 · %@"
           }
         }
       }
@@ -79577,7 +79577,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理"
+            "value": "待处理"
           }
         }
       }
@@ -79605,7 +79605,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 处等你"
+            "value": "%lld 处待处理"
           }
         }
       }
@@ -79615,7 +79615,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你的步骤"
+            "value": "待处理步骤"
           }
         }
       }
@@ -79625,7 +79625,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你的步骤"
+            "value": "待处理步骤"
           }
         }
       }
@@ -79635,7 +79635,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你批准"
+            "value": "待批准"
           }
         }
       }
@@ -79645,7 +79645,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你检查"
+            "value": "待检查"
           }
         }
       }
@@ -79665,7 +79665,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想要%@"
+            "value": "请求%@"
           }
         }
       }
@@ -79675,7 +79675,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想把活交给它：%@"
+            "value": "请求转交任务：%@"
           }
         }
       }
@@ -79685,7 +79685,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想运行 %@"
+            "value": "请求运行 %@"
           }
         }
       }
@@ -79695,7 +79695,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想要运行 %1$@%2$@"
+            "value": "请求运行 %1$@%2$@"
           }
         }
       }
@@ -79985,7 +79985,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "好久不见"
+            "value": "欢迎回来"
           }
         }
       }
@@ -80091,7 +80091,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kettu 通知你什么，以及怎么通知"
+            "value": "通知内容和提醒方式"
           }
         }
       }
@@ -80161,7 +80161,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个 Bot 主要帮你处理什么？"
+            "value": "此 Bot 主要负责什么？"
           }
         }
       }
@@ -80221,7 +80221,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它的运行不用问就能做的事。运行到时限就会停止，等你的时间不算在内。"
+            "value": "运行时无需确认的操作。达到时限后停止，等待用户处理的时间不计入时限。"
           }
         }
       }
@@ -80231,7 +80231,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它的运行不用问就能做的事。创建定时任务之前什么都不会运行。"
+            "value": "运行时无需确认的操作。创建定时任务前不会执行任何操作。"
           }
         }
       }
@@ -80271,7 +80271,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要你处理的事，显示在锁定屏幕和灵动岛上"
+            "value": "在锁定屏幕和灵动岛上显示待处理事项"
           }
         }
       }
@@ -80291,7 +80291,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "要它做什么？"
+            "value": "任务内容"
           }
         }
       }
@@ -80441,7 +80441,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "接着做点什么？"
+            "value": "要继续哪项任务？"
           }
         }
       }
@@ -80461,7 +80461,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 主动找你时，在这里提醒你"
+            "value": "收到 %@ 主动发送的消息时在此提醒"
           }
         }
       }
@@ -80511,7 +80511,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你不在时会话跑完，或者智能体有话要告诉你，都会出现在这里。"
+            "value": "这里显示离开期间完成的会话和智能体发来的消息。"
           }
         }
       }
@@ -80521,7 +80521,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "会话等你回应时"
+            "value": "会话需要回复时"
           }
         }
       }
@@ -80531,7 +80531,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "步骤是 Auto 时，交棒给它的智能体从这些里选一个。用 API key 登录的智能体默认关着，因为它做的每一步都按 token 付费。"
+            "value": "步骤设为 Auto 时，由上一步的智能体从列表中选择。使用 API key 的智能体按 token 计费，默认不启用。"
           }
         }
       }
@@ -80551,7 +80551,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要你决定、批准，或交回给你处理的事，都会出现在这里。"
+            "value": "这里显示待决定、待批准和已转回的事项。"
           }
         }
       }
@@ -80561,7 +80561,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "需要你做决定、批准或授权时，会出现在这里。"
+            "value": "需要决定、批准或授权的事项会显示在这里。"
           }
         }
       }
@@ -80611,7 +80611,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "工作树里最后一个会话归档时，Kettu 会问要不要移除它。已合并且干净时，分支也可以一起删掉；没保存的更改会保留，除非你另选。你自己建的工作树从不动。"
+            "value": "归档工作树中的最后一个会话时，Kettu 会询问是否移除该工作树。若分支已合并且工作树无更改，也可删除分支。默认保留未保存的更改。手动创建的工作树不受影响。"
           }
         }
       }
@@ -80661,7 +80661,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有 Bot 时，会话页保持纯粹的会话列表。在任意已配对电脑上创建 Bot 后，它会自动显示在这里并置顶在会话页顶部。"
+            "value": "尚未创建 Bot 时，会话页仅显示会话列表。在任一已配对电脑上创建 Bot 后，Bot 会自动显示在这里并置顶于会话页。"
           }
         }
       }
@@ -81221,7 +81221,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不按回车，你看过再按"
+            "value": "不自动按回车，检查后请手动确认"
           }
         }
       }
@@ -81231,7 +81231,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不登录账号就没有通知，打开 Kettu 时才看得到需要你处理的事。"
+            "value": "未登录时无法接收通知。打开 Kettu 可查看待处理事项。"
           }
         }
       }
@@ -81241,7 +81241,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有账号时，这台 %@ 只能通过你自己的网络或 VPN 连到你的电脑，也收不到通知。"
+            "value": "未登录时，这台 %@ 只能通过本地网络或 VPN 连接电脑，无法接收通知。"
           }
         }
       }
@@ -81251,7 +81251,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有账号时，这台 %@ 通过电脑自己的中继或你自己的网络连接，也收不到通知。"
+            "value": "未登录时，这台 %@ 通过电脑的自建中继或本地网络连接，无法接收通知。"
           }
         }
       }
@@ -81311,7 +81311,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "别的 Bot 或会话交给它的活会列在这里。"
+            "value": "此处列出其他 Bot 或会话转交的任务。"
           }
         }
       }
@@ -81387,7 +81387,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你批准"
+            "value": "待批准"
           }
         }
       }
@@ -81831,7 +81831,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 写的  ·  等你回答"
+            "value": "%@ 编写  ·  待回答"
           }
         }
       }
@@ -82209,7 +82209,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给你看"
+            "value": "供审阅"
           }
         }
       }
@@ -82219,7 +82219,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先给你看"
+            "value": "先审阅"
           }
         }
       }
@@ -82269,7 +82269,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你用了浏览器 %@，然后交还"
+            "value": "已接管浏览器 %@，现已交还"
           }
         }
       }
@@ -82279,7 +82279,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你用了电脑 %@，然后交还"
+            "value": "已接管电脑 %@，现已交还"
           }
         }
       }
@@ -82289,7 +82289,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你用了设备 %@，然后交还"
+            "value": "已接管设备 %@，现已交还"
           }
         }
       }
@@ -82299,7 +82299,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你用了终端 %@，然后交还"
+            "value": "已接管终端 %@，现已交还"
           }
         }
       }
@@ -82439,7 +82439,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的智能体跑在你的 Mac、Windows 或 Linux 电脑上。在那里装上 Kettu，它就会出现在这里。"
+            "value": "智能体在 Mac、Windows 或 Linux 电脑上运行。安装 Kettu 后，电脑会显示在这里。"
           }
         }
       }
@@ -82449,7 +82449,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的智能体跑在你的 Mac、Windows 或 Linux 电脑上。在那里装上 Kettu，然后扫描它出示的码。"
+            "value": "智能体在 Mac、Windows 或 Linux 电脑上运行。请在电脑上安装 Kettu，然后扫描配对码。"
           }
         }
       }
@@ -82529,7 +82529,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的选择都会保留，等 iOS 允许 Kettu 通知你后生效。"
+            "value": "已保留所选设置。允许 Kettu 发送 iOS 通知后生效。"
           }
         }
       }
@@ -82539,7 +82539,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你在智能体正在用的应用里点击或按键时就算接管，智能体会等着；交还后它接着做。"
+            "value": "在智能体使用的应用中点击或按键即可接管。智能体将暂停操作，交还后继续。"
           }
         }
       }
@@ -82549,7 +82549,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "退回时，你的评论会一起交回给 %@"
+            "value": "退回时，评论将一并发送给 %@"
           }
         }
       }
@@ -82579,7 +82579,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "智能体需要你时，你的电脑没法告诉这台 %@。请在 iOS 设置里打开通知。"
+            "value": "这台 %@ 无法接收电脑发来的待处理提醒。请在 iOS 设置中开启 Kettu 通知。"
           }
         }
       }
@@ -82599,7 +82599,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有智能体在等你时，你的电脑会告诉这台 %@，Kettu 关着也一样。"
+            "value": "智能体需要回应时，电脑会向这台 %@ 发送通知。关闭 Kettu 后仍可接收。"
           }
         }
       }
@@ -82729,7 +82729,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你自己装的"
+            "value": "自行安装"
           }
         }
       }
@@ -82927,7 +82927,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你审阅"
+            "value": "待审阅"
           }
         }
       }
@@ -82947,7 +82947,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的会话会回来"
+            "value": "会话将自动恢复"
           }
         }
       }
@@ -82977,7 +82977,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你来做"
+            "value": "人工执行"
           }
         }
       }
@@ -82987,7 +82987,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轮到你"
+            "value": "待操作"
           }
         }
       }
@@ -82997,7 +82997,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "轮到你：%@"
+            "value": "待操作：%@"
           }
         }
       }
@@ -83815,7 +83815,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它上面正在运行的 %lld 个会话会停止。它的会话、登录和设置都会保留。"
+            "value": "该电脑上运行的 %lld 个会话将停止。会话记录、登录信息和设置均会保留。"
           }
         }
       }
@@ -84124,13 +84124,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "退回时，你在文档上的评论会一起交回"
+                  "value": "退回时将一并发送文档评论"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "退回时，你在文档上的 %lld 条评论会一起交回"
+                  "value": "退回时将一并发送文档中的 %lld 条评论"
                 }
               }
             }
@@ -84636,7 +84636,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "做一步"
+            "value": "手动操作"
           }
         }
       }
@@ -84906,7 +84906,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给它点一颗 Star 吧。"
+            "value": "可在 GitHub 上为 Kettu 点 Star。"
           }
         }
       }
@@ -85721,7 +85721,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的一台电脑有事等你处理。"
+            "value": "一台电脑上有待处理事项。"
           }
         }
       }
@@ -86838,7 +86838,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@给你看"
+            "value": "%@ 供审阅"
           }
         }
       }
@@ -88635,7 +88635,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它没有留下结果。"
+            "value": "未返回结果。"
           }
         }
       }
@@ -88915,7 +88915,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "重新发起，Kettu 让它从停下的地方接着做"
+            "value": "重新发起，请求智能体从中断处继续"
           }
         }
       }
@@ -88945,7 +88945,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电脑断开时后台还有活，Kettu 让它检查后台的活并接着做"
+            "value": "电脑断开连接时仍有后台任务，Kettu 已请求智能体检查并继续执行"
           }
         }
       }
@@ -88955,7 +88955,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电脑断开过，Kettu 让它从断开的地方接着做"
+            "value": "电脑曾断开连接，Kettu 已请求智能体从断开处继续"
           }
         }
       }
@@ -88995,7 +88995,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个会话看不到 %@ 的记忆和工作区，只看得到这次交回的东西"
+            "value": "当前会话仅可查看本次任务的结果，无法访问 %@ 的记忆和工作区"
           }
         }
       }
@@ -89193,7 +89193,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在问：%@"
+            "value": "提问：%@"
           }
         }
       }
@@ -89203,7 +89203,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没做成"
+            "value": "执行失败"
           }
         }
       }
@@ -89233,7 +89233,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "交回"
+            "value": "返回结果"
           }
         }
       }
@@ -92203,7 +92203,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一个问题正等待你选择"
+            "value": "有一个问题需要选择答案"
           }
         }
       }
@@ -92213,7 +92213,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一项请求正等待你确认"
+            "value": "有一项请求待确认"
           }
         }
       }
@@ -92233,7 +92233,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一个会话因错误停止"
+            "value": "会话因错误停止"
           }
         }
       }
@@ -92263,7 +92263,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bot 只能用你在它自己页面上加的服务器。"
+            "value": "Bot 只能使用在其设置页面中添加的服务器。"
           }
         }
       }
@@ -92343,7 +92343,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停下的会话会自己接着做"
+            "value": "已停止的会话将自动继续"
           }
         }
       }
@@ -92623,7 +92623,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "智能体每次连接前都会问你，每条命令都记入审计日志。"
+            "value": "智能体每次连接前均需确认，每条命令都会写入审计日志。"
           }
         }
       }
@@ -92663,7 +92663,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "智能体会记下对你的了解，保存前先问你。"
+            "value": "智能体可记录与你相关的信息，保存前需经确认。"
           }
         }
       }
@@ -92941,7 +92941,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "套餐重置后接着做"
+            "value": "套餐额度重置后继续"
           }
         }
       }
@@ -93851,7 +93851,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它拒绝了登录。请检查用户名和密码或密钥。"
+            "value": "登录被拒绝。请检查用户名、密码或密钥。"
           }
         }
       }
@@ -93881,7 +93881,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可能是重装过系统，也可能有人在中间拦截。在你决定之前不会登录。"
+            "value": "主机可能重装过系统，连接也可能遭到拦截。确认前不会登录。"
           }
         }
       }
@@ -94821,7 +94821,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只说明哪台电脑需要你"
+            "value": "仅显示有待处理事项的电脑名称"
           }
         }
       }
@@ -96451,7 +96451,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你一点击就会接管，“交还”后它继续"
+            "value": "点击即可接管，点按“交还”后智能体继续操作"
           }
         }
       }
@@ -97201,7 +97201,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 想要"
+            "value": "%@ 请求"
           }
         }
       }
@@ -98349,7 +98349,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 只能动这里的东西，其他的都会先问你。"
+            "value": "%@ 仅可访问所列资源，访问其他资源前需先申请授权。"
           }
         }
       }
@@ -98625,7 +98625,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一件活做完，结果回到对话里"
+            "value": "任务完成后将结果发回对话"
           }
         }
       }
@@ -98635,7 +98635,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有一条回复等你同意 · %@"
+            "value": "一条回复待批准 · %@"
           }
         }
       }
@@ -98655,7 +98655,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "添加它可以动的项目"
+            "value": "添加允许访问的项目"
           }
         }
       }
@@ -98715,7 +98715,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等正在写入这里的活做完"
+            "value": "等待当前写入任务完成"
           }
         }
       }
@@ -98725,7 +98725,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等上一件活做完"
+            "value": "等待上一项任务完成"
           }
         }
       }
@@ -99105,7 +99105,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 开始的每件活都以它开头。%2$@ 可以提出修改，由你确认。"
+            "value": "%1$@ 的每项任务都以此说明开头。%2$@ 可提出修改，需经你确认。"
           }
         }
       }
@@ -99215,7 +99215,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "给 %@ 派活"
+            "value": "向 %@ 分配任务"
           }
         }
       }
@@ -99245,7 +99245,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "派活给它"
+            "value": "分配任务"
           }
         }
       }
@@ -99325,7 +99325,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你好，我是 %@。我会把工作拆成一件件活，分别交给会话去做，再回到这里汇报。先从什么开始？"
+            "value": "%@ 会将任务拆分到不同会话中执行，并在此汇总结果。请输入任务说明。"
           }
         }
       }
@@ -99385,7 +99385,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这是别人提出的，所以等你确认。"
+            "value": "此提议来自他人，需经你确认。"
           }
         }
       }
@@ -99395,7 +99395,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "手上的活做完后才能搬走。"
+            "value": "当前任务完成后才能迁移。"
           }
         }
       }
@@ -99445,7 +99445,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "别人叫它，它不理会"
+            "value": "忽略其他人的调用请求"
           }
         }
       }
@@ -99455,7 +99455,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它会离开这个 Bot，在项目里继续，归入你自己的会话。"
+            "value": "会话将从此 Bot 转入项目，作为个人会话继续运行。"
           }
         }
       }
@@ -99525,7 +99525,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它的回答没能发回去"
+            "value": "回复发送失败"
           }
         }
       }
@@ -99555,7 +99555,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它的对话、记忆和工作区会一起删除。它开的会话仍留在各自的项目里。"
+            "value": "对话、记忆和工作区将一并删除。已创建的会话仍保留在各自的项目中。"
           }
         }
       }
@@ -99565,7 +99565,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它的对话、记忆、文件和设置都会搬到 %@。"
+            "value": "对话、记忆、文件和设置将一并迁移至 %@。"
           }
         }
       }
@@ -99595,7 +99595,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "其中的消息会永久删除。记忆、文件和进行中的活不受影响。"
+            "value": "对话中的消息将永久删除。记忆、文件和进行中的任务不受影响。"
           }
         }
       }
@@ -99775,7 +99775,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "记忆要先问你"
+            "value": "保存记忆前需确认"
           }
         }
       }
@@ -99825,7 +99825,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你新开的对话从这个权限开始。项目里的活不会超出你给的授权。"
+            "value": "新对话使用此初始权限。项目任务的权限不超过已授权范围。"
           }
         }
       }
@@ -100045,7 +100045,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只算你不在场时它开始的活"
+            "value": "仅统计无人值守时启动的任务"
           }
         }
       }
@@ -100425,7 +100425,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "看看它手上有什么活"
+            "value": "查看当前任务"
           }
         }
       }
@@ -100495,7 +100495,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在项目里显示它的活"
+            "value": "在项目中显示 Bot 任务"
           }
         }
       }
@@ -100595,7 +100595,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不接新活"
+            "value": "暂停接收新任务"
           }
         }
       }
@@ -100605,7 +100605,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "不接新活，手上的会做完"
+            "value": "暂停接收新任务，进行中的任务将继续执行"
           }
         }
       }
@@ -100635,7 +100635,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "第一句是它的简介。它开的每个会话都以这份内容开头。"
+            "value": "首句用作简介。每次新建会话时会将这段说明放在开头。"
           }
         }
       }
@@ -100675,7 +100675,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你让它们转交时，它们仍可以交给它。"
+            "value": "你直接下达转交指令时，这些 Bot 仍可转交任务。"
           }
         }
       }
@@ -100745,7 +100745,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在“等你处理”里等你发送"
+            "value": "回帖已列入“待处理”，需手动发送"
           }
         }
       }
@@ -100755,7 +100755,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想从 %1$@ 使用 SSH：%2$@"
+            "value": "请求从 %1$@ 使用 SSH：%2$@"
           }
         }
       }
@@ -100765,7 +100765,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想访问 %1$@：%2$@"
+            "value": "请求访问 %1$@：%2$@"
           }
         }
       }
@@ -100775,7 +100775,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "想把 %@ 上的这个文件夹添加为项目"
+            "value": "请求将 %@ 上的此文件夹添加为项目"
           }
         }
       }
@@ -100785,7 +100785,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "盯着动静"
+            "value": "监控动态"
           }
         }
       }
@@ -100795,7 +100795,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 在这里记住的，它的所有对话都能用。"
+            "value": "%@ 在此保存的记忆可供该 Bot 的所有对话使用。"
           }
         }
       }
@@ -100815,7 +100815,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它能动什么"
+            "value": "可访问的资源"
           }
         }
       }
@@ -100825,7 +100825,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它负责什么、怎么工作"
+            "value": "职责和工作方式"
           }
         }
       }
@@ -100865,7 +100865,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没做成时"
+            "value": "任务失败时"
           }
         }
       }
@@ -100885,7 +100885,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理时"
+            "value": "需要处理时"
           }
         }
       }
@@ -100895,7 +100895,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你说“交给 %@”时，其他 Bot 就可以转交，并只收到那件活的结果"
+            "value": "你明确指定“交给 %@”后，其他 Bot 可转交任务，且只能收到该任务的结果"
           }
         }
       }
@@ -100905,7 +100905,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "谁能给它派活"
+            "value": "任务分派权限"
           }
         }
       }
@@ -100915,7 +100915,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它是谁"
+            "value": "身份"
           }
         }
       }
@@ -100925,7 +100925,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它听谁的"
+            "value": "指令来源"
           }
         }
       }
@@ -100945,7 +100945,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "外面来的活，一律如此"
+            "value": "所有外部任务均按此规则处理"
           }
         }
       }
@@ -100955,7 +100955,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只算工作时间，不算等你的时间"
+            "value": "仅计算执行时间，不含等待用户处理的时间"
           }
         }
       }
@@ -101085,7 +101085,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 件活"
+            "value": "%lld 项任务"
           }
         }
       }
@@ -101165,7 +101165,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回复先给你看"
+            "value": "回复需先审核"
           }
         }
       }
@@ -102105,7 +102105,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它可能在睡眠，或者 Kettu 没有运行。恢复后会自动回到这里。"
+            "value": "电脑可能已进入睡眠，或 Kettu 未运行。恢复连接后会自动显示。"
           }
         }
       }
@@ -102865,7 +102865,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "可以阅读，新消息会等它恢复后发送"
+            "value": "可继续阅读，新消息将在连接恢复后发送"
           }
         }
       }
@@ -105359,7 +105359,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "由多个智能体分步完成的任务，会在你选的步骤停下来等你。"
+            "value": "多个智能体分步执行任务，在指定步骤暂停，等待处理。"
           }
         }
       }
@@ -105797,7 +105797,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "会在「%@」停下来等你审阅"
+            "value": "在「%@」暂停，等待审阅"
           }
         }
       }
@@ -106037,7 +106037,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "自动跑完所有步骤"
+            "value": "自动执行全部步骤"
           }
         }
       }
@@ -106307,7 +106307,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点一个 Skill 可以看它的说明。所属自带能力关闭的 Skill 会保持关闭。"
+            "value": "点按 Skill 查看说明。所属内置功能已关闭时，该 Skill 也将保持关闭。"
           }
         }
       }
@@ -106527,7 +106527,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一句话说明它做什么"
+            "value": "简述用途"
           }
         }
       }
@@ -106627,7 +106627,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当你的需求用得上 %@ 时，智能体会自动载入它；用不上时不影响会话速度。"
+            "value": "智能体仅在任务需要时自动加载 %@，未使用时不影响会话速度。"
           }
         }
       }
@@ -106637,7 +106637,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当你的需求用得上 %@ 时，智能体会自动载入它。"
+            "value": "智能体将在任务需要时自动加载 %@。"
           }
         }
       }
@@ -107149,7 +107149,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有事等你"
+            "value": "有待处理事项"
           }
         }
       }
@@ -107683,7 +107683,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一个等你批准的工作流"
+            "value": "一个待批准的工作流"
           }
         }
       }
@@ -107713,7 +107713,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "除此之外的事，运行时都会先问你。到时限就停止，等你的时间不算在内。"
+            "value": "其他操作均需事先确认。达到时限后停止，等待用户处理的时间不计入时限。"
           }
         }
       }
@@ -107913,7 +107913,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有改动，等你批准"
+            "value": "有改动，待批准"
           }
         }
       }
@@ -108043,7 +108043,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "绿色是成功，红色是失败，灰色是跳过，橙色在等你。空的那格是下一次。"
+            "value": "绿色表示成功，红色表示失败，灰色表示跳过，橙色表示待处理。空格代表下次运行。"
           }
         }
       }
@@ -108221,7 +108221,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它停止了，没有给出原因。"
+            "value": "已停止，未提供原因。"
           }
         }
       }
@@ -108231,7 +108231,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它停止工作了"
+            "value": "已停止运行"
           }
         }
       }
@@ -108241,7 +108241,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你批准。"
+            "value": "待批准。"
           }
         }
       }
@@ -108361,7 +108361,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你批准"
+            "value": "待批准"
           }
         }
       }
@@ -108831,7 +108831,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "当你的要求和它的用途相符时，智能体才会加载它。后台不会运行任何东西。"
+            "value": "仅在需求与用途匹配时加载，后台不会执行任何操作。"
           }
         }
       }
@@ -108881,7 +108881,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从 %@ 开始等你"
+            "value": "自 %@ 起待处理"
           }
         }
       }
@@ -108891,7 +108891,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理：%@"
+            "value": "待处理：%@"
           }
         }
       }
@@ -108901,7 +108901,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理：可以打开 %@ 吗？"
+            "value": "请求打开 %@，是否允许？"
           }
         }
       }
@@ -108981,7 +108981,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "步骤设为“自动”时，由交棒给它的智能体从这些里选一个。"
+            "value": "步骤设为“自动”时，由上一步的智能体从列表中选择。"
           }
         }
       }
@@ -109287,7 +109287,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你看一眼"
+            "value": "待查看"
           }
         }
       }
@@ -109347,7 +109347,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 没有动静。"
+            "value": "%@ 暂无新动态。"
           }
         }
       }
@@ -109367,7 +109367,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 等你处理"
+            "value": "%@ 待处理"
           }
         }
       }
@@ -109377,7 +109377,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 没有动静了"
+            "value": "%@ 暂无新动态"
           }
         }
       }
@@ -109425,7 +109425,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@，%2$lld 个等你，%3$lld 个执行中"
+            "value": "%1$@，%2$lld 个待处理，%3$lld 个执行中"
           }
         }
       }
@@ -109463,7 +109463,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@，%2$lld 个等你，%3$lld 个执行中，%4$lld 个待读"
+            "value": "%1$@，%2$lld 个待处理，%3$lld 个执行中，%4$lld 个待读"
           }
         }
       }
@@ -109513,7 +109513,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@：等你处理"
+            "value": "%@：待处理"
           }
         }
       }
@@ -109591,7 +109591,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%2$@ 有 %1$lld 个等你，%3$lld 个执行中。"
+            "value": "%2$@ 有 %1$lld 个待处理，%3$lld 个执行中。"
           }
         }
       }
@@ -109677,7 +109677,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%2$@ 有 %1$lld 个执行中，没有等你的事。"
+            "value": "%2$@ 有 %1$lld 个执行中，暂无待处理事项。"
           }
         }
       }
@@ -109935,7 +109935,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看等我处理的事"
+            "value": "查看待处理事项"
           }
         }
       }
@@ -110105,7 +110105,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有等你的事"
+            "value": "暂无待处理事项"
           }
         }
       }
@@ -110175,7 +110175,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从%@起没有动静"
+            "value": "自 %@ 起无新动态"
           }
         }
       }
@@ -110225,7 +110225,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看一个项目里哪些在等你、哪些在执行、哪些已完成。"
+            "value": "查看项目中待处理、执行中和已完成的事项。"
           }
         }
       }
@@ -110325,7 +110325,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设计稿等你看"
+            "value": "设计稿待查看"
           }
         }
       }
@@ -110395,7 +110395,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在锁屏上显示正在跑的和等你处理的"
+            "value": "在锁定屏幕上显示运行中和待处理的事项"
           }
         }
       }
@@ -110505,7 +110505,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你"
+            "value": "待处理"
           }
         }
       }
@@ -110515,7 +110515,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你"
+            "value": "待处理"
           }
         }
       }
@@ -110525,7 +110525,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你"
+            "value": "待处理"
           }
         }
       }
@@ -110535,7 +110535,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你"
+            "value": "待处理"
           }
         }
       }
@@ -110585,7 +110585,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ 有 1 个等你，%2$lld 个执行中。"
+            "value": "%1$@ 有 1 个待处理，%2$lld 个执行中。"
           }
         }
       }
@@ -111907,7 +111907,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从现在起，Kettu 会记下它运行的每一轮对话的 token。"
+            "value": "Kettu 将从现在起记录每轮对话的 token 用量。"
           }
         }
       }
@@ -111917,7 +111917,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从现在起，Kettu 会记下它运行的每一轮对话的 token。要算上安装前和在终端里的使用，可以从 %@ 上的日志统计。"
+            "value": "Kettu 将从现在起记录每轮对话的 token 用量。如需计入安装前和终端中的用量，可从 %@ 上的日志导入。"
           }
         }
       }
@@ -113003,7 +113003,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "持续运行已达 %1$lld 分钟（上限 %2$lld 分钟）。任务已优雅暂停，等你决定是否继续。"
+            "value": "已运行 %1$lld 分钟（上限 %2$lld 分钟）。任务已暂停，请选择是否继续。"
           }
         }
       }
@@ -113063,7 +113063,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已完成 %1$lld/%2$lld 轮步骤。任务已优雅暂停，等你决定是否继续。"
+            "value": "已完成 %1$lld/%2$lld 轮。任务已暂停，请选择是否继续。"
           }
         }
       }
@@ -113113,7 +113113,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "它要用 %@，这台电脑上没装或已关掉。在市场里装好后重试。"
+            "value": "此步骤需要 %@，本机尚未安装或已停用。请在市场中安装或启用后重试。"
           }
         }
       }
@@ -113465,7 +113465,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "会话停下，等你处理。"
+            "value": "会话暂停，等待处理。"
           }
         }
       }
@@ -113475,7 +113475,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "只管这个账号。其他账号和智能体在各自的页面里设。"
+            "value": "此设置仅适用于当前账号。其他账号和智能体请分别在对应页面设置。"
           }
         }
       }
@@ -113649,7 +113649,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "能换的都用完了，%@最先刷新，到时由它接着跑。"
+            "value": "所有可切换账号的额度均已用尽。%@ 的额度将最先重置，届时将由该账号继续执行。"
           }
         }
       }
@@ -114067,7 +114067,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "最初的要求和最近几轮，更早的它会自己查"
+            "value": "初始要求和最近几轮对话。智能体可按需查询更早的记录"
           }
         }
       }
@@ -114125,7 +114125,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "正在跑的 %lld 个子智能体，它会根据已有改动接着做"
+            "value": "不会移交 %lld 个运行中的子智能体。接手的智能体将基于现有更改继续执行"
           }
         }
       }
@@ -114165,7 +114165,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "用完后停下，等你处理"
+            "value": "额度用尽后暂停，等待处理"
           }
         }
       }
@@ -114551,7 +114551,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 等你审阅"
+            "value": "%@ 待审阅"
           }
         }
       }
@@ -114591,7 +114591,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 件等你定"
+            "value": "%lld 项待决定"
           }
         },
         "en": {
@@ -114619,7 +114619,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "另外 %lld 个项目没有动静"
+            "value": "另有 %lld 个项目暂无动态"
           }
         },
         "en": {
@@ -114657,7 +114657,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 件等你定"
+            "value": "1 项待决定"
           }
         }
       }
@@ -114667,7 +114667,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "另外 1 个项目没有动静"
+            "value": "另有 1 个项目暂无动态"
           }
         }
       }
@@ -114687,7 +114687,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有子会话在等你"
+            "value": "有子会话待处理"
           }
         }
       }
@@ -114697,7 +114697,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "会话、工作流、Bot 和定时任务的活一开始，就会出现在这里。"
+            "value": "会话、工作流、Bot 和定时任务开始执行后会显示在这里。"
           }
         }
       }
@@ -114717,7 +114717,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "补一句，不打断它…"
+            "value": "补充说明，不中断当前任务…"
           }
         }
       }
@@ -114805,7 +114805,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "做完了。"
+            "value": "已完成。"
           }
         }
       }
@@ -114865,7 +114865,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "做完了，改了 %lld 个文件"
+            "value": "已完成，修改了 %lld 个文件"
           }
         },
         "en": {
@@ -114893,7 +114893,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "做完了，改了 1 个文件"
+            "value": "已完成，修改了 1 个文件"
           }
         }
       }
@@ -114903,7 +114903,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "做过的都还在，继续以后从停下的地方接着做。"
+            "value": "进度已保留，恢复后将从中断处继续执行。"
           }
         }
       }
@@ -114923,7 +114923,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你审阅"
+            "value": "待审阅"
           }
         }
       }
@@ -114933,7 +114933,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "停止时还没做到这一步。"
+            "value": "停止时尚未执行此步骤。"
           }
         }
       }
@@ -114943,7 +114943,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这一类里现在没有活"
+            "value": "此分类暂无任务"
           }
         }
       }
@@ -114953,7 +114953,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "现在没有在跑的，也没有等你的"
+            "value": "暂无运行中或待处理的任务"
           }
         }
       }
@@ -114993,7 +114993,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "或者告诉它换个做法…"
+            "value": "或输入其他处理方式…"
           }
         }
       }
@@ -115003,7 +115003,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有动静的会话"
+            "value": "暂无动态的会话"
           }
         }
       }
@@ -115023,7 +115023,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回复它，会接着干…"
+            "value": "回复以继续执行…"
           }
         }
       }
@@ -115033,7 +115033,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "回复它，会话会恢复…"
+            "value": "回复以恢复会话…"
           }
         }
       }
@@ -115073,7 +115073,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "说一句，接着做…"
+            "value": "发送消息以继续执行…"
           }
         }
       }
@@ -115103,7 +115103,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等前面的步骤做完就开始，做完要你审阅。"
+            "value": "前置步骤完成后开始，本步骤完成后需审阅。"
           }
         }
       }
@@ -115113,7 +115113,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等前面的步骤做完就开始。"
+            "value": "前置步骤完成后开始。"
           }
         }
       }
@@ -115289,7 +115289,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这一步在会话里等你回答。"
+            "value": "请在会话中回答此步骤的问题。"
           }
         }
       }
@@ -115299,7 +115299,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在等你。"
+            "value": "待处理。"
           }
         }
       }
@@ -115467,7 +115467,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "以下事项已恢复为「等你处理」：\n%@"
+            "value": "以下事项已恢复为「待处理」：\n%@"
           }
         }
       }
@@ -115519,7 +115519,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没做的"
+            "value": "未完成"
           }
         }
       }
@@ -115549,7 +115549,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "说一句就恢复，接着干…"
+            "value": "发送消息以恢复并继续执行…"
           }
         }
       }

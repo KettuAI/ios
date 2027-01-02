@@ -183,7 +183,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%lld 个等你"
+            "value": "%lld 个待处理"
           }
         }
       }
@@ -221,7 +221,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$lld 个等你 · %2$lld 个运行中"
+            "value": "%1$lld 个待处理 · %2$lld 个运行中"
           }
         }
       }
@@ -367,7 +367,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "1 个等你"
+            "value": "1 个待处理"
           }
         }
       }
@@ -755,7 +755,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设计在等你"
+            "value": "设计待查看"
           }
         }
       }
@@ -975,7 +975,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个智能体的套餐限额用了多少，什么时候重置。"
+            "value": "各智能体的套餐用量和重置时间。"
           }
         }
       }
@@ -1075,7 +1075,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你"
+            "value": "待处理"
           }
         }
       }
@@ -1085,7 +1085,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理"
+            "value": "待处理"
           }
         }
       }
@@ -1125,7 +1125,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "主机超过 30 分钟未送达新状态，已停止计时。可一键收起或打开 Kettu 重新同步。"
+            "value": "主机已超过 30 分钟未更新状态，计时已停止。可收起或打开 Kettu 重新同步。"
           }
         }
       }
@@ -1145,7 +1145,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有需要你处理的，也没有正在运行的。"
+            "value": "暂无待处理或运行中的会话。"
           }
         }
       }
@@ -1205,7 +1205,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Kettu，就能在这里看到你的会话。"
+            "value": "打开 Kettu 后，可在此查看会话。"
           }
         }
       }
@@ -1773,7 +1773,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在等你"
+            "value": "待处理"
           }
         }
       }
@@ -1793,7 +1793,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "电脑上需要你处理的和正在运行的。"
+            "value": "各台电脑上待处理和运行中的会话。"
           }
         }
       }
@@ -2046,7 +2046,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "查看有多少智能体请求等你处理，并在 Kettu 中打开。"
+            "value": "查看待处理的智能体请求数，并在 Kettu 中打开请求。"
           }
         }
       }
@@ -2066,7 +2066,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开 Kettu 查看等待你处理的请求。"
+            "value": "在 Kettu 中查看待处理的请求。"
           }
         }
       }
@@ -2176,7 +2176,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 等你处理"
+            "value": "%@ 待处理"
           }
         }
       }
@@ -2196,7 +2196,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ 没有动静了"
+            "value": "%@ 暂无新动态"
           }
         }
       }
@@ -2244,7 +2244,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@，%2$lld 个等你，%3$lld 个执行中"
+            "value": "%1$@，%2$lld 个待处理，%3$lld 个执行中"
           }
         }
       }
@@ -2282,7 +2282,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@，%2$lld 个等你，%3$lld 个执行中，%4$lld 个待读"
+            "value": "%1$@，%2$lld 个待处理，%3$lld 个执行中，%4$lld 个待读"
           }
         }
       }
@@ -2516,7 +2516,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一个 Bot 和它在做的事。轻点就能和它说话。"
+            "value": "查看 Bot 的当前任务。轻点即可开始对话。"
           }
         }
       }
@@ -2996,7 +2996,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "有多少请求在等你。轻点打开第一个。"
+            "value": "显示待处理请求数。轻点打开第一项。"
           }
         }
       }
@@ -3006,7 +3006,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个套餐用了多少"
+            "value": "各套餐用量"
           }
         }
       }
@@ -3016,7 +3016,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每个套餐用了多少，什么时候重置。"
+            "value": "各套餐的用量和重置时间。"
           }
         }
       }
@@ -3276,7 +3276,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有等你的事"
+            "value": "暂无待处理事项"
           }
         }
       }
@@ -3306,7 +3306,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一个 Bot 和它在做的事"
+            "value": "Bot 及其当前任务"
           }
         }
       }
@@ -3326,7 +3326,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "一个项目的会话：哪些在等你、哪些在执行、哪些可以看了。"
+            "value": "查看单个项目中待处理、执行中和待读的会话。"
           }
         }
       }
@@ -3366,7 +3366,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开等你的事"
+            "value": "打开待处理事项"
           }
         }
       }
@@ -3506,7 +3506,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "从%@起没有动静"
+            "value": "自 %@ 起无新动态"
           }
         }
       }
@@ -3834,7 +3834,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设计稿等你看"
+            "value": "设计稿待查看"
           }
         }
       }
@@ -3974,7 +3974,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理的事"
+            "value": "待处理事项"
           }
         }
       }
@@ -3984,7 +3984,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理的事，以及每个套餐用了多少"
+            "value": "待处理事项和各套餐用量"
           }
         }
       }
@@ -3994,7 +3994,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先是等你处理的事，再是正在执行的"
+            "value": "先显示待处理事项，再显示执行中的任务"
           }
         }
       }
@@ -4004,7 +4004,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "先是等你处理的事，再是正在执行的。"
+            "value": "先显示待处理事项，再显示执行中的任务。"
           }
         }
       }
@@ -4014,7 +4014,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你处理的事、你的 Bots 和套餐额度放在一张卡片上。"
+            "value": "在同一张卡片上查看待处理事项、Bot 和套餐额度。"
           }
         }
       }
@@ -4084,7 +4084,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "你的 Bots 并排显示，需要你的排在最前。"
+            "value": "并排显示各个 Bot，优先显示有待处理事项的 Bot。"
           }
         }
       }
@@ -4124,7 +4124,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你"
+            "value": "待处理"
           }
         }
       }
@@ -4134,7 +4134,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你"
+            "value": "待处理"
           }
         }
       }
@@ -4144,7 +4144,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你"
+            "value": "待处理"
           }
         }
       }
@@ -4154,7 +4154,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "等你"
+            "value": "待处理"
           }
         }
       }
