@@ -21,6 +21,7 @@ const known = new Set(
     commit,
     'src/shared',
     'src/renderer/src/features/session',
+    'src/renderer/src/features/bots',
   ).split('\n'),
 )
 
@@ -33,6 +34,7 @@ const pages = {
   'reply/readers': CARDS + 'readers.ts',
   'reply/read-fields': CARDS + 'read-fields.ts',
   'reply/series': CARDS + 'series.ts',
+  'bot-figures': 'src/renderer/src/features/bots/bot-figures.ts',
 }
 const home = new Map(Object.entries(pages).map(([to, from]) => [from, to + '.ts']))
 const placeOf = (file) => home.get(file) ?? file.replace(/^src\/shared\//, '')

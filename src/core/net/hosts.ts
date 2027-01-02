@@ -34,6 +34,8 @@ export interface Connection {
   via?: 'direct' | 'relay'
   reason?: string
   problem?: Problem | null
+  /** When it was lost, for one that was there since the app started. */
+  lost?: number
 }
 interface HostsState {
   ready: boolean
@@ -172,6 +174,7 @@ async function connect(host: Host, paired?: Paired): Promise<void> {
   })
   links.set(id, link)
   let open = false
+  let lost = 0
   const current = () => links.get(id) === link
   link.onState((state) => {
     if (!current()) return
@@ -194,12 +197,18 @@ async function connect(host: Host, paired?: Paired): Promise<void> {
         // A session that was resumed goes on where it was; a new one is read again.
         if (!open) listener?.open(id)
         open = true
+        lost = 0
         return
       }
       case 'reconnecting':
         if (state.kept) return setConnection(id, { state: 'connecting' })
+        if (open) lost = Date.now()
         open = false
-        return setConnection(id, { state: 'offline', problem: problems.get(id) ?? null })
+        return setConnection(id, {
+          state: 'offline',
+          problem: problems.get(id) ?? null,
+          ...(lost ? { lost } : {}),
+        })
       case 'stopped':
         open = false
         setConnection(id, { state: 'stopped', reason: state.reason })
@@ -218,7 +227,12 @@ async function connect(host: Host, paired?: Paired): Promise<void> {
   link.start()
 }
 
+/** What answers in place of a computer that is not there, such as the one of the demo. */
+export const standIns = new Map<string, (method: string, params: any) => Promise<unknown>>()
+
 export function request<T = any>(hostId: string, method: string, params?: unknown): Promise<T> {
+  const standIn = standIns.get(hostId)
+  if (standIn) return standIn(method, params) as Promise<T>
   const link = links.get(hostId)
   if (!link) return Promise.reject(new Error(t('This computer is not connected')))
   return link.request(method, params) as Promise<T>

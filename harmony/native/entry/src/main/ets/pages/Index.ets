@@ -27,6 +27,7 @@ struct Index {
             enableDebugger: this.rnohCoreContext?.isDebugModeEnabled,
           },
           appKey: "kettu",
+          initialProps: { launched: AppStorage.get<string>('launched') ?? '' },
           jsBundleProvider: this.rnohCoreContext?.isDebugModeEnabled ?
             new AnyJSBundleProvider([
               new MetroJSBundleProvider(),

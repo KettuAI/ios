@@ -38,15 +38,29 @@ const light = {
   glassLine: 'rgba(0,0,0,0.06)',
   glassShadow: '0 6px 24px rgba(0,0,0,0.09), 0 1px 3px rgba(0,0,0,0.05)',
   selected: 'rgba(0,0,0,0.075)',
+  press: 'rgba(0,0,0,0.04)',
+  foxRing: 'rgba(242,88,27,0.2)',
+  /** Around what waits for an answer. */
+  askLine: 'rgba(242,88,27,0.55)',
+  /** The side panel, from its near edge to its far one. */
+  panel: 'rgba(242,242,243,0.97)',
+  panelFar: 'rgba(255,255,255,0.86)',
   lens: 'rgba(255,255,255,0.88)',
+  lensShadow: '0 0 0 0.5px rgba(0,0,0,0.12), 0 5px 16px rgba(0,0,0,0.16)',
   bubble: '#f1f1f2',
   code: '#a8431f',
   codeBg: '#fbede6',
   clear: 'rgba(255,255,255,0)',
+  /** A drawer from the bottom. */
+  sheet: '#ffffff',
   /** The message box: its tray, what is muted in it, and the meters of its row. */
   tray: 'rgba(249,249,250,0.8)',
   trayLine: 'rgba(0,0,0,0.17)',
   box: '#ffffff',
+  /** Messages that wait their turn, behind the box. */
+  queue: '#f5f5f5',
+  queueFront: '#ffffff',
+  queueEdge: 'rgba(0,0,0,0.16)',
   muted: 'rgba(0,0,0,0.52)',
   quiet: 'rgba(0,0,0,0.42)',
   idle: 'rgba(0,0,0,0.06)',
@@ -100,14 +114,24 @@ const dark: Theme = {
   glassLine: 'rgba(255,255,255,0.1)',
   glassShadow: '0 6px 24px rgba(0,0,0,0.42)',
   selected: 'rgba(255,255,255,0.12)',
+  press: 'rgba(255,255,255,0.05)',
+  foxRing: 'rgba(255,122,61,0.2)',
+  askLine: 'rgba(255,122,61,0.55)',
+  panel: 'rgba(17,17,19,0.97)',
+  panelFar: 'rgba(20,20,22,0.84)',
   lens: 'rgba(98,98,106,0.62)',
+  lensShadow: '0 0 0 0.5px rgba(255,255,255,0.14), 0 5px 16px rgba(0,0,0,0.16)',
   bubble: '#2a2a2d',
   code: '#f0a27e',
   codeBg: '#3a2a22',
   clear: 'rgba(20,20,22,0)',
+  sheet: '#1b1b1e',
   tray: 'rgba(40,40,44,0.78)',
   trayLine: 'rgba(255,255,255,0.17)',
   box: '#1b1b1e',
+  queue: '#222226',
+  queueFront: '#28282d',
+  queueEdge: 'rgba(255,255,255,0.18)',
   muted: 'rgba(255,255,255,0.54)',
   quiet: 'rgba(255,255,255,0.42)',
   idle: 'rgba(255,255,255,0.09)',
@@ -138,5 +162,11 @@ export function useTheme(): Theme {
 export const MONO = 'JetBrainsMono'
 /** Android centers a line by its font's own padding, which the other systems leave out. */
 export const plain = Platform.OS === 'android' ? ({ includeFontPadding: false } as const) : {}
+/** Before Android 9 there is no weight between regular and bold, only a medium font with a name of its own. */
+const fewWeights = Platform.OS === 'android' && Platform.Version < 28
+export const heavy = (style: { fontWeight?: unknown; fontFamily?: string } | null | undefined) =>
+  fewWeights && !style?.fontFamily && ['500', '600'].includes(String(style?.fontWeight))
+    ? ({ fontFamily: 'sans-serif-medium', fontWeight: 'normal' } as const)
+    : undefined
 /** How everything that slides moves. */
 export const EASE = [0.32, 0.72, 0, 1] as const

@@ -20,6 +20,16 @@ public class KettuNativeModule: Module {
       Bundle.main.url(forResource: "Render", withExtension: "bundle")?.appendingPathComponent("paint.html").absoluteString
     }
 
+    View(BlurView.self) {
+      ViewName("Blur")
+      Prop("amount") { (view: BlurView, value: Double) in view.amount = value }
+      Prop("dark") { (view: BlurView, value: Bool) in view.dark = value }
+    }
+    View(FadedView.self) {
+      ViewName("Faded")
+      Prop("ends") { (view: FadedView, value: Double) in view.ends = value }
+    }
+
     Events("tcp")
 
     Function("tcpOpen") { (id: Int, host: String, port: Int) -> Bool in

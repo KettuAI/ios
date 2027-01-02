@@ -8,12 +8,14 @@ import type {
   SessionSummary,
 } from '@shared/agent-host'
 import type { BotView } from '@shared/bots'
+import type { ProjectGroup } from '@shared/project-groups'
 import { request } from './hosts'
 
 /** What one computer has: the newest word on each of its lists. */
 export interface Lists {
   loaded: boolean
   projects: Project[]
+  groups: ProjectGroup[]
   sessions: Record<string, SessionSummary>
   bots: BotView[]
   agents: AgentStatus[]
@@ -22,6 +24,7 @@ export interface Lists {
 const empty: Lists = {
   loaded: false,
   projects: [],
+  groups: [],
   sessions: {},
   bots: [],
   agents: [],
@@ -55,7 +58,12 @@ function keep(hostId: string) {
         .slice(0, 300)
       void AsyncStorage.setItem(
         cacheKey(hostId),
-        JSON.stringify({ projects: lists.projects, sessions, bots: lists.bots }),
+        JSON.stringify({
+          projects: lists.projects,
+          groups: lists.groups,
+          sessions,
+          bots: lists.bots,
+        }),
       )
     }, 4000),
   )
@@ -64,8 +72,13 @@ function keep(hostId: string) {
 export async function restoreLists(hostId: string): Promise<void> {
   const text = await AsyncStorage.getItem(cacheKey(hostId)).catch(() => null)
   if (!text || listsOf(hostId).loaded) return
-  const { projects, sessions, bots } = JSON.parse(text)
-  change(hostId, () => ({ projects, sessions: byId(sessions as SessionSummary[]), bots }))
+  const { projects, groups = [], sessions, bots } = JSON.parse(text)
+  change(hostId, () => ({
+    projects,
+    groups,
+    sessions: byId(sessions as SessionSummary[]),
+    bots,
+  }))
 }
 
 /** One list that cannot be read leaves the others as they come. */
@@ -77,6 +90,7 @@ export async function readLists(hostId: string): Promise<void> {
     )
   await Promise.all([
     read<Project[]>('projects.list', undefined, (projects) => ({ projects })),
+    read<ProjectGroup[]>('projects.groups', undefined, (groups) => ({ groups })),
     read<SessionSummary[] | { changed: SessionSummary[] }>(
       'sessions.list',
       { excludeArchived: true },
@@ -124,7 +138,10 @@ export function onListEvent(hostId: string, event: HostEvent): void {
         return { sessions: rest }
       })
     case 'projects.changed':
-      return change(hostId, () => ({ projects: event.projects }))
+      return change(hostId, () => ({
+        projects: event.projects,
+        ...(event.projectGroups ? { groups: event.projectGroups } : {}),
+      }))
     case 'bot.changed':
       return change(hostId, ({ bots }) => ({
         bots: bots.some((b) => b.id === event.bot.id)

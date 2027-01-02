@@ -46,6 +46,9 @@ private object Panes {
 class GlassSource(context: Context, appContext: AppContext) : ExpoView(context, appContext) {
   internal val drawing: RenderNode? = if (BLURS) RenderNode("KettuGlassSource") else null
 
+  /** React Native places the children. The layout this inherits from would line them up instead. */
+  override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) = Unit
+
   override fun dispatchDraw(canvas: Canvas) {
     val node = drawing
     if (node == null || !canvas.isHardwareAccelerated || width == 0 || height == 0) return super.dispatchDraw(canvas)
@@ -91,6 +94,10 @@ class Glass(context: Context, appContext: AppContext) : ExpoView(context, appCon
   private var dy = 0
   private var stale = true
   private val shape = Path()
+
+  /** Only out of focus, by `blur`: no pane, no rim and no color over it. */
+  var flat = false
+    set(value) = change { field = value }
   private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
 
   var radius = 0f
@@ -158,11 +165,11 @@ class Glass(context: Context, appContext: AppContext) : ExpoView(context, appCon
 
   override fun onDraw(canvas: Canvas) {
     super.onDraw(canvas)
-    if (width == 0 || height == 0) return
+    if (width == 0 || height == 0 || (flat && blur < 0.5f)) return
     val round = minOf(radius, width / 2f, height / 2f)
     val drawing = source?.drawing
     if (BLURS && node != null && drawing != null && canvas.isHardwareAccelerated) pane(canvas, node, drawing, round)
-    else plain(canvas, round)
+    else if (!flat) plain(canvas, round)
   }
 
   @RequiresApi(Build.VERSION_CODES.S)
@@ -172,7 +179,7 @@ class Glass(context: Context, appContext: AppContext) : ExpoView(context, appCon
     if (stale) {
       stale = false
       val soft = RenderEffect.createBlurEffect(blur * density, blur * density, Shader.TileMode.CLAMP)
-      node.setRenderEffect(if (BENDS && shader != null) bent(shader, soft, pad.toFloat(), round) else soft)
+      node.setRenderEffect(if (BENDS && shader != null && !flat) bent(shader, soft, pad.toFloat(), round) else soft)
     }
     val into = node.beginRecording()
     into.drawColor(base)
@@ -180,11 +187,11 @@ class Glass(context: Context, appContext: AppContext) : ExpoView(context, appCon
     into.drawRenderNode(drawing)
     node.endRecording()
     canvas.save()
-    if (shader == null) canvas.clipPath(outline(round))
+    if (flat) canvas.clipRect(0, 0, width, height) else if (shader == null) canvas.clipPath(outline(round))
     canvas.translate(-pad.toFloat(), -pad.toFloat())
     canvas.drawRenderNode(node)
     canvas.restore()
-    if (shader == null) cover(canvas, round, veil)
+    if (shader == null && !flat) cover(canvas, round, veil)
   }
 
   @RequiresApi(Build.VERSION_CODES.TIRAMISU)

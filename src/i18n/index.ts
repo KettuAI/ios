@@ -1,4 +1,4 @@
-import { I18nManager } from 'react-native'
+import { I18nManager, Platform, Settings } from 'react-native'
 import chinese from './zh-Hans.json'
 
 /** Every text of the app, by its English. A text without its Chinese does not compile. */
@@ -6,8 +6,12 @@ export type Text = keyof typeof chinese
 type Values = Record<string, string | number>
 
 export type Language = 'en' | 'zh-Hans'
-const system = (): Language =>
-  /^zh/i.test(I18nManager.getConstants().localeIdentifier ?? '') ? 'zh-Hans' : 'en'
+// iOS keeps the languages among its settings, the one picked for this app first.
+const locale = (): string =>
+  (Platform.OS === 'ios'
+    ? (Settings.get('AppleLanguages') as string[] | undefined)?.[0]
+    : I18nManager.getConstants().localeIdentifier) ?? ''
+const system = (): Language => (/^zh/i.test(locale()) ? 'zh-Hans' : 'en')
 
 let language: Language = system()
 export const currentLanguage = () => language

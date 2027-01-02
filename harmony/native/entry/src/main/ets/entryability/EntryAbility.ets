@@ -5,9 +5,16 @@
  * LICENSE file in the root directory of this source tree.
  */
 
+import { AbilityConstant, Want } from '@kit.AbilityKit';
 import {RNAbility} from '@rnoh/react-native-openharmony';
 
 export default class EntryAbility extends RNAbility {
+  override onCreate(want: Want, launchParam?: AbilityConstant.LaunchParam) {
+    // What a test run starts the app with: aa start ... --ps launched demo
+    AppStorage.setOrCreate('launched', `${want.parameters?.['launched'] ?? ''}`);
+    super.onCreate(want, launchParam);
+  }
+
   override getPagePath() {
     return 'pages/Index';
   }

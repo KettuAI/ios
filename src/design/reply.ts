@@ -1,6 +1,6 @@
 import { Platform } from 'react-native'
 import type { MarkdownStyle } from 'react-native-enriched-markdown'
-import { MONO, type Theme } from './theme'
+import { heavy, MONO, type Theme } from './theme'
 
 const still = { marginTop: 0, marginBottom: 0 }
 
@@ -8,7 +8,8 @@ function make(t: Theme): MarkdownStyle {
   const body = { ...still, fontSize: 16, lineHeight: 25, color: t.ink }
   // Android takes a heading's weight only together with a font.
   const family = Platform.OS === 'android' ? { fontFamily: 'sans-serif' } : {}
-  const head = { ...still, ...family, color: t.ink, fontWeight: '600' } as const
+  const weight = { fontWeight: '600' } as const
+  const head = { ...still, ...family, color: t.ink, ...weight, ...heavy(weight) } as const
   return {
     paragraph: body,
     h1: { ...head, fontSize: 21, lineHeight: 28 },

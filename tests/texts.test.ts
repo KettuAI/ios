@@ -34,7 +34,7 @@ describe('texts', () => {
     expect(fill('edited {n|file|files}', { n: 1 })).toBe('edited 1 file')
     expect(fill('edited {n|file|files}', { n: 3 })).toBe('edited 3 files')
     setLanguage('zh-Hans')
-    expect(t('edited {n|file|files}', { n: 3 })).toBe('编辑了 3 个文件')
+    expect(t('edited {n|file|files}', { n: 3 })).toBe('改了 3 个文件')
     expect(sentence(['a', 'b'])).toBe('A，b')
   })
 })

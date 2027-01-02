@@ -17,6 +17,9 @@ module.exports = mergeConfig(getDefaultConfig(__dirname), harmony, {
         const file = name.startsWith(prefix) && find(path.join(folder, name.slice(prefix.length)))
         if (file) return { type: 'sourceFile', filePath: file }
       }
+      // The version: this package carries the same one, and the app's own manifest lies outside of what Metro reads.
+      if (name.endsWith('../package.json') && context.originModulePath.startsWith(alias['@/']))
+        return { type: 'sourceFile', filePath: path.join(__dirname, 'package.json') }
       // jsonc-parser's main entry asks for its parts through a require Metro cannot follow.
       if (name === 'jsonc-parser')
         return { type: 'sourceFile', filePath: path.join(__dirname, 'node_modules/jsonc-parser/lib/esm/main.js') }

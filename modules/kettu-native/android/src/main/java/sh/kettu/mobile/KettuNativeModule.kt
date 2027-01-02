@@ -33,6 +33,7 @@ class KettuNativeModule : Module() {
       Prop("blur") { view: Glass, value: Float -> view.blur = value }
       Prop("veil") { view: Glass, value: Float -> view.veil = value }
       Prop("dark") { view: Glass, value: Boolean -> view.dark = value }
+      Prop("flat") { view: Glass, value: Boolean -> view.flat = value }
       Prop("edge") { view: Glass, value: Boolean -> view.edge = value }
       Prop("base") { view: Glass, value: Color -> view.base = value.toArgb() }
     }
