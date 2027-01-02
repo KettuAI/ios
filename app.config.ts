@@ -54,7 +54,14 @@ const config: ExpoConfig = {
     'expo-web-browser',
     'expo-image',
     // Among the app's own files, so the first page waits for no font.
-    ['expo-font', { fonts: ['./assets/fonts/KettuIcons.ttf', './assets/fonts/JetBrainsMono.ttf'] }],
+    [
+      'expo-font',
+      {
+        fonts: ['KettuIcons', 'JetBrainsMono', 'SourceSerif4-Medium'].map(
+          (name) => `./assets/fonts/${name}.ttf`,
+        ),
+      },
+    ],
     // The oldest systems Kettu runs on.
     [
       'expo-build-properties',

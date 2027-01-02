@@ -1,5 +1,6 @@
 import { Image } from 'expo-image'
 import {
+  useEffect,
   useImperativeHandle,
   useRef,
   useState,
@@ -12,6 +13,7 @@ import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller
 import Animated, { useAnimatedStyle } from 'react-native-reanimated'
 import type { ConfigOption } from '@shared/config-option'
 import type { SlashCommand, UserContent } from '@shared/thread'
+import { draftOf, keepDraft } from '@/core/drafts'
 import { upload, type Picked } from '@/core/pictures'
 import { levelOf } from '@/core/models'
 import { chosen } from '@/core/options'
@@ -41,6 +43,7 @@ export function Box({
   options,
   commands,
   hint,
+  draft,
   row,
   autoFocus,
   onSend,
@@ -57,6 +60,8 @@ export function Box({
   options: ConfigOption[]
   commands?: SlashCommand[]
   hint?: string
+  /** The name its text is kept under while the page is away. */
+  draft?: string
   row?: ReactNode
   autoFocus?: boolean
   onSend: (content: UserContent[]) => Promise<void>
@@ -69,7 +74,7 @@ export function Box({
 }) {
   const t = useTheme()
   const input = useRef<ComponentRef<typeof TextInput>>(null)
-  const [text, setText] = useState('')
+  const [text, setText] = useState(() => (draft ? draftOf(draft) : ''))
   const [pictures, setPictures] = useState<Picked[]>([])
   const [kept, setKept] = useState<UserContent[]>([])
   const [busy, setBusy] = useState(false)
@@ -83,6 +88,10 @@ export function Box({
     height: 34 - progress.value * 29,
     opacity: 1 - progress.value,
   }))
+
+  useEffect(() => {
+    if (draft) keepDraft(draft, text)
+  }, [draft, text])
 
   useImperativeHandle(ref, () => ({
     write: (content) => {

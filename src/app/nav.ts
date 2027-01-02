@@ -6,7 +6,8 @@ export type Pages = {
   Session: { hostId: string; sessionId: string; still?: boolean }
   Requests: { hostId: string; sessionId: string }
   Search: undefined
-  New: undefined
+  /** Where the session is to work, when that is known, and what it is to start with. */
+  New: { hostId?: string; project?: string | null; text?: string } | undefined
   Pair: { link?: string } | undefined
   Check: undefined
 }

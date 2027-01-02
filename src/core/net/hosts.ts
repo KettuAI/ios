@@ -273,11 +273,12 @@ export async function startHosts(restore: (hostId: string) => Promise<void>): Pr
 /** Pairs by a code's payload; the owner confirms on the computer, by the six digits `progress` gives. */
 export async function pairWith(
   payload: PairingPayload,
-  progress: (state: PairProgress) => void,
+  progress: (state: PairProgress | { state: 'failed'; reason: Problem }) => void,
   signal: AbortSignal,
 ): Promise<string | null> {
   const key = await deviceKey()
   const id = await deviceId(payload.hostKey)
+  problems.delete(id)
   const relay = (payload.relay as HostRelay | undefined) ?? null
   const host: Host = {
     id,
@@ -298,7 +299,12 @@ export async function pairWith(
       account: accountId(),
       signal,
     },
-    progress,
+    (next) => {
+      // The relay said more than that no route answered.
+      const problem =
+        next.state === 'failed' && next.reason === 'unreachable' ? problems.get(id) : null
+      progress(problem ? { state: 'failed', reason: problem } : next)
+    },
   )
   if (!paired) return null
   put({

@@ -1,6 +1,14 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { BackHandler, Keyboard, Pressable, StyleSheet, View } from 'react-native'
+import {
+  BackHandler,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  useWindowDimensions,
+  View,
+} from 'react-native'
 import { Gesture, GestureDetector } from 'react-native-gesture-handler'
+import { useReanimatedKeyboardAnimation } from 'react-native-keyboard-controller'
 import Animated, {
   Easing,
   interpolate,
@@ -54,7 +62,8 @@ export function Handle({ children }: { children: ReactNode }) {
 const move = { duration: 380, easing: Easing.bezier(...EASE) }
 function One({ id, draw, scrolls, bare }: Open) {
   const t = useTheme()
-  const { bottom } = useSafeAreaInsets()
+  const { top, bottom } = useSafeAreaInsets()
+  const { height: screen } = useWindowDimensions()
   /** Its height, which may change while it is open; nothing is drawn anew for that. */
   const tall = useSharedValue(0)
   /** How much of it is below the screen: all at first. */
@@ -84,7 +93,15 @@ function One({ id, draw, scrolls, bare }: Open) {
         if (e.velocityY > 700 || e.translationY > tall.value * 0.35) scheduleOnRN(close)
         else down.value = withTiming(0, move)
       })
-  const slides = useAnimatedStyle(() => ({ transform: [{ translateY: down.value }] }))
+  // It stands on the keyboard, which takes the place of the system's strip below it.
+  const { height: keys } = useReanimatedKeyboardAnimation()
+  const strip = scrolls || bare !== undefined ? 0 : Math.max(bottom - 6, 0)
+  const slides = useAnimatedStyle(() => {
+    // A tall one goes up as far as there is room, and the keyboard covers its end.
+    const room = screen - tall.value - top - 8
+    const lift = Math.max(Math.min(-keys.value - strip, room), 0)
+    return { transform: [{ translateY: down.value - lift }] }
+  })
   const dims = useAnimatedStyle(() => ({
     opacity: tall.value ? interpolate(down.value, [0, tall.value], [1, 0], 'clamp') : 0,
   }))

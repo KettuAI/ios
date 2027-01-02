@@ -14,7 +14,8 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { SvgXml } from 'react-native-svg'
 import drawings from './drawings.json'
 import marks from './marks.json'
-import { heavy, plain, useTheme } from './theme'
+import { Icon, type IconName } from './Icon'
+import { heavy, plain, SERIF, useTheme } from './theme'
 
 /** A light tick, for a choice that took. */
 export const tick = () => void Haptics.selectionAsync().catch(() => undefined)
@@ -46,6 +47,28 @@ export const T = ({
   </Text>
 )
 
+const HAN = /([\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]+)/
+/** The serif for a text it has the letters of, for one that stands alone. */
+export const SERIFS = (text: string): TextStyle =>
+  HAN.test(text) ? {} : { fontFamily: SERIF, fontWeight: 'normal' }
+/** A heading in the serif. That font has no Chinese, which stays in the system's own. */
+export function Heading({ style, children }: { style?: StyleProp<TextStyle>; children: string }) {
+  const t = useTheme()
+  return (
+    <T style={[styles.heading, { color: t.ink }, style]}>
+      {children.split(HAN).map((part, i) =>
+        i % 2 || !part ? (
+          part
+        ) : (
+          <Text key={i} style={{ fontFamily: SERIF, fontWeight: 'normal' }}>
+            {part}
+          </Text>
+        ),
+      )}
+    </T>
+  )
+}
+
 /** Something to press: it gives a little under the finger. */
 export function Press({
   style,
@@ -61,8 +84,11 @@ export function Press({
   children: ReactNode
 }) {
   const down = useSharedValue(0)
+  // One that cannot be pressed now is given faint, and stays so.
+  const own = StyleSheet.flatten(style)?.opacity
+  const full = typeof own === 'number' ? own : 1
   const moves = useAnimatedStyle(() => ({
-    opacity: 1 - down.value * 0.28,
+    opacity: full * (1 - down.value * 0.28),
     transform: [{ scale: 1 - down.value * (1 - dip) }],
   }))
   return (
@@ -81,6 +107,37 @@ export function Press({
     >
       <Animated.View style={[style, moves]}>{children}</Animated.View>
     </Pressable>
+  )
+}
+/** What a page is there to do, along its bottom; without `main`, the way out of it. */
+export function Big({
+  name,
+  icon,
+  main,
+  off,
+  onPress,
+}: {
+  name: string
+  icon?: IconName
+  main?: boolean
+  off?: boolean
+  onPress: () => void
+}) {
+  const t = useTheme()
+  const color = main ? t.blue : t.ink
+  return (
+    <Press
+      dip={0.98}
+      disabled={off}
+      accessibilityState={{ disabled: !!off }}
+      onPress={onPress}
+      style={[styles.big, { backgroundColor: main ? t.blueBg : t.sub }, off && { opacity: 0.45 }]}
+    >
+      {icon && <Icon name={icon} size={19} color={color} />}
+      <T lines={1} style={{ fontSize: 17, lineHeight: 24, fontWeight: '600', color }}>
+        {name}
+      </T>
+    </Press>
   )
 }
 /** A row of a list, which takes a tint under the finger. */
@@ -221,6 +278,16 @@ export function Dot({ kind = 'new' }: { kind?: 'new' | 'waits' | 'on' | 'off' })
 }
 
 const styles = StyleSheet.create({
+  heading: { fontSize: 28, lineHeight: 37, fontWeight: '600', textAlign: 'center' },
+  big: {
+    height: 54,
+    gap: 8,
+    paddingHorizontal: 20,
+    borderRadius: 27,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   plate: {
     width: 34,
     height: 34,

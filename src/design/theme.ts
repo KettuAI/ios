@@ -1,3 +1,4 @@
+import { createContext, useContext } from 'react'
 import { Platform, useColorScheme } from 'react-native'
 import { create } from 'zustand'
 
@@ -198,13 +199,18 @@ const dark: Theme = {
 export type Appearance = 'system' | 'light' | 'dark'
 export const useAppearance = create<{ appearance: Appearance }>(() => ({ appearance: 'system' }))
 
+/** Around what is dark whatever the rest of the app is, such as the camera. */
+export const Night = createContext(false)
 export function useTheme(): Theme {
   const system = useColorScheme()
   const picked = useAppearance((s) => s.appearance)
-  return (picked === 'system' ? system : picked) === 'dark' ? dark : light
+  const night = useContext(Night)
+  return night || (picked === 'system' ? system : picked) === 'dark' ? dark : light
 }
 
 export const MONO = 'JetBrainsMono'
+/** What headings of first meetings are set in. */
+export const SERIF = 'SourceSerif4-Medium'
 /** Android centers a line by its font's own padding, which the other systems leave out. */
 export const plain = Platform.OS === 'android' ? ({ includeFontPadding: false } as const) : {}
 /** Before Android 9 there is no weight between regular and bold, only a medium font with a name of its own. */

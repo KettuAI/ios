@@ -31,7 +31,7 @@ import { turnPhase } from '@shared/turn-phase'
 import { archive, pin, remove, rename } from '@/core/actions'
 import { useBranch } from '@/core/branch'
 import { agentName, handOver, sendOver, setOption, useHandover, useSeat } from '@/core/handover'
-import { homeOf } from '@/core/home'
+import { folderOf, homeOf } from '@/core/home'
 import { tightest } from '@/core/limits'
 import { isWaiting, respond } from '@/core/net/asks'
 import { nameOf, request, useHosts, wake } from '@/core/net/hosts'
@@ -45,6 +45,7 @@ import {
   watchThread,
 } from '@/core/net/threads'
 import { rowsOf, textOf, type Row } from '@/core/rows'
+import { keepOpened } from '@/core/search'
 import { baseName } from '@/core/tools'
 import { Glass, GlassSource } from '@/design/Glass'
 import { Icon } from '@/design/Icon'
@@ -123,9 +124,10 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
   const running = isRunning(view)
   const bot = bots.find((b) => b.mainSessionId === sessionId)
   const project = view?.projectPath ?? summary?.projectPath
+  const folder = (summary && folderOf(summary)) || project
   const scratch = summary?.scratch || !project
   const online = connection?.state === 'online'
-  const branch = useBranch(hostId, bot || scratch || !online ? undefined : project, running)
+  const branch = useBranch(hostId, bot || scratch || !online ? undefined : folder, running)
 
   const rows = useMemo(() => {
     if (!state) return []
@@ -174,6 +176,7 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
   const ready = rows.length > 0 || (!!state && !running)
 
   useEffect(() => watchThread(hostId, sessionId), [hostId, sessionId])
+  useEffect(() => keepOpened(hostId, sessionId), [hostId, sessionId])
   // The computer knows what is in front, so a turn that ends here is not unread.
   useEffect(() => {
     if (!online) return
@@ -311,8 +314,8 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
   const next = useHandover(hostId, sessionId)
   const mode = options.find((o) => o.category === 'mode')
   const around = useMemo<Around>(
-    () => ({ hostId, sessionId, project, live: true }),
-    [hostId, sessionId, project],
+    () => ({ hostId, sessionId, project: folder, live: true }),
+    [hostId, sessionId, folder],
   )
   const shown = asked && worded !== asked.id ? asked : undefined
   const readOnly = view?.origin === 'subagent'
@@ -523,6 +526,7 @@ export function Session({ navigation, route }: NativeStackScreenProps<Pages, 'Se
                 />
                 <Box
                   ref={box}
+                  draft={`${hostId}/${sessionId}`}
                   hostId={hostId}
                   agentId={agentId}
                   running={running && !asked}

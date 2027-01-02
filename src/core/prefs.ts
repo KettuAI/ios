@@ -9,6 +9,8 @@ interface Prefs {
   /** Allowances show what is left of them, not what is used. */
   left: boolean
   folded: Record<string, boolean>
+  /** Projects whose next session starts in a worktree of its own, or not, by computer and folder. */
+  apart: Record<string, boolean | undefined>
 }
 const KEY = 'kettu.prefs'
 export const usePrefs = create<Prefs>(() => ({
@@ -16,6 +18,7 @@ export const usePrefs = create<Prefs>(() => ({
   meter: false,
   left: false,
   folded: {},
+  apart: {},
 }))
 const apply = (a: Appearance) => System.setColorScheme(a === 'system' ? 'unspecified' : a)
 export function setPrefs(next: Partial<Prefs>): void {

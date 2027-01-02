@@ -16,6 +16,7 @@ import {
 import { useAsks } from '@/core/net/asks'
 import { listsOf, onListEvent, putSummary } from '@/core/net/lists'
 import { onPatches } from '@/core/net/threads'
+import { setsUp, started } from './fresh'
 import { turn, TURNS, type Entry } from './thread'
 import { breakdown, requestsOverview, requestsPage, servers, used } from './usage'
 
@@ -455,10 +456,14 @@ export function computer(hostId: string, starts: Record<string, Start>) {
       case 'sessions.archive':
       case 'sessions.delete':
         return onListEvent(hostId, { type: 'session.removed', sessionId } as never)
-      case 'git.status':
-        return { head: { branch: params.projectPath.includes('habit') ? 'feat/report' : 'main' } }
+      case 'sessions.create': {
+        const summary = started(params)
+        putSummary(hostId, summary)
+        setTimeout(() => void say(summary.id, params.prompt), 400)
+        return summary
+      }
       default:
-        return undefined
+        return setsUp(hostId, method, params)
     }
   }
 }

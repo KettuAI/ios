@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, StyleSheet, View, type ViewStyle } from 'react-native'
 import Animated, { type CSSStyle } from 'react-native-reanimated'
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import type { AgentStatus } from '@shared/agent-host'
+import type { AgentStatus, KettuRole } from '@shared/agent-host'
 import type { ConfigOption } from '@shared/config-option'
 import { limitName, tightest } from '@/core/limits'
 import {
@@ -27,6 +26,7 @@ import { useTheme } from '@/design/theme'
 import { t as say } from '@/i18n'
 import { until } from '@/i18n/time'
 import { Switch } from './pickers'
+import { railed, Railed, Slot } from './rail'
 
 /** What the panel works on, read anew while it is open. */
 export interface Seat {
@@ -45,9 +45,17 @@ interface Acts {
   takeover?: string
 }
 
+interface Roles {
+  list: KettuRole[]
+  /** The one the session starts as. */
+  role: KettuRole | null
+  play: (role: KettuRole | null) => void
+}
+
 const HEIGHT = 460
+const ROLES = '/roles'
 /** Who does the work, in one drawer: the computer's agents down the left and, beside them, the one looked at. */
-export const showAgentPanel = (useSeat: () => Seat, acts: Acts) =>
+export const showAgentPanel = (useSeat: () => Seat & { roles?: Roles }, acts: Acts) =>
   showSheet((close) => <AgentPanel useSeat={useSeat} acts={acts} close={close} />, { bare: HEIGHT })
 
 function AgentPanel({
@@ -55,13 +63,12 @@ function AgentPanel({
   acts,
   close,
 }: {
-  useSeat: () => Seat
+  useSeat: () => Seat & { roles?: Roles }
   acts: Acts
   close: () => void
 }) {
   const t = useTheme()
-  const { bottom } = useSafeAreaInsets()
-  const { hostId, agentId, options, running } = useSeat()
+  const { hostId, agentId, options, running, roles } = useSeat()
   const lists = useHostLists(hostId)
   const host = useHosts((s) => s.hosts.find((h) => h.id === hostId))
   const agents = menuAgents(lists.agents)
@@ -115,6 +122,7 @@ function AgentPanel({
 
   const near = item && tightest(item.limits)
   const foot = () => {
+    if (looked === ROLES) return say('Pick a role to set this session up')
     if (signedOut) return say('Sign in on the computer to use {name}', { name })
     if (!using)
       return running
@@ -149,7 +157,7 @@ function AgentPanel({
       >
         <AgentMark agentId={markOf(choice, looked)} size={17} />
         <View style={{ flex: 1 }}>
-          <View style={styles.line}>
+          <View style={railed.line}>
             <T
               lines={1}
               style={{
@@ -176,36 +184,57 @@ function AgentPanel({
   }
 
   return (
-    <View style={styles.panel}>
-      <View style={styles.rail}>
-        <ScrollView
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ gap: 3, paddingTop: 16, paddingBottom: 10 }}
-        >
+    <Railed
+      rail={
+        <>
+          {!!roles?.list.length && (
+            <>
+              <Slot
+                name={say('Roles')}
+                looked={looked === ROLES}
+                using={false}
+                onPress={() => look(ROLES)}
+              >
+                <Icon name="user-star-01" size={20} color={t.ink} />
+              </Slot>
+              <View style={[styles.cut, { backgroundColor: t.line2 }]} />
+            </>
+          )}
           {agents.map((a) => (
             <Slot
               key={a.id}
-              agent={a}
+              name={a.name}
               looked={a.id === looked}
               using={a.id === agentId}
-              shared={agents.filter((b) => b.harnessId === a.harnessId).length > 1}
+              // Another account of the same agent is listed too, so its color tells them apart.
+              badge={
+                a.color && agents.filter((b) => b.harnessId === a.harnessId).length > 1
+                  ? t.accounts[a.color]
+                  : undefined
+              }
+              dot={needsSignIn(a) ? t.fox : undefined}
               onPress={() => look(a.id)}
-            />
+            >
+              <AgentMark agentId={a.id} size={21} />
+            </Slot>
           ))}
-        </ScrollView>
-      </View>
-      <View style={[styles.page, { borderColor: t.line2, paddingBottom: bottom }]}>
-        {more ? (
+        </>
+      }
+    >
+      <>
+        {looked === ROLES && roles ? (
+          <RoleList {...roles} agents={agents} close={close} />
+        ) : more ? (
           <>
             <Handle>
-              <View style={[styles.head, { alignItems: 'center' }]}>
+              <View style={[railed.head, { alignItems: 'center' }]}>
                 <Press
                   hitSlop={6}
                   onPress={() => setMore(false)}
-                  style={[styles.line, { height: 44, marginLeft: -2 }]}
+                  style={[railed.line, { height: 44, marginLeft: -2 }]}
                 >
                   <Icon name="chevron-left" size={15} color={t.ink} />
-                  <T style={[styles.name, { color: t.ink }]}>{say('More models')}</T>
+                  <T style={[railed.name, { color: t.ink }]}>{say('More models')}</T>
                   <T style={{ fontSize: 15, color: t.ink3 }}>{rest.length}</T>
                 </Press>
                 <View style={{ flex: 1 }} />
@@ -219,13 +248,13 @@ function AgentPanel({
         ) : (
           <>
             <Handle>
-              <View style={styles.head}>
+              <View style={railed.head}>
                 <View style={{ flex: 1 }}>
-                  <View style={styles.line}>
+                  <View style={railed.line}>
                     {item?.color && (
                       <View style={[styles.dot, { backgroundColor: t.accounts[item.color] }]} />
                     )}
-                    <T lines={1} style={[styles.name, { flexShrink: 1, color: t.ink }]}>
+                    <T lines={1} style={[railed.name, { flexShrink: 1, color: t.ink }]}>
                       {name}
                     </T>
                     {!!planOf(item) && (
@@ -362,13 +391,70 @@ function AgentPanel({
             )}
           </>
         )}
-        <View style={[styles.foot, { borderColor: t.line2 }]}>
+        <View style={[railed.foot, { borderColor: t.line2 }]}>
           <T lines={1} style={{ fontSize: 13, lineHeight: 17, color: t.ink3 }}>
             {foot()}
           </T>
         </View>
-      </View>
-    </View>
+      </>
+    </Railed>
+  )
+}
+
+/** The roles of the computer, each with the agent and the model it suggests. */
+function RoleList({
+  list,
+  role,
+  play,
+  agents,
+  close,
+}: Roles & { agents: AgentStatus[]; close: () => void }) {
+  const t = useTheme()
+  return (
+    <>
+      <Handle>
+        <View style={railed.head}>
+          <View style={[railed.line, { flex: 1, height: 36 }]}>
+            <T style={[railed.name, { color: t.ink }]}>{say('Roles')}</T>
+            <T style={{ fontSize: 15, color: t.ink3 }}>{list.length}</T>
+          </View>
+        </View>
+      </Handle>
+      <ScrollView showsVerticalScrollIndicator={false}>
+        {list.map((r) => {
+          const on = r.ref === role?.ref
+          const { agent, model, effort } = r.suggests
+          const by = agents.find((a) => a.id === agent || a.harnessId === agent)?.name ?? agent
+          return (
+            <RowPress
+              key={r.ref}
+              accessibilityState={{ selected: on }}
+              onPress={() => {
+                tick()
+                play(on ? null : r)
+                close()
+              }}
+              style={styles.role}
+            >
+              <Icon name="user" size={18} color={t.ink2} />
+              <View style={{ flex: 1 }}>
+                <T
+                  lines={1}
+                  style={{ fontSize: 16, lineHeight: 20, fontWeight: '500', color: t.ink }}
+                >
+                  {r.title}
+                </T>
+                <T lines={1} style={{ fontSize: 12, lineHeight: 15, color: t.ink3 }}>
+                  {[by, model, effort].filter(Boolean).join(' · ') ||
+                    say('Keeps the session’s model')}
+                </T>
+              </View>
+              {on && <Icon name="check" size={14} color={t.blue} />}
+            </RowPress>
+          )
+        })}
+      </ScrollView>
+    </>
   )
 }
 
@@ -379,59 +465,6 @@ const planOf = (item?: AgentStatus) =>
         .filter(Boolean)
         .join(' ')
     : item?.account?.label
-
-function Slot({
-  agent,
-  looked,
-  using,
-  shared,
-  onPress,
-}: {
-  agent: AgentStatus
-  looked: boolean
-  using: boolean
-  /** Another account of the same agent is listed too, so its color tells them apart. */
-  shared: boolean
-  onPress: () => void
-}) {
-  const t = useTheme()
-  return (
-    <Press
-      accessibilityLabel={agent.name}
-      accessibilityState={{ selected: looked }}
-      onPress={onPress}
-      style={styles.slot}
-    >
-      {using && <View style={[styles.using, { backgroundColor: t.blue }]} />}
-      <View style={styles.plate}>
-        {/* Its color is always there: Android forgets round corners on a ground that comes later. */}
-        <View style={[styles.ground, { backgroundColor: t.selected, opacity: looked ? 1 : 0 }]} />
-        <AgentMark agentId={agent.id} size={21} />
-        {shared && agent.color && (
-          <View
-            style={[
-              styles.badge,
-              {
-                right: 7,
-                bottom: 8,
-                backgroundColor: t.accounts[agent.color],
-                borderColor: t.sheet,
-              },
-            ]}
-          />
-        )}
-        {needsSignIn(agent) && (
-          <View
-            style={[
-              styles.badge,
-              { right: 5, top: 6, backgroundColor: t.fox, borderColor: t.sheet },
-            ]}
-          />
-        )}
-      </View>
-    </Press>
-  )
-}
 
 /** Style parts of Reanimated's, which move a change of theirs by themselves. */
 const swaps: CSSStyle<ViewStyle> = {
@@ -635,32 +668,14 @@ function Empty({ agentId, title, children }: { agentId: string; title: string; c
 }
 
 const styles = StyleSheet.create({
-  panel: { flex: 1, flexDirection: 'row' },
-  rail: { width: 54 },
-  slot: { width: 54, height: 44, alignItems: 'center', justifyContent: 'center' },
-  plate: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  ground: { ...StyleSheet.absoluteFill, borderRadius: 12, borderCurve: 'continuous' },
-  using: {
-    position: 'absolute',
-    left: 0,
-    top: 13,
-    width: 3,
-    height: 18,
-    borderTopRightRadius: 2,
-    borderBottomRightRadius: 2,
-  },
-  badge: { position: 'absolute', width: 10, height: 10, borderRadius: 5, borderWidth: 1.5 },
-  page: { flex: 1, paddingTop: 15, borderLeftWidth: StyleSheet.hairlineWidth },
-  head: {
-    minHeight: 40,
-    gap: 4,
+  cut: { width: 26, height: StyleSheet.hairlineWidth, marginVertical: 3, alignSelf: 'center' },
+  role: {
+    minHeight: 46,
+    gap: 10,
     paddingHorizontal: 13,
-    paddingBottom: 4,
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'center',
   },
-  line: { gap: 6, flexDirection: 'row', alignItems: 'center' },
-  name: { fontSize: 15, lineHeight: 19, fontWeight: '600' },
   tag: { fontSize: 12, fontWeight: '500' },
   dot: { width: 7, height: 7, borderRadius: 4 },
   model: {
@@ -714,11 +729,5 @@ const styles = StyleSheet.create({
     paddingBottom: 21,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  foot: {
-    height: 44,
-    paddingHorizontal: 13,
-    justifyContent: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
   },
 })

@@ -23,7 +23,7 @@ struct Index {
           rnInstanceConfig: {
             name: "kettu",
             createRNPackages: getRNOHPackages,
-            fontResourceByFontFamily: { KettuIcons: $rawfile("fonts/KettuIcons.ttf"), JetBrainsMono: $rawfile("fonts/JetBrainsMono.ttf") },
+            fontResourceByFontFamily: { KettuIcons: $rawfile("fonts/KettuIcons.ttf"), JetBrainsMono: $rawfile("fonts/JetBrainsMono.ttf"), 'SourceSerif4-Medium': $rawfile("fonts/SourceSerif4-Medium.ttf") },
             enableDebugger: this.rnohCoreContext?.isDebugModeEnabled,
           },
           appKey: "kettu",

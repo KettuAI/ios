@@ -9,6 +9,7 @@ import type {
 } from '@shared/agent-host'
 import type { BotView } from '@shared/bots'
 import type { ProjectGroup } from '@shared/project-groups'
+import { putLoad } from '../load'
 import { request } from './hosts'
 
 /** What one computer has: the newest word on each of its lists. */
@@ -20,6 +21,8 @@ export interface Lists {
   bots: BotView[]
   agents: AgentStatus[]
   options: Record<string, AgentOptions>
+  /** A session this phone had made ready, outside of the list until its first message. */
+  prepared?: SessionSummary
 }
 const empty: Lists = {
   loaded: false,
@@ -129,10 +132,21 @@ export function putSummary(hostId: string, summary: SessionSummary) {
 
 export function onListEvent(hostId: string, event: HostEvent): void {
   switch (event.type) {
-    case 'session.summary':
-      return putSummary(hostId, event.summary)
+    case 'session.summary': {
+      const { summary } = event
+      if (!summary.prepared) return putSummary(hostId, summary)
+      return change(hostId, ({ prepared }) =>
+        prepared?.id === summary.id ? { prepared: summary } : {},
+      )
+    }
+    case 'host.load':
+      return putLoad(hostId, event.load)
     case 'session.removed':
       waiting.get(hostId)?.delete(event.sessionId)
+      if (event.prepared)
+        return change(hostId, ({ prepared }) =>
+          prepared?.id === event.sessionId ? { prepared: undefined } : {},
+        )
       return change(hostId, ({ sessions }) => {
         const { [event.sessionId]: _, ...rest } = sessions
         return { sessions: rest }

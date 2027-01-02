@@ -7,6 +7,7 @@ import { useAsks } from '@/core/net/asks'
 import { standIns, useHosts, type Host } from '@/core/net/hosts'
 import { useLists, type Lists } from '@/core/net/lists'
 import { computer, settings, did, ended, planned, says, you, type Start } from './computer'
+import { showSaid } from './fresh'
 import { used } from './usage'
 
 /** Two computers with something of everything on them, to look at the pages without one. */
@@ -77,6 +78,7 @@ const bot = (
   ({
     id,
     name,
+    handle: id,
     description: '',
     avatar: { kind: 'preset', preset, palette },
     agentId: 'claude-code',
@@ -429,6 +431,7 @@ export function showDemo(): void {
       ],
     }),
   }
+  showSaid()
   standIns.set(MAC, computer(MAC, talks(asks)))
   standIns.set(BOX, computer(BOX, {}))
   useAsks.setState({

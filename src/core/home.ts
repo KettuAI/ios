@@ -22,6 +22,9 @@ export const movedAt = (s: SessionSummary) =>
   Math.max(s.userTurnAt ?? 0, s.lastTurn?.endedAt ?? 0) || s.updatedAt
 const shown = (s: SessionSummary) => !s.archivedAt && !s.empty && !s.side
 
+/** The folder a session works in: its project's, or the one of its own worktree. */
+export const folderOf = (s: SessionSummary): string =>
+  s.worktree?.cwd || s.worktree?.path || s.projectPath
 /** The project a session belongs to, by the folder it works in. */
 export function projectOf(lists: Lists, s: SessionSummary): Project | undefined {
   if (s.scratch) return undefined
@@ -83,7 +86,7 @@ export function doing({ session: s }: Place): string {
   if (now) {
     const text = phases[now.toolKind as keyof typeof phases]
     const what = now.detail ?? now.title
-    return text ? t(text, { what: shortPath(what, s.projectPath) }) : now.title
+    return text ? t(text, { what: shortPath(what, folderOf(s)) }) : now.title
   }
   return s.plan?.current?.text ?? (s.status === 'starting' ? t('Starting') : t('Thinking'))
 }

@@ -5,6 +5,7 @@ import {
   doing,
   endedWhen,
   farOf,
+  folderOf,
   homeOf,
   outcome,
   projectName,
@@ -184,7 +185,7 @@ function AskRow({ place, first }: { place: Place; first: boolean }) {
   const entries = useAsksOf(hostId, session.id, `${session.permissionCount}/${session.updatedAt}`)
   const [answered, setAnswered] = useState<string | null>(null)
   const [failed, setFailed] = useState(false)
-  const ask = entries?.[0] && askOf(entries[0], session.projectPath)
+  const ask = entries?.[0] && askOf(entries[0], folderOf(session))
   const open = () => openSession(hostId, session.id)
   const quick = ask?.quick
   const answer = (optionId: string) => {
@@ -275,7 +276,7 @@ function Lost({ name }: { name: string }) {
     </Press>
   )
 }
-function NoComputer() {
+export function NoComputer() {
   const t = useTheme()
   return (
     <View style={styles.none}>

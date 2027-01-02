@@ -4,6 +4,7 @@ import { createContext, useContext, useSyncExternalStore } from 'react'
 export interface Around {
   hostId: string
   sessionId: string
+  /** The folder it works in, which paths are told from. */
   project?: string
   /** Something answers what the user does here; not in a copy to look at. */
   live: boolean
